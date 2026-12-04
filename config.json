@@ -34,7 +34,14 @@
   },
   "prompt_overhead_tokens": 650,
   "output_tokens": {"easy": 60, "hard": 220},
-  "cache": {"threshold": 0.80, "lookup_ms": 4},
+  "cache": {
+    "backend": "memory",
+    "threshold": 0.80,
+    "lookup_ms": 4,
+    "top_k": 5,
+    "ttl_s": 3600,
+    "max_entries": 10000
+  },
   "router": {"threshold": 0.5},
   "fault_tolerance": {
     "call_timeout_s": 10.0,

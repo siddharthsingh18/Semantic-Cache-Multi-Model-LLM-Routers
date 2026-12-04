@@ -27,6 +27,9 @@ eval = [
 embeddings = [
     "sentence-transformers",
 ]
+redis = [
+    "redis>=5.0",
+]
 
 [tool.setuptools.packages.find]
 include = ["gateway*"]

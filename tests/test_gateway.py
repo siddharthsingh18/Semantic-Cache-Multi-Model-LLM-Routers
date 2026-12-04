@@ -1309,6 +1309,369 @@ class TestEmbedderProtocolAndPairsEval(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(metrics["wrong_hits"], 0)
 
 
+class FakeRedisClient:
+    """In-process fake Redis + RediSearch client supporting HSET, PEXPIRE, ZSET LRU, DEL, and FT.SEARCH KNN."""
+
+    def __init__(self, clock=time.monotonic) -> None:
+        self._clock = clock
+        self.hashes: dict[str, dict[bytes | str, bytes | str]] = {}
+        self.expiry: dict[str, float] = {}
+        self.zsets: dict[str, dict[str, float]] = {}
+        self.indexes: dict[str, dict[str, object]] = {}
+
+    def _purge_if_expired(self, key: str) -> bool:
+        exp = self.expiry.get(key)
+        if exp is not None and self._clock() >= exp:
+            self.hashes.pop(key, None)
+            self.expiry.pop(key, None)
+            for zs in self.zsets.values():
+                zs.pop(key, None)
+            return True
+        return False
+
+    def hset(self, name: str, mapping: dict[str, bytes | str]) -> int:
+        self.hashes[name] = dict(mapping)
+        return len(mapping)
+
+    def pexpire(self, name: str, ms: int) -> bool:
+        self.expiry[name] = self._clock() + ms / 1000.0
+        return True
+
+    def zadd(self, name: str, mapping: dict[str, float]) -> int:
+        zs = self.zsets.setdefault(name, {})
+        zs.update(mapping)
+        return len(mapping)
+
+    def zcard(self, name: str) -> int:
+        for k in list(self.zsets.get(name, {})):
+            self._purge_if_expired(k)
+        return len(self.zsets.get(name, {}))
+
+    def zpopmin(self, name: str, count: int = 1) -> list[tuple[bytes, float]]:
+        zs = self.zsets.get(name, {})
+        items = sorted(zs.items(), key=lambda kv: kv[1])[:count]
+        out = []
+        for k, score in items:
+            zs.pop(k, None)
+            out.append((k.encode(), score))
+        return out
+
+    def delete(self, *names: str) -> int:
+        removed = 0
+        for name in names:
+            if name in self.hashes:
+                removed += 1
+            self.hashes.pop(name, None)
+            self.expiry.pop(name, None)
+            for zs in self.zsets.values():
+                zs.pop(name, None)
+        return removed
+
+    def execute_command(self, *args):
+        import numpy as np
+
+        cmd = str(args[0]).upper()
+        if cmd == "FT.CREATE":
+            idx = str(args[1])
+            self.indexes[idx] = {"created": True}
+            return b"OK"
+        if cmd == "FT.SEARCH":
+            query = str(args[2])
+            # Extract @namespace:{<ns>} and KNN <k>
+            import re
+
+            ns_m = re.search(r"@namespace:\{([^}]+)\}", query)
+            k_m = re.search(r"KNN\s+(\d+)", query)
+            ns_filter = ns_m.group(1) if ns_m else None
+            top_k = int(k_m.group(1)) if k_m else 5
+            blob_idx = list(args).index("BLOB") + 1
+            q_vec = np.frombuffer(args[blob_idx], dtype=np.float32).astype(float)
+
+            scored = []
+            for key in list(self.hashes):
+                if self._purge_if_expired(key):
+                    continue
+                row = self.hashes[key]
+                row_ns = row.get("namespace")
+                if isinstance(row_ns, bytes):
+                    row_ns = row_ns.decode()
+                if ns_filter is not None and row_ns != ns_filter:
+                    continue
+                raw_vec = row.get("vec")
+                if raw_vec and q_vec.size > 0:
+                    r_vec = np.frombuffer(raw_vec, dtype=np.float32).astype(float)
+                    sim = float(r_vec @ q_vec)
+                else:
+                    sim = 1.0 if row.get("text") == q_vec else 0.0
+                dist = max(0.0, 1.0 - sim)
+                scored.append((dist, key, row))
+            scored.sort(key=lambda x: x[0])
+            hits = scored[:top_k]
+            res: list[object] = [len(scored)]
+            for dist, key, row in hits:
+                fields = [
+                    b"text",
+                    row["text"].encode() if isinstance(row["text"], str) else row["text"],
+                    b"value",
+                    row["value"].encode() if isinstance(row["value"], str) else row["value"],
+                    b"slots",
+                    row["slots"].encode() if isinstance(row["slots"], str) else row["slots"],
+                    b"score",
+                    str(dist).encode(),
+                ]
+                res.extend([key.encode(), fields])
+            return res
+        raise ValueError(f"Unsupported command: {cmd}")
+
+
+class TestCacheStoreAndRedis(unittest.IsolatedAsyncioTestCase):
+    def test_ttl_expiry_with_fake_clock(self):
+        import numpy as np
+
+        from gateway.cache import CacheStore, InMemoryCacheStore, SemanticCache
+
+        now = 1000.0
+        store = InMemoryCacheStore(ttl_s=10.0, clock=lambda: now)
+        self.assertIsInstance(store, CacheStore)
+        cache = SemanticCache(threshold=0.8, guard=False, store=store)
+        v = np.array([1.0, 0.0])
+        cache.store("How much is Pro?", v, {"answer": "$15"})
+
+        hit1, _, _ = cache.lookup("How much is Pro?", v)
+        self.assertIsNotNone(hit1)
+
+        now += 9.5
+        hit2, _, _ = cache.lookup("How much is Pro?", v)
+        self.assertIsNotNone(hit2)
+
+        now += 1.0  # total 10.5s > ttl 10.0s
+        hit3, _, reason = cache.lookup("How much is Pro?", v)
+        self.assertIsNone(hit3)
+        self.assertEqual(reason, "empty")
+
+    def test_lru_eviction_order(self):
+        import numpy as np
+
+        from gateway.cache import InMemoryCacheStore, SemanticCache
+
+        now = 100.0
+        store = InMemoryCacheStore(max_entries=2, clock=lambda: now)
+        cache = SemanticCache(threshold=0.8, guard=False, store=store)
+
+        v1 = np.array([1.0, 0.0, 0.0])
+        v2 = np.array([0.0, 1.0, 0.0])
+        v3 = np.array([0.0, 0.0, 1.0])
+
+        cache.store("q1", v1, {"answer": "a1"})
+        now += 1.0
+        cache.store("q2", v2, {"answer": "a2"})
+        now += 1.0
+        # Access q1 so q2 becomes least recently used
+        hit1, _, _ = cache.lookup("q1", v1)
+        self.assertEqual(hit1["answer"], "a1")
+        now += 1.0
+        # Adding q3 must evict q2, keeping q1 and q3
+        cache.store("q3", v3, {"answer": "a3"})
+        self.assertEqual(store.size(), 2)
+        self.assertIsNotNone(cache.lookup("q1", v1)[0])
+        self.assertIsNone(cache.lookup("q2", v2)[0])
+        self.assertIsNotNone(cache.lookup("q3", v3)[0])
+
+    def test_top_k_limits_slot_guard_evaluation(self):
+        import numpy as np
+
+        from gateway.cache import InMemoryCacheStore, SemanticCache
+
+        # 5 near-miss Team entries with high similarity (0.98) + 1 matching Pro entry with lower similarity (0.85)
+        # With top_k=3, only the top 3 Team entries are passed to the slot guard -> blocked!
+        store = InMemoryCacheStore()
+        cache = SemanticCache(threshold=0.80, guard=True, store=store, top_k=3)
+        q_vec = np.array([1.0, 0.0])
+        high_vec = np.array([0.98, 0.1989974874])
+        lower_vec = np.array([0.85, 0.5267826876])
+
+        for i in range(5):
+            cache.store(f"What is the price of Team variant {i}?", high_vec, {"answer": f"team-{i}"})
+        cache.store("What is the price of Pro?", lower_vec, {"answer": "pro-ok"})
+
+        hit, _, reason = cache.lookup("What is the price of Pro?", q_vec)
+        self.assertIsNone(hit)
+        self.assertEqual(reason, "blocked by slot guard")
+
+        # With top_k=6, the 6th candidate (Pro) IS reached and hits!
+        cache_k6 = SemanticCache(threshold=0.80, guard=True, store=store, top_k=6)
+        hit6, _, reason6 = cache_k6.lookup("What is the price of Pro?", q_vec)
+        self.assertIsNotNone(hit6)
+        self.assertEqual(hit6["answer"], "pro-ok")
+        self.assertEqual(reason6, "hit")
+
+    async def test_cross_tenant_and_namespace_isolation(self):
+        from gateway.providers import Completion
+        from gateway.text import TFIDFEmbedder
+
+        calls = 0
+
+        class CountingProvider:
+            async def complete(self, messages, params=None) -> Completion:
+                nonlocal calls
+                calls += 1
+                return Completion(text=f"ans-{calls}", input_tokens=10, output_tokens=5, latency_ms=5.0, model="small")
+
+        p = CountingProvider()
+        emb = TFIDFEmbedder().fit(["How much does Pro cost per month?"])
+        g = Gateway(providers={"small": p, "large": p}, embedder=emb, policy="small")
+
+        # Tenant A populates cache
+        r_a1 = await g.ask("How much does Pro cost per month?", tenant_id="tenant-a")
+        self.assertFalse(r_a1["cache_hit"])
+        # Tenant B asks the exact same question -> MUST NOT hit Tenant A's entry!
+        r_b = await g.ask("How much does Pro cost per month?", tenant_id="tenant-b")
+        self.assertFalse(r_b["cache_hit"])
+        self.assertEqual(calls, 2)
+        # Tenant A repeats -> hits Tenant A's entry
+        r_a2 = await g.ask("How much does Pro cost per month?", tenant_id="tenant-a")
+        self.assertTrue(r_a2["cache_hit"])
+        self.assertEqual(r_a2["answer"], r_a1["answer"])
+        self.assertEqual(calls, 2)
+
+        # Different embedder version -> different namespace -> misses!
+        g2 = Gateway(
+            providers={"small": p, "large": p}, embedder=emb, policy="small", cache_store=g.cache.store_backend
+        )
+        emb.version_tag = "v2"
+        r_v2 = await g2.ask("How much does Pro cost per month?", tenant_id="tenant-a")
+        self.assertFalse(r_v2["cache_hit"])
+        self.assertEqual(calls, 3)
+
+    async def test_redis_restart_persistence_and_ttl_and_lru(self):
+        from gateway.cache import RedisCacheStore, SemanticCache
+        from gateway.providers import Completion
+        from gateway.text import TFIDFEmbedder
+
+        now = 500.0
+        redis_client = FakeRedisClient(clock=lambda: now)
+        emb = TFIDFEmbedder().fit(["How much does Pro cost per month?", "What is the API limit for Pro?"])
+
+        calls = 0
+
+        class MockP:
+            async def complete(self, messages, params=None) -> Completion:
+                nonlocal calls
+                calls += 1
+                return Completion(
+                    text=f"live-{messages[-1]['content']}",
+                    input_tokens=12,
+                    output_tokens=4,
+                    latency_ms=5.0,
+                    model="small",
+                )
+
+        p = MockP()
+        store1 = RedisCacheStore(client=redis_client, ttl_s=60.0, max_entries=2, clock=lambda: now)
+        gw1 = Gateway(
+            providers={"small": p, "large": p},
+            embedder=emb,
+            policy="small",
+            cache_store=store1,
+        )
+        r1 = await gw1.ask("How much does Pro cost per month?")
+        self.assertFalse(r1["cache_hit"])
+        self.assertEqual(calls, 1)
+
+        # Simulate process restart: brand new RedisCacheStore + Gateway pointing at same Redis backend
+        store2 = RedisCacheStore(client=redis_client, ttl_s=60.0, max_entries=2, clock=lambda: now)
+        gw2 = Gateway(
+            providers={"small": p, "large": p},
+            embedder=emb,
+            policy="small",
+            cache_store=store2,
+        )
+        r2 = await gw2.ask("How much does Pro cost per month?")
+        self.assertTrue(r2["cache_hit"])
+        self.assertEqual(r2["answer"], r1["answer"])
+        self.assertEqual(calls, 1)
+
+        # Verify TTL expiry across restart using fake clock
+        now += 61.0
+        r3 = await gw2.ask("How much does Pro cost per month?")
+        self.assertFalse(r3["cache_hit"])
+        self.assertEqual(calls, 2)
+
+        # Verify SemanticCache wrapping RedisCacheStore satisfies CacheStore protocol
+        self.assertIsInstance(store2, type(gw2.cache.store_backend))
+        self.assertIsInstance(gw2.cache, SemanticCache)
+
+    async def test_redis_outage_serves_without_cache_and_counts_error(self):
+        from fastapi.testclient import TestClient
+
+        import server
+        from gateway.cache import RedisCacheStore
+        from gateway.providers import Completion
+        from gateway.text import TFIDFEmbedder
+
+        class BrokenRedisClient:
+            def execute_command(self, *args):
+                raise ConnectionError("Redis connection refused")
+
+            def hset(self, *args, **kwargs):
+                raise ConnectionError("Redis connection refused")
+
+            def pexpire(self, *args, **kwargs):
+                raise ConnectionError("Redis connection refused")
+
+            def zadd(self, *args, **kwargs):
+                raise ConnectionError("Redis connection refused")
+
+            def zcard(self, *args, **kwargs):
+                raise ConnectionError("Redis connection refused")
+
+            def zpopmin(self, *args, **kwargs):
+                raise ConnectionError("Redis connection refused")
+
+            def delete(self, *args, **kwargs):
+                raise ConnectionError("Redis connection refused")
+
+        calls = 0
+
+        class OkProvider:
+            async def complete(self, messages, params=None) -> Completion:
+                nonlocal calls
+                calls += 1
+                return Completion(
+                    text="served during redis outage",
+                    input_tokens=10,
+                    output_tokens=5,
+                    latency_ms=5.0,
+                    model="small",
+                )
+
+        p = OkProvider()
+        emb = TFIDFEmbedder().fit(["How much does Pro cost per month?"])
+        broken_store = RedisCacheStore(client=BrokenRedisClient())
+        gw = Gateway(providers={"small": p, "large": p}, embedder=emb, policy="small", cache_store=broken_store)
+
+        with server.STATE_LOCK:
+            old_ev, old_gw = server.STATE.get("ev"), server.STATE["gw"]
+            server.STATE["ev"] = None
+            server.STATE["gw"] = gw
+        try:
+            with TestClient(server.app) as client:
+                resp = client.post("/api/ask", json={"question": "How much does Pro cost per month?"})
+                self.assertEqual(resp.status_code, 200)
+                body = resp.json()
+                self.assertEqual(body["answer"], "served during redis outage")
+                self.assertFalse(body["cache_hit"])
+                self.assertEqual(body["cache_reason"], "cache error")
+                self.assertGreaterEqual(gw.cache.errors, 1)
+
+                st = client.get("/api/stats").json()
+                self.assertGreaterEqual(st["cache_errors"], 1)
+        finally:
+            with server.STATE_LOCK:
+                server.STATE["ev"] = old_ev
+                server.STATE["gw"] = old_gw
+
+
 class TestRouterGeneralises(unittest.TestCase):
     def test_unseen_phrasings_accuracy(self):
         """The saved router must stay above 80% on the held-out tricky phrasings (it scores 87%)."""

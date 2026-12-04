@@ -106,6 +106,7 @@ def stats(gw: Gateway | None = None) -> dict[str, Any]:
         split=split,
         wrong_cache_hits=wrong_hits,
         blocked=int(sum(r.get("cache_reason") == "blocked by slot guard" for r in entries)),
+        cache_errors=target.cache.errors if target.cache else 0,
         cum_cost=cum_cost,
         cum_base=cum_base,
         latencies=[int(round(x)) for x in lat[-500:]],
@@ -217,6 +218,7 @@ async def post_chat_completions(request: Request) -> Any:
         )
 
     messages = [m.model_dump(exclude_none=True) for m in req.messages]
+    tenant_id = request.headers.get("X-Tenant-ID", "default")
     params: dict[str, Any] = {}
     if req.temperature is not None:
         params["temperature"] = req.temperature
@@ -228,7 +230,7 @@ async def post_chat_completions(request: Request) -> Any:
 
     if not req.stream:
         try:
-            rec = await gw.chat_completions(messages, model=req.model, params=params or None)
+            rec = await gw.chat_completions(messages, model=req.model, params=params or None, tenant_id=tenant_id)
         except DeadlineExceededError as exc:
             return JSONResponse({"error": str(exc)}, status_code=504)
         except TimeoutError as exc:
@@ -265,7 +267,9 @@ async def post_chat_completions(request: Request) -> Any:
     async def sse_stream() -> AsyncIterator[str]:
         sent_role = False
         final_rec: dict[str, Any] | None = None
-        async for ev in gw.stream_chat_completions(messages, model=req.model, params=params or None):
+        async for ev in gw.stream_chat_completions(
+            messages, model=req.model, params=params or None, tenant_id=tenant_id
+        ):
             if ev["type"] == "delta":
                 delta: dict[str, str] = {"content": ev["delta"]}
                 if not sent_role:

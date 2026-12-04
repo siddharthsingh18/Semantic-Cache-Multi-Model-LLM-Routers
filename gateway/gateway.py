@@ -12,7 +12,7 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-from .cache import SemanticCache
+from .cache import CacheStore, SemanticCache, build_cache_store_from_config, build_namespace
 from .providers import Completion, Provider, StreamEvent, token_cost
 from .resilience import (
     CircuitBreaker,
@@ -44,6 +44,7 @@ class Gateway:
         max_log: int = 10_000,
         clock: Callable[[], float] = time.monotonic,
         rng: random.Random | None = None,
+        cache_store: CacheStore | None = None,
     ) -> None:
         self.cfg: dict[str, Any] = config or json.loads((ROOT / "config.json").read_text())
         self.models: dict[str, Provider] = dict(providers)
@@ -53,8 +54,17 @@ class Gateway:
             self.router = Router.load(ROOT / "models" / "router.json")
         self.policy = policy  # "router" | "small" | "large"
         vocab = getattr(self.embedder, "index", None) or None
+        c_cfg = self.cfg.get("cache", {})
         self.cache: SemanticCache | None = (
-            SemanticCache(self.cfg["cache"]["threshold"], guard, vocab=vocab) if use_cache else None
+            SemanticCache(
+                c_cfg.get("threshold", 0.8),
+                guard,
+                vocab=vocab,
+                store=cache_store or build_cache_store_from_config(self.cfg, clock=clock),
+                top_k=int(c_cfg.get("top_k", 5)),
+            )
+            if use_cache
+            else None
         )
         self.log: deque[dict[str, Any]] = deque(maxlen=max_log)
         self._clock = clock
@@ -126,19 +136,32 @@ class Gateway:
         temp = (params or {}).get("temperature")
         return isinstance(temp, (int, float)) and not isinstance(temp, bool) and temp == 0
 
-    @staticmethod
-    def _context_key(messages: list[dict[str, Any]], requested_model: str, params: dict[str, Any] | None) -> str:
-        return json.dumps(
-            {"messages": messages[:-1], "model": requested_model, "params": params or {}},
-            sort_keys=True,
-            default=str,
+    def _namespace_for(
+        self,
+        messages: list[dict[str, Any]],
+        requested_model: str,
+        params: dict[str, Any] | None,
+        tenant_id: str,
+    ) -> str:
+        system_prompt = "\n".join(str(m.get("content") or "") for m in messages[:-1] if m.get("role") == "system")
+        prior_turns = [m for m in messages[:-1] if m.get("role") != "system"]
+        norm_params: dict[str, Any] = dict(params or {})
+        if prior_turns:
+            norm_params["_prior"] = prior_turns
+        emb_ver = getattr(self.embedder, "version", type(self.embedder).__name__)
+        return build_namespace(
+            tenant_id=tenant_id,
+            system_prompt=system_prompt,
+            model_policy=f"{self.policy}:{requested_model}",
+            params=norm_params,
+            embedder_version=str(emb_ver),
         )
 
     def _coalesce_key(
         self,
         text: str,
         resolved_model: str,
-        context_key: Any,
+        namespace: str,
         params: dict[str, Any] | None,
     ) -> tuple[Any, ...]:
         assert self.cache is not None
@@ -149,7 +172,7 @@ class Gateway:
             self.policy,
             self.cache.guard,
             self.cache.threshold,
-            context_key,
+            namespace,
             params_key,
         )
 
@@ -416,15 +439,20 @@ class Gateway:
             assert last_exc is not None
             raise _ExecutionError(last_exc, last_tier, attempts, total_cost)
 
-    async def ask(self, text: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+    async def ask(
+        self,
+        text: str,
+        params: dict[str, Any] | None = None,
+        tenant_id: str = "default",
+    ) -> dict[str, Any]:
         messages = [{"role": "user", "content": text}]
-        context_key = self._context_key(messages, "auto", params) if params else None
+        namespace = self._namespace_for(messages, "auto", params, tenant_id)
         return await self._execute(
             messages=messages,
             requested_model="auto",
             params=params,
             cache_eligible=self.cache is not None,
-            context_key=context_key,
+            namespace=namespace,
         )
 
     async def chat_completions(
@@ -432,15 +460,16 @@ class Gateway:
         messages: list[dict[str, Any]],
         model: str = "auto",
         params: dict[str, Any] | None = None,
+        tenant_id: str = "default",
     ) -> dict[str, Any]:
         cache_eligible = (self.cache is not None) and self._is_single_turn_cacheable(messages, params)
-        context_key = self._context_key(messages, model, params) if cache_eligible else None
+        namespace = self._namespace_for(messages, model, params, tenant_id)
         return await self._execute(
             messages=messages,
             requested_model=model,
             params=params,
             cache_eligible=cache_eligible,
-            context_key=context_key,
+            namespace=namespace,
         )
 
     async def stream_chat_completions(
@@ -448,17 +477,18 @@ class Gateway:
         messages: list[dict[str, Any]],
         model: str = "auto",
         params: dict[str, Any] | None = None,
+        tenant_id: str = "default",
     ) -> AsyncIterator[dict[str, Any]]:
         t0 = time.perf_counter()
         text = self._extract_user_text(messages)
         vec = self.embedder.embed(text)
         rec: dict[str, Any] = dict(question=text, qid=None, difficulty=None, ts=time.time())
         cache_eligible = (self.cache is not None) and self._is_single_turn_cacheable(messages, params)
-        context_key = self._context_key(messages, model, params) if cache_eligible else None
+        namespace = self._namespace_for(messages, model, params, tenant_id)
 
         if cache_eligible and self.cache is not None:
             with self._cache_lock:
-                hit, sim, reason = self.cache.lookup(text, vec, context_key=context_key)
+                hit, sim, reason = self.cache.lookup(text, vec, namespace=namespace)
             rec.update(cache_similarity=round(sim, 3), cache_reason=reason)
             if hit is not None:
                 self._record_hit(rec, hit, t0)
@@ -606,7 +636,7 @@ class Gateway:
                         and completion.finish_reason != "tool_calls"
                     ):
                         with self._cache_lock:
-                            self.cache.store(text, vec, self._cache_payload(text, completion), context_key=context_key)
+                            self.cache.store(text, vec, self._cache_payload(text, completion), namespace=namespace)
                     self._record_miss(rec, tier, p_hard, completion, attempts, total_cost)
                     with self._log_lock:
                         self.log.append(rec)
@@ -647,7 +677,7 @@ class Gateway:
         requested_model: str,
         params: dict[str, Any] | None,
         cache_eligible: bool,
-        context_key: Any,
+        namespace: str,
     ) -> dict[str, Any]:
         t0 = time.perf_counter()
         text = self._extract_user_text(messages)
@@ -655,7 +685,7 @@ class Gateway:
         rec: dict[str, Any] = dict(question=text, qid=None, difficulty=None, ts=time.time())
         if cache_eligible and self.cache is not None:
             with self._cache_lock:
-                hit, sim, reason = self.cache.lookup(text, vec, context_key=context_key)
+                hit, sim, reason = self.cache.lookup(text, vec, namespace=namespace)
             rec.update(cache_similarity=round(sim, 3), cache_reason=reason)
             if hit is not None:
                 self._record_hit(rec, hit, t0)
@@ -681,7 +711,7 @@ class Gateway:
                 self.log.append(rec)
             return rec
 
-        key = self._coalesce_key(text, resolved_model, context_key, params)
+        key = self._coalesce_key(text, resolved_model, namespace, params)
         loop = asyncio.get_running_loop()
         is_leader = False
         with self._inflight_lock:
@@ -711,7 +741,7 @@ class Gateway:
             issue = classify_completion(completion)
             if issue is None and completion.finish_reason != "tool_calls":
                 with self._cache_lock:
-                    self.cache.store(text, vec, self._cache_payload(text, completion), context_key=context_key)
+                    self.cache.store(text, vec, self._cache_payload(text, completion), namespace=namespace)
         except _ExecutionError as err:
             with self._inflight_lock:
                 self._inflight.pop(key, None)

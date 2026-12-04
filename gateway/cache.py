@@ -1,17 +1,23 @@
-"""Semantic cache with a slot guard.
+"""Semantic cache with a slot guard behind a pluggable CacheStore interface.
 
 Plain semantic caching returns a stored answer when a new question is "similar enough".
-Danger: "What is the price of the Pro plan?" and "...of the Team plan?" are ~90% similar,
-and "cancel my subscription" vs "pause my subscription instead of cancelling" too.
-The slot guard only allows a hit when the *key details* match exactly:
-plan names, numbers, and intent words (cancel/pause/refund/...).
+The slot guard runs on top-k candidates inside a pre-filtered namespace (tenant, system
+prompt hash, policy, params, embedder version) and blocks near-miss swaps.
 """
 
 from __future__ import annotations
 
+import hashlib
+import heapq
+import json
+import os
 import re
-from collections.abc import Collection
-from typing import Any
+import time
+import uuid
+from collections import OrderedDict
+from collections.abc import Callable, Collection
+from dataclasses import dataclass
+from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
@@ -176,51 +182,516 @@ def slots_compatible(a: Slots, b: Slots) -> bool:
     return a == b
 
 
+def _slots_to_json(s: Slots) -> str:
+    return json.dumps(
+        [
+            sorted(s[0]),
+            [list(x) for x in sorted(s[1])],
+            sorted(s[2]),
+            [list(x) for x in sorted(s[3])],
+            sorted(s[4]),
+        ]
+    )
+
+
+def _slots_from_json(raw: str) -> Slots:
+    arr = json.loads(raw)
+    return (
+        frozenset(arr[0]),
+        frozenset((x[0], x[1]) for x in arr[1]),
+        frozenset(arr[2]),
+        frozenset((x[0], x[1]) for x in arr[3]),
+        frozenset(arr[4]),
+    )
+
+
+def build_namespace(
+    tenant_id: str = "default",
+    system_prompt: str = "",
+    model_policy: str = "router:auto",
+    params: dict[str, Any] | None = None,
+    embedder_version: str = "tfidf:v1",
+) -> str:
+    """Deterministic hex namespace covering tenant, system prompt hash, policy, params, and embedder version."""
+    sys_hash = hashlib.sha256(system_prompt.encode("utf-8")).hexdigest()[:16] if system_prompt else ""
+    payload = {
+        "tenant_id": tenant_id,
+        "system_prompt_hash": sys_hash,
+        "model_policy": model_policy,
+        "params": params or {},
+        "embedder_version": embedder_version,
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:32]
+
+
+@dataclass(frozen=True)
+class CacheCandidate:
+    key_id: str
+    text: str
+    value: dict[str, Any]
+    slots: Slots
+    similarity: float
+    namespace: str
+
+
+@runtime_checkable
+class CacheStore(Protocol):
+    def search(self, text: str, vec: np.ndarray, namespace: str, top_k: int) -> list[CacheCandidate]: ...
+
+    def put(
+        self,
+        text: str,
+        vec: np.ndarray,
+        value: dict[str, Any],
+        slots_val: Slots,
+        namespace: str,
+    ) -> None: ...
+
+    def touch(self, key_id: str) -> None: ...
+
+    def clear(self) -> None: ...
+
+    def size(self) -> int: ...
+
+    def keys(self) -> list[str]: ...
+
+
+@dataclass
+class _MemEntry:
+    key_id: str
+    text: str
+    vec: np.ndarray
+    value: dict[str, Any]
+    slots: Slots
+    namespace: str
+    expires_at: float | None
+
+
+class InMemoryCacheStore:
+    """Thread-unsafe (caller-synchronized) in-memory CacheStore with namespace pre-filter, TTL, and O(1) LRU."""
+
+    def __init__(
+        self,
+        ttl_s: float | None = None,
+        max_entries: int | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.ttl_s = ttl_s
+        self.max_entries = max_entries
+        self._clock = clock
+        self._entries: OrderedDict[str, _MemEntry] = OrderedDict()
+        self._ns_keys: dict[str, list[str]] = {}
+        self._ns_pos: dict[str, dict[str, int]] = {}
+        self._ns_matrix: dict[str, np.ndarray | None] = {}
+        self._expiry_heap: list[tuple[float, str]] = []
+
+    def _evict_key(self, key_id: str) -> None:
+        entry = self._entries.pop(key_id, None)
+        if entry is None:
+            return
+        ns_list = self._ns_keys.get(entry.namespace)
+        ns_pos = self._ns_pos.get(entry.namespace)
+        if ns_list is not None and ns_pos is not None:
+            idx = ns_pos.pop(key_id, None)
+            if idx is not None:
+                last_idx = len(ns_list) - 1
+                if idx != last_idx:
+                    last_key = ns_list[last_idx]
+                    ns_list[idx] = last_key
+                    ns_pos[last_key] = idx
+                ns_list.pop()
+            if not ns_list:
+                self._ns_keys.pop(entry.namespace, None)
+                self._ns_pos.pop(entry.namespace, None)
+                self._ns_matrix.pop(entry.namespace, None)
+            else:
+                self._ns_matrix[entry.namespace] = None
+
+    def _purge_expired(self, namespace: str | None = None) -> None:
+        if self.ttl_s is None and not self._expiry_heap:
+            return
+        now = self._clock()
+        while self._expiry_heap and self._expiry_heap[0][0] <= now:
+            exp_at, key_id = heapq.heappop(self._expiry_heap)
+            entry = self._entries.get(key_id)
+            if entry is not None and entry.expires_at is not None and now >= entry.expires_at:
+                self._evict_key(key_id)
+
+    def _get_ns_matrix(self, namespace: str, keys: list[str]) -> np.ndarray | None:
+        mat = self._ns_matrix.get(namespace)
+        if mat is not None:
+            return mat
+        if not keys:
+            return None
+        first_vec = self._entries[keys[0]].vec
+        if first_vec.size == 0:
+            return None
+        mat = np.vstack([self._entries[k].vec for k in keys])
+        self._ns_matrix[namespace] = mat
+        return mat
+
+    def search(self, text: str, vec: np.ndarray, namespace: str, top_k: int) -> list[CacheCandidate]:
+        self._purge_expired(namespace)
+        ns_list = self._ns_keys.get(namespace)
+        if not ns_list or top_k <= 0:
+            return []
+
+        mat = self._get_ns_matrix(namespace, ns_list)
+        if mat is None or vec.size == 0:
+            sims = np.array([1.0 if self._entries[k].text == text else 0.0 for k in ns_list], dtype=float)
+        else:
+            sims = mat @ vec
+
+        n = len(ns_list)
+        k = min(top_k, n)
+        if k == n:
+            top_idx = np.argsort(-sims)
+        else:
+            part = np.argpartition(-sims, k - 1)[:k]
+            top_idx = part[np.argsort(-sims[part])]
+
+        out: list[CacheCandidate] = []
+        for idx in top_idx:
+            entry = self._entries[ns_list[int(idx)]]
+            out.append(
+                CacheCandidate(
+                    key_id=entry.key_id,
+                    text=entry.text,
+                    value=entry.value,
+                    slots=entry.slots,
+                    similarity=float(sims[int(idx)]),
+                    namespace=entry.namespace,
+                )
+            )
+        return out
+
+    def put(
+        self,
+        text: str,
+        vec: np.ndarray,
+        value: dict[str, Any],
+        slots_val: Slots,
+        namespace: str,
+    ) -> None:
+        if self.max_entries is not None and self.max_entries <= 0:
+            return
+        self._purge_expired()
+        while self.max_entries is not None and len(self._entries) >= self.max_entries:
+            oldest_key = next(iter(self._entries))
+            self._evict_key(oldest_key)
+
+        key_id = uuid.uuid4().hex
+        now = self._clock()
+        expires_at = (now + self.ttl_s) if self.ttl_s is not None else None
+        entry = _MemEntry(
+            key_id=key_id,
+            text=text,
+            vec=vec,
+            value=value,
+            slots=slots_val,
+            namespace=namespace,
+            expires_at=expires_at,
+        )
+        self._entries[key_id] = entry
+        if expires_at is not None:
+            heapq.heappush(self._expiry_heap, (expires_at, key_id))
+        ns_list = self._ns_keys.setdefault(namespace, [])
+        ns_pos = self._ns_pos.setdefault(namespace, {})
+        ns_pos[key_id] = len(ns_list)
+        ns_list.append(key_id)
+        existing_mat = self._ns_matrix.get(namespace)
+        if existing_mat is not None and vec.size > 0 and existing_mat.shape[1] == vec.size:
+            self._ns_matrix[namespace] = np.vstack([existing_mat, vec])
+        else:
+            self._ns_matrix[namespace] = None
+
+    def touch(self, key_id: str) -> None:
+        if key_id in self._entries:
+            self._entries.move_to_end(key_id)
+
+    def clear(self) -> None:
+        self._entries.clear()
+        self._ns_keys.clear()
+        self._ns_pos.clear()
+        self._ns_matrix.clear()
+        self._expiry_heap.clear()
+
+    def size(self) -> int:
+        self._purge_expired()
+        return len(self._entries)
+
+    def keys(self) -> list[str]:
+        return [e.text for e in self._entries.values()]
+
+
+class RedisCacheStore:
+    """Redis Stack (RediSearch HNSW + TAG namespace pre-filter) CacheStore with TTL & LRU eviction.
+
+    Chosen over FAISS + SQLite because:
+    1. Network-shared state across multiple API workers/replicas without SQLite write-lock contention.
+    2. Native per-key TTL expiration (`PEXPIRE`) without rebuilding FAISS indexes on deletes/evictions.
+    3. Pre-filtered hybrid KNN (`(@namespace:{...})=>[KNN ...]`) prevents cross-tenant bleed or empty post-filters.
+    4. Built-in RDB/AOF persistence survives process restarts.
+    """
+
+    def __init__(
+        self,
+        redis_url: str | None = None,
+        client: Any = None,
+        index_name: str = "llm_gw_cache_idx",
+        prefix: str = "llm_gw:cache:",
+        lru_key: str = "llm_gw:cache_lru",
+        ttl_s: float | None = None,
+        max_entries: int | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if client is not None:
+            self._client = client
+        else:
+            try:
+                import redis
+            except ImportError as exc:
+                raise ImportError("RedisCacheStore requires optional extra 'redis': pip install -e '.[redis]'") from exc
+            url = redis_url or os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+            self._client = redis.Redis.from_url(url)
+        self.index_name = index_name
+        self.prefix = prefix
+        self.lru_key = lru_key
+        self.ttl_s = ttl_s
+        self.max_entries = max_entries
+        self._clock = clock
+        self._index_dim: int | None = None
+
+    def _ensure_index(self, dim: int) -> None:
+        if self._index_dim is not None:
+            return
+        use_dim = max(1, dim)
+        try:
+            self._client.execute_command(
+                "FT.CREATE",
+                self.index_name,
+                "ON",
+                "HASH",
+                "PREFIX",
+                "1",
+                self.prefix,
+                "SCHEMA",
+                "namespace",
+                "TAG",
+                "vec",
+                "VECTOR",
+                "HNSW",
+                "6",
+                "TYPE",
+                "FLOAT32",
+                "DIM",
+                str(use_dim),
+                "DISTANCE_METRIC",
+                "COSINE",
+            )
+        except Exception as exc:
+            if "Index already exists" not in str(exc):
+                raise
+        self._index_dim = use_dim
+
+    @staticmethod
+    def _decode(val: Any) -> str:
+        return val.decode("utf-8") if isinstance(val, bytes) else str(val)
+
+    def search(self, text: str, vec: np.ndarray, namespace: str, top_k: int) -> list[CacheCandidate]:
+        if top_k <= 0:
+            return []
+        self._ensure_index(int(vec.size))
+        blob = vec.astype(np.float32).tobytes() if vec.size > 0 else b""
+        query = f"(@namespace:{{{namespace}}})=>[KNN {top_k} @vec $BLOB AS score]"
+        raw = self._client.execute_command(
+            "FT.SEARCH",
+            self.index_name,
+            query,
+            "PARAMS",
+            "2",
+            "BLOB",
+            blob,
+            "SORTBY",
+            "score",
+            "ASC",
+            "RETURN",
+            "4",
+            "text",
+            "value",
+            "slots",
+            "score",
+            "DIALECT",
+            "2",
+        )
+        if not raw or len(raw) < 2:
+            return []
+        out: list[CacheCandidate] = []
+        # RediSearch reply: [total_count, key1, [f1, v1, ...], key2, [...], ...]
+        for idx in range(1, len(raw), 2):
+            key_id = self._decode(raw[idx])
+            fields_list = raw[idx + 1]
+            fields: dict[str, str] = {}
+            for j in range(0, len(fields_list), 2):
+                fields[self._decode(fields_list[j])] = self._decode(fields_list[j + 1])
+            sim = 1.0 - float(fields.get("score", "1.0"))
+            cand_text = fields.get("text", "")
+            if vec.size == 0:
+                sim = 1.0 if cand_text == text else 0.0
+            out.append(
+                CacheCandidate(
+                    key_id=key_id,
+                    text=cand_text,
+                    value=json.loads(fields["value"]),
+                    slots=_slots_from_json(fields["slots"]),
+                    similarity=sim,
+                    namespace=namespace,
+                )
+            )
+        return out
+
+    def put(
+        self,
+        text: str,
+        vec: np.ndarray,
+        value: dict[str, Any],
+        slots_val: Slots,
+        namespace: str,
+    ) -> None:
+        if self.max_entries is not None and self.max_entries <= 0:
+            return
+        self._ensure_index(int(vec.size))
+        key_id = f"{self.prefix}{uuid.uuid4().hex}"
+        now = self._clock()
+        blob = vec.astype(np.float32).tobytes() if vec.size > 0 else b""
+        self._client.hset(
+            key_id,
+            mapping={
+                "namespace": namespace,
+                "text": text,
+                "value": json.dumps(value),
+                "slots": _slots_to_json(slots_val),
+                "vec": blob,
+            },
+        )
+        if self.ttl_s is not None:
+            self._client.pexpire(key_id, max(1, int(self.ttl_s * 1000)))
+        self._client.zadd(self.lru_key, {key_id: now})
+        if self.max_entries is not None:
+            excess = int(self._client.zcard(self.lru_key)) - self.max_entries
+            if excess > 0:
+                evicted = self._client.zpopmin(self.lru_key, excess)
+                evict_keys = [self._decode(item[0]) for item in evicted]
+                if evict_keys:
+                    self._client.delete(*evict_keys)
+
+    def touch(self, key_id: str) -> None:
+        self._client.zadd(self.lru_key, {key_id: self._clock()})
+
+    def clear(self) -> None:
+        n = int(self._client.zcard(self.lru_key))
+        if n > 0:
+            items = self._client.zpopmin(self.lru_key, n)
+            keys = [self._decode(item[0]) for item in items]
+            if keys:
+                self._client.delete(*keys)
+
+    def size(self) -> int:
+        return int(self._client.zcard(self.lru_key))
+
+    def keys(self) -> list[str]:
+        return []
+
+
+def build_cache_store_from_config(
+    cfg: dict[str, Any],
+    clock: Callable[[], float] = time.monotonic,
+) -> CacheStore:
+    c_cfg = cfg.get("cache", {})
+    backend = c_cfg.get("backend", "memory")
+    ttl_s = c_cfg.get("ttl_s")
+    max_entries = c_cfg.get("max_entries")
+    if backend == "redis":
+        return RedisCacheStore(
+            redis_url=os.environ.get("REDIS_URL", c_cfg.get("redis_url")),
+            ttl_s=float(ttl_s) if ttl_s is not None else None,
+            max_entries=int(max_entries) if max_entries is not None else None,
+            clock=clock,
+        )
+    return InMemoryCacheStore(
+        ttl_s=float(ttl_s) if ttl_s is not None else None,
+        max_entries=int(max_entries) if max_entries is not None else None,
+        clock=clock,
+    )
+
+
 class SemanticCache:
-    def __init__(self, threshold: float = 0.8, guard: bool = True, vocab: Collection[str] | None = None) -> None:
+    def __init__(
+        self,
+        threshold: float = 0.8,
+        guard: bool = True,
+        vocab: Collection[str] | None = None,
+        store: CacheStore | None = None,
+        top_k: int = 5,
+    ) -> None:
         self.threshold, self.guard = threshold, guard
         self.vocab: set[str] | None = set(vocab) if vocab is not None else None
-        self.keys: list[str] = []
-        self.vecs: list[np.ndarray] = []
-        self.vals: list[dict[str, Any]] = []
-        self.slot_list: list[Slots] = []
-        self.context_keys: list[Any] = []
+        self.store_backend: CacheStore = store or InMemoryCacheStore()
+        self.top_k = max(1, top_k)
+        self.errors: int = 0
+
+    @property
+    def keys(self) -> list[str]:
+        return self.store_backend.keys()
 
     def lookup(
         self,
         text: str,
         vec: np.ndarray,
         context_key: Any = None,
+        namespace: str | None = None,
     ) -> tuple[dict[str, Any] | None, float, str]:
-        """Returns (value, similarity, reason). value is None on a miss."""
-        if not self.vecs:
-            return None, 0.0, "empty"
-        if vec.size == 0:
-            sims = np.array([1.0 if k == text else 0.0 for k in self.keys])
-        else:
-            sims = np.array(self.vecs) @ vec
-        order = np.argsort(-sims)
-        if sims[order[0]] < self.threshold:
-            return None, float(sims[order[0]]), "below threshold"
-        s = slots(text, self.vocab)
-        context_mismatch = False
-        for i in order:
-            if sims[i] < self.threshold:
-                break
-            if self.context_keys[i] != context_key:
-                context_mismatch = True
-                continue
-            if not self.guard or slots_compatible(s, self.slot_list[i]):
-                return self.vals[i], float(sims[i]), "hit"
-        reason = "blocked by slot guard" if not context_mismatch else "context mismatch"
-        return None, float(sims[order[0]]), reason
+        """Returns (value, similarity, reason). value is None on a miss or backend error."""
+        ns = namespace if namespace is not None else (str(context_key) if context_key is not None else "default")
+        try:
+            candidates = self.store_backend.search(text, vec, namespace=ns, top_k=self.top_k)
+        except Exception:
+            self.errors += 1
+            return None, 0.0, "cache error"
 
-    def store(self, text: str, vec: np.ndarray, value: dict[str, Any], context_key: Any = None) -> None:
-        self.keys.append(text)
-        self.vecs.append(vec)
-        self.vals.append(value)
-        self.slot_list.append(slots(text, self.vocab))
-        self.context_keys.append(context_key)
+        if not candidates:
+            return None, 0.0, "empty"
+        if candidates[0].similarity < self.threshold:
+            return None, float(candidates[0].similarity), "below threshold"
+
+        s = slots(text, self.vocab)
+        for cand in candidates:
+            if cand.similarity < self.threshold:
+                break
+            if not self.guard or slots_compatible(s, cand.slots):
+                try:
+                    self.store_backend.touch(cand.key_id)
+                except Exception:
+                    self.errors += 1
+                return cand.value, float(cand.similarity), "hit"
+        return None, float(candidates[0].similarity), "blocked by slot guard"
+
+    def store(
+        self,
+        text: str,
+        vec: np.ndarray,
+        value: dict[str, Any],
+        context_key: Any = None,
+        namespace: str | None = None,
+    ) -> None:
+        ns = namespace if namespace is not None else (str(context_key) if context_key is not None else "default")
+        try:
+            self.store_backend.put(text, vec, value, slots(text, self.vocab), namespace=ns)
+        except Exception:
+            self.errors += 1
 
     def clear(self) -> None:
-        self.__init__(self.threshold, self.guard, self.vocab)
+        try:
+            self.store_backend.clear()
+        except Exception:
+            self.errors += 1
