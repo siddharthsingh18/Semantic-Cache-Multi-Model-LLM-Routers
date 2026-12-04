@@ -195,10 +195,20 @@ All metric labels are strictly bounded (no prompts, user text, response IDs, or 
 
 ## Configuration & Runbook
 
-### Install & Run
+### Install & Run (Local or Docker Compose)
 
 ```bash
-# Base install (offline simulated mode, TF-IDF embedder, in-memory cache)
+# Option A: Full stack on a fresh clone (Gateway + Redis Stack + Prometheus + Grafana)
+# Runs in simulated mode by default with zero API keys required.
+docker compose up --build
+
+# Endpoints exposed on localhost:
+#   http://localhost:8000          Gateway UI, /v1/chat/completions, /api/ask, /metrics, /healthz
+#   http://localhost:9090          Prometheus scraping gateway:8000/metrics every 5s
+#   http://localhost:3000          Grafana (auto-provisioned "LLM Gateway Observability" dashboard; admin/admin or anonymous viewer)
+
+# Option B: Local Python run (server binds strictly to 127.0.0.1 locally;
+# 0.0.0.0 binding is configured only inside the container CMD in Dockerfile)
 pip install -e .
 
 # Optional extras
@@ -207,9 +217,11 @@ pip install -e '.[eval]'        # matplotlib for charts
 pip install -e '.[embeddings]'  # sentence-transformers (all-MiniLM-L6-v2)
 pip install -e '.[redis]'       # redis>=5.0 for RedisCacheStore
 
-# Start dashboard + OpenAI-compatible proxy at http://localhost:8000
+# Start dashboard + OpenAI-compatible proxy at http://127.0.0.1:8000
 python server.py
 ```
+
+The multi-stage [Dockerfile](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/Dockerfile) builds dependencies into `/opt/venv`, drops privileges to non-root user `gateway`, includes a Python `/healthz` `HEALTHCHECK`, and binds `uvicorn` to `0.0.0.0:8000` only inside the container ([server.py](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/server.py) stays bound to `127.0.0.1` for local runs). The Compose stack ([docker-compose.yml](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/docker-compose.yml)) wires `GATEWAY_CACHE_BACKEND=redis` and `REDIS_URL=redis://redis:6379/0` automatically, mounts persistent log state at `/app/state` (preserving `/app/data/questions.json`), and provisions [deploy/prometheus/prometheus.yml](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/deploy/prometheus/prometheus.yml) + [deploy/grafana/dashboards/llm-gateway.json](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/deploy/grafana/dashboards/llm-gateway.json).
 
 ### Configuration (`config.json` & `.env.example`)
 
@@ -222,7 +234,8 @@ Copy `.env.example` to `.env` for local configuration (never commit `.env`):
 - `GATEWAY_MAX_REQUEST_BYTES=65536` — max allowed HTTP request body size (`413` above limit)
 - `OLLAMA_BASE_URL=http://localhost:11434` — live local Ollama (`mode: "live"`)
 - `OPENAI_API_KEY=` / `OPENAI_BASE_URL=https://api.openai.com/v1` — hosted OpenAI-compatible tier
-- `REDIS_URL=` — Redis Stack connection URL when `cache.backend` is `"redis"`
+- `GATEWAY_CACHE_BACKEND=memory` — overrides `cache.backend` (`memory` or `redis`; Compose defaults this to `redis`)
+- `REDIS_URL=` — Redis Stack connection URL when cache backend is `redis`
 
 Key `config.json` sections:
 - `models`: $N$ named tiers with `provider`, `model`, token pricing (`usd_per_m_input`, `usd_per_m_output`), latency profile, and `p_correct`.
@@ -231,17 +244,35 @@ Key `config.json` sections:
 - `logging` & `server`: `logging.db_url` (`sqlite:///data/gateway_logs.db`) and `server.max_request_bytes` (`65536`).
 - `fault_tolerance`: `call_timeout_s`, `request_deadline_s`, `max_retries`, `backoff_base_s`, `backoff_max_s`, `cb_failure_threshold`, `cb_recovery_timeout_s`.
 
-### Tests & Benchmarks
+### Tests, CI & Load Benchmark
+
+GitHub Actions ([.github/workflows/ci.yml](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/.github/workflows/ci.yml)) runs with zero real API keys across three jobs:
+1. **`lint-and-test`** (Python 3.11 & 3.12): `ruff check .`, `ruff format --check .`, and `pytest -W error::ResourceWarning tests/test_gateway.py`.
+2. **`redis-integration`**: Starts a live `redis/redis-stack-server` service container, waits for RediSearch (`FT._LIST`), and runs `tests/test_redis_integration.py` against real HNSW vector search, slot guard blocking, cross-tenant pre-filtering, restart persistence, and purge.
+3. **`docker-smoke`**: Builds the multi-stage Docker image, verifies non-root UID, starts `docker compose up -d --build` in simulated mode, verifies `/healthz`, `/api/ask` (cache hit + slot guard block), `/v1/chat/completions`, `/metrics`, Prometheus readiness, and provisioned Grafana dashboard `llm-gateway`.
 
 ```bash
-pytest -W error::ResourceWarning -v          # 72 unit & integration tests
+pytest -W error::ResourceWarning -v          # 72 unit/integration tests (+ 2 skipped unless REDIS_URL set)
+REDIS_URL=redis://localhost:6379/0 pytest -W error::ResourceWarning tests/test_redis_integration.py -v
 ruff check . && ruff format --check .       # lint and formatting
+python eval/load_test.py -n 1000 -c 16      # HTTP load test (spawns local uvicorn or target --url http://127.0.0.1:8000)
 python train_router.py                      # retrain & calibrate router on validation split
 python eval/run_eval.py                     # 3,000-req simulated SaaS eval + 10-seed sweep
 python eval/eval_embedders.py               # tune & held-out eval on eval/pairs.jsonl
 python eval/bench_cache.py                  # lookup latency benchmark at 1k / 10k / 100k
 python eval/public_router_eval.py           # cached GSM8K + MMLU calibration & cascade eval
 ```
+
+#### HTTP Load Test Results (`eval/load_test.py`, simulated Zipf traffic)
+
+**Machine specs:** Apple M5 · 10 CPU cores · 16.0 GB RAM · Python 3.14.6 · macOS arm64 (`uvicorn`, single worker, `127.0.0.1` loopback HTTP):
+
+| Run (`--endpoint ask`) | Throughput | Cache hit rate | p50 latency | p95 latency | p99 latency | Hit p95 | Miss p95 | Errors |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `n=1000`, concurrency `c=16` | **1,120.6 req/s** | 80.9% | 6.92 ms | **41.16 ms** | 188.55 ms | 34.03 ms | 50.03 ms | 0 |
+| `n=2000`, concurrency `c=64` | **543.7 req/s** | 86.5% | 78.86 ms | **339.97 ms** | 535.73 ms | 345.04 ms | 310.80 ms | 0 |
+
+At `c=64`, single-worker `uvicorn` queueing increases event-loop contention across synchronous TF-IDF vectorisation and regex slot extraction, raising `p95` from `41.16 ms` (`1,120.6 req/s` at `c=16`) to `339.97 ms`. Use `eval/load_test.py --url http://127.0.0.1:8000` to benchmark the live Compose stack directly.
 
 ---
 
@@ -276,9 +307,20 @@ Semantic-Cache-Multi-Model-LLM-Routers/
 │   ├── eval_embedders.py
 │   ├── bench_cache.py
 │   ├── public_router_eval.py
+│   ├── load_test.py
 │   └── pairs.jsonl
+├── deploy/
+│   ├── prometheus/prometheus.yml
+│   └── grafana/
+│       ├── provisioning/ # Prometheus datasource & dashboard provisioning
+│       └── dashboards/llm-gateway.json
 ├── models/               # saved router weights & validation training log
-├── tests/test_gateway.py # 72 tests
+├── tests/
+│   ├── test_gateway.py   # 72 unit & integration tests
+│   └── test_redis_integration.py # live Redis Stack integration tests (REDIS_URL)
+├── .github/workflows/ci.yml
+├── Dockerfile            # multi-stage non-root build with HEALTHCHECK
+├── docker-compose.yml    # gateway + Redis Stack + Prometheus + Grafana
 ├── web/                  # plain JS + canvas dashboard UI
 ├── server.py             # FastAPI server
 ├── train_router.py

@@ -324,6 +324,10 @@ class Gateway:
     def close(self) -> None:
         if self.log_store is not None:
             self.log_store.close()
+        if self.cache is not None:
+            close_fn = getattr(self.cache.store_backend, "close", None)
+            if callable(close_fn):
+                close_fn()
 
     def estimate_request_cost(self, text: str, requested_model: str = "auto", p_hard: float | None = None) -> float:
         tier, chosen_p = self.choose(text, requested_model=requested_model)

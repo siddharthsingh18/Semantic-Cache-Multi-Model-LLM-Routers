@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import heapq
 import json
+import math
 import os
 import time
 import uuid
@@ -364,10 +365,10 @@ class RedisCacheStore:
         return val.decode("utf-8") if isinstance(val, bytes) else str(val)
 
     def search(self, text: str, vec: np.ndarray, namespace: str, top_k: int) -> list[CacheCandidate]:
-        if top_k <= 0:
+        if top_k <= 0 or vec.size == 0 or not np.any(vec):
             return []
         self._ensure_index(int(vec.size))
-        blob = vec.astype(np.float32).tobytes() if vec.size > 0 else b""
+        blob = vec.astype(np.float32).tobytes()
         query = f"(@namespace:{{{namespace}}})=>[KNN {top_k} @vec $BLOB AS score]"
         raw = self._client.execute_command(
             "FT.SEARCH",
@@ -399,7 +400,8 @@ class RedisCacheStore:
             fields: dict[str, str] = {}
             for j in range(0, len(fields_list), 2):
                 fields[self._decode(fields_list[j])] = self._decode(fields_list[j + 1])
-            sim = 1.0 - float(fields.get("score", "1.0"))
+            raw_score = float(fields.get("score", "1.0"))
+            sim = 0.0 if math.isnan(raw_score) else (1.0 - raw_score)
             cand_text = fields.get("text", "")
             if vec.size == 0:
                 sim = 1.0 if cand_text == text else 0.0
@@ -497,13 +499,23 @@ class RedisCacheStore:
     def keys(self) -> list[str]:
         return []
 
+    def close(self) -> None:
+        close_fn = getattr(self._client, "close", None)
+        if callable(close_fn):
+            close_fn()
+        pool = getattr(self._client, "connection_pool", None)
+        if pool is not None:
+            disc = getattr(pool, "disconnect", None)
+            if callable(disc):
+                disc()
+
 
 def build_cache_store_from_config(
     cfg: dict[str, Any],
     clock: Callable[[], float] = time.monotonic,
 ) -> CacheStore:
     c_cfg = cfg.get("cache", {})
-    backend = c_cfg.get("backend", "memory")
+    backend = (os.environ.get("GATEWAY_CACHE_BACKEND") or c_cfg.get("backend", "memory")).strip().lower()
     ttl_s = c_cfg.get("ttl_s")
     max_entries = c_cfg.get("max_entries")
     if backend == "redis":

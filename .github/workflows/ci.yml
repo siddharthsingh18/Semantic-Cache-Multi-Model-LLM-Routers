@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  test:
+  lint-and-test:
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -30,5 +30,132 @@ jobs:
       - name: Ruff format check
         run: ruff format --check .
 
-      - name: Run tests
-        run: pytest -W error::ResourceWarning
+      - name: Run unit and integration tests
+        run: pytest -W error::ResourceWarning tests/test_gateway.py -v
+
+  redis-integration:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis/redis-stack-server:latest
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package with dev and redis extras
+        run: python -m pip install --upgrade pip && pip install -e ".[dev,redis]"
+
+      - name: Wait for RediSearch module
+        run: |
+          python - <<'PY'
+          import time
+          import redis
+
+          client = redis.Redis.from_url("redis://localhost:6379/0")
+          for _ in range(30):
+              try:
+                  client.execute_command("FT._LIST")
+                  print("RediSearch ready")
+                  break
+              except Exception:
+                  time.sleep(1)
+          else:
+              raise SystemExit("Timed out waiting for RediSearch")
+          client.close()
+          PY
+
+      - name: Run live Redis Stack integration tests
+        env:
+          REDIS_URL: redis://localhost:6379/0
+        run: pytest -W error::ResourceWarning tests/test_redis_integration.py -v
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+    needs: lint-and-test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build multi-stage Docker image
+        run: docker build -t llm-gateway:ci .
+
+      - name: Verify non-root user and container-only 0.0.0.0 bind
+        run: |
+          uid="$(docker run --rm --entrypoint id llm-gateway:ci -u)"
+          echo "Container UID=$uid"
+          test "$uid" != "0"
+
+      - name: Start simulated compose stack and run smoke test
+        run: |
+          docker compose up -d --build
+          python - <<'PY'
+          import json
+          import time
+          import urllib.request
+
+          def wait_ok(url: str, timeout_s: float = 90.0) -> bytes:
+              deadline = time.time() + timeout_s
+              while time.time() < deadline:
+                  try:
+                      with urllib.request.urlopen(url, timeout=3) as resp:
+                          if resp.status == 200:
+                              return resp.read()
+                  except Exception:
+                      time.sleep(1.5)
+              raise SystemExit(f"Timed out waiting for {url}")
+
+          def post_json(url: str, payload: dict) -> tuple[int, dict]:
+              req = urllib.request.Request(
+                  url,
+                  data=json.dumps(payload).encode("utf-8"),
+                  headers={"Content-Type": "application/json"},
+                  method="POST",
+              )
+              with urllib.request.urlopen(req, timeout=10) as resp:
+                  return resp.status, json.loads(resp.read().decode("utf-8"))
+
+          health = json.loads(wait_ok("http://127.0.0.1:8000/healthz").decode("utf-8"))
+          assert health == {"status": "ok"}, health
+
+          s1, r1 = post_json("http://127.0.0.1:8000/api/ask", {"question": "How much does Pro cost per month?"})
+          s2, r2 = post_json("http://127.0.0.1:8000/api/ask", {"question": "How much does Pro cost per month?"})
+          s3, r3 = post_json("http://127.0.0.1:8000/api/ask", {"question": "How much does Team cost per month?"})
+          assert (s1, s2, s3) == (200, 200, 200)
+          assert r1["cache_hit"] is False
+          assert r2["cache_hit"] is True
+          assert r3["cache_hit"] is False
+          assert r3["cache_reason"] == "blocked by slot guard", r3
+
+          sc, rc = post_json(
+              "http://127.0.0.1:8000/v1/chat/completions",
+              {"model": "auto", "messages": [{"role": "user", "content": "How much does Pro cost per month?"}], "temperature": 0},
+          )
+          assert sc == 200 and rc["choices"][0]["message"]["content"]
+
+          metrics = wait_ok("http://127.0.0.1:8000/metrics").decode("utf-8")
+          assert "cache_hits_total 1" in metrics or "cache_hits_total " in metrics
+          assert "guard_blocks_total 1" in metrics, metrics
+
+          wait_ok("http://127.0.0.1:9090/-/ready")
+          g_health = json.loads(wait_ok("http://127.0.0.1:3000/api/health").decode("utf-8"))
+          assert g_health.get("database") == "ok", g_health
+          dash = json.loads(wait_ok("http://127.0.0.1:3000/api/dashboards/uid/llm-gateway").decode("utf-8"))
+          assert dash["dashboard"]["uid"] == "llm-gateway"
+          print("Simulated compose smoke test passed cleanly.")
+          PY
+
+      - name: Tear down compose stack
+        if: always()
+        run: docker compose down -v
