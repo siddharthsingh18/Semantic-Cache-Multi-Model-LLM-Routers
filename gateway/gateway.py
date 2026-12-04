@@ -47,7 +47,9 @@ class Gateway:
         if self.router is None and (ROOT / "models" / "router.json").exists():
             self.router = Router.load(ROOT / "models" / "router.json")
         self.policy = policy  # "router" | "small" | "large" | "oracle"
-        self.cache: SemanticCache | None = SemanticCache(self.cfg["cache"]["threshold"], guard) if use_cache else None
+        self.cache: SemanticCache | None = (
+            SemanticCache(self.cfg["cache"]["threshold"], guard, vocab=self.embedder.index) if use_cache else None
+        )
         self.log: list[dict[str, Any]] = []
 
     def choose(self, text: str) -> tuple[str, float | None]:

@@ -29,6 +29,21 @@ class TestSlotGuard(unittest.TestCase):
     def test_synonyms_and_noise_still_match(self):
         self.assertEqual(slots("How much does Pro cost per month?"), slots("hi, what's the price of pro? thanks"))
 
+    def test_from_to_direction_is_preserved(self):
+        self.assertNotEqual(
+            slots("How do I upgrade from Pro to Team?"),
+            slots("How do I upgrade from Team to Pro?"),
+        )
+
+    def test_notify_does_not_trigger_not_intent(self):
+        intents = slots("notify me")[2]
+        self.assertNotIn("not", intents)
+
+    def test_comma_number_is_single_and_units_differ(self):
+        nums = slots("1,000 users")[1]
+        self.assertEqual(len(nums), 1)
+        self.assertNotEqual(slots("1 GB"), slots("1 TB"))
+
 
 class TestGateway(unittest.TestCase):
     def test_paraphrase_with_noise_hits_cache(self):
@@ -59,6 +74,26 @@ class TestGateway(unittest.TestCase):
         g = Gateway(guard=False)
         g.ask("How much does Pro cost per month?")
         self.assertTrue(g.ask("How much does Team cost per month?")["wrong_cache_hit"])
+
+    def test_guard_blocks_reversed_from_to_upgrade(self):
+        g = Gateway()
+        g.ask("How do I upgrade from Pro to Team?")
+        r = g.ask("How do I upgrade from Team to Pro?")
+        self.assertFalse(r["cache_hit"])
+        self.assertEqual(r["cache_reason"], "blocked by slot guard")
+
+    def test_guard_blocks_meaningful_oov_words(self):
+        g = Gateway()
+        g.ask("How much does Pro cost per month?")
+        r = g.ask("How much does Pro cost per month for nonprofits in Germany?")
+        self.assertFalse(r["cache_hit"])
+        self.assertEqual(r["cache_reason"], "blocked by slot guard")
+
+        g2 = Gateway()
+        g2.ask("How much does Pro cost per month for nonprofits in Germany?")
+        r2 = g2.ask("How much does Pro cost per month?")
+        self.assertFalse(r2["cache_hit"])
+        self.assertEqual(r2["cache_reason"], "blocked by slot guard")
 
     def test_router_sends_comparison_to_large_and_lookup_to_small(self):
         g = Gateway(use_cache=False)
