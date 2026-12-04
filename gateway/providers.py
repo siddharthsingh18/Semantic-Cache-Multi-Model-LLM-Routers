@@ -1,20 +1,37 @@
-"""Simulated LLM providers.
-
-This environment has no LLM API access, so each model is SIMULATED with an explicit,
-editable profile in config.json: price per million tokens, latency, and how often it
-answers easy vs hard questions correctly. Outcomes are deterministic per (model, phrasing),
-so every run is reproducible. Swap `SimulatedModel` for a real API client to go live:
-the gateway only needs .complete(question) -> dict(answer, input_tokens, output_tokens, latency_ms).
-"""
+"""LLM provider protocol, completion result, and simulated offline provider."""
 
 from __future__ import annotations
 
 import hashlib
 import math
 from collections.abc import Callable
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Protocol, runtime_checkable
 
 from .text import approx_tokens, normalise
+
+
+@dataclass(frozen=True)
+class Completion:
+    text: str
+    input_tokens: int
+    output_tokens: int
+    latency_ms: float
+    finish_reason: str = "stop"
+    model: str = ""
+
+
+@runtime_checkable
+class Provider(Protocol):
+    async def complete(
+        self,
+        messages: list[dict[str, str]],
+        params: dict[str, Any] | None = None,
+    ) -> Completion: ...
+
+
+def token_cost(model_cfg: dict[str, Any], in_tok: int, out_tok: int) -> float:
+    return in_tok / 1e6 * model_cfg["usd_per_m_input"] + out_tok / 1e6 * model_cfg["usd_per_m_output"]
 
 
 def _u(*parts: object) -> float:
@@ -24,6 +41,8 @@ def _u(*parts: object) -> float:
 
 
 class SimulatedModel:
+    """Offline deterministic provider backed by config.json profiles and KB ground truth."""
+
     def __init__(
         self,
         name: str,
@@ -33,8 +52,13 @@ class SimulatedModel:
     ) -> None:
         self.name, self.cfg, self.g, self.kb = name, cfg, global_cfg, kb_lookup
 
-    def complete(self, text: str) -> dict[str, Any]:
-        item = self.kb(text)  # the ground truth for this question (for simulation only)
+    async def complete(
+        self,
+        messages: list[dict[str, str]],
+        params: dict[str, Any] | None = None,
+    ) -> Completion:
+        text = next((m["content"] for m in reversed(messages) if m.get("role") == "user"), messages[-1]["content"])
+        item = self.kb(text)  # ground truth for simulation output selection
         diff = item["difficulty"] if item else "hard"
         # outcome fixed per (model, phrasing): LLMs are sensitive to wording,
         # but greetings/case/punctuation are normalised away
@@ -44,7 +68,14 @@ class SimulatedModel:
         in_tok = self.g["prompt_overhead_tokens"] + approx_tokens(text)
         jitter = math.exp(0.25 * (_u("lat", self.name, text) - 0.5) * 2)  # +-25% log-uniform jitter
         latency = (self.cfg["base_latency_ms"] + self.cfg["ms_per_output_token"] * out_tok) * jitter
-        return dict(answer=answer, correct=correct, input_tokens=in_tok, output_tokens=out_tok, latency_ms=latency)
+        return Completion(
+            text=answer,
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            latency_ms=latency,
+            finish_reason="stop",
+            model=self.name,
+        )
 
     def cost(self, in_tok: int, out_tok: int) -> float:
-        return in_tok / 1e6 * self.cfg["usd_per_m_input"] + out_tok / 1e6 * self.cfg["usd_per_m_output"]
+        return token_cost(self.cfg, in_tok, out_tok)

@@ -13,7 +13,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from gateway.gateway import load_questions
+from gateway.evaluator import load_questions
 from gateway.router import Router, augment
 
 ROOT = Path(__file__).resolve().parent

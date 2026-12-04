@@ -16,13 +16,14 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from gateway import Gateway
-from gateway.gateway import load_questions
+from gateway.evaluator import SimulatedEvaluator, load_questions
 from gateway.traffic import make_traffic
 
 ROOT = Path(__file__).resolve().parent
 
 STATE_LOCK = threading.Lock()
-STATE: dict[str, Any] = {"gw": Gateway(), "seed": 1}
+_DEFAULT_EV = SimulatedEvaluator()
+STATE: dict[str, Any] = {"ev": _DEFAULT_EV, "gw": _DEFAULT_EV.build_gateway(), "seed": 1}
 
 app = FastAPI(title="LLM Gateway")
 
@@ -52,17 +53,21 @@ def stats(gw: Gateway | None = None) -> dict[str, Any]:
     step = max(1, len(entries) // 200)
     cum_cost = [float(x) for x in np.cumsum([r["cost_usd"] for r in entries])[::step]]
     cum_base = [float(x) for x in np.cumsum([r["baseline_cost_usd"] for r in entries])[::step]]
+    measured = [r["correct"] for r in entries if r["correct"] is not None]
+    accuracy = float(np.mean(measured)) if measured else None
+    wrong_hits = int(sum(bool(r.get("wrong_cache_hit")) for r in entries)) if measured else None
     return dict(
         n=len(entries),
         cost=cost,
         baseline=base,
+        baseline_cost_estimated=any(r.get("baseline_cost_estimated") for r in entries),
         savings=float(1 - cost / base) if base else 0.0,
         hit_rate=float(split["cache"] / len(entries)),
         p50=float(np.percentile(lat, 50)),
         p95=float(np.percentile(lat, 95)),
-        accuracy=float(np.mean([r["correct"] for r in entries])),
+        accuracy=accuracy,
         split=split,
-        wrong_cache_hits=int(sum(r["wrong_cache_hit"] for r in entries)),
+        wrong_cache_hits=wrong_hits,
         blocked=int(sum(r.get("cache_reason") == "blocked by slot guard" for r in entries)),
         cum_cost=cum_cost,
         cum_base=cum_base,
@@ -104,7 +109,10 @@ async def post_ask(req: AskRequest) -> Any:
     if not q:
         return JSONResponse({"error": "empty question"}, status_code=400)
     with STATE_LOCK:
+        ev = STATE["ev"]
         gw = STATE["gw"]
+    if ev is not None:
+        return await ev.ask(gw, q)
     return await gw.ask(q)
 
 
@@ -112,18 +120,35 @@ async def post_ask(req: AskRequest) -> Any:
 async def post_replay(req: ReplayRequest) -> dict[str, Any]:
     n = max(1, min(req.n, 3000))
     with STATE_LOCK:
+        ev = STATE["ev"]
         gw = STATE["gw"]
         STATE["seed"] += 1
         seed = STATE["seed"]
     for t in make_traffic(load_questions(), n=n, seed=seed):
-        await gw.ask(t)
+        if ev is not None:
+            await ev.ask(gw, t)
+        else:
+            await gw.ask(t)
     return {"ok": True, "n": n}
 
 
 @app.post("/api/reset")
 def post_reset(req: ResetRequest) -> dict[str, bool]:
     with STATE_LOCK:
-        STATE["gw"] = Gateway(guard=req.guard)
+        ev = STATE["ev"]
+        if ev is not None:
+            STATE["gw"] = ev.build_gateway(guard=req.guard)
+        else:
+            old = STATE["gw"]
+            STATE["gw"] = Gateway(
+                providers=old.models,
+                embedder=old.embedder,
+                config=old.cfg,
+                router=old.router,
+                use_cache=old.cache is not None,
+                guard=req.guard,
+                policy=old.policy,
+            )
     return {"ok": True}
 
 

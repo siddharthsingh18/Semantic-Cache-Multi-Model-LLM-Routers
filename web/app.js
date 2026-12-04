@@ -12,9 +12,11 @@ function resultCard(r) {
   steps.push(`<div class="step ${r.cache_hit ? "good" : ""}"><b>1 · Cache</b> best similarity <code>${r.cache_similarity ?? "–"}</code> → ${r.cache_hit ? "HIT" : esc(r.cache_reason || "off")}${r.cache_hit ? `<br><small>reused answer to: “${esc(r.cached_from)}”</small>` : ""}</div>`);
   if (r.cache_reason === "blocked by slot guard") steps.push(`<div class="step warn"><b>2 · Slot guard</b> a similar question was cached, but its plan / number / intent differs, so it was <b>not</b> reused</div>`);
   if (!r.cache_hit) steps.push(`<div class="step"><b>${steps.length + 1} · Router</b> P(hard) = <code>${r.p_hard}</code><div class="bar"><i style="width:${r.p_hard * 100}%"></i><em></em></div> → <span class="chip m-${r.model}">${r.model} model</span></div>`);
+  const accBadge = r.correct === null || r.correct === undefined ? `<span class="muted">not measured</span>` : r.correct ? `<span class="ok">✓ correct</span>` : `<span class="bad">✗ wrong</span>`;
+  const baseLabel = r.baseline_cost_estimated ? "est. always-large cost" : "always-large would cost";
   return `<div class="q">“${esc(r.question)}”</div>${steps.join("")}
-    <div class="answer">${esc(r.answer)} ${r.correct ? `<span class="ok">✓ correct</span>` : `<span class="bad">✗ wrong</span>`}</div>
-    <div class="meta"><span>cost <b>${money(r.cost_usd)}</b></span><span>always-large would cost <b>${money(r.baseline_cost_usd)}</b></span><span>latency <b>${Math.round(r.latency_ms)} ms</b></span></div>`;
+    <div class="answer">${esc(r.answer)} ${accBadge}</div>
+    <div class="meta"><span>cost <b>${money(r.cost_usd)}</b></span><span>${baseLabel} <b>${money(r.baseline_cost_usd)}</b>${r.baseline_cost_estimated ? " (estimate)" : ""}</span><span>latency <b>${Math.round(r.latency_ms)} ms</b></span></div>`;
 }
 
 function line(c, series, colors, labels) {
@@ -58,20 +60,25 @@ async function refresh() {
   const s = await api("/api/stats"), log = await api("/api/log");
   if (s.n) {
     $("kN").textContent = s.n.toLocaleString();
-    $("kCost").textContent = money(s.cost) + " / " + money(s.baseline);
+    $("kCost").textContent = money(s.cost) + " / " + money(s.baseline) + (s.baseline_cost_estimated ? " (est.)" : "");
     $("kSave").innerHTML = `<span class="ok">${Math.round(s.savings * 100)}% cheaper</span>`;
     $("kHit").textContent = Math.round(s.hit_rate * 100) + "%";
     $("kBlocked").textContent = `${s.blocked} near-misses blocked by guard`;
     $("kLat").textContent = `${Math.round(s.p50)} / ${Math.round(s.p95)} ms`;
-    $("kAcc").textContent = (s.accuracy * 100).toFixed(1) + "%";
-    $("kWrong").innerHTML = s.wrong_cache_hits ? `<span class="bad">${s.wrong_cache_hits} wrong answers from cache</span>` : "0 wrong answers from cache";
+    if (s.accuracy === null || s.accuracy === undefined) {
+      $("kAcc").textContent = "not measured";
+      $("kWrong").textContent = "live mode (no ground truth)";
+    } else {
+      $("kAcc").textContent = (s.accuracy * 100).toFixed(1) + "%";
+      $("kWrong").innerHTML = s.wrong_cache_hits ? `<span class="bad">${s.wrong_cache_hits} wrong answers from cache</span>` : "0 wrong answers from cache";
+    }
     line($("costChart"), [s.cum_base, s.cum_cost], ["#94a3b8", "#16a34a"], ["always large", "gateway"]);
     donut($("split"), s.split); hist($("latChart"), s.latencies);
   } else { ["kN", "kCost", "kHit", "kLat", "kAcc"].forEach(k => $(k).textContent = "–"); ["kSave", "kBlocked", "kWrong"].forEach(k => $(k).textContent = ""); line($("costChart"), [[0, 0], [0, 0]], ["#94a3b8", "#16a34a"], ["", ""]); donut($("split"), { cache: 0, small: 0, large: 0 }); hist($("latChart"), []); }
   $("log").querySelector("tbody").innerHTML = log.map(r => `<tr>
     <td title="${esc(r.question)}">${esc(r.question)}</td><td><span class="chip m-${r.model}">${r.model}</span></td>
     <td>${r.p_hard ?? "–"}</td><td>${r.cache_hit ? "hit " + r.cache_similarity : r.cache_reason === "blocked by slot guard" ? '<span class="warnt">guard blocked</span>' : "miss"}</td>
-    <td>${money(r.cost_usd)}</td><td>${Math.round(r.latency_ms)} ms</td><td>${r.wrong_cache_hit ? "🚨" : r.correct ? "✓" : "✗"}</td></tr>`).join("");
+    <td>${money(r.cost_usd)}</td><td>${Math.round(r.latency_ms)} ms</td><td>${r.wrong_cache_hit ? "🚨" : r.correct === null || r.correct === undefined ? "–" : r.correct ? "✓" : "✗"}</td></tr>`).join("");
 }
 
 async function ask(q) { $("result").innerHTML = resultCard(await api("/api/ask", { question: q })); refresh(); }

@@ -18,8 +18,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from gateway import Gateway  # noqa: E402
-from gateway.gateway import load_questions, normalise  # noqa: E402
+from gateway.evaluator import SimulatedEvaluator, load_questions  # noqa: E402
+from gateway.text import normalise  # noqa: E402
 from gateway.traffic import make_traffic  # noqa: E402
 
 N_REQ = 3000
@@ -27,9 +27,10 @@ SHOTS = ROOT / "screenshots"
 
 
 async def _run_async(traffic, **kw):
-    g = Gateway(questions=load_questions(), **kw)
+    ev = SimulatedEvaluator(questions=load_questions())
+    g = ev.build_gateway(**kw)
     for t in traffic:
-        await g.ask(t)
+        await ev.ask(g, t)
     L = g.log
     lat = np.array([r["latency_ms"] for r in L])
     routed = [r for r in L if r["model"] != "cache"]
@@ -53,15 +54,12 @@ def run(traffic, **kw):
 
 async def _main_async():
     qs = load_questions()
+    ev = SimulatedEvaluator(questions=qs)
     traffic = make_traffic(qs)
     res = {
         "n_requests": N_REQ,
         "n_unique_phrasings": len(set(traffic)),
-        "share_easy": float(
-            np.mean(
-                [Gateway(questions=qs, use_cache=False).lookup[normalise(t)]["difficulty"] == "easy" for t in traffic]
-            )
-        ),
+        "share_easy": float(np.mean([ev.lookup[normalise(t)]["difficulty"] == "easy" for t in traffic])),
     }
     print(f"{N_REQ} requests, {res['n_unique_phrasings']} unique phrasings, {res['share_easy']:.0%} easy")
 
@@ -114,10 +112,10 @@ async def _main_async():
     res["multi_seed"] = multi
 
     # examples of wrong cache hits without the guard
-    g = Gateway(questions=load_questions(), use_cache=True, guard=False)
+    g = ev.build_gateway(use_cache=True, guard=False)
     ex = []
     for t in traffic:
-        r = await g.ask(t)
+        r = await ev.ask(g, t)
         if r["wrong_cache_hit"] and len(ex) < 6 and (r["question"], r["cached_from"]) not in [(a, b) for a, b, _ in ex]:
             ex.append((r["question"], r["cached_from"], r["cache_similarity"]))
     res["wrong_hit_examples"] = ex
@@ -127,10 +125,10 @@ async def _main_async():
     # router threshold sweep: cost vs quality
     sweep = []
     for th in [0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.98]:
-        g = Gateway(questions=load_questions(), use_cache=False)
+        g = ev.build_gateway(use_cache=False)
         g.router.threshold = th
         for t in traffic:
-            await g.ask(t)
+            await ev.ask(g, t)
         sweep.append(
             dict(
                 threshold=th,
@@ -145,10 +143,10 @@ async def _main_async():
     for guard in (False, True):
         hits, wrong, acc = [], [], []
         for th in csweep["thresholds"]:
-            g = Gateway(questions=load_questions(), use_cache=True, guard=guard)
+            g = ev.build_gateway(use_cache=True, guard=guard)
             g.cache.threshold = th
             for t in traffic:
-                await g.ask(t)
+                await ev.ask(g, t)
             hits.append(float(np.mean([r["cache_hit"] for r in g.log])))
             wrong.append(int(sum(r["wrong_cache_hit"] for r in g.log)))
             acc.append(float(np.mean([r["correct"] for r in g.log])))
