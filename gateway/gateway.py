@@ -26,7 +26,7 @@ from .resilience import (
     parse_retry_after,
 )
 from .router import Router
-from .text import Embedder
+from .text import Embedder, TFIDFEmbedder
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -47,12 +47,12 @@ class Gateway:
     ) -> None:
         self.cfg: dict[str, Any] = config or json.loads((ROOT / "config.json").read_text())
         self.models: dict[str, Provider] = dict(providers)
-        self.embedder: Embedder = embedder or Embedder()
+        self.embedder: Embedder = embedder or TFIDFEmbedder()
         self.router: Any = router
         if self.router is None and policy == "router" and (ROOT / "models" / "router.json").exists():
             self.router = Router.load(ROOT / "models" / "router.json")
         self.policy = policy  # "router" | "small" | "large"
-        vocab = self.embedder.index or None
+        vocab = getattr(self.embedder, "index", None) or None
         self.cache: SemanticCache | None = (
             SemanticCache(self.cfg["cache"]["threshold"], guard, vocab=vocab) if use_cache else None
         )

@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from gateway import CircuitOpenError, DeadlineExceededError, Gateway
 from gateway.evaluator import SimulatedEvaluator, load_questions
 from gateway.providers import build_providers_from_config
-from gateway.text import Embedder
+from gateway.text import TFIDFEmbedder
 from gateway.traffic import make_traffic
 
 ROOT = Path(__file__).resolve().parent
@@ -37,7 +37,7 @@ def _build_initial_state() -> dict[str, Any]:
         return {
             "mode": "live",
             "ev": None,
-            "gw": Gateway(providers=build_providers_from_config(cfg), embedder=Embedder(), config=cfg),
+            "gw": Gateway(providers=build_providers_from_config(cfg), embedder=TFIDFEmbedder(), config=cfg),
             "seed": 1,
         }
     ev = SimulatedEvaluator(config=cfg)

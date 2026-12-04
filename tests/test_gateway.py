@@ -364,7 +364,7 @@ class TestLiveModeAndProvider(unittest.IsolatedAsyncioTestCase):
 
     async def test_live_mode_completion_and_estimated_baseline_cost(self):
         from gateway.providers import Completion, Provider
-        from gateway.text import Embedder
+        from gateway.text import TFIDFEmbedder
 
         seen_messages = []
 
@@ -382,7 +382,7 @@ class TestLiveModeAndProvider(unittest.IsolatedAsyncioTestCase):
 
         p = MockProvider()
         self.assertIsInstance(p, Provider)
-        emb = Embedder().fit(["What is the API limit for Pro?"])
+        emb = TFIDFEmbedder().fit(["What is the API limit for Pro?"])
         g = Gateway(providers={"small": p, "large": p}, embedder=emb, policy="small")
         r = await g.ask("What is the API limit for Pro?", params={"temperature": 0.2})
         self.assertEqual(seen_messages[0][0], [{"role": "user", "content": "What is the API limit for Pro?"}])
@@ -579,7 +579,7 @@ class TestChatCompletionsAPI(unittest.IsolatedAsyncioTestCase):
     def _setup_live_server(self):
         import server
         from gateway.providers import Completion, StreamEvent
-        from gateway.text import Embedder
+        from gateway.text import TFIDFEmbedder
 
         calls = []
 
@@ -617,7 +617,7 @@ class TestChatCompletionsAPI(unittest.IsolatedAsyncioTestCase):
                     )
                 )
 
-        emb = Embedder().fit(["How much does Pro cost per month?", "What is the API limit for Pro?"])
+        emb = TFIDFEmbedder().fit(["How much does Pro cost per month?", "What is the API limit for Pro?"])
         providers = {"small": MockStreamingProvider("small"), "large": MockStreamingProvider("large")}
         gw = Gateway(providers=providers, embedder=emb)
         with server.STATE_LOCK:
@@ -1142,7 +1142,7 @@ class TestFaultTolerance(unittest.IsolatedAsyncioTestCase):
 
     async def test_attempt_costs_logged_and_failed_or_truncated_never_cached(self):
         from gateway.providers import Completion
-        from gateway.text import Embedder
+        from gateway.text import TFIDFEmbedder
 
         # small produces truncated 100-token response (costs money!), escalates to large -> total cost sums both
         small_trunc = ScriptedProvider(
@@ -1161,7 +1161,7 @@ class TestFaultTolerance(unittest.IsolatedAsyncioTestCase):
             [Completion(text="Full answer", input_tokens=50, output_tokens=20, latency_ms=20.0, model="large")]
         )
         cfg = self._cfg(max_retries=0, cb_failure_threshold=10)
-        emb = Embedder().fit(["Explain billing"])
+        emb = TFIDFEmbedder().fit(["Explain billing"])
         g = Gateway(providers={"small": small_trunc, "large": large_ok}, embedder=emb, config=cfg, policy="small")
         r = await g.chat_completions(
             [{"role": "user", "content": "Explain billing"}], model="auto", params={"temperature": 0}
@@ -1195,6 +1195,118 @@ class TestFaultTolerance(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(r2["finish_reason"], "length")
         self.assertEqual(len(g2.cache.keys), 0)
+
+
+class TestEmbedderProtocolAndPairsEval(unittest.IsolatedAsyncioTestCase):
+    async def test_embedder_protocol_and_gateway_custom_embedder(self):
+        import numpy as np
+
+        from gateway.providers import Completion
+        from gateway.text import Embedder, SentenceTransformerEmbedder, TFIDFEmbedder
+
+        tfidf = TFIDFEmbedder().fit(["How much does Pro cost?"])
+        self.assertIsInstance(tfidf, Embedder)
+
+        class CustomDenseEmbedder:
+            def embed(self, text: str) -> np.ndarray:
+                v = np.array([1.0, 0.0]) if "pro" in text.lower() else np.array([0.0, 1.0])
+                return v
+
+        custom = CustomDenseEmbedder()
+        self.assertIsInstance(custom, Embedder)
+
+        class EchoProvider:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            async def complete(self, messages, params=None) -> Completion:
+                self.calls += 1
+                return Completion(text="Pro is $15/mo", input_tokens=10, output_tokens=5, latency_ms=5.0, model="small")
+
+        p = EchoProvider()
+        g = Gateway(providers={"small": p, "large": p}, embedder=custom, policy="small")
+        await g.ask("How much does Pro cost?")
+        r = await g.ask("What is the price of Pro?")
+        self.assertTrue(r["cache_hit"])
+        self.assertEqual(p.calls, 1)
+
+        # SentenceTransformerEmbedder class exists and uses lazy import
+        self.assertTrue(callable(SentenceTransformerEmbedder))
+
+    def test_sentence_transformer_embedder_with_mocked_backend(self):
+        import types
+        from unittest.mock import patch
+
+        import numpy as np
+
+        from gateway.text import Embedder, SentenceTransformerEmbedder
+
+        class FakeST:
+            def __init__(self, model_name: str) -> None:
+                self.model_name = model_name
+
+            def encode(self, text: str, normalize_embeddings: bool = True) -> np.ndarray:
+                return np.array([0.6, 0.8], dtype=np.float32)
+
+        fake_mod = types.SimpleNamespace(SentenceTransformer=FakeST)
+        with patch.dict(sys.modules, {"sentence_transformers": fake_mod}):
+            emb = SentenceTransformerEmbedder("all-MiniLM-L6-v2")
+            self.assertIsInstance(emb, Embedder)
+            vec = emb.embed("hello")
+            self.assertAlmostEqual(float(np.linalg.norm(vec)), 1.0, places=5)
+
+    def test_pairs_dataset_counts_categories_and_splits(self):
+        import json as _json
+        from collections import Counter
+
+        pairs_path = ROOT / "eval" / "pairs.jsonl"
+        self.assertTrue(pairs_path.exists())
+        rows = [_json.loads(line) for line in pairs_path.read_text().splitlines() if line.strip()]
+        pos = [r for r in rows if r["should_hit"] is True]
+        neg = [r for r in rows if r["should_hit"] is False]
+        self.assertGreaterEqual(len(pos), 150)
+        self.assertGreaterEqual(len(neg), 150)
+
+        for r in rows:
+            for key in ("id", "a", "b", "should_hit", "category", "split", "generated"):
+                self.assertIn(key, r)
+            self.assertIn(r["split"], ("tune", "held_out"))
+            self.assertIsInstance(r["generated"], bool)
+
+        neg_cats = Counter(r["category"] for r in neg)
+        for required_cat in ("plan_swap", "direction_swap", "negation", "unit_mismatch", "extra_condition"):
+            self.assertGreater(neg_cats[required_cat], 0, msg=f"Missing category {required_cat}")
+
+        split_counts = Counter((r["split"], r["should_hit"]) for r in rows)
+        self.assertGreater(split_counts[("tune", True)], 0)
+        self.assertGreater(split_counts[("tune", False)], 0)
+        self.assertGreater(split_counts[("held_out", True)], 0)
+        self.assertGreater(split_counts[("held_out", False)], 0)
+
+    def test_threshold_tuning_uses_tune_split_only_and_computes_metrics(self):
+        import numpy as np
+
+        from eval.eval_embedders import evaluate_pairs, pick_threshold
+
+        class ToyEmbedder:
+            def embed(self, text: str) -> np.ndarray:
+                if "same" in text:
+                    return np.array([1.0, 0.0])
+                if "close" in text:
+                    return np.array([0.85, 0.5267826876])
+                return np.array([0.0, 1.0])
+
+        tune_rows = [
+            {"a": "same pro", "b": "same pro", "should_hit": True},
+            {"a": "same pro", "b": "close team", "should_hit": False},
+        ]
+        th = pick_threshold(ToyEmbedder(), tune_rows, use_guard=False)
+        self.assertGreater(th, 0.85)
+        self.assertLessEqual(th, 1.0)
+        metrics = evaluate_pairs(ToyEmbedder(), tune_rows, threshold=th, use_guard=False)
+        self.assertAlmostEqual(metrics["precision"], 1.0)
+        self.assertAlmostEqual(metrics["recall"], 1.0)
+        self.assertEqual(metrics["wrong_hits"], 0)
 
 
 class TestRouterGeneralises(unittest.TestCase):

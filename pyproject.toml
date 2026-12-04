@@ -24,6 +24,9 @@ dev = [
 eval = [
     "matplotlib",
 ]
+embeddings = [
+    "sentence-transformers",
+]
 
 [tool.setuptools.packages.find]
 include = ["gateway*"]

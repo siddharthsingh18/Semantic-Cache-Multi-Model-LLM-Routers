@@ -1,4 +1,4 @@
-"""Tokenising + a from-scratch TF-IDF embedder (offline, no API key)."""
+"""Tokenising + Embedder protocol with TF-IDF (offline) and SentenceTransformer implementations."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import math
 import re
 from collections import Counter
 from collections.abc import Iterable
+from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
@@ -35,12 +36,19 @@ def approx_tokens(text: str) -> int:
     return max(1, round(len(text.split()) * 1.3))
 
 
-class Embedder:
+@runtime_checkable
+class Embedder(Protocol):
+    def embed(self, text: str) -> np.ndarray: ...
+
+
+class TFIDFEmbedder:
+    """Offline, zero-dependency from-scratch TF-IDF embedder."""
+
     def __init__(self) -> None:
         self.index: dict[str, int] = {}
         self.idf: np.ndarray = np.array([])
 
-    def fit(self, texts: Iterable[str]) -> Embedder:
+    def fit(self, texts: Iterable[str]) -> TFIDFEmbedder:
         df: Counter[str] = Counter()
         n = 0
         for t in texts:
@@ -59,6 +67,28 @@ class Embedder:
                 v[j] = (1 + math.log(c)) * self.idf[j]
         n = np.linalg.norm(v)
         return v / n if n else v
+
+
+class SentenceTransformerEmbedder:
+    """Dense neural embedder backed by sentence-transformers (optional extra)."""
+
+    def __init__(self, model_name: str = "all-MiniLM-L6-v2") -> None:
+        try:
+            from sentence_transformers import SentenceTransformer
+        except ImportError as exc:
+            raise ImportError(
+                "SentenceTransformerEmbedder requires optional extra 'embeddings': pip install -e '.[embeddings]'"
+            ) from exc
+        self.model_name = model_name
+        try:
+            self._model: Any = SentenceTransformer(model_name, local_files_only=True)
+        except Exception:
+            self._model = SentenceTransformer(model_name)
+
+    def embed(self, text: str) -> np.ndarray:
+        vec = np.asarray(self._model.encode(text, normalize_embeddings=True), dtype=float)
+        n = float(np.linalg.norm(vec))
+        return vec / n if n else vec
 
 
 _PRE: list[str] = ["hi, ", "hello! ", "hey team, ", "quick one: ", "good morning. "]

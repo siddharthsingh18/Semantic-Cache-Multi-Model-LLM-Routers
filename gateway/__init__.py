@@ -3,6 +3,7 @@
 from .gateway import Gateway  # noqa: F401
 from .providers import Completion, OllamaProvider, OpenAICompatibleProvider, Provider, StreamEvent  # noqa: F401
 from .resilience import CircuitBreaker, CircuitOpenError, CircuitState, DeadlineExceededError  # noqa: F401
+from .text import Embedder, SentenceTransformerEmbedder, TFIDFEmbedder  # noqa: F401
 
 __all__ = [
     "CircuitBreaker",
@@ -10,9 +11,12 @@ __all__ = [
     "CircuitState",
     "Completion",
     "DeadlineExceededError",
+    "Embedder",
     "Gateway",
     "OllamaProvider",
     "OpenAICompatibleProvider",
     "Provider",
+    "SentenceTransformerEmbedder",
     "StreamEvent",
+    "TFIDFEmbedder",
 ]
