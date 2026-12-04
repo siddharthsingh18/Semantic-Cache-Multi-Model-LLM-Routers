@@ -27,9 +27,10 @@ from .resilience import (
     is_timeout_error,
     parse_retry_after,
 )
-from .router import Router
+from .router import Router, UtilityRouter
 from .slots import SlotExtractor, resolve_slots_path
 from .text import Embedder, TFIDFEmbedder
+from .verifier import AnswerVerifier, HeuristicVerifier
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -50,6 +51,7 @@ class Gateway:
         cache_store: CacheStore | None = None,
         slots_path: str | Path | None = None,
         slot_extractor: SlotExtractor | None = None,
+        verifier: AnswerVerifier | None = None,
     ) -> None:
         self.cfg: dict[str, Any] = config or json.loads((ROOT / "config.json").read_text())
         self.models: dict[str, Provider] = dict(providers)
@@ -57,7 +59,26 @@ class Gateway:
         self.router: Any = router
         if self.router is None and policy == "router" and (ROOT / "models" / "router.json").exists():
             self.router = Router.load(ROOT / "models" / "router.json")
-        self.policy = policy  # "router" | "small" | "large"
+        self.policy = policy  # "router" or any explicit tier name in self.models
+        self.utility_router = UtilityRouter.from_config(
+            self.cfg,
+            base_router=self.router,
+            tier_names=list(self.models.keys()),
+        )
+        r_cfg = self.cfg.get("router", {})
+        self._use_utility_routing: bool = (
+            len(self.models) > 2
+            or r_cfg.get("mode") == "utility"
+            or any(k in r_cfg for k in ("lambda_cost", "max_latency_ms", "max_cost_usd", "budget_usd"))
+        )
+        self.budget_usd: float | None = float(r_cfg["budget_usd"]) if r_cfg.get("budget_usd") is not None else None
+        self._spent_budget_usd: float = 0.0
+        self._budget_lock = threading.Lock()
+        casc = r_cfg.get("cascade", {})
+        self.cascade_enabled: bool = bool(casc.get("enabled", False))
+        self.cascade_band_low: float = float(casc.get("band_low", 0.35))
+        self.cascade_band_high: float = float(casc.get("band_high", 0.65))
+        self.verifier: AnswerVerifier = verifier or HeuristicVerifier()
         vocab = getattr(self.embedder, "index", None) or None
         c_cfg = self.cfg.get("cache", {})
         resolved_slots_ref = slots_path if slots_path is not None else c_cfg.get("slots_path") or c_cfg.get("domain")
@@ -122,14 +143,45 @@ class Gateway:
     def circuit_state(self, tier: str) -> CircuitState:
         return self._breaker_for(tier).state
 
+    def _next_tier(self, tier: str) -> str | None:
+        return self.utility_router.next_tier(tier)
+
+    def _baseline_tier_cfg(self) -> dict[str, Any]:
+        models = self.cfg.get("models", {})
+        base_name = self.utility_router.baseline_tier()
+        if base_name in models:
+            return models[base_name]
+        return next(iter(models.values()))
+
+    def _remaining_budget(self) -> float | None:
+        if self.budget_usd is None:
+            return None
+        with self._budget_lock:
+            return max(0.0, self.budget_usd - self._spent_budget_usd)
+
+    def _record_spend(self, cost: float) -> None:
+        if self.budget_usd is None or cost <= 0.0:
+            return
+        with self._budget_lock:
+            self._spent_budget_usd += cost
+
     def choose(self, text: str, requested_model: str = "auto") -> tuple[str, float | None]:
         if requested_model != "auto":
             if requested_model not in self.models:
                 raise ValueError(f"Unknown model: {requested_model}")
             return requested_model, None
-        if self.policy in ("small", "large"):
+        if self.policy != "router":
+            if self.policy not in self.models:
+                raise ValueError(f"Unknown policy/tier: {self.policy}")
             return self.policy, None
         assert self.router is not None
+        if self._use_utility_routing:
+            self.utility_router.base_router = self.router
+            tier, p_hard, _ = self.utility_router.select_tier(
+                text,
+                remaining_budget_usd=self._remaining_budget(),
+            )
+            return tier, p_hard
         return self.router.route(text)
 
     @staticmethod
@@ -325,7 +377,7 @@ class Gateway:
     ) -> dict[str, Any]:
         in_tok = int(hit["input_tokens"])
         out_tok = int(hit["output_tokens"])
-        base_cost = token_cost(self.cfg["models"]["large"], in_tok, out_tok)
+        base_cost = token_cost(self._baseline_tier_cfg(), in_tok, out_tok)
         rec.update(
             model="cache",
             provider_model=hit["provider_model"],
@@ -362,7 +414,10 @@ class Gateway:
         response_id: str | None = None,
         cache_entry_id: str | None = None,
     ) -> dict[str, Any]:
-        base_cost = token_cost(self.cfg["models"]["large"], completion.input_tokens, completion.output_tokens)
+        base_cost = token_cost(self._baseline_tier_cfg(), completion.input_tokens, completion.output_tokens)
+        total_lat = (
+            sum(float(a.get("latency_ms", 0.0)) for a in attempts) if len(attempts) > 1 else completion.latency_ms
+        )
         rec.update(
             model=model,
             provider_model=completion.model,
@@ -374,7 +429,7 @@ class Gateway:
             baseline_cost_usd=base_cost,
             baseline_cost_estimated=True,
             tokens_estimated=completion.tokens_estimated,
-            latency_ms=completion.latency_ms,
+            latency_ms=total_lat,
             input_tokens=completion.input_tokens,
             output_tokens=completion.output_tokens,
             cache_hit=False,
@@ -450,6 +505,8 @@ class Gateway:
         initial_tier: str,
         messages: list[dict[str, Any]],
         params: dict[str, Any] | None,
+        p_hard: float | None = None,
+        allow_cascade: bool = False,
     ) -> tuple[str, Completion, list[dict[str, Any]], float]:
         deadline = self._clock() + self.request_deadline_s
         attempts: list[dict[str, Any]] = []
@@ -459,6 +516,12 @@ class Gateway:
         last_exc: BaseException | None = None
         last_completion: Completion | None = None
         last_tier = initial_tier
+        in_borderline = (
+            allow_cascade
+            and self.cascade_enabled
+            and p_hard is not None
+            and self.cascade_band_low <= p_hard <= self.cascade_band_high
+        )
 
         while True:
             breaker = self._breaker_for(tier)
@@ -551,16 +614,40 @@ class Gateway:
                 last_completion = completion
                 last_tier = tier
                 if issue is None:
+                    next_t = self._next_tier(tier)
+                    if in_borderline and not escalated and next_t is not None and (deadline - self._clock()) > 0:
+                        vres = await self.verifier.verify(messages, completion, tier)
+                        total_cost += vres.cost_usd
+                        attempts.append(
+                            dict(
+                                tier="verifier",
+                                provider_model=vres.verifier_model,
+                                status="pass" if vres.confident else f"uncertain:{vres.reason}",
+                                error=None,
+                                input_tokens=vres.input_tokens,
+                                output_tokens=vres.output_tokens,
+                                cost_usd=vres.cost_usd,
+                                latency_ms=vres.latency_ms,
+                                finish_reason=None,
+                            )
+                        )
+                        if not vres.confident and (deadline - self._clock()) > 0:
+                            last_exc = None
+                            tier_done = True
+                            break
+                    self._record_spend(total_cost)
                     return tier, completion, attempts, total_cost
-                # Quality issue (empty/refusal/truncated): do not retry same tier, escalate once if small
+                # Quality issue (empty/refusal/truncated): do not retry same tier, escalate once
                 last_exc = None
                 tier_done = True
                 break
 
-            if tier == "small" and not escalated and "large" in self.models and (deadline - self._clock()) > 0:
+            next_t = self._next_tier(tier)
+            if not escalated and next_t is not None and (deadline - self._clock()) > 0:
                 escalated = True
-                tier = "large"
+                tier = next_t
                 continue
+            self._record_spend(total_cost)
             if last_completion is not None and (tier_done or last_exc is None):
                 return last_tier, last_completion, attempts, total_cost
             assert last_exc is not None
@@ -819,15 +906,10 @@ class Gateway:
                 last_exc = None
                 break
 
-            if (
-                not sent_tokens
-                and tier == "small"
-                and not escalated
-                and "large" in self.models
-                and (deadline - self._clock()) > 0
-            ):
+            next_t = self._next_tier(tier)
+            if not sent_tokens and not escalated and next_t is not None and (deadline - self._clock()) > 0:
                 escalated = True
-                tier = "large"
+                tier = next_t
                 continue
 
             if last_completion is not None:
@@ -893,10 +975,15 @@ class Gateway:
             rec.update(cache_similarity=None, cache_reason=cache_skip_reason or "cache skipped")
 
         resolved_model, p_hard = self.choose(text, requested_model=requested_model)
+        allow_cascade = requested_model == "auto" and self.policy == "router"
         if not cache_eligible or self.cache is None:
             try:
                 final_tier, completion, attempts, total_cost = await self._call_with_resilience(
-                    resolved_model, messages, params
+                    resolved_model,
+                    messages,
+                    params,
+                    p_hard=p_hard,
+                    allow_cascade=allow_cascade,
                 )
             except _ExecutionError as err:
                 self._record_failure(
@@ -955,7 +1042,11 @@ class Gateway:
         stored_entry_id: str | None = None
         try:
             final_tier, completion, attempts, total_cost = await self._call_with_resilience(
-                resolved_model, messages, params
+                resolved_model,
+                messages,
+                params,
+                p_hard=p_hard,
+                allow_cascade=allow_cascade,
             )
             issue = classify_completion(completion)
             if contains_pii(completion.text):

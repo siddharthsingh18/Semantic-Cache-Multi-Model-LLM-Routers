@@ -44,7 +44,15 @@
     "ttl_s": 3600,
     "max_entries": 10000
   },
-  "router": {"threshold": 0.5},
+  "router": {
+    "threshold": 0.5,
+    "cascade": {
+      "enabled": false,
+      "band_low": 0.35,
+      "band_high": 0.65,
+      "verifier": "heuristic"
+    }
+  },
   "fault_tolerance": {
     "call_timeout_s": 10.0,
     "request_deadline_s": 25.0,

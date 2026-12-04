@@ -2,6 +2,7 @@
 
 import asyncio
 import gc
+import json
 import os
 import sys
 import tempfile
@@ -2400,6 +2401,473 @@ class TestSlotConfigAndDomains(unittest.IsolatedAsyncioTestCase):
             bad.write_text("domain: broken\n", encoding="utf-8")
             with self.assertRaises(ValueError):
                 Gateway(providers={"small": p, "large": p}, embedder=emb, policy="small", slots_path=bad)
+
+
+class TestPublicRouterAndCalibration(unittest.IsolatedAsyncioTestCase):
+    def test_platt_and_isotonic_calibration_and_brier_score(self):
+        import numpy as np
+
+        from gateway.router import IsotonicCalibrator, PlattCalibrator, brier_score, reliability_bins
+
+        # Overconfident uncalibrated probabilities (pushed toward 0.05/0.95)
+        raw_probs = np.array([0.05, 0.1, 0.2, 0.4, 0.55, 0.7, 0.85, 0.95, 0.08, 0.92])
+        labels = np.array([0, 0, 1, 0, 1, 1, 0, 1, 0, 1], dtype=float)
+        raw_brier = brier_score(raw_probs, labels)
+
+        platt = PlattCalibrator.fit(raw_probs, labels)
+        cal_platt = platt.predict(raw_probs)
+        self.assertTrue(np.all((cal_platt > 0.0) & (cal_platt < 1.0)))
+        self.assertLessEqual(brier_score(cal_platt, labels), raw_brier + 0.05)
+
+        iso = IsotonicCalibrator.fit(raw_probs, labels)
+        cal_iso = iso.predict(raw_probs)
+        # Isotonic is monotonically non-decreasing with raw_probs and minimizes Brier in-sample
+        order = np.argsort(raw_probs)
+        diffs = np.diff(cal_iso[order])
+        self.assertTrue(np.all(diffs >= -1e-12))
+        self.assertLessEqual(brier_score(cal_iso, labels), raw_brier)
+
+        bins = reliability_bins(cal_iso, labels, n_bins=5)
+        self.assertTrue(len(bins) > 0)
+        for b in bins:
+            self.assertIn("mean_pred", b)
+            self.assertIn("frac_pos", b)
+            self.assertIn("count", b)
+
+    def test_embedding_router_fit_and_calibrate(self):
+        import numpy as np
+
+        from gateway.router import EmbeddingRouter, PlattCalibrator
+
+        class ToyEmb:
+            def embed(self, text: str) -> np.ndarray:
+                if "math" in text.lower() or "step" in text.lower():
+                    return np.array([1.0, 0.0], dtype=np.float32)
+                return np.array([0.0, 1.0], dtype=np.float32)
+
+        tr_texts = ["easy lookup", "simple fact", "multi step math", "math calculation"] * 5
+        tr_labels = [0, 0, 1, 1] * 5
+        er = EmbeddingRouter(ToyEmb())
+        er.fit(tr_texts, tr_labels, epochs=100, lr=0.5)
+        self.assertLess(er.p_hard("simple fact"), 0.5)
+        self.assertGreater(er.p_hard("multi step math"), 0.5)
+
+        val_probs = np.array([er.p_hard(t) for t in tr_texts])
+        er.calibrator = PlattCalibrator.fit(val_probs, np.array(tr_labels, dtype=float))
+        self.assertLess(er.p_hard("simple fact"), er.p_hard("multi step math"))
+
+    def test_train_router_selects_on_validation_split_not_test(self):
+        import train_router
+        from gateway.evaluator import load_questions
+
+        train_rows, val_rows, test_rows = train_router.build_splits(load_questions())
+        self.assertGreater(len(train_rows), 0)
+        self.assertGreater(len(val_rows), 0)
+        self.assertGreater(len(test_rows), 0)
+        train_texts = {t for t, _ in train_rows}
+        val_texts = {t for t, _ in val_rows}
+        test_texts = {t for t, _ in test_rows}
+        self.assertEqual(train_texts & val_texts, set())
+        self.assertEqual(val_texts & test_texts, set())
+        self.assertEqual(train_texts & test_texts, set())
+
+        versions, best = train_router.evaluate_versions(train_rows, val_rows, test_rows)
+        self.assertIn("val_accuracy", versions[best])
+        self.assertIn("test_accuracy", versions[best])
+        self.assertIn("val_brier_cal", versions[best])
+        expected_best = max(versions, key=lambda k: (versions[k]["val_accuracy"], -versions[k]["val_brier_raw"]))
+        self.assertEqual(best, expected_best)
+
+    async def test_public_scorers_and_cached_labeler_repeatability(self):
+        from eval.public_router_eval import CachedLabeler, compare_models_on_records, score_gsm8k, score_mmlu
+        from gateway.providers import Completion
+
+        self.assertTrue(score_gsm8k("Let's compute: 12 + 30 = 42.\n#### 42", "42")[0])
+        self.assertTrue(score_gsm8k("Total is $\\boxed{1,250.00}$.", "1250")[0])
+        self.assertFalse(score_gsm8k("#### 99", "42")[0])
+
+        self.assertTrue(score_mmlu("Thinking...\nAnswer: C", "C")[0])
+        self.assertTrue(score_mmlu("The best choice is (B).", "B")[0])
+        self.assertFalse(score_mmlu("Answer: A", "D")[0])
+
+        calls = 0
+
+        class FakeTierProvider:
+            def __init__(self, tag: str) -> None:
+                self.tag = tag
+
+            async def complete(self, messages, params=None) -> Completion:
+                nonlocal calls
+                calls += 1
+                return Completion(
+                    text="#### 42" if self.tag == "large" else "#### 0",
+                    input_tokens=20,
+                    output_tokens=10,
+                    latency_ms=5.0,
+                    model=self.tag,
+                )
+
+        items = [
+            {
+                "id": "gsm8k:0",
+                "source": "gsm8k",
+                "split": "test",
+                "prompt": "What is 6 * 7?",
+                "gold": "42",
+            }
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_file = Path(tmp) / "raw_cache.jsonl"
+            labeler = CachedLabeler(
+                providers={"small": FakeTierProvider("small"), "large": FakeTierProvider("large")},
+                cache_path=cache_file,
+                model_names={"small": "fake-small", "large": "fake-large"},
+            )
+            rows1 = await labeler.label_all(items)
+            self.assertEqual(calls, 2)
+            self.assertFalse(rows1[0]["small"]["correct"])
+            self.assertTrue(rows1[0]["large"]["correct"])
+            self.assertEqual(rows1[0]["y_hard"], 1)
+
+            # Second run must load from disk cache with zero new provider calls
+            rows2 = await labeler.label_all(items)
+            self.assertEqual(calls, 2)
+            self.assertEqual(rows1[0]["y_hard"], rows2[0]["y_hard"])
+
+        # Compare summary calculation on synthetic records
+        syn_rows = []
+        for idx in range(10):
+            sm_ok = idx < 4
+            lg_ok = idx < 8
+            syn_rows.append(
+                {
+                    "id": f"q{idx}",
+                    "source": "gsm8k",
+                    "split": "test",
+                    "prompt": f"question {idx}",
+                    "y_hard": int((not sm_ok) and lg_ok),
+                    "small": {"correct": sm_ok, "input_tokens": 100, "output_tokens": 50},
+                    "large": {"correct": lg_ok, "input_tokens": 100, "output_tokens": 50},
+                }
+            )
+        p_probs = {f"q{i}": 0.9 if (4 <= i < 8) else 0.1 for i in range(10)}
+        res = compare_models_on_records(
+            syn_rows,
+            small_cfg={"usd_per_m_input": 0.5, "usd_per_m_output": 1.5},
+            large_cfg={"usd_per_m_input": 5.0, "usd_per_m_output": 15.0},
+            probs_by_id={"router": p_probs},
+            thresholds={"router": 0.5},
+        )
+        self.assertAlmostEqual(res["always_small"]["accuracy"], 0.4)
+        self.assertAlmostEqual(res["always_large"]["accuracy"], 0.8)
+        self.assertAlmostEqual(res["oracle"]["accuracy"], 0.8)
+        self.assertLess(res["oracle"]["cost_per_1k"], res["always_large"]["cost_per_1k"])
+        self.assertAlmostEqual(res["router"]["accuracy"], 0.8)
+
+
+class TestNTierAndCascade(unittest.IsolatedAsyncioTestCase):
+    async def test_n_tier_utility_routing_and_latency_budget_limits(self):
+        from gateway.providers import Completion
+
+        seen_tiers: list[str] = []
+
+        class TieredProvider:
+            def __init__(self, name: str) -> None:
+                self.name = name
+
+            async def complete(self, messages, params=None) -> Completion:
+                seen_tiers.append(self.name)
+                return Completion(
+                    text=f"from {self.name}",
+                    input_tokens=100,
+                    output_tokens=50,
+                    latency_ms=10.0,
+                    model=self.name,
+                )
+
+        class ConstantRouter:
+            def __init__(self) -> None:
+                self.value = 0.0
+
+            def p_hard(self, text: str) -> float:
+                return self.value
+
+            def route(self, text: str) -> tuple[str, float]:
+                return ("large" if self.value >= 0.5 else "tiny"), self.value
+
+        cfg = {
+            "mode": "simulated",
+            "models": {
+                "tiny": {
+                    "usd_per_m_input": 0.10,
+                    "usd_per_m_output": 0.30,
+                    "base_latency_ms": 80,
+                    "ms_per_output_token": 2,
+                    "p_correct": {"easy": 0.95, "hard": 0.20},
+                },
+                "medium": {
+                    "usd_per_m_input": 4.00,
+                    "usd_per_m_output": 12.00,
+                    "base_latency_ms": 250,
+                    "ms_per_output_token": 6,
+                    "p_correct": {"easy": 0.95, "hard": 0.78},
+                },
+                "large": {
+                    "usd_per_m_input": 12.00,
+                    "usd_per_m_output": 36.00,
+                    "base_latency_ms": 700,
+                    "ms_per_output_token": 20,
+                    "p_correct": {"easy": 0.96, "hard": 0.96},
+                },
+            },
+            "prompt_overhead_tokens": 100,
+            "output_tokens": {"easy": 50, "hard": 200},
+            "cache": {"threshold": 0.80, "lookup_ms": 4, "top_k": 5},
+            "router": {"threshold": 0.5, "lambda_cost": 30.0},
+        }
+        providers = {t: TieredProvider(t) for t in ("tiny", "medium", "large")}
+        r_stub = ConstantRouter()
+        gw = Gateway(
+            providers=providers,
+            config=cfg,
+            router=r_stub,
+            use_cache=False,
+            policy="router",
+        )
+
+        # Easy -> tiny, medium difficulty -> medium, hard -> large
+        r_stub.value = 0.05
+        res_easy = await gw.ask("easy query")
+        self.assertEqual(res_easy["model"], "tiny")
+
+        r_stub.value = 0.55
+        res_mid = await gw.ask("moderate reasoning query")
+        self.assertEqual(res_mid["model"], "medium")
+
+        r_stub.value = 0.98
+        res_hard = await gw.ask("very hard query")
+        self.assertEqual(res_hard["model"], "large")
+
+        # Latency limit blocks slow 'large' tier (700 + 20*200 = 4700 ms > 1500 ms)
+        cfg_lat = json.loads(json.dumps(cfg))
+        cfg_lat["router"]["max_latency_ms"] = 1500.0
+        gw_lat = Gateway(providers=providers, config=cfg_lat, router=r_stub, use_cache=False, policy="router")
+        r_stub.value = 0.98
+        res_lat = await gw_lat.ask("hard under latency cap")
+        self.assertEqual(res_lat["model"], "medium")
+
+        # Cumulative budget_usd forces cheapest tier once budget is exhausted
+        cfg_bud = json.loads(json.dumps(cfg))
+        cfg_bud["router"]["budget_usd"] = 0.0001
+        gw_bud = Gateway(providers=providers, config=cfg_bud, router=r_stub, use_cache=False, policy="router")
+        r_stub.value = 0.98
+        res_bud = await gw_bud.ask("hard with tiny budget")
+        self.assertEqual(res_bud["model"], "tiny")
+
+    async def test_n_tier_escalation_and_server_stats_support_arbitrary_tiers(self):
+        import server
+        from gateway.providers import Completion
+
+        calls: list[str] = []
+
+        class FailingTinyProvider:
+            async def complete(self, messages, params=None) -> Completion:
+                calls.append("tiny")
+                raise RuntimeError("tiny failed")
+
+        class OkMediumProvider:
+            async def complete(self, messages, params=None) -> Completion:
+                calls.append("medium")
+                return Completion(
+                    text="recovered by medium", input_tokens=20, output_tokens=10, latency_ms=12.0, model="m"
+                )
+
+        cfg = {
+            "mode": "simulated",
+            "models": {
+                "tiny": {
+                    "usd_per_m_input": 0.1,
+                    "usd_per_m_output": 0.2,
+                    "base_latency_ms": 50,
+                    "ms_per_output_token": 1,
+                    "p_correct": {"easy": 0.9, "hard": 0.3},
+                },
+                "medium": {
+                    "usd_per_m_input": 1.0,
+                    "usd_per_m_output": 2.0,
+                    "base_latency_ms": 150,
+                    "ms_per_output_token": 3,
+                    "p_correct": {"easy": 0.95, "hard": 0.8},
+                },
+                "large": {
+                    "usd_per_m_input": 5.0,
+                    "usd_per_m_output": 10.0,
+                    "base_latency_ms": 400,
+                    "ms_per_output_token": 8,
+                    "p_correct": {"easy": 0.98, "hard": 0.95},
+                },
+            },
+            "prompt_overhead_tokens": 100,
+            "output_tokens": {"easy": 50, "hard": 100},
+            "cache": {"threshold": 0.80, "lookup_ms": 4, "top_k": 5},
+            "router": {"threshold": 0.5, "lambda_cost": 500.0},
+            "fault_tolerance": {"max_retries": 0},
+        }
+        gw = Gateway(
+            providers={"tiny": FailingTinyProvider(), "medium": OkMediumProvider(), "large": OkMediumProvider()},
+            config=cfg,
+            use_cache=False,
+            policy="tiny",
+        )
+        # Note: policy="tiny" is explicit, whereas policy="router" escalates tiny -> next tier ("medium")
+        gw.policy = "router"
+
+        class TinyFirstRouter:
+            def p_hard(self, text: str) -> float:
+                return 0.05
+
+            def route(self, text: str) -> tuple[str, float]:
+                return "tiny", 0.05
+
+        gw.router = TinyFirstRouter()
+        gw.utility_router.base_router = gw.router
+        rec = await gw.ask("test escalation")
+        self.assertEqual(calls, ["tiny", "medium"])
+        self.assertEqual(rec["model"], "medium")
+        st = server.stats(gw)
+        self.assertEqual(st["split"]["tiny"], 0)
+        self.assertEqual(st["split"]["medium"], 1)
+        self.assertEqual(st["split"]["large"], 0)
+
+    async def test_cascade_off_by_default_and_borderline_verifier_counts_cost_and_latency(self):
+        from gateway.providers import Completion
+        from gateway.verifier import ProviderVerifier
+
+        calls: list[str] = []
+
+        class MockCascadeProvider:
+            def __init__(self, tier: str) -> None:
+                self.tier = tier
+                self.uncertain = True
+
+            async def complete(self, messages, params=None) -> Completion:
+                prompt = str(messages[-1]["content"])
+                if prompt.startswith("Verify whether"):
+                    calls.append("verifier")
+                    verdict = "UNCERTAIN" if self.uncertain else "PASS"
+                    return Completion(text=verdict, input_tokens=40, output_tokens=2, latency_ms=25.0, model="v")
+                calls.append(self.tier)
+                return Completion(
+                    text=f"answer from {self.tier}",
+                    input_tokens=60,
+                    output_tokens=20,
+                    latency_ms=15.0 if self.tier == "small" else 80.0,
+                    model=self.tier,
+                )
+
+        class StubRouter:
+            def __init__(self, val: float) -> None:
+                self.val = val
+
+            def p_hard(self, text: str) -> float:
+                return self.val
+
+            def route(self, text: str) -> tuple[str, float]:
+                return ("large" if self.val >= 0.5 else "small"), self.val
+
+        # Default config.json keeps cascade off by default
+        default_cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+        self.assertFalse(default_cfg["router"]["cascade"]["enabled"])
+
+        sm = MockCascadeProvider("small")
+        lg = MockCascadeProvider("large")
+        cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+        cfg["router"]["cascade"] = {"enabled": True, "band_low": 0.3, "band_high": 0.7, "verifier": "provider"}
+
+        stub = StubRouter(0.45)  # borderline, cheaper tier initial -> verify -> uncertain -> escalate
+        verifier = ProviderVerifier(sm, model_cfg=cfg["models"]["small"])
+        gw = Gateway(
+            providers={"small": sm, "large": lg},
+            config=cfg,
+            router=stub,
+            use_cache=False,
+            verifier=verifier,
+        )
+
+        # 1. Borderline + verifier UNCERTAIN -> calls small, verifier, then escalates to large
+        rec1 = await gw.ask("borderline uncertain")
+        self.assertEqual(calls, ["small", "verifier", "large"])
+        self.assertEqual(rec1["model"], "large")
+        self.assertEqual(len(rec1["attempts"]), 3)
+        self.assertEqual(rec1["attempts"][1]["tier"], "verifier")
+        self.assertGreater(rec1["cost_usd"], 0.0)
+        self.assertGreaterEqual(rec1["latency_ms"], 15.0 + 25.0 + 80.0)
+
+        # 2. Borderline + verifier PASS -> calls small, verifier, does NOT escalate
+        calls.clear()
+        sm.uncertain = False
+        rec2 = await gw.ask("borderline confident")
+        self.assertEqual(calls, ["small", "verifier"])
+        self.assertEqual(rec2["model"], "small")
+        self.assertEqual(len(rec2["attempts"]), 2)
+        self.assertGreaterEqual(rec2["latency_ms"], 15.0 + 25.0)
+
+        # 3. Outside borderline band -> single-shot without verifier
+        calls.clear()
+        stub.val = 0.1
+        rec3 = await gw.ask("clearly easy")
+        self.assertEqual(calls, ["small"])
+        self.assertEqual(len(rec3["attempts"]), 1)
+
+    def test_cascade_band_tuning_on_validation_without_gold_access(self):
+        from eval.public_router_eval import tune_and_compare_cascade
+
+        # Construct synthetic val & test records where heuristic verifier flags empty/truncated answers only
+        val_rows = []
+        test_rows = []
+        for idx in range(20):
+            sm_ok = idx < 10
+            lg_ok = True
+            row = {
+                "id": f"q{idx}",
+                "source": "gsm8k",
+                "prompt": "math?",
+                "gold": "42",
+                "y_hard": int(not sm_ok and lg_ok),
+                "small": {
+                    "raw_text": "#### 42" if sm_ok else "I'm not sure",
+                    "parsed_pred": "42" if sm_ok else None,
+                    "correct": sm_ok,
+                    "input_tokens": 50,
+                    "output_tokens": 10 if sm_ok else 256,
+                    "latency_ms": 20.0,
+                },
+                "large": {
+                    "raw_text": "#### 42",
+                    "parsed_pred": "42",
+                    "correct": True,
+                    "input_tokens": 50,
+                    "output_tokens": 20,
+                    "latency_ms": 80.0,
+                },
+            }
+            (val_rows if idx % 2 == 0 else test_rows).append(row)
+
+        val_probs = {r["id"]: 0.15 if r["small"]["correct"] else 0.55 for r in val_rows}
+        test_probs = {r["id"]: 0.15 if r["small"]["correct"] else 0.55 for r in test_rows}
+        res = tune_and_compare_cascade(
+            val_rows,
+            test_rows,
+            val_probs,
+            test_probs,
+            small_cfg={"usd_per_m_input": 0.5, "usd_per_m_output": 1.5},
+            large_cfg={"usd_per_m_input": 5.0, "usd_per_m_output": 15.0},
+        )
+        self.assertIn("single_shot", res)
+        self.assertIn("cascade", res)
+        self.assertIn("p50_ms", res["cascade"])
+        self.assertIn("p95_ms", res["cascade"])
+        self.assertIn("tuned_band", res)
 
 
 if __name__ == "__main__":

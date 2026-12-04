@@ -114,7 +114,10 @@ def stats(gw: Gateway | None = None) -> dict[str, Any]:
     lat = np.array([r["latency_ms"] for r in entries], dtype=float)
     cost = float(sum(r["cost_usd"] for r in entries))
     base = float(sum(r["baseline_cost_usd"] for r in entries))
-    split = {m: int(sum(r["model"] == m for r in entries)) for m in ("cache", "small", "large")}
+    tier_names = ("cache", *dict.fromkeys(["small", "large", *target.models.keys()]))
+    if len(target.models) != 2 or set(target.models) != {"small", "large"}:
+        tier_names = ("cache", *target.models.keys())
+    split = {m: int(sum(r["model"] == m for r in entries)) for m in tier_names}
     step = max(1, len(entries) // 200)
     cum_cost = [float(x) for x in np.cumsum([r["cost_usd"] for r in entries])[::step]]
     cum_base = [float(x) for x in np.cumsum([r["baseline_cost_usd"] for r in entries])[::step]]
