@@ -184,28 +184,43 @@ class SemanticCache:
         self.vecs: list[np.ndarray] = []
         self.vals: list[dict[str, Any]] = []
         self.slot_list: list[Slots] = []
+        self.context_keys: list[Any] = []
 
-    def lookup(self, text: str, vec: np.ndarray) -> tuple[dict[str, Any] | None, float, str]:
+    def lookup(
+        self,
+        text: str,
+        vec: np.ndarray,
+        context_key: Any = None,
+    ) -> tuple[dict[str, Any] | None, float, str]:
         """Returns (value, similarity, reason). value is None on a miss."""
         if not self.vecs:
             return None, 0.0, "empty"
-        sims = np.array(self.vecs) @ vec
+        if vec.size == 0:
+            sims = np.array([1.0 if k == text else 0.0 for k in self.keys])
+        else:
+            sims = np.array(self.vecs) @ vec
         order = np.argsort(-sims)
         if sims[order[0]] < self.threshold:
             return None, float(sims[order[0]]), "below threshold"
         s = slots(text, self.vocab)
+        context_mismatch = False
         for i in order:
             if sims[i] < self.threshold:
                 break
+            if self.context_keys[i] != context_key:
+                context_mismatch = True
+                continue
             if not self.guard or slots_compatible(s, self.slot_list[i]):
                 return self.vals[i], float(sims[i]), "hit"
-        return None, float(sims[order[0]]), "blocked by slot guard"
+        reason = "blocked by slot guard" if not context_mismatch else "context mismatch"
+        return None, float(sims[order[0]]), reason
 
-    def store(self, text: str, vec: np.ndarray, value: dict[str, Any]) -> None:
+    def store(self, text: str, vec: np.ndarray, value: dict[str, Any], context_key: Any = None) -> None:
         self.keys.append(text)
         self.vecs.append(vec)
         self.vals.append(value)
         self.slot_list.append(slots(text, self.vocab))
+        self.context_keys.append(context_key)
 
     def clear(self) -> None:
         self.__init__(self.threshold, self.guard, self.vocab)

@@ -12,13 +12,14 @@ dependencies = [
     "numpy",
     "fastapi",
     "uvicorn",
+    "httpx",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest",
     "ruff",
-    "httpx",
+    "openai",
 ]
 eval = [
     "matplotlib",

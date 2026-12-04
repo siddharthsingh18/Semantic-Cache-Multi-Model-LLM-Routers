@@ -1,29 +1,51 @@
-"""Run the dashboard:  python server.py   then open http://localhost:8000"""
+"""Run the dashboard and OpenAI-compatible proxy:  python server.py   then open http://localhost:8000"""
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import threading
+import time
+import uuid
+from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import uvicorn
-from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from gateway import Gateway
 from gateway.evaluator import SimulatedEvaluator, load_questions
+from gateway.providers import build_providers_from_config
+from gateway.text import Embedder
 from gateway.traffic import make_traffic
 
 ROOT = Path(__file__).resolve().parent
 
+_ALLOWED_CHAT_FIELDS = {"messages", "model", "temperature", "max_tokens", "stream"}
+
+
+def _build_initial_state() -> dict[str, Any]:
+    cfg = json.loads((ROOT / "config.json").read_text())
+    mode = cfg.get("mode", "simulated")
+    if mode == "live":
+        return {
+            "mode": "live",
+            "ev": None,
+            "gw": Gateway(providers=build_providers_from_config(cfg), embedder=Embedder(), config=cfg),
+            "seed": 1,
+        }
+    ev = SimulatedEvaluator(config=cfg)
+    return {"mode": "simulated", "ev": ev, "gw": ev.build_gateway(), "seed": 1}
+
+
 STATE_LOCK = threading.Lock()
-_DEFAULT_EV = SimulatedEvaluator()
-STATE: dict[str, Any] = {"ev": _DEFAULT_EV, "gw": _DEFAULT_EV.build_gateway(), "seed": 1}
+STATE: dict[str, Any] = _build_initial_state()
 
 app = FastAPI(title="LLM Gateway")
 
@@ -38,6 +60,21 @@ class ReplayRequest(BaseModel):
 
 class ResetRequest(BaseModel):
     guard: bool = True
+
+
+class ChatMessage(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    role: Literal["system", "user", "assistant", "tool"]
+    content: str | None = None
+
+
+class ChatCompletionsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    messages: list[ChatMessage] = Field(min_length=1)
+    model: str = "auto"
+    temperature: float | None = Field(default=None, ge=0.0, le=2.0)
+    max_tokens: int | None = Field(default=None, ge=1)
+    stream: bool = False
 
 
 def stats(gw: Gateway | None = None) -> dict[str, Any]:
@@ -150,6 +187,120 @@ def post_reset(req: ResetRequest) -> dict[str, bool]:
                 policy=old.policy,
             )
     return {"ok": True}
+
+
+@app.post("/v1/chat/completions")
+async def post_chat_completions(request: Request) -> Any:
+    try:
+        raw = await request.json()
+    except Exception:
+        return JSONResponse({"error": "Invalid JSON body"}, status_code=400)
+    if not isinstance(raw, dict):
+        return JSONResponse({"error": "Request body must be a JSON object"}, status_code=400)
+
+    unsupported = sorted(set(raw) - _ALLOWED_CHAT_FIELDS)
+    if unsupported:
+        return JSONResponse({"error": f"Unsupported field(s): {', '.join(unsupported)}"}, status_code=400)
+
+    try:
+        req = ChatCompletionsRequest.model_validate(raw)
+    except ValidationError as exc:
+        return JSONResponse({"error": f"Invalid request: {exc.errors()[0]['msg']}"}, status_code=400)
+
+    with STATE_LOCK:
+        gw: Gateway = STATE["gw"]
+
+    if req.model != "auto" and req.model not in gw.models:
+        return JSONResponse(
+            {"error": f"Unknown model '{req.model}'. Choose 'auto' or one of: {', '.join(sorted(gw.models))}"},
+            status_code=400,
+        )
+
+    messages = [m.model_dump(exclude_none=True) for m in req.messages]
+    params: dict[str, Any] = {}
+    if req.temperature is not None:
+        params["temperature"] = req.temperature
+    if req.max_tokens is not None:
+        params["max_tokens"] = req.max_tokens
+
+    completion_id = f"chatcmpl-{uuid.uuid4().hex[:12]}"
+    created = int(time.time())
+
+    if not req.stream:
+        rec = await gw.chat_completions(messages, model=req.model, params=params or None)
+        body = {
+            "id": completion_id,
+            "object": "chat.completion",
+            "created": created,
+            "model": rec["model"],
+            "choices": [
+                {
+                    "index": 0,
+                    "message": {"role": "assistant", "content": rec["answer"]},
+                    "finish_reason": rec.get("finish_reason", "stop"),
+                }
+            ],
+            "usage": {
+                "prompt_tokens": int(rec["input_tokens"]),
+                "completion_tokens": int(rec["output_tokens"]),
+                "total_tokens": int(rec["input_tokens"] + rec["output_tokens"]),
+            },
+        }
+        headers = {
+            "X-Gateway-Cache": "hit" if rec["cache_hit"] else "miss",
+            "X-Gateway-Model": str(rec["model"]),
+            "X-Gateway-Tokens-Estimated": str(bool(rec.get("tokens_estimated", False))).lower(),
+        }
+        return JSONResponse(body, headers=headers)
+
+    async def sse_stream() -> AsyncIterator[str]:
+        sent_role = False
+        final_rec: dict[str, Any] | None = None
+        async for ev in gw.stream_chat_completions(messages, model=req.model, params=params or None):
+            if ev["type"] == "delta":
+                delta: dict[str, str] = {"content": ev["delta"]}
+                if not sent_role:
+                    delta["role"] = "assistant"
+                    sent_role = True
+                chunk = {
+                    "id": completion_id,
+                    "object": "chat.completion.chunk",
+                    "created": created,
+                    "model": req.model,
+                    "choices": [{"index": 0, "delta": delta, "finish_reason": None}],
+                    "usage": None,
+                }
+                yield f"data: {json.dumps(chunk)}\n\n"
+            elif ev["type"] == "done":
+                final_rec = ev["record"]
+
+        assert final_rec is not None
+        finish_chunk = {
+            "id": completion_id,
+            "object": "chat.completion.chunk",
+            "created": created,
+            "model": final_rec["model"],
+            "choices": [{"index": 0, "delta": {}, "finish_reason": final_rec.get("finish_reason", "stop")}],
+            "usage": None,
+        }
+        yield f"data: {json.dumps(finish_chunk)}\n\n"
+
+        usage_chunk = {
+            "id": completion_id,
+            "object": "chat.completion.chunk",
+            "created": created,
+            "model": final_rec["model"],
+            "choices": [],
+            "usage": {
+                "prompt_tokens": int(final_rec["input_tokens"]),
+                "completion_tokens": int(final_rec["output_tokens"]),
+                "total_tokens": int(final_rec["input_tokens"] + final_rec["output_tokens"]),
+            },
+        }
+        yield f"data: {json.dumps(usage_chunk)}\n\n"
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(sse_stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
 app.mount("/", StaticFiles(directory=str(ROOT / "web"), html=True), name="web")

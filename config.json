@@ -1,10 +1,36 @@
 {
   "_note": "Illustrative prices and latencies, not any vendor's real numbers. Edit to match your provider.",
+  "mode": "simulated",
+  "providers": {
+    "ollama": {
+      "type": "ollama",
+      "base_url": "http://localhost:11434"
+    },
+    "openai": {
+      "type": "openai",
+      "base_url": "https://api.openai.com/v1",
+      "api_key_env": "OPENAI_API_KEY"
+    }
+  },
   "models": {
-    "small": {"usd_per_m_input": 0.50, "usd_per_m_output": 1.50, "base_latency_ms": 250, "ms_per_output_token": 8,
-              "p_correct": {"easy": 0.95, "hard": 0.35}},
-    "large": {"usd_per_m_input": 5.00, "usd_per_m_output": 15.00, "base_latency_ms": 800, "ms_per_output_token": 25,
-              "p_correct": {"easy": 0.98, "hard": 0.92}}
+    "small": {
+      "provider": "ollama",
+      "model": "llama3.2:3b",
+      "usd_per_m_input": 0.50,
+      "usd_per_m_output": 1.50,
+      "base_latency_ms": 250,
+      "ms_per_output_token": 8,
+      "p_correct": {"easy": 0.95, "hard": 0.35}
+    },
+    "large": {
+      "provider": "openai",
+      "model": "gpt-4o-mini",
+      "usd_per_m_input": 5.00,
+      "usd_per_m_output": 15.00,
+      "base_latency_ms": 800,
+      "ms_per_output_token": 25,
+      "p_correct": {"easy": 0.98, "hard": 0.92}
+    }
   },
   "prompt_overhead_tokens": 650,
   "output_tokens": {"easy": 60, "hard": 220},
