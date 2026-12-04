@@ -36,6 +36,8 @@
   "output_tokens": {"easy": 60, "hard": 220},
   "cache": {
     "backend": "memory",
+    "domain": "saas",
+    "slots_path": "domains/saas/slots.yaml",
     "threshold": 0.80,
     "lookup_ms": 4,
     "top_k": 5,

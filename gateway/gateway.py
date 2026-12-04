@@ -28,6 +28,7 @@ from .resilience import (
     parse_retry_after,
 )
 from .router import Router
+from .slots import SlotExtractor, resolve_slots_path
 from .text import Embedder, TFIDFEmbedder
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -47,6 +48,8 @@ class Gateway:
         clock: Callable[[], float] = time.monotonic,
         rng: random.Random | None = None,
         cache_store: CacheStore | None = None,
+        slots_path: str | Path | None = None,
+        slot_extractor: SlotExtractor | None = None,
     ) -> None:
         self.cfg: dict[str, Any] = config or json.loads((ROOT / "config.json").read_text())
         self.models: dict[str, Provider] = dict(providers)
@@ -57,6 +60,12 @@ class Gateway:
         self.policy = policy  # "router" | "small" | "large"
         vocab = getattr(self.embedder, "index", None) or None
         c_cfg = self.cfg.get("cache", {})
+        resolved_slots_ref = slots_path if slots_path is not None else c_cfg.get("slots_path") or c_cfg.get("domain")
+        self.slot_extractor: SlotExtractor = (
+            slot_extractor
+            if slot_extractor is not None
+            else SlotExtractor.from_yaml(resolve_slots_path(resolved_slots_ref))
+        )
         self.cache: SemanticCache | None = (
             SemanticCache(
                 c_cfg.get("threshold", 0.8),
@@ -64,6 +73,7 @@ class Gateway:
                 vocab=vocab,
                 store=cache_store or build_cache_store_from_config(self.cfg, clock=clock),
                 top_k=int(c_cfg.get("top_k", 5)),
+                slot_extractor=self.slot_extractor,
             )
             if use_cache
             else None

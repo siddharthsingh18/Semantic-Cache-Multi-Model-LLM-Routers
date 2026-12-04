@@ -1,0 +1,121 @@
+domain: ecommerce
+version: 1
+description: "E-commerce storefront: product categories, apparel sizes, shipping regions, and returns."
+
+filler_words:
+  - hi
+  - hello
+  - hey
+  - please
+  - pls
+  - thanks
+  - thank
+  - thx
+  - quick
+  - urgent
+  - just
+
+entities:
+  category:
+    values:
+      shoes:
+        aliases: ["running shoes", "sneakers", "shoes"]
+      jacket:
+        aliases: ["jacket", "coat", "parka"]
+      laptop:
+        aliases: ["laptop", "notebook"]
+  size:
+    values:
+      s:
+        aliases: ["small", "s"]
+        exclude_patterns: ['\b\d+(?:,\d{3})*(?:\.\d+)?\s*s\b']
+      m:
+        aliases: ["medium", "m"]
+        exclude_patterns: ['\b\d+(?:,\d{3})*(?:\.\d+)?\s*m\b']
+      l:
+        aliases: ["large", "l"]
+        exclude_patterns: ['\b\d+(?:,\d{3})*(?:\.\d+)?\s*l\b']
+      xl:
+        aliases: ["x-large", "extra large", "xlarge", "xl"]
+  condition:
+    values:
+      new:
+        aliases: ["brand new", "new"]
+      refurbished:
+        aliases: ["refurbished", "refurb"]
+      used:
+        aliases: ["pre-owned", "used"]
+  shipping:
+    values:
+      express:
+        aliases: ["express", "overnight", "next day"]
+      standard:
+        aliases: ["standard", "ground"]
+  region:
+    values:
+      us:
+        aliases: ["united states", "usa", "us"]
+      uk:
+        aliases: ["united kingdom", "uk"]
+      eu:
+        aliases: ["europe", "eu"]
+
+ordered_pairs:
+  entity_types:
+    - size
+    - region
+
+intents:
+  return: ["return", "returns", "returning", "returned"]
+  exchange: ["exchange", "exchanges", "exchanging", "swap"]
+  refund: ["refund", "refunds", "refunded", "refunding"]
+  track: ["track", "tracking"]
+  warranty: ["warranty", "guarantee"]
+  discount: ["discount", "coupon", "promo"]
+  cancel: ["cancel", "cancels", "canceled", "cancelled"]
+  ship: ["ship", "ships", "shipped", "shipping", "delivery", "deliver"]
+
+negations:
+  words:
+    - "not"
+    - "without"
+    - "instead"
+    - "never"
+    - "no"
+    - "exclude"
+    - "excludes"
+    - "excluding"
+    - "don't"
+    - "doesn't"
+    - "won't"
+    - "can't"
+    - "cannot"
+
+units:
+  # Config choice: metric SI mass (1 kg = 1000 g) and length (1 m = 100 cm).
+  convention: "metric_si (1 kg = 1000 g, 1 m = 100 cm)"
+  currency_symbol: usd
+  aliases:
+    g: { unit: g, factor: 1.0 }
+    gram: { unit: g, factor: 1.0 }
+    grams: { unit: g, factor: 1.0 }
+    kg: { unit: g, factor: 1000.0 }
+    kilogram: { unit: g, factor: 1000.0 }
+    kilograms: { unit: g, factor: 1000.0 }
+    cm: { unit: cm, factor: 1.0 }
+    centimeter: { unit: cm, factor: 1.0 }
+    centimeters: { unit: cm, factor: 1.0 }
+    m: { unit: cm, factor: 100.0 }
+    meter: { unit: cm, factor: 100.0 }
+    meters: { unit: cm, factor: 100.0 }
+    dollar: { unit: usd, factor: 1.0 }
+    dollars: { unit: usd, factor: 1.0 }
+    usd: { unit: usd, factor: 1.0 }
+    item: { unit: "", factor: 1.0 }
+    items: { unit: "", factor: 1.0 }
+    unit: { unit: "", factor: 1.0 }
+    units: { unit: "", factor: 1.0 }
+    day: { unit: day, factor: 1.0 }
+    days: { unit: day, factor: 1.0 }
+    week: { unit: day, factor: 7.0 }
+    weeks: { unit: day, factor: 7.0 }

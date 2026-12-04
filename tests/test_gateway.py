@@ -48,6 +48,8 @@ class TestSlotGuard(unittest.TestCase):
         nums = slots("1,000 users")[1]
         self.assertEqual(len(nums), 1)
         self.assertNotEqual(slots("1 GB"), slots("1 TB"))
+        self.assertEqual(slots("1 TB"), slots("1000 GB"))
+        self.assertEqual(slots("1500 MB storage"), slots("1.5 GB storage"))
 
 
 class TestGateway(unittest.IsolatedAsyncioTestCase):
@@ -60,15 +62,15 @@ class TestGateway(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(r["wrong_cache_hit"])
         self.assertEqual(r["cost_usd"], 0.0)
 
-    async def test_known_limitation_plan_name_in_greeting(self):
-        """'hey TEAM' looks like the Team plan to the slot guard, so the hit is refused.
-        Safe direction (costs a model call, never a wrong answer), documented in the README."""
+    async def test_greeting_hey_team_does_not_false_block_pro_cache_hit(self):
+        """Context exclusion rule prevents 'hey team' greeting from matching the Team plan."""
         ev = SimulatedEvaluator()
         g = ev.build_gateway()
         await ev.ask(g, "How much does Pro cost per month?")
         r = await ev.ask(g, "hey team, how much does pro cost per month thx")
-        self.assertFalse(r["cache_hit"])
-        self.assertEqual(r["cache_reason"], "blocked by slot guard")
+        self.assertTrue(r["cache_hit"])
+        self.assertFalse(r["wrong_cache_hit"])
+        self.assertEqual(r["cost_usd"], 0.0)
 
     async def test_guard_prevents_wrong_plan_answer(self):
         ev = SimulatedEvaluator()
@@ -2235,6 +2237,169 @@ class TestPrivacyAndSafety(unittest.IsolatedAsyncioTestCase):
                 with server.STATE_LOCK:
                     server.STATE["ev"] = old_ev
                     server.STATE["gw"] = old_gw
+
+
+class TestSlotConfigAndDomains(unittest.IsolatedAsyncioTestCase):
+    def test_cache_module_has_no_hardcoded_domain_tables(self):
+        import gateway.cache as cache_mod
+
+        for legacy_sym in ("PLANS", "INTENTS", "UNIT_ALIASES", "FILLER_WORDS"):
+            self.assertFalse(hasattr(cache_mod, legacy_sym), msg=f"Legacy symbol {legacy_sym} still in gateway.cache")
+
+    def test_slots_yaml_validation_rejects_invalid_configs(self):
+        from gateway.slots import load_slot_config
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_missing = Path(tmp) / "missing.yaml"
+            bad_missing.write_text("domain: broken\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_slot_config(bad_missing)
+
+            bad_factor = Path(tmp) / "factor.yaml"
+            bad_factor.write_text(
+                "\n".join(
+                    [
+                        "domain: broken",
+                        "entities: {}",
+                        "intents: {}",
+                        "negations: {words: [not]}",
+                        "units:",
+                        "  convention: decimal_si",
+                        "  aliases:",
+                        "    tb: {unit: gb, factor: 0}",
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                load_slot_config(bad_factor)
+
+            bad_regex = Path(tmp) / "regex.yaml"
+            bad_regex.write_text(
+                "\n".join(
+                    [
+                        "domain: broken",
+                        "entities:",
+                        "  tier:",
+                        "    values:",
+                        "      team:",
+                        "        aliases: [team]",
+                        "        exclude_patterns: ['[unclosed']",
+                        "intents: {}",
+                        "negations: {words: [not]}",
+                        "units: {convention: decimal_si, aliases: {}}",
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                load_slot_config(bad_regex)
+
+    def test_saas_slots_context_aliases_units_and_negation(self):
+        from gateway.slots import SlotExtractor, load_slot_config
+
+        cfg = load_slot_config(ROOT / "domains" / "saas" / "slots.yaml")
+        self.assertEqual(cfg.domain, "saas")
+        self.assertIn("1000 GB", cfg.units.convention)
+        ext = SlotExtractor(cfg)
+
+        # Context rule: greeting & group phrases do not trigger plan:team, whereas Team plan does
+        self.assertEqual(
+            ext.extract("How much does Pro cost per month?"),
+            ext.extract("hey team, how much does pro cost per month thx"),
+        )
+        self.assertEqual(
+            ext.extract("We are a team of 15, need at least 40 GB storage and SSO."),
+            ext.extract("Recommend cheapest for 15 users, 40 GB minimum and single sign-on"),
+        )
+        self.assertNotEqual(
+            ext.extract("Hi! Our marketing team uses Free plan"),
+            ext.extract("Hi! Our marketing team uses Team plan"),
+        )
+
+        # Aliases & unit normalization
+        self.assertEqual(ext.extract("free tier"), ext.extract("free"))
+        self.assertEqual(ext.extract("1 TB storage"), ext.extract("1000 GB storage"))
+        self.assertNotEqual(ext.extract("1 GB storage"), ext.extract("1 TB storage"))
+
+        # Ordered pairs & negation
+        self.assertNotEqual(ext.extract("upgrade from Pro to Team"), ext.extract("upgrade from Team to Pro"))
+        self.assertNotEqual(ext.extract("Does Pro include SSO?"), ext.extract("Does Pro not include SSO?"))
+        self.assertNotEqual(ext.extract("Use Team with SSO"), ext.extract("Use Team without SSO"))
+
+    async def test_ecommerce_second_domain_with_gateway_and_cache(self):
+        from gateway.cache import SemanticCache
+        from gateway.providers import Completion
+        from gateway.slots import SlotExtractor, load_slot_config
+        from gateway.text import TFIDFEmbedder
+
+        cfg = load_slot_config(ROOT / "domains" / "ecommerce" / "slots.yaml")
+        self.assertEqual(cfg.domain, "ecommerce")
+        ext = SlotExtractor(cfg)
+
+        # Verify unit normalization, aliases, ordered pairs, and negation on e-commerce domain
+        self.assertEqual(ext.extract("Weight 1 kg sneakers"), ext.extract("Weight 1000 g running shoes"))
+        self.assertEqual(ext.extract("Length 1.5 m"), ext.extract("Length 150 cm"))
+        self.assertEqual(ext.extract("Size XL coat"), ext.extract("Size extra large jacket"))
+        self.assertNotEqual(ext.extract("exchange from M to XL"), ext.extract("exchange from XL to M"))
+        self.assertNotEqual(ext.extract("ship from US to UK"), ext.extract("ship from UK to US"))
+        self.assertNotEqual(ext.extract("Return with original box"), ext.extract("Return without original box"))
+
+        calls = 0
+
+        class EcomProvider:
+            async def complete(self, messages, params=None) -> Completion:
+                nonlocal calls
+                calls += 1
+                return Completion(
+                    text=f"E-commerce answer #{calls}: {messages[-1]['content']}",
+                    input_tokens=10,
+                    output_tokens=8,
+                    latency_ms=3.0,
+                    model="small",
+                )
+
+        corpus = [
+            "What is the return policy for XL running shoes shipped from US to UK?",
+            "What is the return policy for extra large sneakers shipped from US to UK?",
+            "What is the return policy for M running shoes shipped from US to UK?",
+            "What is the return policy for XL running shoes shipped from UK to US?",
+        ]
+        emb = TFIDFEmbedder().fit(corpus)
+        cache = SemanticCache(threshold=0.35, guard=True, vocab=emb.index, slot_extractor=ext)
+        p = EcomProvider()
+        gw = Gateway(
+            providers={"small": p, "large": p},
+            embedder=emb,
+            policy="small",
+            slots_path=ROOT / "domains" / "ecommerce" / "slots.yaml",
+        )
+        # Swap cache to use vocab/threshold cleanly and verify alias hit + swap blocks
+        gw.cache = cache
+
+        r1 = await gw.ask("What is the return policy for XL running shoes shipped from US to UK?")
+        self.assertFalse(r1["cache_hit"])
+
+        # Same size (extra large == XL), category (sneakers == running shoes), and direction (US -> UK) hits cache
+        r_hit = await gw.ask("What is the return policy for extra large sneakers shipped from US to UK?")
+        self.assertTrue(r_hit["cache_hit"])
+
+        # Size swap (M != XL) blocked even when similarity is high
+        r_size_swap = await gw.ask("What is the return policy for M running shoes shipped from US to UK?")
+        self.assertFalse(r_size_swap["cache_hit"])
+        self.assertEqual(r_size_swap["cache_reason"], "blocked by slot guard")
+
+        # Direction swap (UK -> US vs US -> UK) blocked
+        r_dir_swap = await gw.ask("What is the return policy for XL running shoes shipped from UK to US?")
+        self.assertFalse(r_dir_swap["cache_hit"])
+        self.assertEqual(r_dir_swap["cache_reason"], "blocked by slot guard")
+
+        # Bad slots_path passed to Gateway fails fast at startup
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "bad.yaml"
+            bad.write_text("domain: broken\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                Gateway(providers={"small": p, "large": p}, embedder=emb, policy="small", slots_path=bad)
 
 
 if __name__ == "__main__":

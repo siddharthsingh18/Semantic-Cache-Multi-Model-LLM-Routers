@@ -11,198 +11,46 @@ import hashlib
 import heapq
 import json
 import os
-import re
 import time
 import uuid
 from collections import OrderedDict
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
-from .text import tokens
+from .slots import (
+    DEFAULT_SLOTS_PATH,
+    SlotExtractor,
+    Slots,
+    resolve_slots_path,
+    slots_from_json,
+    slots_to_json,
+)
 
-PLANS: list[str] = ["free", "starter", "pro", "team", "enterprise"]
-_PLAN_ALT = "|".join(PLANS)
-_FROM_RE = re.compile(rf"\bfrom\s+({_PLAN_ALT})\b")
-_TO_RE = re.compile(rf"\bto\s+({_PLAN_ALT})\b")
-_PAIR_TO_RE = re.compile(rf"\b({_PLAN_ALT})\s+to\s+({_PLAN_ALT})\b")
-_NUM_UNIT_RE = re.compile(r"(?:(\$)\s*)?\b(\d+(?:,\d{3})*(?:\.\d+)?)(?:\s*-\s*|\s*)([a-z]+)?\b")
-
-UNIT_ALIASES: dict[str, str] = {
-    "user": "",
-    "users": "",
-    "seat": "",
-    "seats": "",
-    "people": "",
-    "person": "",
-    "employee": "",
-    "employees": "",
-    "dollar": "usd",
-    "dollars": "usd",
-    "usd": "usd",
-    "byte": "b",
-    "bytes": "b",
-    "kb": "kb",
-    "mb": "mb",
-    "gb": "gb",
-    "tb": "tb",
-    "ms": "ms",
-    "sec": "s",
-    "second": "s",
-    "seconds": "s",
-    "min": "min",
-    "minute": "min",
-    "minutes": "min",
-    "hr": "h",
-    "hour": "h",
-    "hours": "h",
-    "day": "day",
-    "days": "day",
-    "month": "month",
-    "months": "month",
-    "year": "year",
-    "years": "year",
-}
-
-FILLER_WORDS: set[str] = {
-    "hi",
-    "hello",
-    "hey",
-    "greetings",
-    "morning",
-    "afternoon",
-    "evening",
-    "good",
-    "quick",
-    "one",
-    "please",
-    "pls",
-    "thanks",
-    "thank",
-    "thx",
-    "ty",
-    "urgent",
-    "asap",
-    "asking",
-    "manager",
-    "sorry",
-    "fyi",
-    "just",
-}
-
-# intent words; explicit word forms map to canonical intents (no prefix matching)
-INTENTS: dict[str, str] = {
-    "cancel": "cancel",
-    "cancels": "cancel",
-    "canceled": "cancel",
-    "cancelled": "cancel",
-    "canceling": "cancel",
-    "cancelling": "cancel",
-    "cancellation": "cancel",
-    "pause": "pause",
-    "pauses": "pause",
-    "paused": "pause",
-    "pausing": "pause",
-    "refund": "refund",
-    "refunds": "refund",
-    "refunded": "refund",
-    "refunding": "refund",
-    "export": "export",
-    "exports": "export",
-    "exported": "export",
-    "exporting": "export",
-    "upgrade": "upgrade",
-    "upgrades": "upgrade",
-    "upgraded": "upgrade",
-    "upgrading": "upgrade",
-    "downgrade": "downgrade",
-    "downgrades": "downgrade",
-    "downgraded": "downgrade",
-    "downgrading": "downgrade",
-    "price": "price",
-    "prices": "price",
-    "pricing": "price",
-    "cost": "price",
-    "costs": "price",
-    "storage": "storage",
-    "gb": "storage",
-    "tb": "storage",
-    "sso": "sso",
-    "single": "sso",
-    "api": "api",
-    "apis": "api",
-    "not": "not",
-    "without": "not",
-    "instead": "instead",
-}
-
-Slots = tuple[
-    frozenset[str],
-    frozenset[tuple[str, str]],
-    frozenset[str],
-    frozenset[tuple[str, str]],
-    frozenset[str],
-]
+_DEFAULT_EXTRACTOR: SlotExtractor | None = None
 
 
-def slots(text: str, vocab: Collection[str] | None = None) -> Slots:
-    low = text.lower()
-    ws = set(re.findall(r"[a-z]+", low))
-    numbers: set[tuple[str, str]] = set()
-    for cur, num, raw_unit in _NUM_UNIT_RE.findall(low):
-        clean_num = num.replace(",", "")
-        unit = "usd" if cur else UNIT_ALIASES.get(raw_unit, "")
-        numbers.add((clean_num, unit))
-    dirs: set[tuple[str, str]] = set()
-    for p in _FROM_RE.findall(low):
-        dirs.add(("from", p))
-    for p in _TO_RE.findall(low):
-        dirs.add(("to", p))
-    for p1, p2 in _PAIR_TO_RE.findall(low):
-        dirs.add(("from", p1))
-        dirs.add(("to", p2))
-    oov: frozenset[str] = frozenset()
-    if vocab is not None:
-        oov = frozenset(
-            t for t in tokens(text) if t not in vocab and t not in FILLER_WORDS and not t.isdigit() and len(t) > 1
-        )
-    return (
-        frozenset(p for p in PLANS if p in ws),
-        frozenset(numbers),
-        frozenset(INTENTS[w] for w in ws if w in INTENTS),
-        frozenset(dirs),
-        oov,
-    )
+def _get_default_extractor() -> SlotExtractor:
+    global _DEFAULT_EXTRACTOR
+    if _DEFAULT_EXTRACTOR is None:
+        _DEFAULT_EXTRACTOR = SlotExtractor.from_yaml(DEFAULT_SLOTS_PATH)
+    return _DEFAULT_EXTRACTOR
+
+
+def slots(
+    text: str,
+    vocab: Collection[str] | None = None,
+    extractor: SlotExtractor | None = None,
+) -> Slots:
+    return (extractor or _get_default_extractor()).extract(text, vocab)
 
 
 def slots_compatible(a: Slots, b: Slots) -> bool:
-    """Plans, numbers+units, intents, from/to direction, and meaningful OOV words must match."""
+    """Entities, normalised units, intents, ordered from/to pairs, OOV, and negations must match."""
     return a == b
-
-
-def _slots_to_json(s: Slots) -> str:
-    return json.dumps(
-        [
-            sorted(s[0]),
-            [list(x) for x in sorted(s[1])],
-            sorted(s[2]),
-            [list(x) for x in sorted(s[3])],
-            sorted(s[4]),
-        ]
-    )
-
-
-def _slots_from_json(raw: str) -> Slots:
-    arr = json.loads(raw)
-    return (
-        frozenset(arr[0]),
-        frozenset((x[0], x[1]) for x in arr[1]),
-        frozenset(arr[2]),
-        frozenset((x[0], x[1]) for x in arr[3]),
-        frozenset(arr[4]),
-    )
 
 
 def build_namespace(
@@ -560,7 +408,7 @@ class RedisCacheStore:
                     key_id=key_id,
                     text=cand_text,
                     value=json.loads(fields["value"]),
-                    slots=_slots_from_json(fields["slots"]),
+                    slots=slots_from_json(fields["slots"]),
                     similarity=sim,
                     namespace=namespace,
                 )
@@ -590,7 +438,7 @@ class RedisCacheStore:
                 "namespace": namespace,
                 "text": text,
                 "value": json.dumps(value),
-                "slots": _slots_to_json(slots_val),
+                "slots": slots_to_json(slots_val),
                 "vec": blob,
             },
         )
@@ -680,11 +528,22 @@ class SemanticCache:
         vocab: Collection[str] | None = None,
         store: CacheStore | None = None,
         top_k: int = 5,
+        slot_extractor: SlotExtractor | None = None,
+        slots_path: str | Path | None = None,
     ) -> None:
         self.threshold, self.guard = threshold, guard
         self.vocab: set[str] | None = set(vocab) if vocab is not None else None
         self.store_backend: CacheStore = store or InMemoryCacheStore()
         self.top_k = max(1, top_k)
+        self.slot_extractor: SlotExtractor = (
+            slot_extractor
+            if slot_extractor is not None
+            else (
+                SlotExtractor.from_yaml(resolve_slots_path(slots_path))
+                if slots_path is not None
+                else _get_default_extractor()
+            )
+        )
         self.errors: int = 0
         self._quarantined: set[str] = set()
 
@@ -715,7 +574,7 @@ class SemanticCache:
         if active[0].similarity < self.threshold:
             return None, float(active[0].similarity), "below threshold", None
 
-        s = slots(text, self.vocab)
+        s = self.slot_extractor.extract(text, self.vocab)
         for cand in active:
             if cand.similarity < self.threshold:
                 break
@@ -748,7 +607,13 @@ class SemanticCache:
     ) -> str | None:
         ns = namespace if namespace is not None else (str(context_key) if context_key is not None else "default")
         try:
-            return self.store_backend.put(text, vec, value, slots(text, self.vocab), namespace=ns)
+            return self.store_backend.put(
+                text,
+                vec,
+                value,
+                self.slot_extractor.extract(text, self.vocab),
+                namespace=ns,
+            )
         except Exception:
             self.errors += 1
             return None

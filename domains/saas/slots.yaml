@@ -1,0 +1,128 @@
+domain: saas
+version: 1
+description: "SaaS billing, plan tiers, storage, API, and SSO support domain."
+
+filler_words:
+  - hi
+  - hello
+  - hey
+  - greetings
+  - morning
+  - afternoon
+  - evening
+  - good
+  - quick
+  - one
+  - please
+  - pls
+  - thanks
+  - thank
+  - thx
+  - ty
+  - urgent
+  - asap
+  - asking
+  - manager
+  - sorry
+  - fyi
+  - just
+
+entities:
+  plan:
+    values:
+      free:
+        aliases: ["free tier", "free"]
+      starter:
+        aliases: ["starter"]
+      pro:
+        aliases: ["pro"]
+      team:
+        aliases: ["team"]
+        # Context rule: ignore casual salutations and group nouns ("hey team", "a team of 15",
+        # "our marketing team", "part of the team") unless referencing the Team plan/tier.
+        exclude_patterns:
+          - '\b(?:hi|hello|hey|dear)\s+team\b'
+          - '\ba\s+team\s+of\b'
+          - '\b(?:our|my|your)\s+(?:\w+\s+){0,2}team\b'
+          - '\b(?:finance|marketing|sales|engineering|support|product|legal|ops|hr)\s+team\b'
+          - '\b(?:part\s+of|on|for)\s+the\s+team\b(?!\s+(?:plan|tier|edition|subscription)\b)'
+      enterprise:
+        aliases: ["enterprise"]
+
+ordered_pairs:
+  entity_types:
+    - plan
+
+intents:
+  cancel: ["cancel", "cancels", "canceled", "cancelled", "canceling", "cancelling", "cancellation"]
+  pause: ["pause", "pauses", "paused", "pausing"]
+  refund: ["refund", "refunds", "refunded", "refunding"]
+  export: ["export", "exports", "exported", "exporting"]
+  upgrade: ["upgrade", "upgrades", "upgraded", "upgrading"]
+  downgrade: ["downgrade", "downgrades", "downgraded", "downgrading"]
+  price: ["price", "prices", "pricing", "cost", "costs"]
+  storage: ["storage", "gb", "tb", "mb", "space"]
+  sso: ["sso", "single sign-on", "single sign on", "single"]
+  api: ["api", "apis"]
+
+negations:
+  words:
+    - "not"
+    - "without"
+    - "instead"
+    - "never"
+    - "exclude"
+    - "excludes"
+    - "excluding"
+    - "disable"
+    - "disables"
+    - "disabled"
+    - "restrict"
+    - "restricts"
+    - "block"
+    - "blocks"
+    - "don't"
+    - "doesn't"
+    - "won't"
+    - "can't"
+    - "cannot"
+
+units:
+  # Config choice: decimal SI (1 TB = 1000 GB = 1e6 MB), rather than binary IEC (1024 GiB).
+  convention: "decimal_si (1 TB = 1000 GB)"
+  currency_symbol: usd
+  aliases:
+    user: { unit: "", factor: 1.0 }
+    users: { unit: "", factor: 1.0 }
+    seat: { unit: "", factor: 1.0 }
+    seats: { unit: "", factor: 1.0 }
+    people: { unit: "", factor: 1.0 }
+    person: { unit: "", factor: 1.0 }
+    employee: { unit: "", factor: 1.0 }
+    employees: { unit: "", factor: 1.0 }
+    dollar: { unit: usd, factor: 1.0 }
+    dollars: { unit: usd, factor: 1.0 }
+    usd: { unit: usd, factor: 1.0 }
+    byte: { unit: b, factor: 1.0 }
+    bytes: { unit: b, factor: 1.0 }
+    b: { unit: b, factor: 1.0 }
+    kb: { unit: gb, factor: 0.000001 }
+    mb: { unit: gb, factor: 0.001 }
+    gb: { unit: gb, factor: 1.0 }
+    tb: { unit: gb, factor: 1000.0 }
+    ms: { unit: s, factor: 0.001 }
+    sec: { unit: s, factor: 1.0 }
+    second: { unit: s, factor: 1.0 }
+    seconds: { unit: s, factor: 1.0 }
+    min: { unit: s, factor: 60.0 }
+    minute: { unit: s, factor: 60.0 }
+    minutes: { unit: s, factor: 60.0 }
+    hr: { unit: h, factor: 1.0 }
+    hour: { unit: h, factor: 1.0 }
+    hours: { unit: h, factor: 1.0 }
+    day: { unit: day, factor: 1.0 }
+    days: { unit: day, factor: 1.0 }
+    month: { unit: month, factor: 1.0 }
+    months: { unit: month, factor: 1.0 }
+    year: { unit: year, factor: 1.0 }
+    years: { unit: year, factor: 1.0 }
