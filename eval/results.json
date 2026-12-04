@@ -1,0 +1,515 @@
+{
+ "n_requests": 3000,
+ "n_unique_phrasings": 2327,
+ "share_easy": 0.5463333333333333,
+ "warmup": [
+  {
+   "n": 10,
+   "hit_rate": 0.1
+  },
+  {
+   "n": 25,
+   "hit_rate": 0.16
+  },
+  {
+   "n": 50,
+   "hit_rate": 0.18
+  },
+  {
+   "n": 100,
+   "hit_rate": 0.31
+  },
+  {
+   "n": 200,
+   "hit_rate": 0.445
+  },
+  {
+   "n": 400,
+   "hit_rate": 0.57
+  },
+  {
+   "n": 700,
+   "hit_rate": 0.65
+  },
+  {
+   "n": 1000,
+   "hit_rate": 0.708
+  },
+  {
+   "n": 1500,
+   "hit_rate": 0.758
+  },
+  {
+   "n": 2000,
+   "hit_rate": 0.794
+  },
+  {
+   "n": 3000,
+   "hit_rate": 0.838
+  }
+ ],
+ "configs": {
+  "Always large model": {
+   "cost_per_1k": 5.3246150000000005,
+   "accuracy": 0.951,
+   "p50_ms": 2836.229186141325,
+   "p95_ms": 7574.393281361824,
+   "cache_hit_rate": 0.0,
+   "wrong_cache_hits": 0,
+   "share_large": 1.0,
+   "accuracy_easy": 0.987797437461867,
+   "accuracy_hard": 0.9066862601028656
+  },
+  "Always small model": {
+   "cost_per_1k": 0.5324614999999999,
+   "accuracy": 0.7423333333333333,
+   "p50_ms": 898.7175076786323,
+   "p95_ms": 2451.0128023576476,
+   "cache_hit_rate": 0.0,
+   "wrong_cache_hits": 0,
+   "share_large": 0.0,
+   "accuracy_easy": 0.9908480780964003,
+   "accuracy_hard": 0.44305657604702425
+  },
+  "Router": {
+   "cost_per_1k": 3.3380344999999996,
+   "accuracy": 0.9516666666666667,
+   "p50_ms": 917.9611328729543,
+   "p95_ms": 7574.393281361824,
+   "cache_hit_rate": 0.0,
+   "wrong_cache_hits": 0,
+   "share_large": 0.477,
+   "accuracy_easy": 0.9890176937156803,
+   "accuracy_hard": 0.9066862601028656
+  },
+  "Router + cache (no guard)": {
+   "cost_per_1k": 0.17742699999999997,
+   "accuracy": 0.58,
+   "p50_ms": 4.071052500061342,
+   "p95_ms": 569.3652242198295,
+   "cache_hit_rate": 0.9496666666666667,
+   "wrong_cache_hits": 1167,
+   "share_large": 0.5165562913907285,
+   "accuracy_easy": 0.7419158023184869,
+   "accuracy_hard": 0.38501102130786186
+  },
+  "Router + cache + slot guard": {
+   "cost_per_1k": 0.6699039999999999,
+   "accuracy": 0.9493333333333334,
+   "p50_ms": 4.140708000003542,
+   "p95_ms": 6288.147497574944,
+   "cache_hit_rate": 0.838,
+   "wrong_cache_hits": 0,
+   "share_large": 0.6131687242798354,
+   "accuracy_easy": 0.9847467968273338,
+   "accuracy_hard": 0.9066862601028656
+  },
+  "Perfect router (upper bound)": {
+   "cost_per_1k": 3.2481800000000005,
+   "accuracy": 0.9526666666666667,
+   "p50_ms": 898.7175076786323,
+   "p95_ms": 7574.393281361824,
+   "cache_hit_rate": 0.0,
+   "wrong_cache_hits": 0,
+   "share_large": 0.45366666666666666,
+   "accuracy_easy": 0.9908480780964003,
+   "accuracy_hard": 0.9066862601028656
+  }
+ },
+ "multi_seed": {
+  "Always large model": {
+   "cost_per_1k": {
+    "mean": 5.231934666666667,
+    "min": 4.618276666666667,
+    "max": 5.638779999999999
+   },
+   "accuracy": {
+    "mean": 0.9534,
+    "min": 0.931,
+    "max": 0.974
+   },
+   "p50_ms": {
+    "mean": 3423.688899690855,
+    "min": 2414.213370101836,
+    "max": 5271.182442519523
+   },
+   "p95_ms": {
+    "mean": 7511.645867415216,
+    "min": 6952.181363511055,
+    "max": 7774.354295348913
+   },
+   "cache_hit_rate": {
+    "mean": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   },
+   "wrong_cache_hits": {
+    "mean": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   }
+  },
+  "Always small model": {
+   "cost_per_1k": {
+    "mean": 0.5231934666666667,
+    "min": 0.46182766666666664,
+    "max": 0.563878
+   },
+   "accuracy": {
+    "mean": 0.7092,
+    "min": 0.5926666666666667,
+    "max": 0.852
+   },
+   "p50_ms": {
+    "mean": 1091.1564206056673,
+    "min": 766.1105301693776,
+    "max": 1685.6290666216642
+   },
+   "p95_ms": {
+    "mean": 2397.9093223987957,
+    "min": 2193.3170657084956,
+    "max": 2481.88255301988
+   },
+   "cache_hit_rate": {
+    "mean": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   },
+   "wrong_cache_hits": {
+    "mean": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   }
+  },
+  "Router": {
+   "cost_per_1k": {
+    "mean": 3.277182966666667,
+    "min": 1.8485881666666664,
+    "max": 4.221242500000001
+   },
+   "accuracy": {
+    "mean": 0.9466666666666667,
+    "min": 0.9103333333333333,
+    "max": 0.964
+   },
+   "p50_ms": {
+    "mean": 2597.106341402499,
+    "min": 797.9544342259501,
+    "max": 5271.182442519523
+   },
+   "p95_ms": {
+    "mean": 7511.645867415216,
+    "min": 6952.181363511055,
+    "max": 7774.354295348913
+   },
+   "cache_hit_rate": {
+    "mean": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   },
+   "wrong_cache_hits": {
+    "mean": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   }
+  },
+  "Router + cache (no guard)": {
+   "cost_per_1k": {
+    "mean": 0.17477198333333333,
+    "min": 0.15376533333333334,
+    "max": 0.186162
+   },
+   "accuracy": {
+    "mean": 0.5382999999999999,
+    "min": 0.457,
+    "max": 0.6133333333333333
+   },
+   "p50_ms": {
+    "mean": 4.07991320001679,
+    "min": 4.068402499948661,
+    "max": 4.113865000002988
+   },
+   "p95_ms": {
+    "mean": 243.7801480054674,
+    "min": 4.302865899953985,
+    "max": 598.2507444911545
+   },
+   "cache_hit_rate": {
+    "mean": 0.9501666666666667,
+    "min": 0.9476666666666667,
+    "max": 0.9526666666666667
+   },
+   "wrong_cache_hits": {
+    "mean": 1299.6,
+    "min": 1138.0,
+    "max": 1475.0
+   }
+  },
+  "Router + cache + slot guard": {
+   "cost_per_1k": {
+    "mean": 0.62578755,
+    "min": 0.5185441666666667,
+    "max": 0.6866231666666668
+   },
+   "accuracy": {
+    "mean": 0.9475,
+    "min": 0.9323333333333333,
+    "max": 0.9613333333333334
+   },
+   "p50_ms": {
+    "mean": 4.137714799984678,
+    "min": 4.112629999989622,
+    "max": 4.185293499953332
+   },
+   "p95_ms": {
+    "mean": 6031.247616076422,
+    "min": 5639.843740191931,
+    "max": 6288.147497574944
+   },
+   "cache_hit_rate": {
+    "mean": 0.8445333333333332,
+    "min": 0.834,
+    "max": 0.8606666666666667
+   },
+   "wrong_cache_hits": {
+    "mean": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   }
+  },
+  "Perfect router (upper bound)": {
+   "cost_per_1k": {
+    "mean": 3.006153966666667,
+    "min": 1.4339611666666667,
+    "max": 4.045048
+   },
+   "accuracy": {
+    "mean": 0.95,
+    "min": 0.9216666666666666,
+    "max": 0.9653333333333334
+   },
+   "p50_ms": {
+    "mean": 2139.743846864716,
+    "min": 766.1105301693776,
+    "max": 5271.182442519523
+   },
+   "p95_ms": {
+    "mean": 7511.645867415216,
+    "min": 6952.181363511055,
+    "max": 7774.354295348913
+   },
+   "cache_hit_rate": {
+    "mean": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   },
+   "wrong_cache_hits": {
+    "mean": 0.0,
+    "min": 0.0,
+    "max": 0.0
+   }
+  }
+ },
+ "wrong_hit_examples": [
+  [
+   "hey team, how much does free cost per month thank you!",
+   "How much does Pro cost per month?",
+   0.844
+  ],
+  [
+   "how many api calls per day on pro (asking for my manager)",
+   "Quick one: How many API calls per day on Team thx",
+   0.849
+  ],
+  [
+   "Hello! If 12 employees switch from Starter to Enterprise, how much extra do we pay per year thx",
+   "If 5 employees switch from Pro to Enterprise, how much extra do we pay per year (asking for my manager)",
+   0.863
+  ],
+  [
+   "How many GB do I get on Starter? thanks",
+   "Hello! How many GB do I get on Enterprise?",
+   0.877
+  ],
+  [
+   "hey team, recommend the most affordable plan for 3 users who need 150 gb and sso, and explain the choice.",
+   "recommend the most affordable plan for 15 users who need 150 gb, and explain the choice. thx",
+   0.881
+  ],
+  [
+   "hey team, If 40 employees switch from Pro to Team, how much extra do we pay per year? - urgent",
+   "If 5 employees switch from Pro to Enterprise, how much extra do we pay per year (asking for my manager)",
+   0.855
+  ]
+ ],
+ "router_sweep": [
+  {
+   "threshold": 0.02,
+   "cost_per_1k": 5.3246150000000005,
+   "accuracy": 0.951
+  },
+  {
+   "threshold": 0.05,
+   "cost_per_1k": 5.3246150000000005,
+   "accuracy": 0.951
+  },
+  {
+   "threshold": 0.1,
+   "cost_per_1k": 5.317049,
+   "accuracy": 0.951
+  },
+  {
+   "threshold": 0.2,
+   "cost_per_1k": 4.093605500000001,
+   "accuracy": 0.9523333333333334
+  },
+  {
+   "threshold": 0.3,
+   "cost_per_1k": 3.7313794999999996,
+   "accuracy": 0.954
+  },
+  {
+   "threshold": 0.4,
+   "cost_per_1k": 3.3757655,
+   "accuracy": 0.9516666666666667
+  },
+  {
+   "threshold": 0.5,
+   "cost_per_1k": 3.3380344999999996,
+   "accuracy": 0.9516666666666667
+  },
+  {
+   "threshold": 0.6,
+   "cost_per_1k": 3.3025010000000004,
+   "accuracy": 0.9526666666666667
+  },
+  {
+   "threshold": 0.7,
+   "cost_per_1k": 3.0629915,
+   "accuracy": 0.9436666666666667
+  },
+  {
+   "threshold": 0.8,
+   "cost_per_1k": 2.2785305,
+   "accuracy": 0.9056666666666666
+  },
+  {
+   "threshold": 0.9,
+   "cost_per_1k": 2.1258185,
+   "accuracy": 0.8976666666666666
+  },
+  {
+   "threshold": 0.95,
+   "cost_per_1k": 1.8313249999999999,
+   "accuracy": 0.875
+  },
+  {
+   "threshold": 0.98,
+   "cost_per_1k": 0.8974295,
+   "accuracy": 0.7893333333333333
+  }
+ ],
+ "cache_sweep": {
+  "thresholds": [
+   0.5,
+   0.6,
+   0.7,
+   0.75,
+   0.8,
+   0.85,
+   0.9,
+   0.95,
+   0.99
+  ],
+  "no_guard": {
+   "hit_rate": [
+    0.9833333333333333,
+    0.9786666666666667,
+    0.9676666666666667,
+    0.9613333333333334,
+    0.9496666666666667,
+    0.9306666666666666,
+    0.8963333333333333,
+    0.836,
+    0.7623333333333333
+   ],
+   "wrong_hits": [
+    1453,
+    1421,
+    1367,
+    1161,
+    1167,
+    971,
+    679,
+    282,
+    0
+   ],
+   "accuracy": [
+    0.4826666666666667,
+    0.492,
+    0.5123333333333333,
+    0.58,
+    0.58,
+    0.6416666666666667,
+    0.735,
+    0.8606666666666667,
+    0.9506666666666667
+   ]
+  },
+  "guard": {
+   "hit_rate": [
+    0.8766666666666667,
+    0.866,
+    0.8563333333333333,
+    0.8526666666666667,
+    0.838,
+    0.815,
+    0.7876666666666666,
+    0.772,
+    0.76
+   ],
+   "wrong_hits": [
+    2,
+    4,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "accuracy": [
+    0.9516666666666667,
+    0.9513333333333334,
+    0.9496666666666667,
+    0.9496666666666667,
+    0.9493333333333334,
+    0.9493333333333334,
+    0.9493333333333334,
+    0.9503333333333334,
+    0.9506666666666667
+   ]
+  }
+ },
+ "router_training": {
+  "v1: n-grams + length/cue features": {
+   "test_accuracy": 0.5466666666666666,
+   "n_train": 290,
+   "easy_sent_to_large": 20,
+   "hard_sent_to_small": 14
+  },
+  "v2: n-grams, no length features": {
+   "test_accuracy": 0.8666666666666667,
+   "n_train": 290,
+   "easy_sent_to_large": 10,
+   "hard_sent_to_small": 0
+  },
+  "v3: v2 + length augmentation": {
+   "test_accuracy": 0.8666666666666667,
+   "n_train": 870,
+   "easy_sent_to_large": 10,
+   "hard_sent_to_small": 0
+  }
+ }
+}
