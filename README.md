@@ -8,7 +8,9 @@ A production-oriented LLM gateway built in Python that sits in front of model pr
 4. **N-Tier Utility Router & Calibration:** Routes across $N$ configured tiers using $\text{utility} = \text{predicted\_quality} - \lambda \cdot \text{cost}$ with optional `max_latency_ms`, `max_cost_usd`, and cumulative `budget_usd` constraints, Platt/Isotonic probability calibration on validation, and an optional borderline **cascade** with non-gold verifiers (disabled by default).
 5. **Fault Tolerance:** Per-call timeouts, overall request deadline, jittered exponential backoff on timeouts/429/5xx honouring `Retry-After`, per-provider circuit breakers (`closed` / `open` / `half_open`), single escalation on failure/empty/refusal/truncation, and strict no-switch-after-first-token streaming guarantees.
 6. **Privacy & Cache Quarantine:** Assigns every response a `response_id` and `cache_entry_id`; supports tenant/admin-authenticated `POST /api/feedback` quarantine and `POST /api/admin/purge`; never caches refusals, errors, truncated outputs, or non-deterministic (`temperature != 0` / `n > 1`) requests; detects emails, phones, API keys/tokens/JWTs, and Luhn-valid card numbers in both prompts and responses to bypass caching entirely and redact logs.
-7. **OpenAI-Compatible Proxy & Live Dashboard:** FastAPI server exposing `/v1/chat/completions` (SSE streaming + JSON), `/api/ask`, `/api/feedback`, `/api/admin/purge`, and a plain-JS decision-trace dashboard.
+7. **Off-Path Logging, Prometheus `/metrics` & OpenTelemetry:** `AsyncLogStore` persists redacted request logs asynchronously off the request path to SQLite (WAL) or PostgreSQL; `GET /metrics` exposes low-cardinality Prometheus metrics (`cache_hits_total`, `guard_blocks_total`, `router_decisions_total`, `upstream_latency`, `errors_total`, `fallbacks_total`, `cost_usd_total`, `estimated_cost_saved_usd_total`); `GatewayTracer` emits linked `gateway.request -> cache -> guard -> router -> provider` OpenTelemetry spans.
+8. **Hashed API Keys, Rate/Spend Limits & Request Hardening:** `ApiKeyStore` stores only `sha256` key hashes and resolves `tenant_id` strictly from the key record (never request body or spoofed headers); enforces per-key 60 s sliding rate limits (`429` + `Retry-After`), race-safe monthly spend reservations (`402`), `GATEWAY_ADMIN_TOKEN` checks on `/api/reset`, `/api/replay`, and `/api/admin/purge`, and bounded request body size limits (`413`).
+9. **OpenAI-Compatible Proxy & Live Dashboard:** FastAPI server exposing `/v1/chat/completions` (SSE streaming + JSON), `/api/ask`, `/api/feedback`, `/api/admin/purge`, `/metrics`, and a plain-JS decision-trace dashboard.
 
 ![Dashboard](screenshots/dashboard_guard.png)
 
@@ -139,19 +141,51 @@ Hit rate in simulated traffic climbs from **34%** at 100 requests to **74%** at 
 
 ---
 
+## Request Lifecycle, Observability & Security
+
+### Request Lifecycle (`server.py` → `gateway/gateway.py`)
+
+1. **Request size guard (`enforce_request_size_limit`):** Checks `Content-Length` and streams `POST`/`PUT`/`PATCH` payloads up to `server.max_request_bytes` / `GATEWAY_MAX_REQUEST_BYTES` (`65536` bytes default), returning `413 Payload too large` before JSON parsing.
+2. **Authentication & tenant binding (`gateway/auth.py`):** Enabled when `GATEWAY_REQUIRE_AUTH=true` or when `GATEWAY_AUTH_DB_URL` contains registered keys. Extracts bearer / `X-API-Key` credentials, verifies the `sha256` hash (`key_hash`) in SQLite or PostgreSQL (`api_keys` table), and binds `tenant_id` exclusively from `KeyRecord.tenant_id` (ignoring any `X-Tenant-ID` header or JSON body `tenant_id`). Returns `401` on missing credentials and `403` on unknown/inactive keys.
+3. **Rate limit & concurrency-safe spend cap (`ApiKeyStore`):** Enforces a sliding 60-second per-key request limit (`429` with `Retry-After`) followed by two-phase spend control (`reserve_spend` / `settle_spend`) guarded by a lock against parallel races: pre-reserves `1.25×` estimated request cost before dispatching and returns `402` if exhausted, then settles exact `cost_usd` (including inside SSE streaming `finally` cleanup).
+4. **Traced gateway execution (`gateway.request` span):**
+   - `cache` → Vector lookup in `CacheStore` within `(tenant_id, sys_hash, policy, deterministic_params, embedder_id, namespace)`.
+   - `guard` → Slot extraction & comparison from `domains/<domain>/slots.yaml`; increments `guard_blocks_total` on near-miss blocks.
+   - `router` → Utility / N-tier difficulty routing (`router_decisions_total{tier=...}`).
+   - `provider` → Resilient provider execution with retries/backoff/circuit breaker (`upstream_latency`, `fallbacks_total`, `errors_total`).
+5. **Off-path log persistence (`gateway/log_store.py`):** Enqueues PII-redacted records into a bounded queue (`maxsize=10,000`) drained by a background writer thread into `request_logs` (SQLite WAL or PostgreSQL `%s` statements), keeping disk/DB commits off the hot path.
+
+### Prometheus Metrics (`GET /metrics`)
+
+All metric labels are strictly bounded (no prompts, user text, response IDs, or tenant IDs):
+
+| Metric | Type | Labels | Meaning |
+|---|---|---|---|
+| `cache_hits_total` | counter | — | Requests served from semantic cache |
+| `guard_blocks_total` | counter | — | Candidate cache hits blocked by slot guard |
+| `router_decisions_total` | counter | `tier` | Requests routed to each configured tier (`none` when zero) |
+| `upstream_latency` | histogram | `le` (ms) | Upstream provider call latency (`10`–`10000` ms buckets, `_sum`, `_count`) |
+| `errors_total` | counter | `kind` | Gateway and upstream provider errors (`none` when zero) |
+| `fallbacks_total` | counter | — | Tier escalations triggered after failure/refusal/truncation |
+| `cost_usd_total` | counter | — | Cumulative upstream LLM cost in USD |
+| `estimated_cost_saved_usd_total` | counter | — | Estimated USD saved relative to baseline cost |
+
+---
+
 ## API & Dashboard
 
-| Endpoint | Method | Purpose |
-|---|---|---|
-| `/v1/chat/completions` | `POST` | OpenAI-compatible JSON & SSE streaming proxy; supports `X-Tenant-ID`, `response_id`, `cache_entry_id`, `X-Gateway-Cache`, `X-Gateway-Response-ID`, `X-Gateway-Cache-Entry-ID`. |
-| `/api/ask` | `POST` | Runs a single prompt through the gateway (respects `X-Tenant-ID`); returns full decision record including `response_id` and `cache_entry_id`. |
-| `/api/feedback` | `POST` | Records feedback (`response_id`, `thumbs_down` / `rating`). Thumbs-down quarantines the `cache_entry_id` so it is never served again. Requires valid `GATEWAY_ADMIN_TOKEN` or matching `X-Tenant-ID`. |
-| `/api/admin/purge` | `POST` | Purges cached entries by `entry_id` and/or `namespace`. Protected by `GATEWAY_ADMIN_TOKEN` (`Authorization: Bearer ...` or `X-Admin-Token`). |
-| `/api/stats` | `GET` | Aggregate spend, baseline spend, savings, hit rate, p50/p95 latency, accuracy, per-tier request split, and `cache_errors`. |
-| `/api/log` | `GET` | Recent 25 request log entries (with PII/secrets redacted). |
-| `/api/replay` | `POST` | Replays `n` simulated requests into the live dashboard. |
-| `/api/reset` | `POST` | Resets gateway state and toggles `guard` on/off. |
-| `/healthz` | `GET` | Health check (`{"status": "ok"}`). |
+| Endpoint | Method | Auth / Limits | Purpose |
+|---|---|---|---|
+| `/v1/chat/completions` | `POST` | Optional/enforced API key (`401`/`403`), RPM (`429`), spend cap (`402`), size limit (`413`) | OpenAI-compatible JSON & SSE streaming proxy; returns `response_id`, `cache_entry_id`, `X-Gateway-Cache`, `X-Gateway-Response-ID`, `X-Gateway-Cache-Entry-ID`. |
+| `/api/ask` | `POST` | Same auth/rate/spend/size guards as above | Runs a single prompt; binds `tenant_id` from verified API key when auth is active (ignores body `tenant_id`). |
+| `/api/feedback` | `POST` | `GATEWAY_ADMIN_TOKEN` or verified tenant (`API key` when auth active, else `X-Tenant-ID`) | Quarantines `cache_entry_id` on thumbs-down so bad answers are never served again. |
+| `/api/admin/purge` | `POST` | `GATEWAY_ADMIN_TOKEN` (`401`/`403`) | Purges cached entries by `entry_id` and/or `namespace`. |
+| `/api/replay` | `POST` | `GATEWAY_ADMIN_TOKEN` (`401`/`403`) | Replays `n` simulated requests into the live dashboard. |
+| `/api/reset` | `POST` | `GATEWAY_ADMIN_TOKEN` (`401`/`403`) | Resets gateway state (closing the prior log store cleanly) and toggles `guard`. |
+| `/api/stats` | `GET` | Public dashboard read | Aggregate spend, baseline spend, savings, hit rate, p50/p95 latency, accuracy, per-tier request split, and `cache_errors`. |
+| `/api/log` | `GET` | Public dashboard read | Recent 25 request log entries (with PII/secrets redacted). |
+| `/metrics` | `GET` | Public scrape endpoint | Prometheus text exposition metrics (`text/plain; version=0.0.4`). |
+| `/healthz` | `GET` | Public probe | Health check (`{"status": "ok"}`). |
 
 | Slot guard ON vs OFF | Router decision trace |
 |---|---|
@@ -179,9 +213,13 @@ python server.py
 
 ### Configuration (`config.json` & `.env.example`)
 
-Copy `.env.example` to `.env` for local secrets (never commit `.env`):
+Copy `.env.example` to `.env` for local configuration (never commit `.env`):
 - `PORT=8000`
-- `GATEWAY_ADMIN_TOKEN=` — bearer / `X-Admin-Token` required for `/api/admin/purge` and cross-tenant `/api/feedback`
+- `GATEWAY_ADMIN_TOKEN=` — bearer / `X-Admin-Token` required for `/api/reset`, `/api/replay`, `/api/admin/purge`, and cross-tenant `/api/feedback`
+- `GATEWAY_REQUIRE_AUTH=false` — set `true` to require API keys even before keys are inserted (also auto-enabled whenever `GATEWAY_AUTH_DB_URL` contains keys)
+- `GATEWAY_AUTH_DB_URL=sqlite:///data/gateway_auth.db` — SQLite or PostgreSQL URL for hashed API keys (`api_keys`) and monthly spend ledger (`monthly_spend`)
+- `GATEWAY_LOG_DB_URL=sqlite:///data/gateway_logs.db` — SQLite or PostgreSQL URL for off-path request log writes (`AsyncLogStore`)
+- `GATEWAY_MAX_REQUEST_BYTES=65536` — max allowed HTTP request body size (`413` above limit)
 - `OLLAMA_BASE_URL=http://localhost:11434` — live local Ollama (`mode: "live"`)
 - `OPENAI_API_KEY=` / `OPENAI_BASE_URL=https://api.openai.com/v1` — hosted OpenAI-compatible tier
 - `REDIS_URL=` — Redis Stack connection URL when `cache.backend` is `"redis"`
@@ -190,12 +228,13 @@ Key `config.json` sections:
 - `models`: $N$ named tiers with `provider`, `model`, token pricing (`usd_per_m_input`, `usd_per_m_output`), latency profile, and `p_correct`.
 - `cache`: `backend` (`memory` / `redis`), `domain`, `slots_path` (`domains/saas/slots.yaml`), `threshold`, `top_k`, `ttl_s`, `max_entries`.
 - `router`: `threshold`, optional `lambda_cost` / `max_latency_ms` / `max_cost_usd` / `budget_usd`, and `cascade` (`enabled: false`, `band_low`, `band_high`, `verifier`).
+- `logging` & `server`: `logging.db_url` (`sqlite:///data/gateway_logs.db`) and `server.max_request_bytes` (`65536`).
 - `fault_tolerance`: `call_timeout_s`, `request_deadline_s`, `max_retries`, `backoff_base_s`, `backoff_max_s`, `cb_failure_threshold`, `cb_recovery_timeout_s`.
 
 ### Tests & Benchmarks
 
 ```bash
-pytest -W error::ResourceWarning -v          # 68 unit & integration tests
+pytest -W error::ResourceWarning -v          # 72 unit & integration tests
 ruff check . && ruff format --check .       # lint and formatting
 python train_router.py                      # retrain & calibrate router on validation split
 python eval/run_eval.py                     # 3,000-req simulated SaaS eval + 10-seed sweep
@@ -211,13 +250,16 @@ python eval/public_router_eval.py           # cached GSM8K + MMLU calibration & 
 ```
 Semantic-Cache-Multi-Model-LLM-Routers/
 ├── gateway/
-│   ├── gateway.py        # N-tier routing, cache/coalescing, fault tolerance, cascade, PII bypass
+│   ├── gateway.py        # N-tier routing, cache/coalescing, fault tolerance, cascade, PII bypass, OTel spans
 │   ├── cache.py          # CacheStore, InMemoryCacheStore, RedisCacheStore, SemanticCache quarantine/purge
 │   ├── slots.py          # Pydantic-validated slots.yaml loader & SlotExtractor
 │   ├── router.py         # Router, EmbeddingRouter, UtilityRouter, Platt/Isotonic calibration, Brier
 │   ├── verifier.py       # Non-gold HeuristicVerifier & ProviderVerifier
 │   ├── resilience.py     # CircuitBreaker, retry/backoff/Retry-After helpers, completion classifier
 │   ├── privacy.py        # Bidirectional PII/secret detector (Luhn + regex) & log redactor
+│   ├── auth.py           # Sha256 ApiKeyStore, per-key sliding RPM limits, two-phase spend caps
+│   ├── log_store.py      # AsyncLogStore off-path SQLite WAL & PostgreSQL request logger
+│   ├── telemetry.py      # Prometheus GatewayMetrics & OpenTelemetry GatewayTracer
 │   ├── providers.py      # SimulatedModel, OllamaProvider, OpenAICompatibleProvider
 │   ├── text.py           # Embedder protocol, TFIDFEmbedder, SentenceTransformerEmbedder
 │   ├── evaluator.py      # SimulatedEvaluator (kept separate from Gateway)
@@ -236,7 +278,7 @@ Semantic-Cache-Multi-Model-LLM-Routers/
 │   ├── public_router_eval.py
 │   └── pairs.jsonl
 ├── models/               # saved router weights & validation training log
-├── tests/test_gateway.py # 68 tests
+├── tests/test_gateway.py # 72 tests
 ├── web/                  # plain JS + canvas dashboard UI
 ├── server.py             # FastAPI server
 ├── train_router.py
@@ -253,7 +295,7 @@ Semantic-Cache-Multi-Model-LLM-Routers/
   - Unstructured personal entities: person names, street addresses, dates of birth, SSNs/national IDs/passports, medical data, and arbitrary free-text passwords without known key prefixes or `api_key=...` style assignments.
   - Unformatted domestic 10-digit phone numbers lacking `+`, parentheses, spaces, dots, or hyphens (excluded to avoid false positives on IDs/timestamps), or numbers written as words.
   - Short (<16 char) or unprefixed custom tokens, PEM/SSH private key blocks without assignment syntax, whitespace-split or base64-encoded secrets, and non-Luhn or truncated card numbers.
-- **Process-local quarantine & response tracking:** `Gateway._responses` (bounded LRU) and `SemanticCache._quarantined` live in process memory; `RedisCacheStore` deletions persist across restarts, while `response_id` ownership metadata covers only the running process.
+- **Process-local quarantine, rate-limit window & response tracking:** `Gateway._responses` (bounded LRU), `SemanticCache._quarantined`, in-flight `ApiKeyStore` spend reservations, and 60 s sliding rate-limit buckets are process-local (`ApiKeyStore` persists settled monthly spend to SQLite/PostgreSQL, and multi-worker deployments require shared external counters/locks). Likewise, PostgreSQL logging/auth stores require installing `psycopg` or `psycopg2` at runtime (covered in tests via injectable fake connections and SQL dialect checks).
 - **Strict slot matching trade-off:** Requiring exact slot equality prevents wrong hits (0 on SaaS `eval/pairs.jsonl`) at the cost of lower recall on `TFIDFEmbedder` (`18.3%` on `eval/pairs.jsonl`, rising to `61.0%` with `all-MiniLM-L6-v2`), and `HeuristicVerifier` only catches structural/uncertainty failures rather than confident wrong reasoning.
 
 ## License
