@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import sys
@@ -27,7 +28,7 @@ from gateway.traffic import make_traffic
 
 ROOT = Path(__file__).resolve().parent
 
-_ALLOWED_CHAT_FIELDS = {"messages", "model", "temperature", "max_tokens", "stream"}
+_ALLOWED_CHAT_FIELDS = {"messages", "model", "temperature", "max_tokens", "stream", "n"}
 
 
 def _build_initial_state() -> dict[str, Any]:
@@ -62,6 +63,32 @@ class ResetRequest(BaseModel):
     guard: bool = True
 
 
+class FeedbackRequest(BaseModel):
+    response_id: str
+    thumbs_down: bool | None = None
+    rating: str | int | None = None
+    cache_entry_id: str | None = None
+
+
+class AdminPurgeRequest(BaseModel):
+    entry_id: str | None = None
+    namespace: str | None = None
+
+
+def _admin_token_status(request: Request) -> Literal["ok", "missing", "invalid"]:
+    expected = os.environ.get("GATEWAY_ADMIN_TOKEN", "")
+    presented = request.headers.get("X-Admin-Token")
+    if presented is None:
+        auth = request.headers.get("Authorization", "")
+        if auth.lower().startswith("bearer "):
+            presented = auth[7:].strip()
+    if not presented:
+        return "missing"
+    if not expected or not hmac.compare_digest(presented, expected):
+        return "invalid"
+    return "ok"
+
+
 class ChatMessage(BaseModel):
     model_config = ConfigDict(extra="allow")
     role: Literal["system", "user", "assistant", "tool"]
@@ -74,6 +101,7 @@ class ChatCompletionsRequest(BaseModel):
     model: str = "auto"
     temperature: float | None = Field(default=None, ge=0.0, le=2.0)
     max_tokens: int | None = Field(default=None, ge=1)
+    n: int | None = Field(default=None, ge=1, le=16)
     stream: bool = False
 
 
@@ -142,16 +170,95 @@ def get_examples() -> list[str]:
 
 
 @app.post("/api/ask")
-async def post_ask(req: AskRequest) -> Any:
+async def post_ask(req: AskRequest, request: Request) -> Any:
     q = req.question.strip()[:500]
     if not q:
         return JSONResponse({"error": "empty question"}, status_code=400)
+    tenant_id = request.headers.get("X-Tenant-ID", "default")
     with STATE_LOCK:
         ev = STATE["ev"]
         gw = STATE["gw"]
     if ev is not None:
-        return await ev.ask(gw, q)
-    return await gw.ask(q)
+        return await ev.ask(gw, q, tenant_id=tenant_id)
+    return await gw.ask(q, tenant_id=tenant_id)
+
+
+@app.post("/api/feedback")
+def post_feedback(req: FeedbackRequest, request: Request) -> Any:
+    if req.thumbs_down is not None:
+        is_down = req.thumbs_down
+    elif req.rating in ("down", "thumbs_down", -1):
+        is_down = True
+    elif req.rating in ("up", "thumbs_up", 1):
+        is_down = False
+    else:
+        return JSONResponse({"error": "Provide thumbs_down (bool) or rating ('up'/'down')"}, status_code=400)
+
+    with STATE_LOCK:
+        gw: Gateway = STATE["gw"]
+
+    admin_status = _admin_token_status(request)
+    caller_tenant = request.headers.get("X-Tenant-ID")
+    meta = gw.get_response_meta(req.response_id)
+
+    if admin_status == "invalid":
+        return JSONResponse({"error": "Invalid admin credentials"}, status_code=403)
+    if admin_status != "ok":
+        if caller_tenant is None:
+            return JSONResponse({"error": "Authentication or X-Tenant-ID required"}, status_code=401)
+        if meta is None:
+            return JSONResponse({"error": "Unknown response_id"}, status_code=404)
+        if caller_tenant != meta["tenant_id"]:
+            return JSONResponse({"error": "Tenant mismatch"}, status_code=403)
+
+    if meta is None:
+        if is_down and req.cache_entry_id:
+            quarantined = gw.quarantine_entry(req.cache_entry_id)
+            return {
+                "ok": True,
+                "quarantined": quarantined,
+                "response_id": req.response_id,
+                "cache_entry_id": req.cache_entry_id,
+            }
+        return JSONResponse({"error": "Unknown response_id"}, status_code=404)
+
+    if req.cache_entry_id is not None and req.cache_entry_id != meta["cache_entry_id"]:
+        return JSONResponse({"error": "cache_entry_id does not match response_id"}, status_code=400)
+
+    entry_id = meta["cache_entry_id"]
+    quarantined = bool(is_down and entry_id and gw.quarantine_entry(entry_id))
+    return {
+        "ok": True,
+        "quarantined": quarantined,
+        "response_id": req.response_id,
+        "cache_entry_id": entry_id,
+    }
+
+
+@app.post("/api/admin/purge")
+def post_admin_purge(req: AdminPurgeRequest, request: Request) -> Any:
+    admin_status = _admin_token_status(request)
+    if admin_status == "missing":
+        return JSONResponse({"error": "Admin credentials required"}, status_code=401)
+    if admin_status == "invalid":
+        return JSONResponse({"error": "Invalid admin credentials"}, status_code=403)
+    if not req.entry_id and not req.namespace:
+        return JSONResponse({"error": "Provide entry_id and/or namespace"}, status_code=400)
+
+    with STATE_LOCK:
+        gw: Gateway = STATE["gw"]
+
+    deleted = 0
+    if req.entry_id:
+        deleted += 1 if gw.purge_entry(req.entry_id) else 0
+    if req.namespace:
+        deleted += gw.purge_namespace(req.namespace)
+    return {
+        "ok": True,
+        "deleted_entries": deleted,
+        "entry_id": req.entry_id,
+        "namespace": req.namespace,
+    }
 
 
 @app.post("/api/replay")
@@ -224,6 +331,8 @@ async def post_chat_completions(request: Request) -> Any:
         params["temperature"] = req.temperature
     if req.max_tokens is not None:
         params["max_tokens"] = req.max_tokens
+    if req.n is not None:
+        params["n"] = req.n
 
     completion_id = f"chatcmpl-{uuid.uuid4().hex[:12]}"
     created = int(time.time())
@@ -244,6 +353,8 @@ async def post_chat_completions(request: Request) -> Any:
             "object": "chat.completion",
             "created": created,
             "model": rec["model"],
+            "response_id": rec["response_id"],
+            "cache_entry_id": rec["cache_entry_id"],
             "choices": [
                 {
                     "index": 0,
@@ -261,7 +372,10 @@ async def post_chat_completions(request: Request) -> Any:
             "X-Gateway-Cache": "hit" if rec["cache_hit"] else "miss",
             "X-Gateway-Model": str(rec["model"]),
             "X-Gateway-Tokens-Estimated": str(bool(rec.get("tokens_estimated", False))).lower(),
+            "X-Gateway-Response-ID": str(rec["response_id"]),
         }
+        if rec.get("cache_entry_id") is not None:
+            headers["X-Gateway-Cache-Entry-ID"] = str(rec["cache_entry_id"])
         return JSONResponse(body, headers=headers)
 
     async def sse_stream() -> AsyncIterator[str]:
@@ -303,6 +417,8 @@ async def post_chat_completions(request: Request) -> Any:
             "object": "chat.completion.chunk",
             "created": created,
             "model": final_rec["model"],
+            "response_id": final_rec["response_id"],
+            "cache_entry_id": final_rec["cache_entry_id"],
             "choices": [],
             "usage": {
                 "prompt_tokens": int(final_rec["input_tokens"]),

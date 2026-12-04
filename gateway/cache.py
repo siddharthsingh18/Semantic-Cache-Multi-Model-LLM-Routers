@@ -245,7 +245,11 @@ class CacheStore(Protocol):
         value: dict[str, Any],
         slots_val: Slots,
         namespace: str,
-    ) -> None: ...
+    ) -> str | None: ...
+
+    def delete(self, key_id: str) -> bool: ...
+
+    def delete_namespace(self, namespace: str) -> int: ...
 
     def touch(self, key_id: str) -> None: ...
 
@@ -372,9 +376,9 @@ class InMemoryCacheStore:
         value: dict[str, Any],
         slots_val: Slots,
         namespace: str,
-    ) -> None:
+    ) -> str | None:
         if self.max_entries is not None and self.max_entries <= 0:
-            return
+            return None
         self._purge_expired()
         while self.max_entries is not None and len(self._entries) >= self.max_entries:
             oldest_key = next(iter(self._entries))
@@ -404,6 +408,19 @@ class InMemoryCacheStore:
             self._ns_matrix[namespace] = np.vstack([existing_mat, vec])
         else:
             self._ns_matrix[namespace] = None
+        return key_id
+
+    def delete(self, key_id: str) -> bool:
+        if key_id not in self._entries:
+            return False
+        self._evict_key(key_id)
+        return True
+
+    def delete_namespace(self, namespace: str) -> int:
+        keys = list(self._ns_keys.get(namespace, ()))
+        for k in keys:
+            self._evict_key(k)
+        return len(keys)
 
     def touch(self, key_id: str) -> None:
         if key_id in self._entries:
@@ -550,6 +567,9 @@ class RedisCacheStore:
             )
         return out
 
+    def _ns_set_key(self, namespace: str) -> str:
+        return f"{self.prefix.rstrip(':')}_ns:{namespace}"
+
     def put(
         self,
         text: str,
@@ -557,9 +577,9 @@ class RedisCacheStore:
         value: dict[str, Any],
         slots_val: Slots,
         namespace: str,
-    ) -> None:
+    ) -> str | None:
         if self.max_entries is not None and self.max_entries <= 0:
-            return
+            return None
         self._ensure_index(int(vec.size))
         key_id = f"{self.prefix}{uuid.uuid4().hex}"
         now = self._clock()
@@ -577,6 +597,9 @@ class RedisCacheStore:
         if self.ttl_s is not None:
             self._client.pexpire(key_id, max(1, int(self.ttl_s * 1000)))
         self._client.zadd(self.lru_key, {key_id: now})
+        sadd = getattr(self._client, "sadd", None)
+        if callable(sadd):
+            sadd(self._ns_set_key(namespace), key_id)
         if self.max_entries is not None:
             excess = int(self._client.zcard(self.lru_key)) - self.max_entries
             if excess > 0:
@@ -584,6 +607,30 @@ class RedisCacheStore:
                 evict_keys = [self._decode(item[0]) for item in evicted]
                 if evict_keys:
                     self._client.delete(*evict_keys)
+        return key_id
+
+    def delete(self, key_id: str) -> bool:
+        removed = int(self._client.delete(key_id))
+        zrem = getattr(self._client, "zrem", None)
+        if callable(zrem):
+            zrem(self.lru_key, key_id)
+        return removed > 0
+
+    def delete_namespace(self, namespace: str) -> int:
+        ns_key = self._ns_set_key(namespace)
+        smembers = getattr(self._client, "smembers", None)
+        if callable(smembers):
+            members = [self._decode(k) for k in smembers(ns_key)]
+            if not members:
+                self._client.delete(ns_key)
+                return 0
+            deleted = int(self._client.delete(*members))
+            zrem = getattr(self._client, "zrem", None)
+            if callable(zrem):
+                zrem(self.lru_key, *members)
+            self._client.delete(ns_key)
+            return deleted
+        return 0
 
     def touch(self, key_id: str) -> None:
         self._client.zadd(self.lru_key, {key_id: self._clock()})
@@ -639,10 +686,46 @@ class SemanticCache:
         self.store_backend: CacheStore = store or InMemoryCacheStore()
         self.top_k = max(1, top_k)
         self.errors: int = 0
+        self._quarantined: set[str] = set()
 
     @property
     def keys(self) -> list[str]:
         return self.store_backend.keys()
+
+    def lookup_entry(
+        self,
+        text: str,
+        vec: np.ndarray,
+        context_key: Any = None,
+        namespace: str | None = None,
+    ) -> tuple[dict[str, Any] | None, float, str, str | None]:
+        """Returns (value, similarity, reason, key_id). value and key_id are None on miss/error."""
+        ns = namespace if namespace is not None else (str(context_key) if context_key is not None else "default")
+        try:
+            candidates = self.store_backend.search(text, vec, namespace=ns, top_k=self.top_k)
+        except Exception:
+            self.errors += 1
+            return None, 0.0, "cache error", None
+
+        if not candidates:
+            return None, 0.0, "empty", None
+        active = [c for c in candidates if c.key_id not in self._quarantined]
+        if not active:
+            return None, float(candidates[0].similarity), "quarantined", None
+        if active[0].similarity < self.threshold:
+            return None, float(active[0].similarity), "below threshold", None
+
+        s = slots(text, self.vocab)
+        for cand in active:
+            if cand.similarity < self.threshold:
+                break
+            if not self.guard or slots_compatible(s, cand.slots):
+                try:
+                    self.store_backend.touch(cand.key_id)
+                except Exception:
+                    self.errors += 1
+                return cand.value, float(cand.similarity), "hit", cand.key_id
+        return None, float(active[0].similarity), "blocked by slot guard", None
 
     def lookup(
         self,
@@ -652,29 +735,8 @@ class SemanticCache:
         namespace: str | None = None,
     ) -> tuple[dict[str, Any] | None, float, str]:
         """Returns (value, similarity, reason). value is None on a miss or backend error."""
-        ns = namespace if namespace is not None else (str(context_key) if context_key is not None else "default")
-        try:
-            candidates = self.store_backend.search(text, vec, namespace=ns, top_k=self.top_k)
-        except Exception:
-            self.errors += 1
-            return None, 0.0, "cache error"
-
-        if not candidates:
-            return None, 0.0, "empty"
-        if candidates[0].similarity < self.threshold:
-            return None, float(candidates[0].similarity), "below threshold"
-
-        s = slots(text, self.vocab)
-        for cand in candidates:
-            if cand.similarity < self.threshold:
-                break
-            if not self.guard or slots_compatible(s, cand.slots):
-                try:
-                    self.store_backend.touch(cand.key_id)
-                except Exception:
-                    self.errors += 1
-                return cand.value, float(cand.similarity), "hit"
-        return None, float(candidates[0].similarity), "blocked by slot guard"
+        val, sim, reason, _ = self.lookup_entry(text, vec, context_key=context_key, namespace=namespace)
+        return val, sim, reason
 
     def store(
         self,
@@ -683,14 +745,45 @@ class SemanticCache:
         value: dict[str, Any],
         context_key: Any = None,
         namespace: str | None = None,
-    ) -> None:
+    ) -> str | None:
         ns = namespace if namespace is not None else (str(context_key) if context_key is not None else "default")
         try:
-            self.store_backend.put(text, vec, value, slots(text, self.vocab), namespace=ns)
+            return self.store_backend.put(text, vec, value, slots(text, self.vocab), namespace=ns)
         except Exception:
             self.errors += 1
+            return None
+
+    def quarantine(self, entry_id: str) -> bool:
+        """Quarantine a cache entry so it is deleted and never served again."""
+        if not entry_id:
+            return False
+        self._quarantined.add(entry_id)
+        try:
+            self.store_backend.delete(entry_id)
+        except Exception:
+            self.errors += 1
+        return True
+
+    def purge_entry(self, entry_id: str) -> bool:
+        """Remove a specific cache entry by id."""
+        if not entry_id:
+            return False
+        try:
+            return bool(self.store_backend.delete(entry_id))
+        except Exception:
+            self.errors += 1
+            return False
+
+    def purge_namespace(self, namespace: str) -> int:
+        """Remove all cache entries belonging to namespace."""
+        try:
+            return int(self.store_backend.delete_namespace(namespace))
+        except Exception:
+            self.errors += 1
+            return 0
 
     def clear(self) -> None:
+        self._quarantined.clear()
         try:
             self.store_backend.clear()
         except Exception:

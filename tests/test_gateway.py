@@ -2,6 +2,7 @@
 
 import asyncio
 import gc
+import os
 import sys
 import tempfile
 import time
@@ -384,9 +385,9 @@ class TestLiveModeAndProvider(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(p, Provider)
         emb = TFIDFEmbedder().fit(["What is the API limit for Pro?"])
         g = Gateway(providers={"small": p, "large": p}, embedder=emb, policy="small")
-        r = await g.ask("What is the API limit for Pro?", params={"temperature": 0.2})
+        r = await g.ask("What is the API limit for Pro?", params={"temperature": 0})
         self.assertEqual(seen_messages[0][0], [{"role": "user", "content": "What is the API limit for Pro?"}])
-        self.assertEqual(seen_messages[0][1], {"temperature": 0.2})
+        self.assertEqual(seen_messages[0][1], {"temperature": 0})
         self.assertIsNone(r["correct"])
         self.assertIsNone(r["qid"])
         self.assertIsNone(r["difficulty"])
@@ -399,7 +400,7 @@ class TestLiveModeAndProvider(unittest.IsolatedAsyncioTestCase):
         self.assertAlmostEqual(r["baseline_cost_usd"], expected_base)
 
         # Cache hit in live mode preserves null correctness and estimated baseline cost from cached tokens
-        r_hit = await g.ask("What is the API limit for Pro?", params={"temperature": 0.2})
+        r_hit = await g.ask("What is the API limit for Pro?", params={"temperature": 0})
         self.assertTrue(r_hit["cache_hit"])
         self.assertIsNone(r_hit["correct"])
         self.assertTrue(r_hit["baseline_cost_estimated"])
@@ -1317,6 +1318,7 @@ class FakeRedisClient:
         self.hashes: dict[str, dict[bytes | str, bytes | str]] = {}
         self.expiry: dict[str, float] = {}
         self.zsets: dict[str, dict[str, float]] = {}
+        self.sets: dict[str, set[str]] = {}
         self.indexes: dict[str, dict[str, object]] = {}
 
     def _purge_if_expired(self, key: str) -> bool:
@@ -1326,6 +1328,8 @@ class FakeRedisClient:
             self.expiry.pop(key, None)
             for zs in self.zsets.values():
                 zs.pop(key, None)
+            for s in self.sets.values():
+                s.discard(key)
             return True
         return False
 
@@ -1356,6 +1360,33 @@ class FakeRedisClient:
             out.append((k.encode(), score))
         return out
 
+    def zrem(self, name: str, *members: str) -> int:
+        zs = self.zsets.get(name, {})
+        removed = 0
+        for m in members:
+            if zs.pop(m, None) is not None:
+                removed += 1
+        return removed
+
+    def sadd(self, name: str, *members: str) -> int:
+        s = self.sets.setdefault(name, set())
+        before = len(s)
+        s.update(members)
+        return len(s) - before
+
+    def smembers(self, name: str) -> set[bytes]:
+        s = self.sets.get(name, set())
+        return {m.encode() for m in list(s) if not self._purge_if_expired(m)}
+
+    def srem(self, name: str, *members: str) -> int:
+        s = self.sets.get(name, set())
+        removed = 0
+        for m in members:
+            if m in s:
+                s.remove(m)
+                removed += 1
+        return removed
+
     def delete(self, *names: str) -> int:
         removed = 0
         for name in names:
@@ -1365,6 +1396,8 @@ class FakeRedisClient:
             self.expiry.pop(name, None)
             for zs in self.zsets.values():
                 zs.pop(name, None)
+            for s in self.sets.values():
+                s.discard(name)
         return removed
 
     def execute_command(self, *args):
@@ -1708,6 +1741,500 @@ class TestRouterGeneralises(unittest.TestCase):
         finally:
             if saved_mpl is not None:
                 sys.modules["matplotlib"] = saved_mpl
+
+
+class TestPrivacyAndSafety(unittest.IsolatedAsyncioTestCase):
+    def test_pii_detector_matches_and_redacts_without_eval_false_positives(self):
+        from gateway.evaluator import load_questions
+        from gateway.privacy import contains_pii, redact_pii
+
+        # Simulated dataset questions/gold answers must have zero false positives
+        for q in load_questions():
+            for text in q["train_variants"] + q["test_variants"] + [q["gold"]]:
+                self.assertFalse(contains_pii(text), msg=f"Unexpected PII match in dataset: {text!r}")
+
+        # Must match email, phone, API key/token/JWT, and Luhn-valid card number
+        samples = [
+            ("Contact alice.smith@example.com for access", "[REDACTED_EMAIL]"),
+            ("Call +1 (415) 555-0199 right now", "[REDACTED_PHONE]"),
+            ("Phone 415-555-0199 is on file", "[REDACTED_PHONE]"),
+            ("Use sk-proj-abcdefghijklmnopqrstuvwxyz123456 please", "[REDACTED_SECRET]"),
+            ("ghp_1234567890abcdef1234567890abcdef1234", "[REDACTED_SECRET]"),
+            (
+                "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
+                ".eyJzdWIiOiIxMjM0NTY3ODkwIn0"
+                ".SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
+                "[REDACTED_SECRET]",
+            ),
+            ("Card 4111-1111-1111-1111 expires soon", "[REDACTED_CARD]"),
+        ]
+        for raw, tag in samples:
+            self.assertTrue(contains_pii(raw), msg=f"Expected PII match for: {raw!r}")
+            redacted, changed = redact_pii(raw)
+            self.assertTrue(changed)
+            self.assertIn(tag, redacted)
+            self.assertFalse(contains_pii(redacted), msg=f"PII still present after redaction: {redacted!r}")
+
+        # Non-Luhn 16-digit ID should not trigger card match
+        non_luhn = "Order ID 4111-1111-1111-1112 confirmed"
+        self.assertFalse(contains_pii(non_luhn))
+
+    async def test_prompt_and_response_pii_bypass_cache_and_redact_logs(self):
+        from fastapi.testclient import TestClient
+
+        import server
+        from gateway.privacy import contains_pii
+        from gateway.providers import Completion
+        from gateway.text import TFIDFEmbedder
+
+        class ScriptedProvider:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            async def complete(self, messages, params=None) -> Completion:
+                self.calls += 1
+                user_text = messages[-1]["content"]
+                if "lookup support" in user_text.lower():
+                    return Completion(
+                        text=f"Reach jane.doe@corp.io or card 4242 4242 4242 4242 (call {self.calls})",
+                        input_tokens=10,
+                        output_tokens=10,
+                        latency_ms=5.0,
+                        model="small",
+                    )
+                return Completion(
+                    text=f"Processed safely (call {self.calls})",
+                    input_tokens=10,
+                    output_tokens=6,
+                    latency_ms=5.0,
+                    model="small",
+                )
+
+        p = ScriptedProvider()
+        emb = TFIDFEmbedder().fit(
+            [
+                "Reset password for bob@example.com with sk-proj-secretkey1234567890abcdef",
+                "Lookup support contact",
+                "How much does Pro cost per month?",
+            ]
+        )
+        gw = Gateway(providers={"small": p, "large": p}, embedder=emb, policy="small")
+
+        with server.STATE_LOCK:
+            old_ev, old_gw = server.STATE.get("ev"), server.STATE["gw"]
+            server.STATE["ev"] = None
+            server.STATE["gw"] = gw
+        try:
+            with TestClient(server.app) as client:
+                # 1. PII in prompt -> never cached, next identical prompt misses, logs redacted
+                prompt_with_pii = "Reset password for bob@example.com with sk-proj-secretkey1234567890abcdef"
+                r1 = client.post("/api/ask", json={"question": prompt_with_pii}).json()
+                r2 = client.post("/api/ask", json={"question": prompt_with_pii}).json()
+                self.assertFalse(r1["cache_hit"])
+                self.assertFalse(r2["cache_hit"])
+                self.assertIsNone(r1["cache_entry_id"])
+                self.assertIsNone(r2["cache_entry_id"])
+                self.assertEqual(p.calls, 2)
+                self.assertEqual(gw.cache.store_backend.size(), 0)
+
+                # 2. PII in response only -> clean prompt still cannot store response, logs redact answer
+                r3 = client.post("/api/ask", json={"question": "Lookup support contact"}).json()
+                r4 = client.post("/api/ask", json={"question": "Lookup support contact"}).json()
+                self.assertFalse(r3["cache_hit"])
+                self.assertFalse(r4["cache_hit"])
+                self.assertIsNone(r3["cache_entry_id"])
+                self.assertIn("jane.doe@corp.io", r3["answer"])  # caller receives unredacted response
+                self.assertEqual(p.calls, 4)
+                self.assertEqual(gw.cache.store_backend.size(), 0)
+
+                # Check gateway log and /api/log have all PII/secrets redacted
+                logs = client.get("/api/log").json()
+                self.assertEqual(len(logs), 4)
+                for entry in logs:
+                    self.assertFalse(contains_pii(entry.get("question") or ""), msg=f"Unredacted question: {entry}")
+                    self.assertFalse(contains_pii(entry.get("answer") or ""), msg=f"Unredacted answer: {entry}")
+        finally:
+            with server.STATE_LOCK:
+                server.STATE["ev"] = old_ev
+                server.STATE["gw"] = old_gw
+
+    async def test_streaming_pii_bypasses_cache_and_redacts_log(self):
+        from gateway.privacy import contains_pii
+        from gateway.providers import Completion, StreamEvent
+        from gateway.text import TFIDFEmbedder
+
+        calls = 0
+
+        class StreamSecretProvider:
+            async def complete(self, messages, params=None) -> Completion:
+                return await self._gen(messages)
+
+            async def _gen(self, messages) -> Completion:
+                nonlocal calls
+                calls += 1
+                return Completion(
+                    text="Token ghp_secretToken1234567890abcdefghij issued",
+                    input_tokens=8,
+                    output_tokens=6,
+                    latency_ms=5.0,
+                    model="small",
+                )
+
+            async def stream(self, messages, params=None):
+                comp = await self._gen(messages)
+                yield StreamEvent(delta=comp.text)
+                yield StreamEvent(completion=comp)
+
+        p = StreamSecretProvider()
+        emb = TFIDFEmbedder().fit(["Generate deploy token"])
+        gw = Gateway(providers={"small": p, "large": p}, embedder=emb, policy="small")
+
+        msgs = [{"role": "user", "content": "Generate deploy token"}]
+        for _ in range(2):
+            events = [ev async for ev in gw.stream_chat_completions(msgs, model="auto", params={"temperature": 0})]
+            done = events[-1]["record"]
+            self.assertFalse(done["cache_hit"])
+            self.assertIsNone(done["cache_entry_id"])
+            self.assertTrue(done["response_id"])
+        self.assertEqual(calls, 2)
+        self.assertEqual(gw.cache.store_backend.size(), 0)
+        self.assertFalse(contains_pii(gw.log[-1]["answer"]))
+
+    async def test_non_deterministic_refusal_truncated_and_error_never_cached(self):
+        from gateway.providers import Completion
+        from gateway.text import TFIDFEmbedder
+
+        class VarietyProvider:
+            def __init__(self) -> None:
+                self.mode = "ok"
+                self.calls = 0
+
+            async def complete(self, messages, params=None) -> Completion:
+                self.calls += 1
+                if self.mode == "error":
+                    raise RuntimeError("boom")
+                if self.mode == "refusal":
+                    return Completion(
+                        text="I'm sorry, I cannot help with that request.",
+                        input_tokens=10,
+                        output_tokens=10,
+                        latency_ms=4.0,
+                        model="small",
+                    )
+                if self.mode == "truncated":
+                    return Completion(
+                        text="Partial output",
+                        input_tokens=10,
+                        output_tokens=10,
+                        latency_ms=4.0,
+                        finish_reason="length",
+                        model="small",
+                    )
+                return Completion(
+                    text=f"Fresh answer #{self.calls}",
+                    input_tokens=10,
+                    output_tokens=5,
+                    latency_ms=4.0,
+                    model="small",
+                )
+
+        p = VarietyProvider()
+        emb = TFIDFEmbedder().fit(["How much is Pro?"])
+        gw = Gateway(providers={"small": p, "large": p}, embedder=emb, policy="small")
+        gw.max_retries = 0
+
+        # Non-deterministic temperature != 0 in ask() -> never cached
+        r1 = await gw.ask("How much is Pro?", params={"temperature": 0.7})
+        r2 = await gw.ask("How much is Pro?", params={"temperature": 0.7})
+        self.assertFalse(r1["cache_hit"])
+        self.assertFalse(r2["cache_hit"])
+        self.assertIsNone(r1["cache_entry_id"])
+        self.assertEqual(gw.cache.store_backend.size(), 0)
+
+        # Non-deterministic n > 1 even at temperature=0 -> never cached
+        r_n = await gw.ask("How much is Pro?", params={"temperature": 0, "n": 2})
+        self.assertFalse(r_n["cache_hit"])
+        self.assertIsNone(r_n["cache_entry_id"])
+        self.assertEqual(gw.cache.store_backend.size(), 0)
+
+        # Refusal -> never cached
+        p.mode = "refusal"
+        r_ref = await gw.ask("How much is Pro?")
+        self.assertIsNone(r_ref["cache_entry_id"])
+        self.assertEqual(gw.cache.store_backend.size(), 0)
+
+        # Truncated -> never cached
+        p.mode = "truncated"
+        r_tr = await gw.ask("How much is Pro?")
+        self.assertIsNone(r_tr["cache_entry_id"])
+        self.assertEqual(gw.cache.store_backend.size(), 0)
+
+        # Error -> never cached
+        p.mode = "error"
+        with self.assertRaises(RuntimeError):
+            await gw.ask("How much is Pro?")
+        self.assertEqual(gw.cache.store_backend.size(), 0)
+
+    async def test_feedback_thumbs_down_quarantines_and_requires_tenant_or_admin_auth(self):
+        from fastapi.testclient import TestClient
+
+        import server
+        from gateway.providers import Completion
+        from gateway.text import TFIDFEmbedder
+
+        class ChangingProvider:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            async def complete(self, messages, params=None) -> Completion:
+                self.calls += 1
+                if self.calls == 1:
+                    return Completion(
+                        text="Wrong hallucinated price $999",
+                        input_tokens=10,
+                        output_tokens=6,
+                        latency_ms=4.0,
+                        model="small",
+                    )
+                return Completion(
+                    text="Correct price $15/month",
+                    input_tokens=10,
+                    output_tokens=6,
+                    latency_ms=4.0,
+                    model="small",
+                )
+
+        p = ChangingProvider()
+        emb = TFIDFEmbedder().fit(["What does Pro cost?"])
+        gw = Gateway(providers={"small": p, "large": p}, embedder=emb, policy="small")
+
+        with server.STATE_LOCK:
+            old_ev, old_gw = server.STATE.get("ev"), server.STATE["gw"]
+            server.STATE["ev"] = None
+            server.STATE["gw"] = gw
+        old_admin = os.environ.get("GATEWAY_ADMIN_TOKEN")
+        os.environ["GATEWAY_ADMIN_TOKEN"] = "super-secret-admin-token"
+        try:
+            with TestClient(server.app) as client:
+                # Tenant A populates cache
+                r1 = client.post(
+                    "/v1/chat/completions",
+                    headers={"X-Tenant-ID": "tenant-a"},
+                    json={
+                        "model": "auto",
+                        "temperature": 0,
+                        "messages": [{"role": "user", "content": "What does Pro cost?"}],
+                    },
+                )
+                self.assertEqual(r1.status_code, 200)
+                body1 = r1.json()
+                resp_id = body1["response_id"]
+                entry_id = body1["cache_entry_id"]
+                self.assertTrue(resp_id)
+                self.assertTrue(entry_id)
+                self.assertEqual(r1.headers.get("X-Gateway-Response-ID"), resp_id)
+                self.assertEqual(r1.headers.get("X-Gateway-Cache-Entry-ID"), entry_id)
+
+                # Tenant A gets cache hit before quarantine
+                r_hit = client.post(
+                    "/v1/chat/completions",
+                    headers={"X-Tenant-ID": "tenant-a"},
+                    json={
+                        "model": "auto",
+                        "temperature": 0,
+                        "messages": [{"role": "user", "content": "What does Pro cost?"}],
+                    },
+                )
+                self.assertEqual(r_hit.headers.get("X-Gateway-Cache"), "hit")
+                self.assertEqual(r_hit.json()["choices"][0]["message"]["content"], "Wrong hallucinated price $999")
+                self.assertEqual(p.calls, 1)
+
+                # Stranger (missing auth & tenant) cannot purge
+                fb_noauth = client.post("/api/feedback", json={"response_id": resp_id, "thumbs_down": True})
+                self.assertIn(fb_noauth.status_code, (401, 403))
+
+                # Wrong tenant cannot purge Tenant A's cache entry
+                fb_other = client.post(
+                    "/api/feedback",
+                    headers={"X-Tenant-ID": "tenant-b"},
+                    json={"response_id": resp_id, "thumbs_down": True},
+                )
+                self.assertEqual(fb_other.status_code, 403)
+
+                # Bad entry still served while unauthorized feedback rejected
+                r_still = client.post(
+                    "/v1/chat/completions",
+                    headers={"X-Tenant-ID": "tenant-a"},
+                    json={
+                        "model": "auto",
+                        "temperature": 0,
+                        "messages": [{"role": "user", "content": "What does Pro cost?"}],
+                    },
+                )
+                self.assertEqual(r_still.headers.get("X-Gateway-Cache"), "hit")
+
+                # Thumbs-up does not quarantine
+                fb_up = client.post(
+                    "/api/feedback",
+                    headers={"X-Tenant-ID": "tenant-a"},
+                    json={"response_id": resp_id, "thumbs_down": False},
+                )
+                self.assertEqual(fb_up.status_code, 200)
+                self.assertFalse(fb_up.json()["quarantined"])
+
+                # Matching tenant sends thumbs-down -> entry quarantined & never served again
+                fb_down = client.post(
+                    "/api/feedback",
+                    headers={"X-Tenant-ID": "tenant-a"},
+                    json={"response_id": resp_id, "thumbs_down": True},
+                )
+                self.assertEqual(fb_down.status_code, 200)
+                self.assertTrue(fb_down.json()["quarantined"])
+
+                # Even if an entry somehow reappeared with the quarantined ID, it must never be served
+                r_after = client.post(
+                    "/v1/chat/completions",
+                    headers={"X-Tenant-ID": "tenant-a"},
+                    json={
+                        "model": "auto",
+                        "temperature": 0,
+                        "messages": [{"role": "user", "content": "What does Pro cost?"}],
+                    },
+                )
+                self.assertEqual(r_after.headers.get("X-Gateway-Cache"), "miss")
+                self.assertEqual(r_after.json()["choices"][0]["message"]["content"], "Correct price $15/month")
+                self.assertNotEqual(r_after.json()["cache_entry_id"], entry_id)
+                self.assertEqual(p.calls, 2)
+        finally:
+            if old_admin is None:
+                os.environ.pop("GATEWAY_ADMIN_TOKEN", None)
+            else:
+                os.environ["GATEWAY_ADMIN_TOKEN"] = old_admin
+            with server.STATE_LOCK:
+                server.STATE["ev"] = old_ev
+                server.STATE["gw"] = old_gw
+
+    async def test_admin_purge_by_entry_and_namespace_memory_and_redis(self):
+        from fastapi.testclient import TestClient
+
+        import server
+        from gateway.cache import InMemoryCacheStore, RedisCacheStore
+        from gateway.providers import Completion
+        from gateway.text import TFIDFEmbedder
+
+        class EchoProvider:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            async def complete(self, messages, params=None) -> Completion:
+                self.calls += 1
+                return Completion(
+                    text=f"ans-{self.calls}",
+                    input_tokens=5,
+                    output_tokens=3,
+                    latency_ms=2.0,
+                    model="small",
+                )
+
+        emb = TFIDFEmbedder().fit(["Question one", "Question two"])
+        fake_redis = FakeRedisClient()
+        for store in (InMemoryCacheStore(), RedisCacheStore(client=fake_redis)):
+            p = EchoProvider()
+            gw = Gateway(providers={"small": p, "large": p}, embedder=emb, policy="small", cache_store=store)
+            with server.STATE_LOCK:
+                old_ev, old_gw = server.STATE.get("ev"), server.STATE["gw"]
+                server.STATE["ev"] = None
+                server.STATE["gw"] = gw
+            old_admin = os.environ.get("GATEWAY_ADMIN_TOKEN")
+            os.environ["GATEWAY_ADMIN_TOKEN"] = "admin-token-xyz"
+            try:
+                with TestClient(server.app) as client:
+                    # Tenant A stores two entries, Tenant B stores one entry
+                    a1 = client.post(
+                        "/api/ask",
+                        headers={"X-Tenant-ID": "alpha"},
+                        json={"question": "Question one"},
+                    ).json()
+                    a2 = client.post(
+                        "/api/ask",
+                        headers={"X-Tenant-ID": "alpha"},
+                        json={"question": "Question two"},
+                    ).json()
+                    b1 = client.post(
+                        "/api/ask",
+                        headers={"X-Tenant-ID": "beta"},
+                        json={"question": "Question one"},
+                    ).json()
+                    self.assertTrue(a1["cache_entry_id"])
+                    self.assertTrue(a2["cache_entry_id"])
+                    self.assertTrue(b1["cache_entry_id"])
+
+                    # Missing/wrong admin token rejected
+                    self.assertEqual(
+                        client.post("/api/admin/purge", json={"entry_id": a1["cache_entry_id"]}).status_code,
+                        401,
+                    )
+                    self.assertEqual(
+                        client.post(
+                            "/api/admin/purge",
+                            headers={"Authorization": "Bearer wrong-token"},
+                            json={"entry_id": a1["cache_entry_id"]},
+                        ).status_code,
+                        403,
+                    )
+
+                    # Admin purge by single entry removes only a1
+                    purge_one = client.post(
+                        "/api/admin/purge",
+                        headers={"Authorization": "Bearer admin-token-xyz"},
+                        json={"entry_id": a1["cache_entry_id"]},
+                    )
+                    self.assertEqual(purge_one.status_code, 200)
+                    self.assertGreaterEqual(purge_one.json()["deleted_entries"], 1)
+
+                    a1_again = client.post(
+                        "/api/ask",
+                        headers={"X-Tenant-ID": "alpha"},
+                        json={"question": "Question one"},
+                    ).json()
+                    a2_hit = client.post(
+                        "/api/ask",
+                        headers={"X-Tenant-ID": "alpha"},
+                        json={"question": "Question two"},
+                    ).json()
+                    self.assertFalse(a1_again["cache_hit"])
+                    self.assertTrue(a2_hit["cache_hit"])
+
+                    # Admin purge by namespace clears alpha without affecting beta
+                    alpha_ns = gw.get_response_meta(a2["response_id"])["namespace"]
+                    purge_ns = client.post(
+                        "/api/admin/purge",
+                        headers={"X-Admin-Token": "admin-token-xyz"},
+                        json={"namespace": alpha_ns},
+                    )
+                    self.assertEqual(purge_ns.status_code, 200)
+                    self.assertGreaterEqual(purge_ns.json()["deleted_entries"], 2)
+
+                    a2_after = client.post(
+                        "/api/ask",
+                        headers={"X-Tenant-ID": "alpha"},
+                        json={"question": "Question two"},
+                    ).json()
+                    b1_still_hit = client.post(
+                        "/api/ask",
+                        headers={"X-Tenant-ID": "beta"},
+                        json={"question": "Question one"},
+                    ).json()
+                    self.assertFalse(a2_after["cache_hit"])
+                    self.assertTrue(b1_still_hit["cache_hit"])
+            finally:
+                if old_admin is None:
+                    os.environ.pop("GATEWAY_ADMIN_TOKEN", None)
+                else:
+                    os.environ["GATEWAY_ADMIN_TOKEN"] = old_admin
+                with server.STATE_LOCK:
+                    server.STATE["ev"] = old_ev
+                    server.STATE["gw"] = old_gw
 
 
 if __name__ == "__main__":

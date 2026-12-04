@@ -7,12 +7,14 @@ import json
 import random
 import threading
 import time
-from collections import deque
+import uuid
+from collections import OrderedDict, deque
 from collections.abc import AsyncIterator, Callable, Mapping
 from pathlib import Path
 from typing import Any
 
 from .cache import CacheStore, SemanticCache, build_cache_store_from_config, build_namespace
+from .privacy import contains_pii, messages_contain_pii, redact_pii
 from .providers import Completion, Provider, StreamEvent, token_cost
 from .resilience import (
     CircuitBreaker,
@@ -80,10 +82,16 @@ class Gateway:
         self._breakers: dict[str, CircuitBreaker] = {}
         self._cache_lock = threading.Lock()
         self._log_lock = threading.Lock()
+        self._responses_lock = threading.Lock()
+        self._responses: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        self._max_responses = max(max_log, 10_000)
         self._inflight_lock = threading.Lock()
         self._inflight: dict[
             tuple[Any, ...],
-            tuple[asyncio.Future[tuple[Completion, str, float | None, list[dict[str, Any]], float]], list[bool]],
+            tuple[
+                asyncio.Future[tuple[Completion, str, float | None, list[dict[str, Any]], float, str | None]],
+                list[bool],
+            ],
         ] = {}
 
     def _provider_key(self, tier: str) -> str:
@@ -122,7 +130,23 @@ class Gateway:
         return str(messages[-1].get("content") or "")
 
     @staticmethod
-    def _is_single_turn_cacheable(messages: list[dict[str, Any]], params: dict[str, Any] | None) -> bool:
+    def _is_deterministic_params(params: dict[str, Any] | None, *, require_explicit_temp: bool) -> bool:
+        p = params or {}
+        n = p.get("n")
+        if n is not None and (isinstance(n, bool) or not isinstance(n, int) or n != 1):
+            return False
+        temp = p.get("temperature")
+        if require_explicit_temp:
+            return isinstance(temp, (int, float)) and not isinstance(temp, bool) and temp == 0
+        if "temperature" in p and temp is not None:
+            return isinstance(temp, (int, float)) and not isinstance(temp, bool) and temp == 0
+        top_p = p.get("top_p")
+        if top_p is not None and top_p != 1 and top_p != 1.0:
+            return False
+        return True
+
+    @classmethod
+    def _is_single_turn_cacheable(cls, messages: list[dict[str, Any]], params: dict[str, Any] | None) -> bool:
         if any(m.get("role") == "tool" or m.get("tool_calls") for m in messages):
             return False
         if len(messages) == 1:
@@ -133,8 +157,87 @@ class Gateway:
             single_turn = False
         if not single_turn:
             return False
-        temp = (params or {}).get("temperature")
-        return isinstance(temp, (int, float)) and not isinstance(temp, bool) and temp == 0
+        return cls._is_deterministic_params(params, require_explicit_temp=True)
+
+    def _register_response(
+        self,
+        response_id: str,
+        cache_entry_id: str | None,
+        tenant_id: str,
+        namespace: str,
+    ) -> None:
+        with self._responses_lock:
+            self._responses[response_id] = {
+                "cache_entry_id": cache_entry_id,
+                "tenant_id": tenant_id,
+                "namespace": namespace,
+            }
+            self._responses.move_to_end(response_id)
+            while len(self._responses) > self._max_responses:
+                self._responses.popitem(last=False)
+
+    def get_response_meta(self, response_id: str) -> dict[str, Any] | None:
+        with self._responses_lock:
+            meta = self._responses.get(response_id)
+            return dict(meta) if meta is not None else None
+
+    def quarantine_entry(self, entry_id: str) -> bool:
+        if self.cache is None:
+            return False
+        with self._cache_lock:
+            return self.cache.quarantine(entry_id)
+
+    def purge_entry(self, entry_id: str) -> bool:
+        if self.cache is None:
+            return False
+        with self._cache_lock:
+            return self.cache.purge_entry(entry_id)
+
+    def purge_namespace(self, namespace: str) -> int:
+        if self.cache is None:
+            return 0
+        with self._cache_lock:
+            return self.cache.purge_namespace(namespace)
+
+    @staticmethod
+    def _redact_log_record(rec: dict[str, Any]) -> dict[str, Any]:
+        changed = False
+        updates: dict[str, Any] = {}
+        for field in ("question", "answer", "cached_from", "error"):
+            val = rec.get(field)
+            if isinstance(val, str):
+                redacted, hit = redact_pii(val)
+                if hit:
+                    changed = True
+                    updates[field] = redacted
+        attempts = rec.get("attempts")
+        if isinstance(attempts, list) and attempts:
+            new_attempts: list[dict[str, Any]] = []
+            att_changed = False
+            for att in attempts:
+                err = att.get("error")
+                if isinstance(err, str):
+                    red_err, hit = redact_pii(err)
+                    if hit:
+                        att_changed = True
+                        new_att = dict(att)
+                        new_att["error"] = red_err
+                        new_attempts.append(new_att)
+                        continue
+                new_attempts.append(att)
+            if att_changed:
+                changed = True
+                updates["attempts"] = new_attempts
+        if not changed:
+            return rec
+        copy_rec = dict(rec)
+        copy_rec.update(updates)
+        return copy_rec
+
+    def _append_log(self, rec: dict[str, Any]) -> None:
+        log_rec = self._redact_log_record(rec)
+        with self._log_lock:
+            self.log.append(log_rec)
 
     def _namespace_for(
         self,
@@ -207,6 +310,8 @@ class Gateway:
         hit: dict[str, Any],
         t0: float,
         cache_reason: str | None = None,
+        response_id: str | None = None,
+        cache_entry_id: str | None = None,
     ) -> dict[str, Any]:
         in_tok = int(hit["input_tokens"])
         out_tok = int(hit["output_tokens"])
@@ -228,7 +333,10 @@ class Gateway:
             cached_from=hit["question"],
             wrong_cache_hit=None,
             attempts=[],
+            cache_entry_id=cache_entry_id,
         )
+        if response_id is not None:
+            rec["response_id"] = response_id
         if cache_reason is not None:
             rec["cache_reason"] = cache_reason
         return rec
@@ -241,6 +349,8 @@ class Gateway:
         completion: Completion,
         attempts: list[dict[str, Any]],
         total_cost: float,
+        response_id: str | None = None,
+        cache_entry_id: str | None = None,
     ) -> dict[str, Any]:
         base_cost = token_cost(self.cfg["models"]["large"], completion.input_tokens, completion.output_tokens)
         rec.update(
@@ -260,7 +370,10 @@ class Gateway:
             cache_hit=False,
             wrong_cache_hit=None,
             attempts=attempts,
+            cache_entry_id=cache_entry_id,
         )
+        if response_id is not None:
+            rec["response_id"] = response_id
         return rec
 
     def _record_failure(
@@ -272,6 +385,7 @@ class Gateway:
         total_cost: float,
         error: BaseException,
         t0: float,
+        response_id: str | None = None,
     ) -> dict[str, Any]:
         rec.update(
             model=model,
@@ -291,7 +405,10 @@ class Gateway:
             wrong_cache_hit=None,
             attempts=attempts,
             error=str(error),
+            cache_entry_id=None,
         )
+        if response_id is not None:
+            rec["response_id"] = response_id
         return rec
 
     def _cache_payload(self, text: str, completion: Completion) -> dict[str, Any]:
@@ -439,6 +556,23 @@ class Gateway:
             assert last_exc is not None
             raise _ExecutionError(last_exc, last_tier, attempts, total_cost)
 
+    def _cache_eligibility(
+        self,
+        messages: list[dict[str, Any]],
+        params: dict[str, Any] | None,
+        *,
+        require_explicit_temp: bool,
+    ) -> tuple[bool, str | None]:
+        if self.cache is None:
+            return False, None
+        if messages_contain_pii(messages):
+            return False, "pii detected"
+        if not self._is_deterministic_params(params, require_explicit_temp=require_explicit_temp):
+            return False, "non-deterministic"
+        if require_explicit_temp and not self._is_single_turn_cacheable(messages, params):
+            return False, "cache skipped"
+        return True, None
+
     async def ask(
         self,
         text: str,
@@ -446,13 +580,16 @@ class Gateway:
         tenant_id: str = "default",
     ) -> dict[str, Any]:
         messages = [{"role": "user", "content": text}]
+        cache_eligible, skip_reason = self._cache_eligibility(messages, params, require_explicit_temp=False)
         namespace = self._namespace_for(messages, "auto", params, tenant_id)
         return await self._execute(
             messages=messages,
             requested_model="auto",
             params=params,
-            cache_eligible=self.cache is not None,
+            cache_eligible=cache_eligible,
             namespace=namespace,
+            tenant_id=tenant_id,
+            cache_skip_reason=skip_reason,
         )
 
     async def chat_completions(
@@ -462,7 +599,7 @@ class Gateway:
         params: dict[str, Any] | None = None,
         tenant_id: str = "default",
     ) -> dict[str, Any]:
-        cache_eligible = (self.cache is not None) and self._is_single_turn_cacheable(messages, params)
+        cache_eligible, skip_reason = self._cache_eligibility(messages, params, require_explicit_temp=True)
         namespace = self._namespace_for(messages, model, params, tenant_id)
         return await self._execute(
             messages=messages,
@@ -470,6 +607,8 @@ class Gateway:
             params=params,
             cache_eligible=cache_eligible,
             namespace=namespace,
+            tenant_id=tenant_id,
+            cache_skip_reason=skip_reason,
         )
 
     async def stream_chat_completions(
@@ -480,26 +619,34 @@ class Gateway:
         tenant_id: str = "default",
     ) -> AsyncIterator[dict[str, Any]]:
         t0 = time.perf_counter()
+        response_id = uuid.uuid4().hex
         text = self._extract_user_text(messages)
         vec = self.embedder.embed(text)
-        rec: dict[str, Any] = dict(question=text, qid=None, difficulty=None, ts=time.time())
-        cache_eligible = (self.cache is not None) and self._is_single_turn_cacheable(messages, params)
+        rec: dict[str, Any] = dict(
+            question=text,
+            qid=None,
+            difficulty=None,
+            ts=time.time(),
+            response_id=response_id,
+            cache_entry_id=None,
+        )
+        cache_eligible, skip_reason = self._cache_eligibility(messages, params, require_explicit_temp=True)
         namespace = self._namespace_for(messages, model, params, tenant_id)
 
         if cache_eligible and self.cache is not None:
             with self._cache_lock:
-                hit, sim, reason = self.cache.lookup(text, vec, namespace=namespace)
+                hit, sim, reason, hit_entry_id = self.cache.lookup_entry(text, vec, namespace=namespace)
             rec.update(cache_similarity=round(sim, 3), cache_reason=reason)
             if hit is not None:
-                self._record_hit(rec, hit, t0)
-                with self._log_lock:
-                    self.log.append(rec)
+                self._record_hit(rec, hit, t0, response_id=response_id, cache_entry_id=hit_entry_id)
+                self._register_response(response_id, hit_entry_id, tenant_id, namespace)
+                self._append_log(rec)
                 if rec["answer"]:
                     yield {"type": "delta", "delta": rec["answer"]}
                 yield {"type": "done", "record": rec}
                 return
         elif self.cache is not None:
-            rec.update(cache_similarity=None, cache_reason="cache skipped")
+            rec.update(cache_similarity=None, cache_reason=skip_reason or "cache skipped")
 
         resolved_model, p_hard = self.choose(text, requested_model=model)
         deadline = self._clock() + self.request_deadline_s
@@ -593,9 +740,9 @@ class Gateway:
                     last_exc = exc
                     if sent_tokens:
                         # Never retry or switch providers once tokens have been sent downstream
-                        self._record_failure(rec, tier, p_hard, attempts, total_cost, exc, t0)
-                        with self._log_lock:
-                            self.log.append(rec)
+                        self._record_failure(rec, tier, p_hard, attempts, total_cost, exc, t0, response_id=response_id)
+                        self._register_response(response_id, None, tenant_id, namespace)
+                        self._append_log(rec)
                         raise
                     sleep_s = self._can_sleep_retry(exc, attempt_idx, deadline)
                     if sleep_s is not None:
@@ -629,17 +776,34 @@ class Gateway:
 
                 if sent_tokens or issue is None:
                     # Either already streamed tokens (cannot switch) or healthy completion
-                    if (
+                    stored_entry_id: str | None = None
+                    has_resp_pii = contains_pii(completion.text)
+                    if has_resp_pii and self.cache is not None:
+                        rec["cache_reason"] = "pii detected"
+                    elif (
                         issue is None
                         and cache_eligible
                         and self.cache is not None
                         and completion.finish_reason != "tool_calls"
                     ):
                         with self._cache_lock:
-                            self.cache.store(text, vec, self._cache_payload(text, completion), namespace=namespace)
-                    self._record_miss(rec, tier, p_hard, completion, attempts, total_cost)
-                    with self._log_lock:
-                        self.log.append(rec)
+                            stored_entry_id = self.cache.store(
+                                text, vec, self._cache_payload(text, completion), namespace=namespace
+                            )
+                    elif issue is not None and self.cache is not None:
+                        rec["cache_reason"] = issue
+                    self._record_miss(
+                        rec,
+                        tier,
+                        p_hard,
+                        completion,
+                        attempts,
+                        total_cost,
+                        response_id=response_id,
+                        cache_entry_id=stored_entry_id,
+                    )
+                    self._register_response(response_id, stored_entry_id, tenant_id, namespace)
+                    self._append_log(rec)
                     yield {"type": "done", "record": rec}
                     return
                 last_exc = None
@@ -659,16 +823,29 @@ class Gateway:
             if last_completion is not None:
                 if not sent_tokens and last_completion.text:
                     yield {"type": "delta", "delta": last_completion.text}
-                self._record_miss(rec, last_tier, p_hard, last_completion, attempts, total_cost)
-                with self._log_lock:
-                    self.log.append(rec)
+                if contains_pii(last_completion.text) and self.cache is not None:
+                    rec["cache_reason"] = "pii detected"
+                elif self.cache is not None:
+                    rec["cache_reason"] = classify_completion(last_completion) or rec.get("cache_reason")
+                self._record_miss(
+                    rec,
+                    last_tier,
+                    p_hard,
+                    last_completion,
+                    attempts,
+                    total_cost,
+                    response_id=response_id,
+                    cache_entry_id=None,
+                )
+                self._register_response(response_id, None, tenant_id, namespace)
+                self._append_log(rec)
                 yield {"type": "done", "record": rec}
                 return
 
             assert last_exc is not None
-            self._record_failure(rec, tier, p_hard, attempts, total_cost, last_exc, t0)
-            with self._log_lock:
-                self.log.append(rec)
+            self._record_failure(rec, tier, p_hard, attempts, total_cost, last_exc, t0, response_id=response_id)
+            self._register_response(response_id, None, tenant_id, namespace)
+            self._append_log(rec)
             raise last_exc
 
     async def _execute(
@@ -678,22 +855,32 @@ class Gateway:
         params: dict[str, Any] | None,
         cache_eligible: bool,
         namespace: str,
+        tenant_id: str = "default",
+        cache_skip_reason: str | None = None,
     ) -> dict[str, Any]:
         t0 = time.perf_counter()
+        response_id = uuid.uuid4().hex
         text = self._extract_user_text(messages)
         vec = self.embedder.embed(text)
-        rec: dict[str, Any] = dict(question=text, qid=None, difficulty=None, ts=time.time())
+        rec: dict[str, Any] = dict(
+            question=text,
+            qid=None,
+            difficulty=None,
+            ts=time.time(),
+            response_id=response_id,
+            cache_entry_id=None,
+        )
         if cache_eligible and self.cache is not None:
             with self._cache_lock:
-                hit, sim, reason = self.cache.lookup(text, vec, namespace=namespace)
+                hit, sim, reason, hit_entry_id = self.cache.lookup_entry(text, vec, namespace=namespace)
             rec.update(cache_similarity=round(sim, 3), cache_reason=reason)
             if hit is not None:
-                self._record_hit(rec, hit, t0)
-                with self._log_lock:
-                    self.log.append(rec)
+                self._record_hit(rec, hit, t0, response_id=response_id, cache_entry_id=hit_entry_id)
+                self._register_response(response_id, hit_entry_id, tenant_id, namespace)
+                self._append_log(rec)
                 return rec
         elif self.cache is not None:
-            rec.update(cache_similarity=None, cache_reason="cache skipped")
+            rec.update(cache_similarity=None, cache_reason=cache_skip_reason or "cache skipped")
 
         resolved_model, p_hard = self.choose(text, requested_model=requested_model)
         if not cache_eligible or self.cache is None:
@@ -702,13 +889,26 @@ class Gateway:
                     resolved_model, messages, params
                 )
             except _ExecutionError as err:
-                self._record_failure(rec, err.tier, p_hard, err.attempts, err.total_cost, err.cause, t0)
-                with self._log_lock:
-                    self.log.append(rec)
+                self._record_failure(
+                    rec, err.tier, p_hard, err.attempts, err.total_cost, err.cause, t0, response_id=response_id
+                )
+                self._register_response(response_id, None, tenant_id, namespace)
+                self._append_log(rec)
                 raise err.cause
-            self._record_miss(rec, final_tier, p_hard, completion, attempts, total_cost)
-            with self._log_lock:
-                self.log.append(rec)
+            if self.cache is not None and contains_pii(completion.text):
+                rec["cache_reason"] = "pii detected"
+            self._record_miss(
+                rec,
+                final_tier,
+                p_hard,
+                completion,
+                attempts,
+                total_cost,
+                response_id=response_id,
+                cache_entry_id=None,
+            )
+            self._register_response(response_id, None, tenant_id, namespace)
+            self._append_log(rec)
             return rec
 
         key = self._coalesce_key(text, resolved_model, namespace, params)
@@ -717,7 +917,7 @@ class Gateway:
         with self._inflight_lock:
             entry = self._inflight.get(key)
             if entry is None:
-                fut: asyncio.Future[tuple[Completion, str, float | None, list[dict[str, Any]], float]] = (
+                fut: asyncio.Future[tuple[Completion, str, float | None, list[dict[str, Any]], float, str | None]] = (
                     loop.create_future()
                 )
                 entry = (fut, [False])
@@ -728,27 +928,44 @@ class Gateway:
                 entry[1][0] = True
 
         if not is_leader:
-            completion, _, _, _, _ = await fut
-            self._record_hit(rec, self._cache_payload(text, completion), t0, cache_reason="coalesced")
-            with self._log_lock:
-                self.log.append(rec)
+            completion, _, _, _, _, entry_id = await fut
+            reason = "pii detected" if contains_pii(completion.text) else "coalesced"
+            self._record_hit(
+                rec,
+                self._cache_payload(text, completion),
+                t0,
+                cache_reason=reason,
+                response_id=response_id,
+                cache_entry_id=entry_id,
+            )
+            self._register_response(response_id, entry_id, tenant_id, namespace)
+            self._append_log(rec)
             return rec
 
+        stored_entry_id: str | None = None
         try:
             final_tier, completion, attempts, total_cost = await self._call_with_resilience(
                 resolved_model, messages, params
             )
             issue = classify_completion(completion)
-            if issue is None and completion.finish_reason != "tool_calls":
+            if contains_pii(completion.text):
+                rec["cache_reason"] = "pii detected"
+            elif issue is None and completion.finish_reason != "tool_calls":
                 with self._cache_lock:
-                    self.cache.store(text, vec, self._cache_payload(text, completion), namespace=namespace)
+                    stored_entry_id = self.cache.store(
+                        text, vec, self._cache_payload(text, completion), namespace=namespace
+                    )
+            elif issue is not None:
+                rec["cache_reason"] = issue
         except _ExecutionError as err:
             with self._inflight_lock:
                 self._inflight.pop(key, None)
                 has_waiters = entry[1][0]
-            self._record_failure(rec, err.tier, p_hard, err.attempts, err.total_cost, err.cause, t0)
-            with self._log_lock:
-                self.log.append(rec)
+            self._record_failure(
+                rec, err.tier, p_hard, err.attempts, err.total_cost, err.cause, t0, response_id=response_id
+            )
+            self._register_response(response_id, None, tenant_id, namespace)
+            self._append_log(rec)
             if not fut.done():
                 if has_waiters:
                     fut.set_exception(err.cause)
@@ -769,11 +986,20 @@ class Gateway:
             with self._inflight_lock:
                 self._inflight.pop(key, None)
             if not fut.done():
-                fut.set_result((completion, final_tier, p_hard, attempts, total_cost))
+                fut.set_result((completion, final_tier, p_hard, attempts, total_cost, stored_entry_id))
 
-        self._record_miss(rec, final_tier, p_hard, completion, attempts, total_cost)
-        with self._log_lock:
-            self.log.append(rec)
+        self._record_miss(
+            rec,
+            final_tier,
+            p_hard,
+            completion,
+            attempts,
+            total_cost,
+            response_id=response_id,
+            cache_entry_id=stored_entry_id,
+        )
+        self._register_response(response_id, stored_entry_id, tenant_id, namespace)
+        self._append_log(rec)
         return rec
 
 
