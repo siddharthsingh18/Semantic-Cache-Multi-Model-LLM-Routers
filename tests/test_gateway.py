@@ -11,6 +11,7 @@ import unittest
 import warnings
 from collections import deque
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -262,27 +263,39 @@ class TestServerAPI(unittest.TestCase):
             self.assertIsInstance(r_ex.json(), list)
             self.assertGreater(len(r_ex.json()), 0)
 
-            r_reset = client.post("/api/reset", json={"guard": True})
-            self.assertEqual(r_reset.status_code, 200)
-            self.assertEqual(r_reset.json(), {"ok": True})
+            old_admin = os.environ.get("GATEWAY_ADMIN_TOKEN")
+            os.environ["GATEWAY_ADMIN_TOKEN"] = "test-admin-secret"
+            try:
+                self.assertEqual(client.post("/api/reset", json={"guard": True}).status_code, 401)
+                self.assertEqual(client.post("/api/replay", json={"n": 10}).status_code, 401)
+                admin_hdrs = {"X-Admin-Token": "test-admin-secret"}
 
-            r_stats_empty = client.get("/api/stats")
-            self.assertEqual(r_stats_empty.status_code, 200)
-            self.assertEqual(r_stats_empty.json(), {"n": 0})
+                r_reset = client.post("/api/reset", headers=admin_hdrs, json={"guard": True})
+                self.assertEqual(r_reset.status_code, 200)
+                self.assertEqual(r_reset.json(), {"ok": True})
 
-            r_bad = client.post("/api/ask", json={"question": "   "})
-            self.assertEqual(r_bad.status_code, 400)
-            self.assertEqual(r_bad.json(), {"error": "empty question"})
+                r_stats_empty = client.get("/api/stats")
+                self.assertEqual(r_stats_empty.status_code, 200)
+                self.assertEqual(r_stats_empty.json(), {"n": 0})
 
-            r_ask = client.post("/api/ask", json={"question": "How much does Pro cost per month?"})
-            self.assertEqual(r_ask.status_code, 200)
-            ask_body = r_ask.json()
-            for key in ("question", "model", "answer", "cost_usd", "baseline_cost_usd", "latency_ms", "cache_hit"):
-                self.assertIn(key, ask_body)
+                r_bad = client.post("/api/ask", json={"question": "   "})
+                self.assertEqual(r_bad.status_code, 400)
+                self.assertEqual(r_bad.json(), {"error": "empty question"})
 
-            r_replay = client.post("/api/replay", json={"n": 10})
-            self.assertEqual(r_replay.status_code, 200)
-            self.assertEqual(r_replay.json(), {"ok": True, "n": 10})
+                r_ask = client.post("/api/ask", json={"question": "How much does Pro cost per month?"})
+                self.assertEqual(r_ask.status_code, 200)
+                ask_body = r_ask.json()
+                for key in ("question", "model", "answer", "cost_usd", "baseline_cost_usd", "latency_ms", "cache_hit"):
+                    self.assertIn(key, ask_body)
+
+                r_replay = client.post("/api/replay", headers=admin_hdrs, json={"n": 10})
+                self.assertEqual(r_replay.status_code, 200)
+                self.assertEqual(r_replay.json(), {"ok": True, "n": 10})
+            finally:
+                if old_admin is None:
+                    os.environ.pop("GATEWAY_ADMIN_TOKEN", None)
+                else:
+                    os.environ["GATEWAY_ADMIN_TOKEN"] = old_admin
 
             r_stats = client.get("/api/stats")
             self.assertEqual(r_stats.status_code, 200)
@@ -2868,6 +2881,435 @@ class TestNTierAndCascade(unittest.IsolatedAsyncioTestCase):
         self.assertIn("p50_ms", res["cascade"])
         self.assertIn("p95_ms", res["cascade"])
         self.assertIn("tuned_band", res)
+
+
+class TestObservabilityAndSecurity(unittest.IsolatedAsyncioTestCase):
+    async def test_off_path_sqlite_and_postgres_request_log_store(self):
+        import sqlite3
+        import threading
+
+        from gateway.log_store import AsyncLogStore
+        from gateway.providers import Completion
+        from gateway.text import TFIDFEmbedder
+
+        class OkProvider:
+            async def complete(self, messages, params=None) -> Completion:
+                return Completion(
+                    text="logged answer", input_tokens=20, output_tokens=10, latency_ms=5.0, model="small"
+                )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "logs.db"
+            store = AsyncLogStore(db_url=f"sqlite:///{db_path}")
+            emb = TFIDFEmbedder().fit(["What is Pro?"])
+            gw = Gateway(
+                providers={"small": OkProvider(), "large": OkProvider()},
+                embedder=emb,
+                policy="small",
+                log_store=store,
+            )
+            try:
+                rec = await gw.ask("Email test.user@example.com about Pro?", tenant_id="acme")
+                self.assertEqual(rec["answer"], "logged answer")
+                store.flush(timeout=2.0)
+
+                conn = sqlite3.connect(db_path)
+                try:
+                    rows = conn.execute(
+                        "SELECT tenant_id, response_id, question, answer, model, cost_usd FROM request_logs"
+                    ).fetchall()
+                finally:
+                    conn.close()
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(rows[0][0], "acme")
+                self.assertEqual(rows[0][1], rec["response_id"])
+                self.assertIn("[REDACTED_EMAIL]", rows[0][2])
+                self.assertNotIn("test.user@example.com", rows[0][2])
+            finally:
+                gw.close()
+
+        # Verify Postgres SQL dialect & non-blocking request path with fake driver connection
+        executed: list[tuple[str, Any]] = []
+        gate = threading.Event()
+
+        class FakeCursor:
+            def execute(self, sql: str, params: Any = None) -> None:
+                if sql.strip().upper().startswith("INSERT"):
+                    gate.wait(timeout=1.0)
+                executed.append((sql, params))
+
+            def fetchall(self):
+                return []
+
+            def close(self) -> None:
+                pass
+
+        class FakePgConn:
+            def cursor(self):
+                return FakeCursor()
+
+            def commit(self) -> None:
+                pass
+
+            def close(self) -> None:
+                pass
+
+        pg_store = AsyncLogStore(db_url="postgresql://user:pass@localhost:5432/gw", connect_fn=lambda _: FakePgConn())
+        try:
+            t0 = time.perf_counter()
+            pg_store.enqueue({"ts": time.time(), "tenant_id": "t1", "question": "q", "answer": "a", "model": "small"})
+            enqueue_ms = (time.perf_counter() - t0) * 1000.0
+            # Request-path enqueue returns immediately even while DB writer is blocked on `gate`
+            self.assertLess(enqueue_ms, 50.0)
+            gate.set()
+            pg_store.flush(timeout=2.0)
+            insert_sqls = [sql for sql, _ in executed if "INSERT INTO request_logs" in sql]
+            self.assertEqual(len(insert_sqls), 1)
+            self.assertIn("%s", insert_sqls[0])
+        finally:
+            pg_store.close()
+
+    async def test_metrics_endpoint_and_otel_spans_cache_guard_router_provider(self):
+        from fastapi.testclient import TestClient
+
+        import server
+        from gateway.providers import Completion
+        from gateway.text import TFIDFEmbedder
+
+        calls = 0
+
+        class TierProvider:
+            def __init__(self, fail_once: bool = False) -> None:
+                self.fail_once = fail_once
+
+            async def complete(self, messages, params=None) -> Completion:
+                nonlocal calls
+                calls += 1
+                if self.fail_once:
+                    self.fail_once = False
+                    raise RuntimeError("small provider transient boom")
+                return Completion(text="reply", input_tokens=100, output_tokens=50, latency_ms=22.0, model="m")
+
+        class StubRouter:
+            def p_hard(self, text: str) -> float:
+                return 0.1
+
+            def route(self, text: str) -> tuple[str, float]:
+                return "small", 0.1
+
+        emb = TFIDFEmbedder().fit(["How much does Pro cost?", "How much does Team cost?"])
+        cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+        cfg["fault_tolerance"]["max_retries"] = 0
+        cfg["cache"]["threshold"] = 0.5
+        gw = Gateway(
+            providers={"small": TierProvider(fail_once=True), "large": TierProvider()},
+            embedder=emb,
+            config=cfg,
+            router=StubRouter(),
+            policy="router",
+        )
+
+        with server.STATE_LOCK:
+            old_ev, old_gw, old_ks = server.STATE.get("ev"), server.STATE["gw"], server.STATE.get("key_store")
+            server.STATE["ev"] = None
+            server.STATE["gw"] = gw
+            server.STATE["key_store"] = None
+        try:
+            with TestClient(server.app) as client:
+                # 1. Miss with small error -> fallback/escalation to large
+                r1 = client.post("/api/ask", json={"question": "How much does Pro cost?"})
+                self.assertEqual(r1.status_code, 200)
+                # 2. Exact repeat -> cache hit (cache -> guard)
+                r2 = client.post("/api/ask", json={"question": "How much does Pro cost?"})
+                self.assertEqual(r2.status_code, 200)
+                self.assertTrue(r2.json()["cache_hit"])
+                # 3. Near-miss Team -> guard block -> router -> provider
+                r3 = client.post("/api/ask", json={"question": "How much does Team cost?"})
+                self.assertEqual(r3.status_code, 200)
+                self.assertEqual(r3.json()["cache_reason"], "blocked by slot guard")
+
+                metrics_resp = client.get("/metrics")
+                self.assertEqual(metrics_resp.status_code, 200)
+                body = metrics_resp.text
+                for metric in (
+                    "cache_hits_total",
+                    "guard_blocks_total",
+                    "router_decisions_total",
+                    "upstream_latency_bucket",
+                    "upstream_latency_count",
+                    "errors_total",
+                    "fallbacks_total",
+                    "cost_usd_total",
+                    "estimated_cost_saved_usd_total",
+                ):
+                    self.assertIn(metric, body)
+                # No prompts or sensitive IDs in /metrics labels
+                self.assertNotIn("How much does Pro cost", body)
+                self.assertNotIn("How much does Team cost", body)
+
+                # Verify OTel spans preserve parent-child ordering: cache -> guard -> router -> provider
+                spans = gw.tracer.spans
+                names = [sp.name for sp in spans]
+                self.assertIn("gateway.request", names)
+                self.assertIn("cache", names)
+                self.assertIn("guard", names)
+                self.assertIn("router", names)
+                self.assertIn("provider", names)
+                # On request 3 (guard block -> miss), check parent trace links cache, guard, router, provider
+                req_traces = [sp.trace_id for sp in spans if sp.name == "gateway.request"]
+                last_trace = req_traces[-1]
+                trace_spans = [sp for sp in spans if sp.trace_id == last_trace]
+                trace_names = [sp.name for sp in trace_spans]
+                for needed in ("gateway.request", "cache", "guard", "router", "provider"):
+                    self.assertIn(needed, trace_names)
+                self.assertLess(trace_names.index("cache"), trace_names.index("guard"))
+                self.assertLess(trace_names.index("guard"), trace_names.index("router"))
+                self.assertLess(trace_names.index("router"), trace_names.index("provider"))
+        finally:
+            gw.close()
+            with server.STATE_LOCK:
+                server.STATE["ev"] = old_ev
+                server.STATE["gw"] = old_gw
+                server.STATE["key_store"] = old_ks
+
+    async def test_api_key_hashing_auth_failures_tenant_spoofing_and_request_limits(self):
+        from fastapi.testclient import TestClient
+
+        import server
+        from gateway.auth import ApiKeyStore
+        from gateway.providers import Completion
+        from gateway.text import TFIDFEmbedder
+
+        class EchoProvider:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            async def complete(self, messages, params=None) -> Completion:
+                self.calls += 1
+                return Completion(
+                    text=f"secret-for-caller-{self.calls}",
+                    input_tokens=100,
+                    output_tokens=50,
+                    latency_ms=5.0,
+                    model="small",
+                )
+
+        p = EchoProvider()
+        emb = TFIDFEmbedder().fit(["What is our secret billing tier?"])
+        gw = Gateway(providers={"small": p, "large": p}, embedder=emb, policy="small")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ks = ApiKeyStore(db_url=f"sqlite:///{Path(tmp) / 'auth.db'}")
+            raw_alice = "gw-live-alice-secret-key-001"
+            raw_bob = "gw-live-bob-secret-key-002"
+            ks.create_key(raw_alice, tenant_id="alice", rate_limit_rpm=60, monthly_spend_cap_usd=1.0)
+            ks.create_key(raw_bob, tenant_id="bob", rate_limit_rpm=60, monthly_spend_cap_usd=1.0)
+
+            # Raw API key must NEVER be persisted in plaintext
+            stored = ks.dump_raw_records()
+            for row in stored:
+                self.assertNotIn(raw_alice, str(row))
+                self.assertNotIn(raw_bob, str(row))
+
+            with server.STATE_LOCK:
+                old_ev, old_gw, old_ks = server.STATE.get("ev"), server.STATE["gw"], server.STATE.get("key_store")
+                server.STATE["ev"] = None
+                server.STATE["gw"] = gw
+                server.STATE["key_store"] = ks
+            old_admin = os.environ.get("GATEWAY_ADMIN_TOKEN")
+            os.environ["GATEWAY_ADMIN_TOKEN"] = "adm-secret-token"
+            old_max_bytes = os.environ.get("GATEWAY_MAX_REQUEST_BYTES")
+            os.environ["GATEWAY_MAX_REQUEST_BYTES"] = "512"
+            try:
+                with TestClient(server.app) as client:
+                    # Auth failures: missing key -> 401, bogus key -> 403
+                    self.assertEqual(
+                        client.post("/api/ask", json={"question": "What is our secret billing tier?"}).status_code, 401
+                    )
+                    self.assertEqual(
+                        client.post(
+                            "/v1/chat/completions",
+                            json={"model": "small", "messages": [{"role": "user", "content": "Hi"}]},
+                        ).status_code,
+                        401,
+                    )
+                    self.assertEqual(
+                        client.post(
+                            "/api/ask",
+                            headers={"Authorization": "Bearer wrong-key-999"},
+                            json={"question": "What is our secret billing tier?"},
+                        ).status_code,
+                        403,
+                    )
+
+                    # Admin routes (reset, replay, purge) require GATEWAY_ADMIN_TOKEN, not user API key
+                    self.assertEqual(client.post("/api/reset", json={"guard": True}).status_code, 401)
+                    self.assertEqual(client.post("/api/replay", json={"n": 1}).status_code, 401)
+                    self.assertEqual(
+                        client.post(
+                            "/api/reset",
+                            headers={"Authorization": f"Bearer {raw_alice}"},
+                            json={"guard": True},
+                        ).status_code,
+                        403,
+                    )
+                    self.assertEqual(
+                        client.post(
+                            "/api/replay",
+                            headers={"X-Admin-Token": "adm-secret-token"},
+                            json={"n": 1},
+                        ).status_code,
+                        200,
+                    )
+
+                    # Request size limit -> 413 Payload Too Large
+                    huge = "x" * 1024
+                    r_big = client.post(
+                        "/api/ask",
+                        headers={"Authorization": f"Bearer {raw_alice}"},
+                        json={"question": huge},
+                    )
+                    self.assertEqual(r_big.status_code, 413)
+
+                    # Tenant spoofing test: Alice populates cache
+                    r_alice = client.post(
+                        "/api/ask",
+                        headers={"Authorization": f"Bearer {raw_alice}"},
+                        json={"question": "What is our secret billing tier?"},
+                    )
+                    self.assertEqual(r_alice.status_code, 200)
+                    alice_resp_id = r_alice.json()["response_id"]
+                    self.assertEqual(gw.get_response_meta(alice_resp_id)["tenant_id"], "alice")
+
+                    # Bob attempts to spoof Alice via BOTH JSON body tenant_id AND X-Tenant-ID header
+                    r_bob_spoof = client.post(
+                        "/api/ask",
+                        headers={"Authorization": f"Bearer {raw_bob}", "X-Tenant-ID": "alice"},
+                        json={"question": "What is our secret billing tier?", "tenant_id": "alice"},
+                    )
+                    self.assertEqual(r_bob_spoof.status_code, 200)
+                    bob_body = r_bob_spoof.json()
+                    self.assertFalse(bob_body["cache_hit"])
+                    self.assertNotEqual(bob_body["answer"], r_alice.json()["answer"])
+                    self.assertEqual(gw.get_response_meta(bob_body["response_id"])["tenant_id"], "bob")
+
+                    # Bob tries to quarantine Alice's response using X-Tenant-ID: alice + Bob's API key -> 403
+                    r_fb_spoof = client.post(
+                        "/api/feedback",
+                        headers={"Authorization": f"Bearer {raw_bob}", "X-Tenant-ID": "alice"},
+                        json={"response_id": alice_resp_id, "thumbs_down": True},
+                    )
+                    self.assertEqual(r_fb_spoof.status_code, 403)
+            finally:
+                ks.close()
+                gw.close()
+                if old_admin is None:
+                    os.environ.pop("GATEWAY_ADMIN_TOKEN", None)
+                else:
+                    os.environ["GATEWAY_ADMIN_TOKEN"] = old_admin
+                if old_max_bytes is None:
+                    os.environ.pop("GATEWAY_MAX_REQUEST_BYTES", None)
+                else:
+                    os.environ["GATEWAY_MAX_REQUEST_BYTES"] = old_max_bytes
+                with server.STATE_LOCK:
+                    server.STATE["ev"] = old_ev
+                    server.STATE["gw"] = old_gw
+                    server.STATE["key_store"] = old_ks
+
+    async def test_per_key_rate_limit_and_concurrent_spend_cap_race(self):
+        import httpx2
+
+        import server
+        from gateway.auth import ApiKeyStore
+        from gateway.providers import Completion
+        from gateway.text import TFIDFEmbedder
+
+        now = [100.0]
+
+        class SlowCostProvider:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            async def complete(self, messages, params=None) -> Completion:
+                self.calls += 1
+                await asyncio.sleep(0.03)
+                # Large tier cost: 1000 in ($0.005) + 200 out ($0.003) = $0.008 per call
+                return Completion(
+                    text=f"paid answer {self.calls}",
+                    input_tokens=1000,
+                    output_tokens=200,
+                    latency_ms=30.0,
+                    model="large",
+                )
+
+        p = SlowCostProvider()
+        emb = TFIDFEmbedder().fit(["Question A", "Question B", "Question C"])
+        gw = Gateway(providers={"small": p, "large": p}, embedder=emb, policy="large", use_cache=False)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. Per-key rate limit check (limit = 2 req/min)
+            ks = ApiKeyStore(db_url=f"sqlite:///{Path(tmp) / 'limits.db'}", clock=lambda: now[0])
+            raw_rl = "gw-rate-limited-key"
+            ks.create_key(raw_rl, tenant_id="rl-tenant", rate_limit_rpm=2, monthly_spend_cap_usd=10.0)
+
+            # 2. Spend cap race key: cap = $0.020 -> enough for at most 2 calls @ $0.008 (reserve ~$0.008 each)
+            raw_cap = "gw-spend-capped-key"
+            ks.create_key(raw_cap, tenant_id="cap-tenant", rate_limit_rpm=100, monthly_spend_cap_usd=0.020)
+
+            with server.STATE_LOCK:
+                old_ev, old_gw, old_ks = server.STATE.get("ev"), server.STATE["gw"], server.STATE.get("key_store")
+                server.STATE["ev"] = None
+                server.STATE["gw"] = gw
+                server.STATE["key_store"] = ks
+            try:
+                async with httpx2.AsyncClient(
+                    transport=httpx2.ASGITransport(app=server.app),
+                    base_url="http://localhost:8000",
+                ) as aclient:
+                    # Rate limit: 2 succeed, 3rd returns 429 with Retry-After, then advancing 61s resets window
+                    r1 = await aclient.post(
+                        "/api/ask", headers={"Authorization": f"Bearer {raw_rl}"}, json={"question": "Q1"}
+                    )
+                    r2 = await aclient.post(
+                        "/api/ask", headers={"Authorization": f"Bearer {raw_rl}"}, json={"question": "Q2"}
+                    )
+                    r3 = await aclient.post(
+                        "/api/ask", headers={"Authorization": f"Bearer {raw_rl}"}, json={"question": "Q3"}
+                    )
+                    self.assertEqual((r1.status_code, r2.status_code, r3.status_code), (200, 200, 429))
+                    self.assertIn("retry-after", {k.lower() for k in r3.headers})
+
+                    now[0] += 61.0
+                    r4 = await aclient.post(
+                        "/api/ask", headers={"Authorization": f"Bearer {raw_rl}"}, json={"question": "Q4"}
+                    )
+                    self.assertEqual(r4.status_code, 200)
+
+                    # Concurrent spend cap race: 12 parallel requests against $0.020 cap
+                    resps = await asyncio.gather(
+                        *[
+                            aclient.post(
+                                "/api/ask",
+                                headers={"Authorization": f"Bearer {raw_cap}"},
+                                json={"question": f"Unique race query {i}"},
+                            )
+                            for i in range(12)
+                        ]
+                    )
+                    ok_count = sum(1 for r in resps if r.status_code == 200)
+                    cap_rejected = sum(1 for r in resps if r.status_code == 402)
+                    spent = ks.get_monthly_spend(raw_cap)
+                    self.assertGreaterEqual(ok_count, 1)
+                    self.assertLessEqual(spent, 0.020 + 1e-9)
+                    self.assertEqual(ok_count + cap_rejected, 12)
+                    self.assertGreater(cap_rejected, 0)
+            finally:
+                ks.close()
+                gw.close()
+                with server.STATE_LOCK:
+                    server.STATE["ev"] = old_ev
+                    server.STATE["gw"] = old_gw
+                    server.STATE["key_store"] = old_ks
 
 
 if __name__ == "__main__":

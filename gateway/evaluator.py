@@ -75,6 +75,7 @@ class SimulatedEvaluator:
             guard=guard,
             policy=effective_policy,
             max_log=max_log,
+            persist_logs=False,
         )
 
     def score(self, rec: dict[str, Any]) -> dict[str, Any]:

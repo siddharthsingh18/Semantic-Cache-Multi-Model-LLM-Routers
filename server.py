@@ -10,17 +10,19 @@ import threading
 import time
 import uuid
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
 import uvicorn
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from gateway import CircuitOpenError, DeadlineExceededError, Gateway
+from gateway.auth import ApiKeyStore, KeyRecord
 from gateway.evaluator import SimulatedEvaluator, load_questions
 from gateway.providers import build_providers_from_config
 from gateway.text import TFIDFEmbedder
@@ -33,25 +35,84 @@ _ALLOWED_CHAT_FIELDS = {"messages", "model", "temperature", "max_tokens", "strea
 
 def _build_initial_state() -> dict[str, Any]:
     cfg = json.loads((ROOT / "config.json").read_text())
+    auth_url = os.environ.get("GATEWAY_AUTH_DB_URL", "").strip()
+    key_store = ApiKeyStore(db_url=auth_url) if auth_url else None
+    max_request_bytes = int(cfg.get("server", {}).get("max_request_bytes", 65536))
     mode = cfg.get("mode", "simulated")
     if mode == "live":
         return {
             "mode": "live",
             "ev": None,
             "gw": Gateway(providers=build_providers_from_config(cfg), embedder=TFIDFEmbedder(), config=cfg),
+            "key_store": key_store,
+            "max_request_bytes": max_request_bytes,
             "seed": 1,
         }
     ev = SimulatedEvaluator(config=cfg)
-    return {"mode": "simulated", "ev": ev, "gw": ev.build_gateway(), "seed": 1}
+    return {
+        "mode": "simulated",
+        "ev": ev,
+        "gw": ev.build_gateway(),
+        "key_store": key_store,
+        "max_request_bytes": max_request_bytes,
+        "seed": 1,
+    }
 
 
 STATE_LOCK = threading.Lock()
 STATE: dict[str, Any] = _build_initial_state()
 
-app = FastAPI(title="LLM Gateway")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    try:
+        yield
+    finally:
+        with STATE_LOCK:
+            gw = STATE.get("gw")
+            ks = STATE.get("key_store")
+        if gw is not None and hasattr(gw, "close"):
+            gw.close()
+        if ks is not None and hasattr(ks, "close"):
+            ks.close()
+
+
+app = FastAPI(title="LLM Gateway", lifespan=lifespan)
+
+
+def _max_request_bytes() -> int:
+    env_limit = os.environ.get("GATEWAY_MAX_REQUEST_BYTES")
+    if env_limit is not None and env_limit.strip():
+        return max(1, int(env_limit))
+    return max(1, int(STATE.get("max_request_bytes", 65536)))
+
+
+@app.middleware("http")
+async def enforce_request_size_limit(request: Request, call_next: Any) -> Any:
+    limit = _max_request_bytes()
+    content_length = request.headers.get("content-length")
+    if content_length is not None:
+        try:
+            if int(content_length) > limit:
+                return JSONResponse({"error": "Payload too large"}, status_code=413)
+        except ValueError:
+            return JSONResponse({"error": "Invalid Content-Length header"}, status_code=400)
+
+    if request.method in {"POST", "PUT", "PATCH"}:
+        chunks: list[bytes] = []
+        total = 0
+        async for chunk in request.stream():
+            total += len(chunk)
+            if total > limit:
+                return JSONResponse({"error": "Payload too large"}, status_code=413)
+            chunks.append(chunk)
+        request._body = b"".join(chunks)
+
+    return await call_next(request)
 
 
 class AskRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     question: str = ""
 
 
@@ -145,9 +206,65 @@ def stats(gw: Gateway | None = None) -> dict[str, Any]:
     )
 
 
+def _extract_api_key(request: Request) -> str | None:
+    presented = request.headers.get("X-API-Key")
+    if presented:
+        return presented.strip() or None
+    auth = request.headers.get("Authorization", "")
+    if auth.lower().startswith("bearer "):
+        return auth[7:].strip() or None
+    return None
+
+
+def _is_auth_required(ks: ApiKeyStore | None) -> bool:
+    require_env = os.environ.get("GATEWAY_REQUIRE_AUTH", "").strip().lower() in {"1", "true", "yes"}
+    return require_env or (ks is not None and ks.has_keys())
+
+
+def _authorize_request(
+    request: Request,
+    ks: ApiKeyStore | None,
+    *,
+    enforce_rate_limit: bool = True,
+) -> tuple[str, KeyRecord | None, JSONResponse | None]:
+    if not _is_auth_required(ks):
+        return request.headers.get("X-Tenant-ID", "default"), None, None
+    if ks is None:
+        return "", None, JSONResponse({"error": "API key required"}, status_code=401)
+    raw_key = _extract_api_key(request)
+    if not raw_key:
+        return "", None, JSONResponse({"error": "API key required"}, status_code=401)
+    rec = ks.authenticate(raw_key)
+    if rec is None:
+        return "", None, JSONResponse({"error": "Invalid or inactive API key"}, status_code=403)
+    if enforce_rate_limit:
+        allowed, retry_after = ks.check_rate_limit(rec)
+        if not allowed:
+            return (
+                "",
+                None,
+                JSONResponse(
+                    {"error": "Rate limit exceeded"},
+                    status_code=429,
+                    headers={"Retry-After": str(retry_after)},
+                ),
+            )
+    return rec.tenant_id, rec, None
+
+
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/metrics")
+def metrics() -> PlainTextResponse:
+    with STATE_LOCK:
+        gw: Gateway = STATE["gw"]
+    return PlainTextResponse(
+        gw.metrics.render_prometheus(),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+    )
 
 
 @app.get("/api/stats")
@@ -177,13 +294,33 @@ async def post_ask(req: AskRequest, request: Request) -> Any:
     q = req.question.strip()[:500]
     if not q:
         return JSONResponse({"error": "empty question"}, status_code=400)
-    tenant_id = request.headers.get("X-Tenant-ID", "default")
     with STATE_LOCK:
         ev = STATE["ev"]
-        gw = STATE["gw"]
-    if ev is not None:
-        return await ev.ask(gw, q, tenant_id=tenant_id)
-    return await gw.ask(q, tenant_id=tenant_id)
+        gw: Gateway = STATE["gw"]
+        ks: ApiKeyStore | None = STATE.get("key_store")
+
+    tenant_id, key_rec, err_resp = _authorize_request(request, ks, enforce_rate_limit=True)
+    if err_resp is not None:
+        return err_resp
+
+    res_id: str | None = None
+    if ks is not None and key_rec is not None:
+        est_cost = gw.estimate_request_cost(q, requested_model="auto")
+        res_id, ok = ks.reserve_spend(key_rec, est_cost)
+        if not ok:
+            return JSONResponse({"error": "Monthly spend cap exceeded"}, status_code=402)
+
+    actual_cost = 0.0
+    try:
+        if ev is not None:
+            rec = await ev.ask(gw, q, tenant_id=tenant_id)
+        else:
+            rec = await gw.ask(q, tenant_id=tenant_id)
+        actual_cost = float(rec.get("cost_usd", 0.0))
+        return rec
+    finally:
+        if ks is not None and res_id is not None:
+            ks.settle_spend(res_id, actual_cost)
 
 
 @app.post("/api/feedback")
@@ -199,14 +336,21 @@ def post_feedback(req: FeedbackRequest, request: Request) -> Any:
 
     with STATE_LOCK:
         gw: Gateway = STATE["gw"]
+        ks: ApiKeyStore | None = STATE.get("key_store")
 
     admin_status = _admin_token_status(request)
-    caller_tenant = request.headers.get("X-Tenant-ID")
+    caller_tenant: str | None = None
     meta = gw.get_response_meta(req.response_id)
 
     if admin_status == "invalid":
         return JSONResponse({"error": "Invalid admin credentials"}, status_code=403)
     if admin_status != "ok":
+        if _is_auth_required(ks):
+            caller_tenant, _, err_resp = _authorize_request(request, ks, enforce_rate_limit=False)
+            if err_resp is not None:
+                return err_resp
+        else:
+            caller_tenant = request.headers.get("X-Tenant-ID")
         if caller_tenant is None:
             return JSONResponse({"error": "Authentication or X-Tenant-ID required"}, status_code=401)
         if meta is None:
@@ -265,7 +409,12 @@ def post_admin_purge(req: AdminPurgeRequest, request: Request) -> Any:
 
 
 @app.post("/api/replay")
-async def post_replay(req: ReplayRequest) -> dict[str, Any]:
+async def post_replay(req: ReplayRequest, request: Request) -> Any:
+    admin_status = _admin_token_status(request)
+    if admin_status == "missing":
+        return JSONResponse({"error": "Admin credentials required"}, status_code=401)
+    if admin_status == "invalid":
+        return JSONResponse({"error": "Invalid admin credentials"}, status_code=403)
     n = max(1, min(req.n, 3000))
     with STATE_LOCK:
         ev = STATE["ev"]
@@ -281,13 +430,18 @@ async def post_replay(req: ReplayRequest) -> dict[str, Any]:
 
 
 @app.post("/api/reset")
-def post_reset(req: ResetRequest) -> dict[str, bool]:
+def post_reset(req: ResetRequest, request: Request) -> Any:
+    admin_status = _admin_token_status(request)
+    if admin_status == "missing":
+        return JSONResponse({"error": "Admin credentials required"}, status_code=401)
+    if admin_status == "invalid":
+        return JSONResponse({"error": "Invalid admin credentials"}, status_code=403)
     with STATE_LOCK:
         ev = STATE["ev"]
+        old = STATE["gw"]
         if ev is not None:
             STATE["gw"] = ev.build_gateway(guard=req.guard)
         else:
-            old = STATE["gw"]
             STATE["gw"] = Gateway(
                 providers=old.models,
                 embedder=old.embedder,
@@ -297,6 +451,8 @@ def post_reset(req: ResetRequest) -> dict[str, bool]:
                 guard=req.guard,
                 policy=old.policy,
             )
+    if old is not None and hasattr(old, "close"):
+        old.close()
     return {"ok": True}
 
 
@@ -320,6 +476,7 @@ async def post_chat_completions(request: Request) -> Any:
 
     with STATE_LOCK:
         gw: Gateway = STATE["gw"]
+        ks: ApiKeyStore | None = STATE.get("key_store")
 
     if req.model != "auto" and req.model not in gw.models:
         return JSONResponse(
@@ -327,8 +484,20 @@ async def post_chat_completions(request: Request) -> Any:
             status_code=400,
         )
 
+    tenant_id, key_rec, err_resp = _authorize_request(request, ks, enforce_rate_limit=True)
+    if err_resp is not None:
+        return err_resp
+
     messages = [m.model_dump(exclude_none=True) for m in req.messages]
-    tenant_id = request.headers.get("X-Tenant-ID", "default")
+    prompt_text = "\n".join(str(m.get("content") or "") for m in messages if m.get("content"))
+
+    res_id: str | None = None
+    if ks is not None and key_rec is not None:
+        est_cost = gw.estimate_request_cost(prompt_text, requested_model=req.model)
+        res_id, ok = ks.reserve_spend(key_rec, est_cost)
+        if not ok:
+            return JSONResponse({"error": "Monthly spend cap exceeded"}, status_code=402)
+
     params: dict[str, Any] = {}
     if req.temperature is not None:
         params["temperature"] = req.temperature
@@ -341,8 +510,10 @@ async def post_chat_completions(request: Request) -> Any:
     created = int(time.time())
 
     if not req.stream:
+        actual_cost = 0.0
         try:
             rec = await gw.chat_completions(messages, model=req.model, params=params or None, tenant_id=tenant_id)
+            actual_cost = float(rec.get("cost_usd", 0.0))
         except DeadlineExceededError as exc:
             return JSONResponse({"error": str(exc)}, status_code=504)
         except TimeoutError as exc:
@@ -351,6 +522,9 @@ async def post_chat_completions(request: Request) -> Any:
             return JSONResponse({"error": str(exc)}, status_code=503)
         except Exception as exc:
             return JSONResponse({"error": str(exc)}, status_code=502)
+        finally:
+            if ks is not None and res_id is not None:
+                ks.settle_spend(res_id, actual_cost)
         body = {
             "id": completion_id,
             "object": "chat.completion",
@@ -384,53 +558,57 @@ async def post_chat_completions(request: Request) -> Any:
     async def sse_stream() -> AsyncIterator[str]:
         sent_role = False
         final_rec: dict[str, Any] | None = None
-        async for ev in gw.stream_chat_completions(
-            messages, model=req.model, params=params or None, tenant_id=tenant_id
-        ):
-            if ev["type"] == "delta":
-                delta: dict[str, str] = {"content": ev["delta"]}
-                if not sent_role:
-                    delta["role"] = "assistant"
-                    sent_role = True
-                chunk = {
-                    "id": completion_id,
-                    "object": "chat.completion.chunk",
-                    "created": created,
-                    "model": req.model,
-                    "choices": [{"index": 0, "delta": delta, "finish_reason": None}],
-                    "usage": None,
-                }
-                yield f"data: {json.dumps(chunk)}\n\n"
-            elif ev["type"] == "done":
-                final_rec = ev["record"]
+        try:
+            async for ev in gw.stream_chat_completions(
+                messages, model=req.model, params=params or None, tenant_id=tenant_id
+            ):
+                if ev["type"] == "delta":
+                    delta: dict[str, str] = {"content": ev["delta"]}
+                    if not sent_role:
+                        delta["role"] = "assistant"
+                        sent_role = True
+                    chunk = {
+                        "id": completion_id,
+                        "object": "chat.completion.chunk",
+                        "created": created,
+                        "model": req.model,
+                        "choices": [{"index": 0, "delta": delta, "finish_reason": None}],
+                        "usage": None,
+                    }
+                    yield f"data: {json.dumps(chunk)}\n\n"
+                elif ev["type"] == "done":
+                    final_rec = ev["record"]
 
-        assert final_rec is not None
-        finish_chunk = {
-            "id": completion_id,
-            "object": "chat.completion.chunk",
-            "created": created,
-            "model": final_rec["model"],
-            "choices": [{"index": 0, "delta": {}, "finish_reason": final_rec.get("finish_reason", "stop")}],
-            "usage": None,
-        }
-        yield f"data: {json.dumps(finish_chunk)}\n\n"
+            assert final_rec is not None
+            finish_chunk = {
+                "id": completion_id,
+                "object": "chat.completion.chunk",
+                "created": created,
+                "model": final_rec["model"],
+                "choices": [{"index": 0, "delta": {}, "finish_reason": final_rec.get("finish_reason", "stop")}],
+                "usage": None,
+            }
+            yield f"data: {json.dumps(finish_chunk)}\n\n"
 
-        usage_chunk = {
-            "id": completion_id,
-            "object": "chat.completion.chunk",
-            "created": created,
-            "model": final_rec["model"],
-            "response_id": final_rec["response_id"],
-            "cache_entry_id": final_rec["cache_entry_id"],
-            "choices": [],
-            "usage": {
-                "prompt_tokens": int(final_rec["input_tokens"]),
-                "completion_tokens": int(final_rec["output_tokens"]),
-                "total_tokens": int(final_rec["input_tokens"] + final_rec["output_tokens"]),
-            },
-        }
-        yield f"data: {json.dumps(usage_chunk)}\n\n"
-        yield "data: [DONE]\n\n"
+            usage_chunk = {
+                "id": completion_id,
+                "object": "chat.completion.chunk",
+                "created": created,
+                "model": final_rec["model"],
+                "response_id": final_rec["response_id"],
+                "cache_entry_id": final_rec["cache_entry_id"],
+                "choices": [],
+                "usage": {
+                    "prompt_tokens": int(final_rec["input_tokens"]),
+                    "completion_tokens": int(final_rec["output_tokens"]),
+                    "total_tokens": int(final_rec["input_tokens"] + final_rec["output_tokens"]),
+                },
+            }
+            yield f"data: {json.dumps(usage_chunk)}\n\n"
+            yield "data: [DONE]\n\n"
+        finally:
+            if ks is not None and res_id is not None:
+                ks.settle_spend(res_id, float((final_rec or {}).get("cost_usd", 0.0)))
 
     return StreamingResponse(sse_stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 

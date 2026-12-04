@@ -53,6 +53,12 @@
       "verifier": "heuristic"
     }
   },
+  "logging": {
+    "db_url": "sqlite:///data/gateway_logs.db"
+  },
+  "server": {
+    "max_request_bytes": 65536
+  },
   "fault_tolerance": {
     "call_timeout_s": 10.0,
     "request_deadline_s": 25.0,
