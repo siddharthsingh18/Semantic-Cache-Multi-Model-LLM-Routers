@@ -1,0 +1,13 @@
+{
+  "_note": "Illustrative prices and latencies, not any vendor's real numbers. Edit to match your provider.",
+  "models": {
+    "small": {"usd_per_m_input": 0.50, "usd_per_m_output": 1.50, "base_latency_ms": 250, "ms_per_output_token": 8,
+              "p_correct": {"easy": 0.95, "hard": 0.35}},
+    "large": {"usd_per_m_input": 5.00, "usd_per_m_output": 15.00, "base_latency_ms": 800, "ms_per_output_token": 25,
+              "p_correct": {"easy": 0.98, "hard": 0.92}}
+  },
+  "prompt_overhead_tokens": 650,
+  "output_tokens": {"easy": 60, "hard": 220},
+  "cache": {"threshold": 0.80, "lookup_ms": 4},
+  "router": {"threshold": 0.5}
+}
