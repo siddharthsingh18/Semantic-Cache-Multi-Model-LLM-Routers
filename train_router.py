@@ -44,7 +44,8 @@ def main():
     for w in versions[best]["misrouted"]:
         print("  still misrouted:", w)
     hist = versions[best]["history"]
-    json.dump(dict(versions=versions, chosen=best, n_test=len(te)), open(ROOT / "models" / "training.json", "w"), indent=1)
+    with open(ROOT / "models" / "training.json", "w", encoding="utf-8") as f:
+        json.dump(dict(versions=versions, chosen=best, n_test=len(te)), f, indent=1)
 
     fig, ax = plt.subplots(1, 3, figsize=(16, 4.2), gridspec_kw=dict(width_ratios=[1, 1, 1.15]))
     e = [h["epoch"] for h in hist]

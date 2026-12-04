@@ -1,6 +1,9 @@
 """Run:  python -m unittest discover tests -v"""
+import gc
 import sys
+import tempfile
 import unittest
+import warnings
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -75,6 +78,21 @@ class TestRouterGeneralises(unittest.TestCase):
         te = [(t, q["difficulty"] == "hard") for q in g.questions for t in q["test_variants"]]
         acc = sum((g.router.p_hard(t) >= 0.5) == y for t, y in te) / len(te)
         self.assertGreater(acc, 0.80)
+
+    def test_router_save_and_load_close_files(self):
+        """Router.save and Router.load must not leak open file handles (ResourceWarning)."""
+        r = Router(threshold=0.6, use_length=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "router.json"
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always", ResourceWarning)
+                r.save(path)
+                loaded = Router.load(path)
+                gc.collect()
+        resource_warnings = [w for w in caught if issubclass(w.category, ResourceWarning)]
+        self.assertEqual(resource_warnings, [])
+        self.assertEqual(loaded.threshold, 0.6)
+        self.assertTrue(loaded.use_length)
 
 
 if __name__ == "__main__":

@@ -77,8 +77,13 @@ class Router:
         return history
 
     def save(self, path):
-        json.dump(dict(w=self.w.round(6).tolist(), threshold=self.threshold, use_length=self.use_length), open(path, "w"))
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(dict(w=self.w.round(6).tolist(), threshold=self.threshold, use_length=self.use_length), f)
 
     @classmethod
     def load(cls, path):
-        d = json.load(open(path)); r = cls(d["threshold"], d.get("use_length", False)); r.w = np.array(d["w"]); return r
+        with open(path, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        r = cls(d["threshold"], d.get("use_length", False))
+        r.w = np.array(d["w"])
+        return r
