@@ -1,18 +1,30 @@
-"""The gateway: cache -> router -> provider, with per-request cost/latency accounting."""
+"""The gateway: cache -> router -> fault-tolerant provider calls, with per-attempt accounting."""
 
 from __future__ import annotations
 
 import asyncio
 import json
+import random
 import threading
 import time
 from collections import deque
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from pathlib import Path
 from typing import Any
 
 from .cache import SemanticCache
 from .providers import Completion, Provider, StreamEvent, token_cost
+from .resilience import (
+    CircuitBreaker,
+    CircuitOpenError,
+    CircuitState,
+    DeadlineExceededError,
+    classify_completion,
+    compute_backoff,
+    is_retryable_error,
+    is_timeout_error,
+    parse_retry_after,
+)
 from .router import Router
 from .text import Embedder
 
@@ -30,6 +42,8 @@ class Gateway:
         guard: bool = True,
         policy: str = "router",
         max_log: int = 10_000,
+        clock: Callable[[], float] = time.monotonic,
+        rng: random.Random | None = None,
     ) -> None:
         self.cfg: dict[str, Any] = config or json.loads((ROOT / "config.json").read_text())
         self.models: dict[str, Provider] = dict(providers)
@@ -43,13 +57,42 @@ class Gateway:
             SemanticCache(self.cfg["cache"]["threshold"], guard, vocab=vocab) if use_cache else None
         )
         self.log: deque[dict[str, Any]] = deque(maxlen=max_log)
+        self._clock = clock
+        self._rng = rng or random.Random()
+        ft = self.cfg.get("fault_tolerance", {})
+        self.call_timeout_s = float(ft.get("call_timeout_s", 10.0))
+        self.request_deadline_s = float(ft.get("request_deadline_s", 25.0))
+        self.max_retries = int(ft.get("max_retries", 2))
+        self.backoff_base_s = float(ft.get("backoff_base_s", 0.25))
+        self.backoff_max_s = float(ft.get("backoff_max_s", 5.0))
+        self.cb_failure_threshold = int(ft.get("cb_failure_threshold", 3))
+        self.cb_recovery_timeout_s = float(ft.get("cb_recovery_timeout_s", 30.0))
+        self._breakers: dict[str, CircuitBreaker] = {}
         self._cache_lock = threading.Lock()
         self._log_lock = threading.Lock()
         self._inflight_lock = threading.Lock()
         self._inflight: dict[
             tuple[Any, ...],
-            tuple[asyncio.Future[tuple[Completion, str, float | None]], list[bool]],
+            tuple[asyncio.Future[tuple[Completion, str, float | None, list[dict[str, Any]], float]], list[bool]],
         ] = {}
+
+    def _provider_key(self, tier: str) -> str:
+        return str(self.cfg.get("models", {}).get(tier, {}).get("provider", tier))
+
+    def _breaker_for(self, tier: str) -> CircuitBreaker:
+        key = self._provider_key(tier)
+        breaker = self._breakers.get(key)
+        if breaker is None:
+            breaker = CircuitBreaker(
+                failure_threshold=self.cb_failure_threshold,
+                recovery_timeout_s=self.cb_recovery_timeout_s,
+                clock=self._clock,
+            )
+            self._breakers[key] = breaker
+        return breaker
+
+    def circuit_state(self, tier: str) -> CircuitState:
+        return self._breaker_for(tier).state
 
     def choose(self, text: str, requested_model: str = "auto") -> tuple[str, float | None]:
         if requested_model != "auto":
@@ -161,6 +204,7 @@ class Gateway:
             cache_hit=True,
             cached_from=hit["question"],
             wrong_cache_hit=None,
+            attempts=[],
         )
         if cache_reason is not None:
             rec["cache_reason"] = cache_reason
@@ -172,8 +216,9 @@ class Gateway:
         model: str,
         p_hard: float | None,
         completion: Completion,
+        attempts: list[dict[str, Any]],
+        total_cost: float,
     ) -> dict[str, Any]:
-        cost = token_cost(self.cfg["models"][model], completion.input_tokens, completion.output_tokens)
         base_cost = token_cost(self.cfg["models"]["large"], completion.input_tokens, completion.output_tokens)
         rec.update(
             model=model,
@@ -182,7 +227,7 @@ class Gateway:
             p_hard=None if p_hard is None else round(p_hard, 3),
             answer=completion.text,
             correct=None,
-            cost_usd=cost,
+            cost_usd=total_cost,
             baseline_cost_usd=base_cost,
             baseline_cost_estimated=True,
             tokens_estimated=completion.tokens_estimated,
@@ -191,6 +236,38 @@ class Gateway:
             output_tokens=completion.output_tokens,
             cache_hit=False,
             wrong_cache_hit=None,
+            attempts=attempts,
+        )
+        return rec
+
+    def _record_failure(
+        self,
+        rec: dict[str, Any],
+        model: str,
+        p_hard: float | None,
+        attempts: list[dict[str, Any]],
+        total_cost: float,
+        error: BaseException,
+        t0: float,
+    ) -> dict[str, Any]:
+        rec.update(
+            model=model,
+            provider_model=None,
+            finish_reason="error",
+            p_hard=None if p_hard is None else round(p_hard, 3),
+            answer=None,
+            correct=None,
+            cost_usd=total_cost,
+            baseline_cost_usd=0.0,
+            baseline_cost_estimated=True,
+            tokens_estimated=False,
+            latency_ms=(time.perf_counter() - t0) * 1000,
+            input_tokens=0,
+            output_tokens=0,
+            cache_hit=False,
+            wrong_cache_hit=None,
+            attempts=attempts,
+            error=str(error),
         )
         return rec
 
@@ -204,6 +281,140 @@ class Gateway:
             finish_reason=completion.finish_reason,
             tokens_estimated=completion.tokens_estimated,
         )
+
+    def _can_sleep_retry(self, exc: BaseException | None, attempt_idx: int, deadline: float) -> float | None:
+        if attempt_idx >= self.max_retries:
+            return None
+        if exc is not None and not is_retryable_error(exc):
+            return None
+        sleep_s = parse_retry_after(exc) if exc is not None else None
+        if sleep_s is None:
+            sleep_s = compute_backoff(attempt_idx, self.backoff_base_s, self.backoff_max_s, self._rng)
+        remaining = deadline - self._clock()
+        if remaining <= 0 or sleep_s >= remaining:
+            return None
+        return sleep_s
+
+    async def _call_with_resilience(
+        self,
+        initial_tier: str,
+        messages: list[dict[str, Any]],
+        params: dict[str, Any] | None,
+    ) -> tuple[str, Completion, list[dict[str, Any]], float]:
+        deadline = self._clock() + self.request_deadline_s
+        attempts: list[dict[str, Any]] = []
+        total_cost = 0.0
+        tier = initial_tier
+        escalated = False
+        last_exc: BaseException | None = None
+        last_completion: Completion | None = None
+        last_tier = initial_tier
+
+        while True:
+            breaker = self._breaker_for(tier)
+            tier_done = False
+
+            for attempt_idx in range(self.max_retries + 1):
+                if not breaker.allow_request():
+                    err = CircuitOpenError(f"Circuit breaker open for provider '{self._provider_key(tier)}'")
+                    attempts.append(
+                        dict(
+                            tier=tier,
+                            provider_model=None,
+                            status="circuit_open",
+                            error=str(err),
+                            input_tokens=0,
+                            output_tokens=0,
+                            cost_usd=0.0,
+                            latency_ms=0.0,
+                            finish_reason=None,
+                        )
+                    )
+                    last_exc = err
+                    break
+
+                remaining = deadline - self._clock()
+                if remaining <= 0:
+                    err = DeadlineExceededError("Request deadline exceeded")
+                    attempts.append(
+                        dict(
+                            tier=tier,
+                            provider_model=None,
+                            status="timeout",
+                            error=str(err),
+                            input_tokens=0,
+                            output_tokens=0,
+                            cost_usd=0.0,
+                            latency_ms=0.0,
+                            finish_reason=None,
+                        )
+                    )
+                    last_exc = err
+                    break
+
+                t_att = time.perf_counter()
+                timeout = min(self.call_timeout_s, remaining)
+                try:
+                    completion = await asyncio.wait_for(self._call_model(tier, messages, params), timeout=timeout)
+                except BaseException as exc:
+                    breaker.record_failure()
+                    timed_out = is_timeout_error(exc)
+                    if timed_out and remaining <= self.call_timeout_s:
+                        exc = DeadlineExceededError("Request deadline exceeded")
+                    attempts.append(
+                        dict(
+                            tier=tier,
+                            provider_model=None,
+                            status="timeout" if timed_out else "error",
+                            error=str(exc) or type(exc).__name__,
+                            input_tokens=0,
+                            output_tokens=0,
+                            cost_usd=0.0,
+                            latency_ms=(time.perf_counter() - t_att) * 1000,
+                            finish_reason=None,
+                        )
+                    )
+                    last_exc = exc
+                    sleep_s = self._can_sleep_retry(exc, attempt_idx, deadline)
+                    if sleep_s is not None:
+                        await asyncio.sleep(sleep_s)
+                        continue
+                    break
+
+                breaker.record_success()
+                cost = token_cost(self.cfg["models"][tier], completion.input_tokens, completion.output_tokens)
+                total_cost += cost
+                issue = classify_completion(completion)
+                attempts.append(
+                    dict(
+                        tier=tier,
+                        provider_model=completion.model,
+                        status=issue or "ok",
+                        error=None,
+                        input_tokens=completion.input_tokens,
+                        output_tokens=completion.output_tokens,
+                        cost_usd=cost,
+                        latency_ms=completion.latency_ms,
+                        finish_reason=completion.finish_reason,
+                    )
+                )
+                last_completion = completion
+                last_tier = tier
+                if issue is None:
+                    return tier, completion, attempts, total_cost
+                # Quality issue (empty/refusal/truncated): do not retry same tier, escalate once if small
+                last_exc = None
+                tier_done = True
+                break
+
+            if tier == "small" and not escalated and "large" in self.models and (deadline - self._clock()) > 0:
+                escalated = True
+                tier = "large"
+                continue
+            if last_completion is not None and (tier_done or last_exc is None):
+                return last_tier, last_completion, attempts, total_cost
+            assert last_exc is not None
+            raise _ExecutionError(last_exc, last_tier, attempts, total_cost)
 
     async def ask(self, text: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         messages = [{"role": "user", "content": text}]
@@ -261,24 +472,174 @@ class Gateway:
             rec.update(cache_similarity=None, cache_reason="cache skipped")
 
         resolved_model, p_hard = self.choose(text, requested_model=model)
-        completion: Completion | None = None
-        async for ev in self._stream_model(resolved_model, messages, params):
-            if ev.delta:
-                yield {"type": "delta", "delta": ev.delta}
-            if ev.completion is not None:
-                completion = ev.completion
+        deadline = self._clock() + self.request_deadline_s
+        attempts: list[dict[str, Any]] = []
+        total_cost = 0.0
+        tier = resolved_model
+        escalated = False
+        sent_tokens = False
+        last_exc: BaseException | None = None
+        last_completion: Completion | None = None
+        last_tier = resolved_model
 
-        if completion is None:
-            raise RuntimeError("Provider stream ended without final completion metadata")
+        while True:
+            breaker = self._breaker_for(tier)
+            for attempt_idx in range(self.max_retries + 1):
+                if not breaker.allow_request():
+                    err = CircuitOpenError(f"Circuit breaker open for provider '{self._provider_key(tier)}'")
+                    attempts.append(
+                        dict(
+                            tier=tier,
+                            provider_model=None,
+                            status="circuit_open",
+                            error=str(err),
+                            input_tokens=0,
+                            output_tokens=0,
+                            cost_usd=0.0,
+                            latency_ms=0.0,
+                            finish_reason=None,
+                        )
+                    )
+                    last_exc = err
+                    break
 
-        if cache_eligible and self.cache is not None and completion.finish_reason != "tool_calls":
-            with self._cache_lock:
-                self.cache.store(text, vec, self._cache_payload(text, completion), context_key=context_key)
+                remaining = deadline - self._clock()
+                if remaining <= 0:
+                    err = DeadlineExceededError("Request deadline exceeded")
+                    attempts.append(
+                        dict(
+                            tier=tier,
+                            provider_model=None,
+                            status="timeout",
+                            error=str(err),
+                            input_tokens=0,
+                            output_tokens=0,
+                            cost_usd=0.0,
+                            latency_ms=0.0,
+                            finish_reason=None,
+                        )
+                    )
+                    last_exc = err
+                    break
 
-        self._record_miss(rec, resolved_model, p_hard, completion)
-        with self._log_lock:
-            self.log.append(rec)
-        yield {"type": "done", "record": rec}
+                t_att = time.perf_counter()
+                completion: Completion | None = None
+                ait = self._stream_model(tier, messages, params)
+                try:
+                    while True:
+                        rem = deadline - self._clock()
+                        if rem <= 0:
+                            raise DeadlineExceededError("Request deadline exceeded")
+                        step_timeout = min(self.call_timeout_s, rem)
+                        try:
+                            ev = await asyncio.wait_for(ait.__anext__(), timeout=step_timeout)
+                        except StopAsyncIteration:
+                            break
+                        if ev.delta:
+                            sent_tokens = True
+                            yield {"type": "delta", "delta": ev.delta}
+                        if ev.completion is not None:
+                            completion = ev.completion
+                    if completion is None:
+                        raise RuntimeError("Provider stream ended without final completion metadata")
+                except BaseException as exc:
+                    breaker.record_failure()
+                    timed_out = is_timeout_error(exc)
+                    if timed_out and (deadline - self._clock()) <= 0:
+                        exc = DeadlineExceededError("Request deadline exceeded")
+                    attempts.append(
+                        dict(
+                            tier=tier,
+                            provider_model=None,
+                            status="timeout" if timed_out else "error",
+                            error=str(exc) or type(exc).__name__,
+                            input_tokens=0,
+                            output_tokens=0,
+                            cost_usd=0.0,
+                            latency_ms=(time.perf_counter() - t_att) * 1000,
+                            finish_reason=None,
+                        )
+                    )
+                    last_exc = exc
+                    if sent_tokens:
+                        # Never retry or switch providers once tokens have been sent downstream
+                        self._record_failure(rec, tier, p_hard, attempts, total_cost, exc, t0)
+                        with self._log_lock:
+                            self.log.append(rec)
+                        raise
+                    sleep_s = self._can_sleep_retry(exc, attempt_idx, deadline)
+                    if sleep_s is not None:
+                        await asyncio.sleep(sleep_s)
+                        continue
+                    break
+                finally:
+                    aclose = getattr(ait, "aclose", None)
+                    if callable(aclose):
+                        await aclose()
+
+                breaker.record_success()
+                cost = token_cost(self.cfg["models"][tier], completion.input_tokens, completion.output_tokens)
+                total_cost += cost
+                issue = classify_completion(completion)
+                attempts.append(
+                    dict(
+                        tier=tier,
+                        provider_model=completion.model,
+                        status=issue or "ok",
+                        error=None,
+                        input_tokens=completion.input_tokens,
+                        output_tokens=completion.output_tokens,
+                        cost_usd=cost,
+                        latency_ms=completion.latency_ms,
+                        finish_reason=completion.finish_reason,
+                    )
+                )
+                last_completion = completion
+                last_tier = tier
+
+                if sent_tokens or issue is None:
+                    # Either already streamed tokens (cannot switch) or healthy completion
+                    if (
+                        issue is None
+                        and cache_eligible
+                        and self.cache is not None
+                        and completion.finish_reason != "tool_calls"
+                    ):
+                        with self._cache_lock:
+                            self.cache.store(text, vec, self._cache_payload(text, completion), context_key=context_key)
+                    self._record_miss(rec, tier, p_hard, completion, attempts, total_cost)
+                    with self._log_lock:
+                        self.log.append(rec)
+                    yield {"type": "done", "record": rec}
+                    return
+                last_exc = None
+                break
+
+            if (
+                not sent_tokens
+                and tier == "small"
+                and not escalated
+                and "large" in self.models
+                and (deadline - self._clock()) > 0
+            ):
+                escalated = True
+                tier = "large"
+                continue
+
+            if last_completion is not None:
+                if not sent_tokens and last_completion.text:
+                    yield {"type": "delta", "delta": last_completion.text}
+                self._record_miss(rec, last_tier, p_hard, last_completion, attempts, total_cost)
+                with self._log_lock:
+                    self.log.append(rec)
+                yield {"type": "done", "record": rec}
+                return
+
+            assert last_exc is not None
+            self._record_failure(rec, tier, p_hard, attempts, total_cost, last_exc, t0)
+            with self._log_lock:
+                self.log.append(rec)
+            raise last_exc
 
     async def _execute(
         self,
@@ -306,8 +667,16 @@ class Gateway:
 
         resolved_model, p_hard = self.choose(text, requested_model=requested_model)
         if not cache_eligible or self.cache is None:
-            completion = await self._call_model(resolved_model, messages, params)
-            self._record_miss(rec, resolved_model, p_hard, completion)
+            try:
+                final_tier, completion, attempts, total_cost = await self._call_with_resilience(
+                    resolved_model, messages, params
+                )
+            except _ExecutionError as err:
+                self._record_failure(rec, err.tier, p_hard, err.attempts, err.total_cost, err.cause, t0)
+                with self._log_lock:
+                    self.log.append(rec)
+                raise err.cause
+            self._record_miss(rec, final_tier, p_hard, completion, attempts, total_cost)
             with self._log_lock:
                 self.log.append(rec)
             return rec
@@ -318,7 +687,9 @@ class Gateway:
         with self._inflight_lock:
             entry = self._inflight.get(key)
             if entry is None:
-                fut: asyncio.Future[tuple[Completion, str, float | None]] = loop.create_future()
+                fut: asyncio.Future[tuple[Completion, str, float | None, list[dict[str, Any]], float]] = (
+                    loop.create_future()
+                )
                 entry = (fut, [False])
                 self._inflight[key] = entry
                 is_leader = True
@@ -327,17 +698,33 @@ class Gateway:
                 entry[1][0] = True
 
         if not is_leader:
-            completion, _, _ = await fut
+            completion, _, _, _, _ = await fut
             self._record_hit(rec, self._cache_payload(text, completion), t0, cache_reason="coalesced")
             with self._log_lock:
                 self.log.append(rec)
             return rec
 
         try:
-            completion = await self._call_model(resolved_model, messages, params)
-            if completion.finish_reason != "tool_calls":
+            final_tier, completion, attempts, total_cost = await self._call_with_resilience(
+                resolved_model, messages, params
+            )
+            issue = classify_completion(completion)
+            if issue is None and completion.finish_reason != "tool_calls":
                 with self._cache_lock:
                     self.cache.store(text, vec, self._cache_payload(text, completion), context_key=context_key)
+        except _ExecutionError as err:
+            with self._inflight_lock:
+                self._inflight.pop(key, None)
+                has_waiters = entry[1][0]
+            self._record_failure(rec, err.tier, p_hard, err.attempts, err.total_cost, err.cause, t0)
+            with self._log_lock:
+                self.log.append(rec)
+            if not fut.done():
+                if has_waiters:
+                    fut.set_exception(err.cause)
+                else:
+                    fut.cancel()
+            raise err.cause
         except BaseException as exc:
             with self._inflight_lock:
                 self._inflight.pop(key, None)
@@ -352,9 +739,24 @@ class Gateway:
             with self._inflight_lock:
                 self._inflight.pop(key, None)
             if not fut.done():
-                fut.set_result((completion, resolved_model, p_hard))
+                fut.set_result((completion, final_tier, p_hard, attempts, total_cost))
 
-        self._record_miss(rec, resolved_model, p_hard, completion)
+        self._record_miss(rec, final_tier, p_hard, completion, attempts, total_cost)
         with self._log_lock:
             self.log.append(rec)
         return rec
+
+
+class _ExecutionError(Exception):
+    def __init__(
+        self,
+        cause: BaseException,
+        tier: str,
+        attempts: list[dict[str, Any]],
+        total_cost: float,
+    ) -> None:
+        super().__init__(str(cause))
+        self.cause = cause
+        self.tier = tier
+        self.attempts = attempts
+        self.total_cost = total_cost

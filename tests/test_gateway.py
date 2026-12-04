@@ -842,6 +842,361 @@ class TestChatCompletionsAPI(unittest.IsolatedAsyncioTestCase):
             self._restore_server(server, old)
 
 
+class ScriptedProvider:
+    """Fake provider executing a scripted sequence of outcomes (Completion, sleep/timeout, HTTP error, stream)."""
+
+    def __init__(self, script: list[object]) -> None:
+        self.script = list(script)
+        self.calls = 0
+
+    def _next(self):
+        self.calls += 1
+        if not self.script:
+            raise RuntimeError("Script exhausted")
+        return self.script.pop(0)
+
+    async def complete(self, messages, params=None):
+        action = self._next()
+        if callable(action):
+            action = action()
+        if isinstance(action, BaseException):
+            raise action
+        if isinstance(action, tuple) and action[0] == "sleep":
+            await asyncio.sleep(action[1])
+            return action[2]
+        return action
+
+    async def stream(self, messages, params=None):
+        from gateway.providers import StreamEvent
+
+        action = self._next()
+        if isinstance(action, BaseException):
+            raise action
+        for item in action:
+            if isinstance(item, BaseException):
+                raise item
+            if isinstance(item, tuple) and item[0] == "sleep":
+                await asyncio.sleep(item[1])
+            elif isinstance(item, StreamEvent):
+                yield item
+
+
+class TestFaultTolerance(unittest.IsolatedAsyncioTestCase):
+    def _cfg(self, **ft_overrides):
+        import json as _json
+
+        cfg = _json.loads((ROOT / "config.json").read_text())
+        ft = {
+            "call_timeout_s": 0.1,
+            "request_deadline_s": 0.5,
+            "max_retries": 2,
+            "backoff_base_s": 0.01,
+            "backoff_max_s": 0.05,
+            "cb_failure_threshold": 2,
+            "cb_recovery_timeout_s": 0.1,
+        }
+        ft.update(ft_overrides)
+        cfg["fault_tolerance"] = ft
+        return cfg
+
+    def _http_err(self, status: int, retry_after: str | None = None):
+        import httpx
+
+        headers = {"Retry-After": retry_after} if retry_after is not None else {}
+        req = httpx.Request("POST", "https://example.test/v1/chat/completions")
+        resp = httpx.Response(status, headers=headers, request=req)
+        return httpx.HTTPStatusError(f"HTTP {status}", request=req, response=resp)
+
+    async def test_per_call_timeout_and_overall_request_deadline(self):
+        from gateway.providers import Completion
+        from gateway.resilience import DeadlineExceededError
+
+        # Slow first call hits call_timeout_s=0.05 -> retries and succeeds on second fast call
+        slow_then_ok = ScriptedProvider(
+            [
+                ("sleep", 0.2, Completion(text="too late", input_tokens=10, output_tokens=5, latency_ms=200.0)),
+                Completion(text="fast ok", input_tokens=10, output_tokens=5, latency_ms=5.0, model="small"),
+            ]
+        )
+        cfg = self._cfg(call_timeout_s=0.05, request_deadline_s=0.4, max_retries=1, backoff_base_s=0.005)
+        g = Gateway(
+            providers={"small": slow_then_ok, "large": slow_then_ok},
+            config=cfg,
+            use_cache=False,
+            policy="small",
+        )
+        r = await g.ask("test timeout")
+        self.assertEqual(r["answer"], "fast ok")
+        self.assertEqual(slow_then_ok.calls, 2)
+        self.assertEqual(r["attempts"][0]["status"], "timeout")
+        self.assertEqual(r["attempts"][1]["status"], "ok")
+
+        # Overall request_deadline_s=0.06 aborts even if call_timeout_s=0.5 and retries remain
+        always_slow = ScriptedProvider(
+            [
+                ("sleep", 0.2, Completion(text="late", input_tokens=10, output_tokens=5, latency_ms=200.0)),
+            ]
+        )
+        cfg_dl = self._cfg(call_timeout_s=0.5, request_deadline_s=0.06, max_retries=3, backoff_base_s=0.01)
+        g2 = Gateway(
+            providers={"small": always_slow, "large": always_slow},
+            config=cfg_dl,
+            use_cache=False,
+            policy="large",
+        )
+        with self.assertRaises((TimeoutError, DeadlineExceededError)):
+            await g2.ask("deadline test")
+        self.assertEqual(always_slow.calls, 1)
+
+    async def test_retry_backoff_jitter_and_retry_after_and_non_retryable_400(self):
+        from unittest.mock import patch
+
+        from gateway.providers import Completion
+
+        sleeps: list[float] = []
+
+        async def fake_sleep(d: float) -> None:
+            sleeps.append(d)
+
+        # 429 with Retry-After=0.07, then 503 with exponential backoff, then 200 OK
+        small_p = ScriptedProvider(
+            [
+                self._http_err(429, retry_after="0.07"),
+                self._http_err(503),
+                Completion(text="recovered", input_tokens=10, output_tokens=4, latency_ms=5.0, model="small"),
+            ]
+        )
+        cfg = self._cfg(
+            max_retries=2, backoff_base_s=0.02, backoff_max_s=0.2, request_deadline_s=5.0, cb_failure_threshold=10
+        )
+        g = Gateway(providers={"small": small_p, "large": small_p}, config=cfg, use_cache=False, policy="small")
+        with patch("gateway.gateway.asyncio.sleep", side_effect=fake_sleep):
+            r = await g.ask("retry test")
+        self.assertEqual(r["answer"], "recovered")
+        self.assertEqual(small_p.calls, 3)
+        self.assertEqual(len(sleeps), 2)
+        self.assertAlmostEqual(sleeps[0], 0.07)
+        self.assertGreater(sleeps[1], 0.0)
+
+        # 400 is NOT retried on small (immediately escalates to large once)
+        sleeps.clear()
+        bad_small = ScriptedProvider([self._http_err(400)])
+        ok_large = ScriptedProvider(
+            [Completion(text="from large", input_tokens=10, output_tokens=4, latency_ms=5.0, model="large")]
+        )
+        g2 = Gateway(providers={"small": bad_small, "large": ok_large}, config=cfg, use_cache=False, policy="small")
+        with patch("gateway.gateway.asyncio.sleep", side_effect=fake_sleep):
+            r2 = await g2.ask("bad 400")
+        self.assertEqual(bad_small.calls, 1)
+        self.assertEqual(ok_large.calls, 1)
+        self.assertEqual(sleeps, [])
+        self.assertEqual(r2["model"], "large")
+
+    async def test_circuit_breaker_closed_open_half_open_transitions(self):
+        from gateway.providers import Completion
+        from gateway.resilience import CircuitState
+
+        now = 100.0
+        small_p = ScriptedProvider(
+            [
+                self._http_err(500),
+                self._http_err(500),
+                Completion(text="small recovered", input_tokens=10, output_tokens=4, latency_ms=5.0, model="small"),
+            ]
+        )
+        large_p = ScriptedProvider(
+            [
+                Completion(text="large fallback 1", input_tokens=10, output_tokens=4, latency_ms=5.0, model="large"),
+                Completion(text="large fallback 2", input_tokens=10, output_tokens=4, latency_ms=5.0, model="large"),
+                Completion(text="large fallback 3", input_tokens=10, output_tokens=4, latency_ms=5.0, model="large"),
+            ]
+        )
+        cfg = self._cfg(max_retries=0, cb_failure_threshold=2, cb_recovery_timeout_s=5.0)
+        g = Gateway(
+            providers={"small": small_p, "large": large_p},
+            config=cfg,
+            use_cache=False,
+            policy="small",
+            clock=lambda: now,
+        )
+        # 2 failures trip small's circuit breaker (each escalates to large)
+        self.assertEqual(g.circuit_state("small"), CircuitState.CLOSED)
+        await g.ask("q1")
+        self.assertEqual(g.circuit_state("small"), CircuitState.CLOSED)
+        await g.ask("q2")
+        self.assertEqual(g.circuit_state("small"), CircuitState.OPEN)
+        self.assertEqual(small_p.calls, 2)
+
+        # While open, small is NOT called; immediately escalates to large
+        r3 = await g.ask("q3")
+        self.assertEqual(small_p.calls, 2)
+        self.assertEqual(r3["attempts"][0]["status"], "circuit_open")
+        self.assertEqual(r3["model"], "large")
+
+        # Advance past recovery timeout -> half-open -> probe succeeds -> closed
+        now += 6.0
+        self.assertEqual(g.circuit_state("small"), CircuitState.HALF_OPEN)
+        r4 = await g.ask("q4")
+        self.assertEqual(small_p.calls, 3)
+        self.assertEqual(r4["model"], "small")
+        self.assertEqual(g.circuit_state("small"), CircuitState.CLOSED)
+
+    async def test_escalates_small_to_large_on_all_triggers_at_most_once(self):
+        from gateway.providers import Completion
+
+        cases = [
+            ("error", self._http_err(500)),
+            ("timeout", TimeoutError("timed out")),
+            ("empty", Completion(text="   ", input_tokens=10, output_tokens=0, latency_ms=5.0, model="small")),
+            (
+                "refusal",
+                Completion(
+                    text="I'm sorry, I cannot assist with that request.",
+                    input_tokens=10,
+                    output_tokens=9,
+                    latency_ms=5.0,
+                    model="small",
+                ),
+            ),
+            (
+                "truncated",
+                Completion(
+                    text="Partial...",
+                    input_tokens=10,
+                    output_tokens=50,
+                    latency_ms=5.0,
+                    finish_reason="length",
+                    model="small",
+                ),
+            ),
+        ]
+        cfg = self._cfg(max_retries=0, cb_failure_threshold=10)
+        for label, outcome in cases:
+            small_p = ScriptedProvider([outcome])
+            large_p = ScriptedProvider(
+                [
+                    Completion(
+                        text=f"large ok ({label})", input_tokens=12, output_tokens=6, latency_ms=8.0, model="large"
+                    )
+                ]
+            )
+            g = Gateway(providers={"small": small_p, "large": large_p}, config=cfg, use_cache=False, policy="small")
+            r = await g.ask(f"trigger {label}")
+            self.assertEqual(r["model"], "large", msg=label)
+            self.assertEqual(r["answer"], f"large ok ({label})", msg=label)
+            self.assertEqual(len(r["attempts"]), 2, msg=label)
+            self.assertEqual(r["attempts"][0]["tier"], "small", msg=label)
+            self.assertEqual(r["attempts"][1]["tier"], "large", msg=label)
+
+        # Escalate at most once: if large ALSO fails, it does not escalate again
+        small_fail = ScriptedProvider([self._http_err(502)])
+        large_fail = ScriptedProvider([self._http_err(502)])
+        g2 = Gateway(providers={"small": small_fail, "large": large_fail}, config=cfg, use_cache=False, policy="small")
+        with self.assertRaises(Exception):
+            await g2.ask("both fail")
+        self.assertEqual(small_fail.calls, 1)
+        self.assertEqual(large_fail.calls, 1)
+        self.assertEqual(len(g2.log), 1)
+        self.assertEqual(len(g2.log[0]["attempts"]), 2)
+
+    async def test_streaming_never_switches_provider_after_sending_tokens(self):
+        from gateway.providers import Completion, StreamEvent
+
+        # Case 1: small fails BEFORE sending any tokens -> escalates to large cleanly
+        small_early_fail = ScriptedProvider([self._http_err(503)])
+        large_ok = ScriptedProvider(
+            [
+                [
+                    StreamEvent(delta="Hello "),
+                    StreamEvent(delta="world"),
+                    StreamEvent(
+                        completion=Completion(
+                            text="Hello world", input_tokens=10, output_tokens=2, latency_ms=5.0, model="large"
+                        )
+                    ),
+                ]
+            ]
+        )
+        cfg = self._cfg(max_retries=0, cb_failure_threshold=10)
+        g1 = Gateway(
+            providers={"small": small_early_fail, "large": large_ok}, config=cfg, use_cache=False, policy="small"
+        )
+        events1 = [ev async for ev in g1.stream_chat_completions([{"role": "user", "content": "hi"}])]
+        self.assertEqual("".join(e["delta"] for e in events1 if e["type"] == "delta"), "Hello world")
+        self.assertEqual(large_ok.calls, 1)
+
+        # Case 2: small sends a token delta, then fails mid-stream -> MUST NOT switch to large
+        small_mid_fail = ScriptedProvider([[StreamEvent(delta="partial "), RuntimeError("mid-stream break")]])
+        large_unused = ScriptedProvider([])
+        g2 = Gateway(
+            providers={"small": small_mid_fail, "large": large_unused}, config=cfg, use_cache=False, policy="small"
+        )
+        sent = []
+        with self.assertRaises(RuntimeError):
+            async for ev in g2.stream_chat_completions([{"role": "user", "content": "hi"}]):
+                if ev["type"] == "delta":
+                    sent.append(ev["delta"])
+        self.assertEqual(sent, ["partial "])
+        self.assertEqual(large_unused.calls, 0)
+        self.assertEqual(len(g2.log), 1)
+
+    async def test_attempt_costs_logged_and_failed_or_truncated_never_cached(self):
+        from gateway.providers import Completion
+        from gateway.text import Embedder
+
+        # small produces truncated 100-token response (costs money!), escalates to large -> total cost sums both
+        small_trunc = ScriptedProvider(
+            [
+                Completion(
+                    text="Half answer...",
+                    input_tokens=50,
+                    output_tokens=100,
+                    latency_ms=10.0,
+                    finish_reason="length",
+                    model="small",
+                )
+            ]
+        )
+        large_ok = ScriptedProvider(
+            [Completion(text="Full answer", input_tokens=50, output_tokens=20, latency_ms=20.0, model="large")]
+        )
+        cfg = self._cfg(max_retries=0, cb_failure_threshold=10)
+        emb = Embedder().fit(["Explain billing"])
+        g = Gateway(providers={"small": small_trunc, "large": large_ok}, embedder=emb, config=cfg, policy="small")
+        r = await g.chat_completions(
+            [{"role": "user", "content": "Explain billing"}], model="auto", params={"temperature": 0}
+        )
+        expected_cost = (
+            50 / 1e6 * cfg["models"]["small"]["usd_per_m_input"]
+            + 100 / 1e6 * cfg["models"]["small"]["usd_per_m_output"]
+            + 50 / 1e6 * cfg["models"]["large"]["usd_per_m_input"]
+            + 20 / 1e6 * cfg["models"]["large"]["usd_per_m_output"]
+        )
+        self.assertAlmostEqual(r["cost_usd"], expected_cost)
+        self.assertEqual(len(r["attempts"]), 2)
+        self.assertEqual(len(g.cache.keys), 1)
+
+        # If large itself returns a truncated answer, it must NOT be cached
+        large_trunc = ScriptedProvider(
+            [
+                Completion(
+                    text="Still cut off",
+                    input_tokens=50,
+                    output_tokens=200,
+                    latency_ms=20.0,
+                    finish_reason="length",
+                    model="large",
+                )
+            ]
+        )
+        g2 = Gateway(providers={"small": small_trunc, "large": large_trunc}, embedder=emb, config=cfg, policy="large")
+        r2 = await g2.chat_completions(
+            [{"role": "user", "content": "Explain billing"}], model="auto", params={"temperature": 0}
+        )
+        self.assertEqual(r2["finish_reason"], "length")
+        self.assertEqual(len(g2.cache.keys), 0)
+
+
 class TestRouterGeneralises(unittest.TestCase):
     def test_unseen_phrasings_accuracy(self):
         """The saved router must stay above 80% on the held-out tricky phrasings (it scores 87%)."""

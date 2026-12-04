@@ -2,5 +2,17 @@
 
 from .gateway import Gateway  # noqa: F401
 from .providers import Completion, OllamaProvider, OpenAICompatibleProvider, Provider, StreamEvent  # noqa: F401
+from .resilience import CircuitBreaker, CircuitOpenError, CircuitState, DeadlineExceededError  # noqa: F401
 
-__all__ = ["Completion", "Gateway", "OllamaProvider", "OpenAICompatibleProvider", "Provider", "StreamEvent"]
+__all__ = [
+    "CircuitBreaker",
+    "CircuitOpenError",
+    "CircuitState",
+    "Completion",
+    "DeadlineExceededError",
+    "Gateway",
+    "OllamaProvider",
+    "OpenAICompatibleProvider",
+    "Provider",
+    "StreamEvent",
+]

@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from gateway import Gateway
+from gateway import CircuitOpenError, DeadlineExceededError, Gateway
 from gateway.evaluator import SimulatedEvaluator, load_questions
 from gateway.providers import build_providers_from_config
 from gateway.text import Embedder
@@ -227,7 +227,16 @@ async def post_chat_completions(request: Request) -> Any:
     created = int(time.time())
 
     if not req.stream:
-        rec = await gw.chat_completions(messages, model=req.model, params=params or None)
+        try:
+            rec = await gw.chat_completions(messages, model=req.model, params=params or None)
+        except DeadlineExceededError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=504)
+        except TimeoutError as exc:
+            return JSONResponse({"error": str(exc) or "Upstream timeout"}, status_code=504)
+        except CircuitOpenError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=503)
+        except Exception as exc:
+            return JSONResponse({"error": str(exc)}, status_code=502)
         body = {
             "id": completion_id,
             "object": "chat.completion",
