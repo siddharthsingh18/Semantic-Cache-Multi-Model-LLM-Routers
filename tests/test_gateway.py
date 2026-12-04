@@ -1,10 +1,13 @@
 """Run:  python -m unittest discover tests -v"""
 
+import asyncio
 import gc
 import sys
 import tempfile
+import time
 import unittest
 import warnings
+from collections import deque
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -45,79 +48,255 @@ class TestSlotGuard(unittest.TestCase):
         self.assertNotEqual(slots("1 GB"), slots("1 TB"))
 
 
-class TestGateway(unittest.TestCase):
-    def test_paraphrase_with_noise_hits_cache(self):
+class TestGateway(unittest.IsolatedAsyncioTestCase):
+    async def test_paraphrase_with_noise_hits_cache(self):
         g = Gateway()
-        g.ask("How much does Pro cost per month?")
-        r = g.ask("Hello! how much does pro cost per month thx")
+        await g.ask("How much does Pro cost per month?")
+        r = await g.ask("Hello! how much does pro cost per month thx")
         self.assertTrue(r["cache_hit"])
         self.assertFalse(r["wrong_cache_hit"])
         self.assertEqual(r["cost_usd"], 0.0)
 
-    def test_known_limitation_plan_name_in_greeting(self):
+    async def test_known_limitation_plan_name_in_greeting(self):
         """'hey TEAM' looks like the Team plan to the slot guard, so the hit is refused.
         Safe direction (costs a model call, never a wrong answer), documented in the README."""
         g = Gateway()
-        g.ask("How much does Pro cost per month?")
-        r = g.ask("hey team, how much does pro cost per month thx")
+        await g.ask("How much does Pro cost per month?")
+        r = await g.ask("hey team, how much does pro cost per month thx")
         self.assertFalse(r["cache_hit"])
         self.assertEqual(r["cache_reason"], "blocked by slot guard")
 
-    def test_guard_prevents_wrong_plan_answer(self):
+    async def test_guard_prevents_wrong_plan_answer(self):
         g = Gateway()
-        g.ask("How much does Pro cost per month?")
-        r = g.ask("How much does Team cost per month?")
+        await g.ask("How much does Pro cost per month?")
+        r = await g.ask("How much does Team cost per month?")
         self.assertFalse(r["cache_hit"])
         self.assertEqual(r["cache_reason"], "blocked by slot guard")
 
-    def test_without_guard_the_same_case_is_a_wrong_hit(self):
+    async def test_without_guard_the_same_case_is_a_wrong_hit(self):
         g = Gateway(guard=False)
-        g.ask("How much does Pro cost per month?")
-        self.assertTrue(g.ask("How much does Team cost per month?")["wrong_cache_hit"])
+        await g.ask("How much does Pro cost per month?")
+        self.assertTrue((await g.ask("How much does Team cost per month?"))["wrong_cache_hit"])
 
-    def test_guard_blocks_reversed_from_to_upgrade(self):
+    async def test_guard_blocks_reversed_from_to_upgrade(self):
         g = Gateway()
-        g.ask("How do I upgrade from Pro to Team?")
-        r = g.ask("How do I upgrade from Team to Pro?")
+        await g.ask("How do I upgrade from Pro to Team?")
+        r = await g.ask("How do I upgrade from Team to Pro?")
         self.assertFalse(r["cache_hit"])
         self.assertEqual(r["cache_reason"], "blocked by slot guard")
 
-    def test_guard_blocks_meaningful_oov_words(self):
+    async def test_guard_blocks_meaningful_oov_words(self):
         g = Gateway()
-        g.ask("How much does Pro cost per month?")
-        r = g.ask("How much does Pro cost per month for nonprofits in Germany?")
+        await g.ask("How much does Pro cost per month?")
+        r = await g.ask("How much does Pro cost per month for nonprofits in Germany?")
         self.assertFalse(r["cache_hit"])
         self.assertEqual(r["cache_reason"], "blocked by slot guard")
 
         g2 = Gateway()
-        g2.ask("How much does Pro cost per month for nonprofits in Germany?")
-        r2 = g2.ask("How much does Pro cost per month?")
+        await g2.ask("How much does Pro cost per month for nonprofits in Germany?")
+        r2 = await g2.ask("How much does Pro cost per month?")
         self.assertFalse(r2["cache_hit"])
         self.assertEqual(r2["cache_reason"], "blocked by slot guard")
 
-    def test_router_sends_comparison_to_large_and_lookup_to_small(self):
+    async def test_router_sends_comparison_to_large_and_lookup_to_small(self):
         g = Gateway(use_cache=False)
-        self.assertEqual(
-            g.ask("Recommend the most affordable plan for 15 users who need 150 GB and SSO, and explain the choice.")[
-                "model"
-            ],
-            "large",
+        r = await g.ask(
+            "Recommend the most affordable plan for 15 users who need 150 GB and SSO, and explain the choice."
         )
-        self.assertEqual(g.ask("What is the API limit for Pro?")["model"], "small")
+        self.assertEqual(r["model"], "large")
+        self.assertEqual((await g.ask("What is the API limit for Pro?"))["model"], "small")
 
-    def test_cost_accounting(self):
+    async def test_cost_accounting(self):
         g = Gateway(use_cache=False, policy="large")
-        r = g.ask("What is the API limit for Pro?")
+        r = await g.ask("What is the API limit for Pro?")
         m = g.cfg["models"]["large"]
         expect = r["input_tokens"] / 1e6 * m["usd_per_m_input"] + r["output_tokens"] / 1e6 * m["usd_per_m_output"]
         self.assertAlmostEqual(r["cost_usd"], expect)
 
-    def test_simulation_is_deterministic(self):
-        a = Gateway(use_cache=False).ask("Pro vs Team storage?")
-        b = Gateway(use_cache=False).ask("Pro vs Team storage?")
+    async def test_simulation_is_deterministic(self):
+        a = await Gateway(use_cache=False).ask("Pro vs Team storage?")
+        b = await Gateway(use_cache=False).ask("Pro vs Team storage?")
         self.assertEqual(
             (a["model"], a["correct"], round(a["latency_ms"], 6)), (b["model"], b["correct"], round(b["latency_ms"], 6))
         )
+
+
+class TestAsyncConcurrency(unittest.IsolatedAsyncioTestCase):
+    async def test_concurrent_requests_overlap_with_sleeping_provider(self):
+        g = Gateway(use_cache=True)
+        active = 0
+        max_active = 0
+        calls = 0
+
+        class SleepingProvider:
+            def __init__(self, inner):
+                self.inner = inner
+
+            async def complete(self, text: str):
+                nonlocal active, max_active, calls
+                assert not g._cache_lock.locked()
+                assert not g._log_lock.locked()
+                assert not g._inflight_lock.locked()
+                active += 1
+                max_active = max(max_active, active)
+                calls += 1
+                await asyncio.sleep(0.08)
+                active -= 1
+                return self.inner.complete(text)
+
+            def cost(self, in_tok: int, out_tok: int) -> float:
+                return self.inner.cost(in_tok, out_tok)
+
+        g.models = {k: SleepingProvider(v) for k, v in g.models.items()}
+        questions = [
+            "What is the price of the Free plan?",
+            "What is the price of the Starter plan?",
+            "What is the price of the Pro plan?",
+            "What is the price of the Team plan?",
+            "What is the price of the Enterprise plan?",
+            "How do I cancel my subscription?",
+        ]
+        t0 = time.perf_counter()
+        results = await asyncio.gather(*(g.ask(q) for q in questions))
+        elapsed = time.perf_counter() - t0
+        self.assertEqual(len(results), 6)
+        self.assertEqual(calls, 6)
+        self.assertGreater(max_active, 1)
+        self.assertLess(elapsed, 0.35)
+
+    async def test_singleflight_coalesces_50_identical_cache_misses(self):
+        g = Gateway(use_cache=True)
+        calls = 0
+
+        class SleepingProvider:
+            def __init__(self, inner):
+                self.inner = inner
+
+            async def complete(self, text: str):
+                nonlocal calls
+                calls += 1
+                await asyncio.sleep(0.06)
+                return self.inner.complete(text)
+
+            def cost(self, in_tok: int, out_tok: int) -> float:
+                return self.inner.cost(in_tok, out_tok)
+
+        g.models = {k: SleepingProvider(v) for k, v in g.models.items()}
+        q = "How much does Pro cost per month?"
+        results = await asyncio.gather(*(g.ask(q) for _ in range(50)))
+        self.assertEqual(calls, 1)
+        self.assertEqual(len(results), 50)
+        self.assertEqual(len({r["answer"] for r in results}), 1)
+        self.assertEqual(sum(1 for r in results if not r["cache_hit"]), 1)
+        self.assertEqual(sum(1 for r in results if r["cache_hit"]), 49)
+
+    async def test_coalescing_key_distinguishes_answer_affecting_params(self):
+        g = Gateway(use_cache=True)
+        calls = 0
+
+        class SleepingProvider:
+            def __init__(self, inner):
+                self.inner = inner
+
+            async def complete(self, text: str):
+                nonlocal calls
+                calls += 1
+                await asyncio.sleep(0.05)
+                return self.inner.complete(text)
+
+            def cost(self, in_tok: int, out_tok: int) -> float:
+                return self.inner.cost(in_tok, out_tok)
+
+        g.models = {k: SleepingProvider(v) for k, v in g.models.items()}
+
+        async def ask_with_policy(policy: str, q: str):
+            g.policy = policy
+            return await g.ask(q)
+
+        # First call uses small, second (while first is in-flight) switches to large: key must differ
+        t1 = asyncio.create_task(ask_with_policy("small", "How much does Pro cost per month?"))
+        await asyncio.sleep(0.01)
+        t2 = asyncio.create_task(ask_with_policy("large", "How much does Pro cost per month?"))
+        r1, r2 = await asyncio.gather(t1, t2)
+        self.assertEqual(calls, 2)
+        self.assertNotEqual(r1["model"], r2["model"])
+
+    async def test_bounded_log_deque(self):
+        g = Gateway(use_cache=False, max_log=4)
+        for p in ["Free", "Starter", "Pro", "Team", "Enterprise", "Pro"]:
+            await g.ask(f"What is the price of the {p} plan?")
+        self.assertIsInstance(g.log, deque)
+        self.assertEqual(len(g.log), 4)
+
+
+class TestServerAPI(unittest.TestCase):
+    def test_all_routes_and_shapes(self):
+        from fastapi.testclient import TestClient
+
+        import server
+
+        with TestClient(server.app) as client:
+            r_health = client.get("/healthz")
+            self.assertEqual(r_health.status_code, 200)
+            self.assertEqual(r_health.json(), {"status": "ok"})
+
+            r_root = client.get("/")
+            self.assertEqual(r_root.status_code, 200)
+            self.assertIn("LLM Gateway", r_root.text)
+
+            r_js = client.get("/app.js")
+            self.assertEqual(r_js.status_code, 200)
+
+            r_ex = client.get("/api/examples")
+            self.assertEqual(r_ex.status_code, 200)
+            self.assertIsInstance(r_ex.json(), list)
+            self.assertGreater(len(r_ex.json()), 0)
+
+            r_reset = client.post("/api/reset", json={"guard": True})
+            self.assertEqual(r_reset.status_code, 200)
+            self.assertEqual(r_reset.json(), {"ok": True})
+
+            r_stats_empty = client.get("/api/stats")
+            self.assertEqual(r_stats_empty.status_code, 200)
+            self.assertEqual(r_stats_empty.json(), {"n": 0})
+
+            r_bad = client.post("/api/ask", json={"question": "   "})
+            self.assertEqual(r_bad.status_code, 400)
+            self.assertEqual(r_bad.json(), {"error": "empty question"})
+
+            r_ask = client.post("/api/ask", json={"question": "How much does Pro cost per month?"})
+            self.assertEqual(r_ask.status_code, 200)
+            ask_body = r_ask.json()
+            for key in ("question", "model", "answer", "cost_usd", "baseline_cost_usd", "latency_ms", "cache_hit"):
+                self.assertIn(key, ask_body)
+
+            r_replay = client.post("/api/replay", json={"n": 10})
+            self.assertEqual(r_replay.status_code, 200)
+            self.assertEqual(r_replay.json(), {"ok": True, "n": 10})
+
+            r_stats = client.get("/api/stats")
+            self.assertEqual(r_stats.status_code, 200)
+            s = r_stats.json()
+            self.assertEqual(s["n"], 11)
+            for key in (
+                "cost",
+                "baseline",
+                "savings",
+                "hit_rate",
+                "p50",
+                "p95",
+                "accuracy",
+                "split",
+                "cum_cost",
+                "cum_base",
+                "latencies",
+                "guard",
+            ):
+                self.assertIn(key, s)
+
+            r_log = client.get("/api/log")
+            self.assertEqual(r_log.status_code, 200)
+            self.assertEqual(len(r_log.json()), 11)
 
 
 class TestRouterGeneralises(unittest.TestCase):

@@ -1,12 +1,19 @@
 """Run the dashboard:  python server.py   then open http://localhost:8000"""
 
-import json
+from __future__ import annotations
+
+import os
 import sys
 import threading
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 import numpy as np
+import uvicorn
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from gateway import Gateway
 from gateway.gateway import load_questions
@@ -14,84 +21,115 @@ from gateway.traffic import make_traffic
 
 ROOT = Path(__file__).resolve().parent
 
-LOCK = threading.Lock()
-STATE = {"gw": Gateway(), "seed": 1}
+STATE_LOCK = threading.Lock()
+STATE: dict[str, Any] = {"gw": Gateway(), "seed": 1}
+
+app = FastAPI(title="LLM Gateway")
 
 
-def stats():
-    L = STATE["gw"].log
-    if not L:
+class AskRequest(BaseModel):
+    question: str = ""
+
+
+class ReplayRequest(BaseModel):
+    n: int = 200
+
+
+class ResetRequest(BaseModel):
+    guard: bool = True
+
+
+def stats(gw: Gateway | None = None) -> dict[str, Any]:
+    target = gw or STATE["gw"]
+    with target._log_lock:
+        entries = list(target.log)
+    if not entries:
         return dict(n=0)
-    lat = np.array([r["latency_ms"] for r in L])
-    cost, base = sum(r["cost_usd"] for r in L), sum(r["baseline_cost_usd"] for r in L)
-    split = {m: sum(r["model"] == m for r in L) for m in ("cache", "small", "large")}
+    lat = np.array([r["latency_ms"] for r in entries], dtype=float)
+    cost = float(sum(r["cost_usd"] for r in entries))
+    base = float(sum(r["baseline_cost_usd"] for r in entries))
+    split = {m: int(sum(r["model"] == m for r in entries)) for m in ("cache", "small", "large")}
+    step = max(1, len(entries) // 200)
+    cum_cost = [float(x) for x in np.cumsum([r["cost_usd"] for r in entries])[::step]]
+    cum_base = [float(x) for x in np.cumsum([r["baseline_cost_usd"] for r in entries])[::step]]
     return dict(
-        n=len(L),
+        n=len(entries),
         cost=cost,
         baseline=base,
-        savings=1 - cost / base if base else 0,
-        hit_rate=split["cache"] / len(L),
+        savings=float(1 - cost / base) if base else 0.0,
+        hit_rate=float(split["cache"] / len(entries)),
         p50=float(np.percentile(lat, 50)),
         p95=float(np.percentile(lat, 95)),
-        accuracy=float(np.mean([r["correct"] for r in L])),
+        accuracy=float(np.mean([r["correct"] for r in entries])),
         split=split,
-        wrong_cache_hits=sum(r["wrong_cache_hit"] for r in L),
-        blocked=sum(r.get("cache_reason") == "blocked by slot guard" for r in L),
-        cum_cost=list(np.cumsum([r["cost_usd"] for r in L])[:: max(1, len(L) // 200)]),
-        cum_base=list(np.cumsum([r["baseline_cost_usd"] for r in L])[:: max(1, len(L) // 200)]),
-        latencies=[round(x) for x in lat[-500:]],
-        guard=STATE["gw"].cache.guard if STATE["gw"].cache else None,
+        wrong_cache_hits=int(sum(r["wrong_cache_hit"] for r in entries)),
+        blocked=int(sum(r.get("cache_reason") == "blocked by slot guard" for r in entries)),
+        cum_cost=cum_cost,
+        cum_base=cum_base,
+        latencies=[int(round(x)) for x in lat[-500:]],
+        guard=target.cache.guard if target.cache else None,
     )
 
 
-class Handler(SimpleHTTPRequestHandler):
-    def __init__(self, *a, **kw):
-        super().__init__(*a, directory=str(ROOT / "web"), **kw)
+@app.get("/healthz")
+def healthz() -> dict[str, str]:
+    return {"status": "ok"}
 
-    def log_message(self, *a):
-        pass
 
-    def _json(self, obj, code=200):
-        body = json.dumps(obj, default=float).encode()
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+@app.get("/api/stats")
+def get_stats() -> dict[str, Any]:
+    with STATE_LOCK:
+        gw = STATE["gw"]
+    return stats(gw)
 
-    def do_GET(self):
-        if self.path == "/api/stats":
-            with LOCK:
-                return self._json(stats())
-        if self.path.startswith("/api/log"):
-            with LOCK:
-                return self._json(STATE["gw"].log[-25:][::-1])
-        if self.path == "/api/examples":
-            qs = load_questions()
-            return self._json([q["train_variants"][0] for q in qs][:40])
-        return super().do_GET()
 
-    def do_POST(self):
-        data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-        with LOCK:
-            if self.path == "/api/ask":
-                q = str(data.get("question", "")).strip()[:500]
-                if not q:
-                    return self._json({"error": "empty question"}, 400)
-                return self._json(STATE["gw"].ask(q))
-            if self.path == "/api/replay":
-                n = max(1, min(int(data.get("n", 200)), 3000))
-                STATE["seed"] += 1
-                for t in make_traffic(load_questions(), n=n, seed=STATE["seed"]):
-                    STATE["gw"].ask(t)
-                return self._json({"ok": True, "n": n})
-            if self.path == "/api/reset":
-                STATE["gw"] = Gateway(guard=bool(data.get("guard", True)))
-                return self._json({"ok": True})
-        self._json({"error": "not found"}, 404)
+@app.get("/api/log")
+def get_log() -> list[dict[str, Any]]:
+    with STATE_LOCK:
+        gw = STATE["gw"]
+    with gw._log_lock:
+        entries = list(gw.log)
+    return entries[-25:][::-1]
+
+
+@app.get("/api/examples")
+def get_examples() -> list[str]:
+    qs = load_questions()
+    return [q["train_variants"][0] for q in qs][:40]
+
+
+@app.post("/api/ask")
+async def post_ask(req: AskRequest) -> Any:
+    q = req.question.strip()[:500]
+    if not q:
+        return JSONResponse({"error": "empty question"}, status_code=400)
+    with STATE_LOCK:
+        gw = STATE["gw"]
+    return await gw.ask(q)
+
+
+@app.post("/api/replay")
+async def post_replay(req: ReplayRequest) -> dict[str, Any]:
+    n = max(1, min(req.n, 3000))
+    with STATE_LOCK:
+        gw = STATE["gw"]
+        STATE["seed"] += 1
+        seed = STATE["seed"]
+    for t in make_traffic(load_questions(), n=n, seed=seed):
+        await gw.ask(t)
+    return {"ok": True, "n": n}
+
+
+@app.post("/api/reset")
+def post_reset(req: ResetRequest) -> dict[str, bool]:
+    with STATE_LOCK:
+        STATE["gw"] = Gateway(guard=req.guard)
+    return {"ok": True}
+
+
+app.mount("/", StaticFiles(directory=str(ROOT / "web"), html=True), name="web")
 
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-    print(f"llm-gateway dashboard on http://localhost:{port}")
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("PORT", 8000))
+    uvicorn.run(app, host="127.0.0.1", port=port)

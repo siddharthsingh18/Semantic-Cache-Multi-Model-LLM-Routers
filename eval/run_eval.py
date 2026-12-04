@@ -5,6 +5,7 @@ a lot, most rarely) and easy look-ups are 3x as common as hard questions, as in 
 support traffic. Each request uses a random phrasing of its question.
 """
 
+import asyncio
 import json
 import sys
 from pathlib import Path
@@ -25,10 +26,10 @@ N_REQ = 3000
 SHOTS = ROOT / "screenshots"
 
 
-def run(traffic, **kw):
+async def _run_async(traffic, **kw):
     g = Gateway(questions=load_questions(), **kw)
     for t in traffic:
-        g.ask(t)
+        await g.ask(t)
     L = g.log
     lat = np.array([r["latency_ms"] for r in L])
     routed = [r for r in L if r["model"] != "cache"]
@@ -46,7 +47,11 @@ def run(traffic, **kw):
     )
 
 
-def main():
+def run(traffic, **kw):
+    return asyncio.run(_run_async(traffic, **kw))
+
+
+async def _main_async():
     qs = load_questions()
     traffic = make_traffic(qs)
     res = {
@@ -70,7 +75,7 @@ def main():
     }
     out = {}
     for name, kw in configs.items():
-        r = run(traffic, **kw)
+        r = await _run_async(traffic, **kw)
         out[name] = {k: v for k, v in r.items() if k != "log"}
         if name == "Router + cache + slot guard":
             hits = np.cumsum([x["cache_hit"] for x in r["log"]])
@@ -89,7 +94,7 @@ def main():
     seeds = list(range(1, 11))
     multi = {}
     for name, kw in configs.items():
-        runs = [run(make_traffic(qs, seed=sd), **kw) for sd in seeds]
+        runs = [await _run_async(make_traffic(qs, seed=sd), **kw) for sd in seeds]
         multi[name] = {
             k: dict(
                 mean=float(np.mean([r[k] for r in runs])),
@@ -112,7 +117,7 @@ def main():
     g = Gateway(questions=load_questions(), use_cache=True, guard=False)
     ex = []
     for t in traffic:
-        r = g.ask(t)
+        r = await g.ask(t)
         if r["wrong_cache_hit"] and len(ex) < 6 and (r["question"], r["cached_from"]) not in [(a, b) for a, b, _ in ex]:
             ex.append((r["question"], r["cached_from"], r["cache_similarity"]))
     res["wrong_hit_examples"] = ex
@@ -125,7 +130,7 @@ def main():
         g = Gateway(questions=load_questions(), use_cache=False)
         g.router.threshold = th
         for t in traffic:
-            g.ask(t)
+            await g.ask(t)
         sweep.append(
             dict(
                 threshold=th,
@@ -143,7 +148,7 @@ def main():
             g = Gateway(questions=load_questions(), use_cache=True, guard=guard)
             g.cache.threshold = th
             for t in traffic:
-                g.ask(t)
+                await g.ask(t)
             hits.append(float(np.mean([r["cache_hit"] for r in g.log])))
             wrong.append(int(sum(r["wrong_cache_hit"] for r in g.log)))
             acc.append(float(np.mean([r["correct"] for r in g.log])))
@@ -155,6 +160,10 @@ def main():
     }
     (ROOT / "eval" / "results.json").write_text(json.dumps(res, indent=1))
     charts(res)
+
+
+def main():
+    asyncio.run(_main_async())
 
 
 def charts(res):
