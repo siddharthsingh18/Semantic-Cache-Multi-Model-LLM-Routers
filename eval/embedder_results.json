@@ -30,9 +30,42 @@
         "total": 162
       },
       "latency": {
-        "mean_ms": 0.0033,
-        "p50_ms": 0.0028,
+        "mean_ms": 0.0032,
+        "p50_ms": 0.0029,
         "p95_ms": 0.0052,
+        "n_texts": 263
+      }
+    },
+    "all-MiniLM-L6-v2": {
+      "tuned_threshold": 0.52,
+      "held_out_no_guard": {
+        "threshold": 0.52,
+        "precision": 0.4904,
+        "recall": 0.939,
+        "f1": 0.6444,
+        "wrong_hits": 80,
+        "tp": 77,
+        "fp": 80,
+        "tn": 0,
+        "fn": 5,
+        "total": 162
+      },
+      "held_out_with_guard": {
+        "threshold": 0.52,
+        "precision": 0.7692,
+        "recall": 0.6098,
+        "f1": 0.6803,
+        "wrong_hits": 15,
+        "tp": 50,
+        "fp": 15,
+        "tn": 65,
+        "fn": 32,
+        "total": 162
+      },
+      "latency": {
+        "mean_ms": 3.3419,
+        "p50_ms": 3.0638,
+        "p95_ms": 4.5823,
         "n_texts": 263
       }
     }

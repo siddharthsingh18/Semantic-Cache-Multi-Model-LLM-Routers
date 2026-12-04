@@ -1,145 +1,261 @@
-# ⚡ LLM Gateway: semantic caching + cost-aware model routing
+# ⚡ LLM Gateway: Semantic Caching, Per-Domain Slot Guards & Cost-Aware Routing
 
-A gateway that sits in front of your LLMs and decides, for every request, **whether to call a model at all, and which one**:
+A production-oriented LLM gateway built in Python that sits in front of model providers (local **Ollama**, **OpenAI-compatible** APIs, or an offline **simulated mode**) and decides on every request **whether to call an LLM at all, which tier to route to, and how to recover safely when providers fail or hallucinate**:
 
-1. **Semantic cache.** If a similar question was answered before, reuse that answer: $0 and about 4 ms.
-2. **Slot guard.** Never reuse an answer when a *key detail* differs, such as the plan name, a number, or the intent (cancel vs pause).
-3. **Cost-aware router.** A classifier trained from scratch predicts whether a question is easy or hard. Easy questions go to a cheap small model, hard ones to the large model.
-4. **Dashboard.** Live cost vs an "always use the large model" baseline, cache hit rate, p50/p95 latency, where requests went, and a request log showing each decision.
-
-Everything is from scratch in Python (NumPy) with a plain-JS dashboard. No frameworks.
+1. **Multi-tenant Semantic Cache (`CacheStore`):** Serves near-identical repeat queries in ~4 ms at \$0 using pluggable **in-memory** (default) or **Redis Stack HNSW vector search** backends with TTL, LRU eviction, singleflight request coalescing, and pre-filtered namespaces (`tenant_id`, system prompt hash, model policy, deterministic params, embedder version).
+2. **Config-Driven Slot Guard (`domains/*/slots.yaml`):** Validates domain rules at startup with Pydantic and blocks near-miss swaps across entities (with aliases & context exclusion rules), ordered pairs (`from`/`to`), intents, negations, and decimal-SI/metric normalised units (`1 TB = 1000 GB`). Verified on both **SaaS** and **e-commerce** domains.
+3. **Pluggable Embedder (`Embedder`):** Ships with an offline **TF-IDF** embedder by default and an optional **`sentence-transformers` (`all-MiniLM-L6-v2`)** dense backend.
+4. **N-Tier Utility Router & Calibration:** Routes across $N$ configured tiers using $\text{utility} = \text{predicted\_quality} - \lambda \cdot \text{cost}$ with optional `max_latency_ms`, `max_cost_usd`, and cumulative `budget_usd` constraints, Platt/Isotonic probability calibration on validation, and an optional borderline **cascade** with non-gold verifiers (disabled by default).
+5. **Fault Tolerance:** Per-call timeouts, overall request deadline, jittered exponential backoff on timeouts/429/5xx honouring `Retry-After`, per-provider circuit breakers (`closed` / `open` / `half_open`), single escalation on failure/empty/refusal/truncation, and strict no-switch-after-first-token streaming guarantees.
+6. **Privacy & Cache Quarantine:** Assigns every response a `response_id` and `cache_entry_id`; supports tenant/admin-authenticated `POST /api/feedback` quarantine and `POST /api/admin/purge`; never caches refusals, errors, truncated outputs, or non-deterministic (`temperature != 0` / `n > 1`) requests; detects emails, phones, API keys/tokens/JWTs, and Luhn-valid card numbers in both prompts and responses to bypass caching entirely and redact logs.
+7. **OpenAI-Compatible Proxy & Live Dashboard:** FastAPI server exposing `/v1/chat/completions` (SSE streaming + JSON), `/api/ask`, `/api/feedback`, `/api/admin/purge`, and a plain-JS decision-trace dashboard.
 
 ![Dashboard](screenshots/dashboard_guard.png)
 
-## Results
+---
 
-**Setup:** 3,000 requests per run, **averaged over 10 different traffic samples** (range in brackets). Traffic is 75 distinct customer-support questions about a fictional SaaS product. Popularity is skewed: a few questions are asked a lot, and easy look-ups are 3× as common as hard questions. Requests carry realistic noise such as greetings, lowercase and missing punctuation, which gives 2,300+ unique phrasings per run.
+## Simulated SaaS Benchmark (`eval/run_eval.py`)
 
-| Setup | Cost / 1k requests | Answers correct | p50 latency |
-|---|---|---|---|
-| Always large model (baseline) | $5.23 | 95.3% (93.1–97.4) | 3,424 ms |
-| Always small model | $0.52 | 🔴 70.9% (59.3–85.2) | 1,091 ms |
-| **Router** | **$3.28 (−37%)** | **94.7%** (91.0–96.4) | 2,597 ms |
-| Router + cache, **no guard** | $0.18 | 🔴 **53.8%** (45.7–61.3) | 4 ms |
-| **Router + cache + slot guard** | **$0.63 (−88%)** | **94.8%** (93.2–96.1) | **4 ms** |
-| Perfect router (upper bound) | $3.01 | 95.0% | 2,140 ms |
+**Setup:** 3,000 simulated SaaS customer-support requests per run (`75` question types, Zipf popularity, 55% easy look-ups vs 45% multi-step comparisons, noisy phrasing yielding `2,327` unique phrasings), **averaged over 10 traffic seeds** (range in parentheses).
 
-- **The router:** 37% cheaper than always using the large model, for 0.6 points of accuracy. A *perfect* router would only save 43%, so this one captures most of what routing can give on this traffic.
-- **Cache + guard:** 88% cheaper, with the same accuracy as the router alone, and the median response is ~4 ms instead of ~3.4 s.
-- **Cache without the guard** looks like the cheapest option, but it gets almost half its answers wrong. That's why the guard exists.
+| Setup | Cost / 1k requests | Accuracy | p50 latency | Cache hit rate | Wrong cache hits |
+|---|---:|---:|---:|---:|---:|
+| Always large model (baseline) | \$5.23 (\$4.62–\$5.64) | 95.3% (93.1–97.4) | 3,424 ms | 0% | 0 |
+| Always small model | \$0.52 (\$0.46–\$0.56) | 70.9% (59.3–85.2) | 1,091 ms | 0% | 0 |
+| **Router** (no cache) | **\$3.09 (−41%)** | **95.0%** (92.2–96.5) | 2,147 ms | 0% | 0 |
+| Router + cache (**no guard**) | \$0.17 | 🔴 **53.9%** (45.7–61.3) | 4 ms | 95% | 🔴 1,300 mean |
+| **Router + cache + slot guard** | **\$0.53 (−90%)** | **95.1%** (93.2–96.9) | **4 ms** | **87%** | **0** |
+| Perfect router (upper bound) | \$3.01 | 95.0% | 2,140 ms | 0% | 0 |
+
+- **Router alone:** Cuts spend by ~41% (\$5.23 → \$3.09/1k) while preserving accuracy (95.0% vs 95.3%), close to the oracle upper bound (\$3.01/1k).
+- **Cache + slot guard:** Cuts spend by ~90% (\$5.23 → \$0.53/1k) and drops median latency from 3.4 s to **4 ms** with **0 wrong cache hits**.
 
 ![Config comparison](screenshots/config_comparison.png)
 ![Cost vs quality](screenshots/cost_vs_quality.png)
 
-*The cost vs quality chart: the grey line is the router at different confidence thresholds, so you can choose your own trade-off. The green dot (router + cache + guard) sits far to the left of everything else.*
+---
 
-## The three findings that matter
+## Key Empirical Findings
 
-### 1. A naive semantic cache gives confidently wrong answers
+### 1. Semantic caching without a slot guard causes confident near-miss errors
 
-"How many API calls per day on **Pro**?" and "…on **Team**?" have **0.95 cosine similarity**, which passes any typical threshold. Without protection the cache returns Pro's limit to a Team customer. Real examples from the evaluation:
+"How many API calls per day on **Pro**?" and "…on **Team**?" have **0.95 cosine similarity**, clearing typical thresholds. Without a structured guard, the cache returns the wrong plan's answer. Examples captured in `eval/results.json`:
 
-| Asked | Got the cached answer for | Similarity |
-|---|---|---|
-| …monthly price of **Free**? | …monthly price of **Pro**? | 0.96 |
-| …cheapest plan for **15** seats, **150 GB and SSO**? | …**15** seats, **40 GB**? | 0.88 |
-| …explain how to **cancel** my subscription | …explain how to get a **refund** | 0.85 |
-
-**The fix is the slot guard.** Before reusing an answer, it checks that plan names, numbers and intent words (cancel / pause / refund / price…) match *exactly*:
+| Asked | Served cached answer for | Similarity |
+|---|---|---:|
+| `hey team, how much does free cost per month thank you!` | `How much does Pro cost per month?` | 0.844 |
+| `how many api calls per day on pro` | `Quick one: How many API calls per day on Team thx` | 0.849 |
+| `If 12 employees switch from Starter to Enterprise…` | `If 5 employees switch from Pro to Enterprise…` | 0.863 |
+| `How many GB do I get on Starter? thanks` | `Hello! How many GB do I get on Enterprise?` | 0.877 |
 
 ![Cache threshold](screenshots/cache_threshold.png)
 
-| Strategy | Hit rate | Wrong answers from cache (of 3,000) |
-|---|---|---|
-| Similarity ≥ 0.80 only | 95% | 🔴 1,167 |
-| Similarity ≥ 0.99 only (very strict) | 76% | 0 |
-| **Similarity ≥ 0.80 + slot guard** | **84%** | **0** |
+On the single-seed 3,000-request sweep (`eval/results.json`):
+- Threshold `0.80`, **no guard**: 95.0% hit rate, **1,167 wrong cache hits** (`acc 58.5%`).
+- Threshold `0.80` + **slot guard**: **86.7% hit rate**, **0 wrong cache hits** (`acc 95.4%`).
+- Very strict threshold `0.95` + **no guard**: **0 wrong hits** at `86.4%` hit rate, whereas strict `0.99` without guard drops hit rate to `51.7%` (vs `76.2%–86.7%` with guard at `0` wrong hits).
 
-The honest comparison is against a *very strict* threshold, which is also safe. The guard's real benefit is **+8 points of hit rate at the same safety**, because it can accept looser paraphrases and still block near-misses.
+The slot guard rules live outside `gateway/cache.py` in validated per-domain YAML files ([domains/saas/slots.yaml](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/domains/saas/slots.yaml) and [domains/ecommerce/slots.yaml](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/domains/ecommerce/slots.yaml)):
+- **Context exclusion rules (`exclude_patterns`)** prevent `"hey team"`, `"a team of 15"`, `"our marketing team"`, and `"part of the team"` from falsely matching `plan:team`, while preserving `"the Team plan"`. This fixed the old `"hey team"` false block and lifted simulated cache hit rate from 83% to 87%.
+- **Longest-span overlap resolution** inside entity types prevents `"extra large"` from double-matching `"large"`.
+- **Unit normalisation** converts scaled quantities via `Decimal` according to each domain's explicit config convention (`1 TB = 1000 GB` decimal SI in SaaS; `1 kg = 1000 g` and `1 m = 100 cm` in e-commerce).
 
-### 2. My first router learned a shortcut: "long question = hard"
+### 2. Embedder comparison on labelled near-miss pairs (`eval/pairs.jsonl`)
 
-The router is tested on **phrasings it never saw in training**. These are deliberately tricky: terse hard questions ("Pro vs Team storage?") and long, chatty easy ones ("Hi! Our marketing team has been on the Pro plan for a while and we were wondering, how much storage does it come with?").
+`eval/pairs.jsonl` contains **323 labelled pairs** (`161` tune / `162` held-out) across synonym paraphrases, dataset paraphrases, and 5 near-miss categories (`plan_swap`, `direction_swap`, `negation`, `unit_mismatch`, `extra_condition`). Thresholds are selected on `tune` only:
 
-| Router version | Accuracy on unseen phrasings | Easy → large (wastes money) | Hard → small (wrong answers) |
-|---|---|---|---|
-| v1: word n-grams + length/cue-word features | 🔴 55% | 20 | 14 |
-| **v2: word n-grams, length features removed** | **87%** | 10 | **0** |
-| v3: v2 + padding augmentation | 87% | 10 | 0 |
+| Embedder | Tuned threshold | Mode | Precision | Recall | F1 | Wrong hits (held-out) | Embed latency (mean / p95) |
+|---|---:|---|---:|---:|---:|---:|---:|
+| `tfidf` (default, offline) | `0.30` | No guard | 0.265 | 0.329 | 0.293 | 75 | 0.003 ms / 0.005 ms |
+| `tfidf` (default, offline) | `0.30` | **With guard** | **1.000** | 0.183 | 0.309 | **0** | 0.003 ms / 0.005 ms |
+| `all-MiniLM-L6-v2` (`[embeddings]`) | `0.52` | No guard | 0.490 | 0.939 | 0.644 | 80 | 3.342 ms / 4.582 ms |
+| `all-MiniLM-L6-v2` (`[embeddings]`) | `0.52` | **With guard** | **0.769** | **0.610** | **0.680** | 15 | 3.342 ms / 4.582 ms |
+
+*Context-rule extractor vs. optional `spaCy` (`en_core_web_sm`):* On the held-out pairs (`tfidf`), both achieved identical `P=1.000, R=0.1829, F1=0.3093, wrong_hits=0`, while rules ran in **0.0142 ms mean** vs **1.2330 ms mean** for `spaCy` (~87× slower). `spaCy` was therefore not kept as a dependency.
+
+### 3. Validation-only model selection & length shortcuts (`train_router.py`)
+
+`train_router.py` splits `data/questions.json` into disjoint `train` (`290`), `val` (`38`), and `test` (`37`) splits, selects exclusively on `val`, and fits Platt scaling on `val`:
+
+| Router version | Val acc | Unseen-test acc (37 held-out) | Easy → large | Hard → small |
+|---|---:|---:|---:|---:|
+| v1: n-grams + length/cue features | 60.5% | 48.6% | 13 | 6 |
+| v2: n-grams, no length features | 94.7% | 78.4% | 8 | **0** |
+| **v3: v2 + length augmentation** | **94.7%** (lower Brier: `0.039`) | 78.4% | 8 | **0** |
+
+Note: Evaluated across all 75 `test_variants` in `tests/test_gateway.py`, the saved `v3` model exceeds the 80% accuracy check with 0 hard-to-small errors.
 
 ![Router training](screenshots/router_training.png)
 
-- **v1 was a coin flip** on new wording. It had learned "long question = hard".
-- **Removing the length features fixed most of it.** All of v2's remaining mistakes are in the *safe* direction: some chatty easy questions go to the large model, which costs a bit more but never lowers answer quality.
-- Data augmentation (padding training questions with filler) **didn't help further**, so the simpler v2 ships.
+### 4. Public-dataset evaluation (`GSM8K` + `MMLU`), calibration & borderline cascade (`eval/public_router_eval.py`)
 
-### 3. A cache spreads mistakes as well as savings
+- **Licenses verified:** Used **GSM8K** (`openai/gsm8k`, MIT) and **MMLU** (`cais/mmlu`, MIT). Excluded TriviaQA because its dataset card notes mixed/unknown copyright on third-party web documents.
+- **Labeling & caching:** Sampled **600 questions** (`300` GSM8K + `300` MMLU → `300` train / `150` validation / `150` test in [data/public_eval/questions_600.jsonl](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/data/public_eval/questions_600.jsonl)) and ran both real local Ollama tiers — **`qwen2.5:0.5b`** (small) and **`llama3.2:3b`** (large) — caching all 1,200 completions in [data/public_eval/raw_outputs.jsonl](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/data/public_eval/raw_outputs.jsonl) (`y_hard = 1` iff `small` fails and `large` succeeds; test base rate `34.7%`). Cost uses `config.json` tier rates for consistent dollar comparison.
 
-If a model answers a popular question wrongly, the cache serves that wrong answer to everyone who asks it afterwards. The dashboard shows this: the request log marks wrong answers served from cache (✗). A production version needs a way to *invalidate* bad entries, such as user thumbs-down, a TTL, or only caching answers above a confidence level. I list this under limitations rather than claiming it's solved.
+| Strategy (Public Test, n=150) | Accuracy | Cost / 1k | Large share | Brier score (raw → Platt) |
+|---|---:|---:|---:|---|
+| Always small (`qwen2.5:0.5b`) | 41.3% | \$0.301 | 0.0% | — |
+| Always large (`llama3.2:3b`) | 67.3% | \$1.653 | 100.0% | — |
+| Oracle upper bound | 76.0% | \$0.811 | 34.7% | — |
+| Current LogReg (val-tuned `th=0.2768`) | 64.7% | \$1.498 | 94.0% | 0.2425 → 0.2291 |
+| Random at Current LogReg share (94.0%) | **65.8%** | \$1.570 | 94.0% | — |
+| Embedding (`all-MiniLM-L6-v2`) + LogReg (`th=0.2892`) | 60.7% | \$1.369 | 70.7% | 0.2284 → 0.2262 |
+| Random at Embedding share (70.7%) | 59.7% | \$1.255 | 70.7% | — |
+| Either calibrated router at `th=0.50` | 41.3% | \$0.301 | 0.0% | — |
 
-## How the cache warms up
+**Where the router does not help:** On open-ended GSM8K + MMLU prompts, surface question text alone carries weak signal about when `qwen2.5:0.5b` will fail and `llama3.2:3b` will succeed (test Brier `0.226` vs base-rate variance `0.227`; calibrated probabilities cluster in `0.22–0.37`). Consequently:
+- At `th=0.50`, calibrated probabilities stay below 0.50 so both routers send 0% to `large`.
+- Even with validation-tuned utility thresholds, `current_logreg` trails random routing (`64.7%` vs `65.8%`), and `embedding_logreg` trails random on each individual subset (GSM8K: `69.3%` vs `70.3%`; MMLU: `52.0%` vs `53.3%`), yielding only +1.0 pt overall at higher token cost.
+- Isotonic calibration overfit the 150-row validation set (`0.2108` val → `0.2361` test Brier), whereas **Platt scaling** generalised better (`0.2262` test).
+
+**Single-shot vs. optional borderline cascade (non-gold `HeuristicVerifier`):**
+
+| Router | Mode | Band / Th | Accuracy | Cost / 1k | p50 | p95 | Large / Verify |
+|---|---|---|---:|---:|---:|---:|---|
+| `current_logreg` | Single-shot | `th=0.2768` | **64.7%** | \$1.498 | 1,637.8 ms | 4,787.5 ms | 94.0% / 0.0% |
+| `current_logreg` | Cascade | `[0.25, 0.285]` | 63.3% | \$1.433 | 1,617.6 ms | 4,787.5 ms | 90.0% / 8.7% |
+| `embedding_logreg` | Single-shot | `th=0.2892` | 60.7% | \$1.369 | 1,707.1 ms | 4,926.6 ms | 70.7% / 0.0% |
+| `embedding_logreg` | Cascade | `[0.05, 0.2923]` | 60.7% | **\$1.251** | 1,707.1 ms | 4,787.5 ms | 64.0% / 36.0% |
+
+Because `HeuristicVerifier` only flags structural failures (`5/150` outputs) and misses confident wrong math/multiple-choice answers, `cascade` stays **off by default** (`router.cascade.enabled: false` in `config.json`).
+
+![Router calibration](screenshots/router_calibration.png)
+![Public router comparison](screenshots/public_router_comparison.png)
+
+### 5. Cache Backend Choice & Lookup Latency (`eval/bench_cache.py`)
+
+We implemented `InMemoryCacheStore` (default) and `RedisCacheStore` (Redis Stack HNSW vector index + `TAG` `@namespace` pre-filter) rather than `FAISS + SQLite`:
+- Redis pre-filters `@namespace:{...}` inside the HNSW query cleanly without rebuilding per-tenant/per-policy FAISS indexes, supports native millisecond TTL (`PEXPIRE`), atomic persistence/deletes, and degrades cleanly to uncached serving (`cache_errors` counter) on Redis outage.
+- In-memory vectorized per-namespace lookup latency (`384-dim` vectors, `eval/bench_cache.py`):
+  - `1,000` entries: `0.0158 ms` mean (`p50 0.0161 ms`, `p95 0.0188 ms`)
+  - `10,000` entries: `0.1634 ms` mean (`p50 0.1648 ms`, `p95 0.2033 ms`)
+  - `100,000` entries: `2.4702 ms` mean (`p50 2.4757 ms`, `p95 2.7277 ms`)
+
+### 6. Cache Warmup
 
 ![Cache warm-up](screenshots/cache_warmup.png)
 
-The cache only pays off once it has seen enough traffic: about 31% hit rate after 100 requests, 71% after 1,000, and 84% after 3,000. **The final hit rate depends on how repetitive your traffic is.** A support bot answering 75 types of question will hit far more often than an open-ended assistant. The router's 37% saving doesn't depend on repetition at all.
+Hit rate in simulated traffic climbs from **34%** at 100 requests to **74%** at 1,000 and **87%** at 3,000.
 
-## The dashboard
+---
 
-| Slot guard ON: near-miss blocked, routed instead | Slot guard OFF: wrong answer served from cache |
+## API & Dashboard
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/v1/chat/completions` | `POST` | OpenAI-compatible JSON & SSE streaming proxy; supports `X-Tenant-ID`, `response_id`, `cache_entry_id`, `X-Gateway-Cache`, `X-Gateway-Response-ID`, `X-Gateway-Cache-Entry-ID`. |
+| `/api/ask` | `POST` | Runs a single prompt through the gateway (respects `X-Tenant-ID`); returns full decision record including `response_id` and `cache_entry_id`. |
+| `/api/feedback` | `POST` | Records feedback (`response_id`, `thumbs_down` / `rating`). Thumbs-down quarantines the `cache_entry_id` so it is never served again. Requires valid `GATEWAY_ADMIN_TOKEN` or matching `X-Tenant-ID`. |
+| `/api/admin/purge` | `POST` | Purges cached entries by `entry_id` and/or `namespace`. Protected by `GATEWAY_ADMIN_TOKEN` (`Authorization: Bearer ...` or `X-Admin-Token`). |
+| `/api/stats` | `GET` | Aggregate spend, baseline spend, savings, hit rate, p50/p95 latency, accuracy, per-tier request split, and `cache_errors`. |
+| `/api/log` | `GET` | Recent 25 request log entries (with PII/secrets redacted). |
+| `/api/replay` | `POST` | Replays `n` simulated requests into the live dashboard. |
+| `/api/reset` | `POST` | Resets gateway state and toggles `guard` on/off. |
+| `/healthz` | `GET` | Health check (`{"status": "ok"}`). |
+
+| Slot guard ON vs OFF | Router decision trace |
 |---|---|
-| ![](screenshots/dashboard_guard.png) | ![](screenshots/dashboard_no_guard.png) |
+| ![](screenshots/dashboard_guard.png) | ![](screenshots/dashboard_router.png) |
 
-Each request shows its full decision path:
-1. **Cache lookup**, with the best similarity score
-2. **Slot guard**, which can block the reuse
-3. **Router**, with P(hard) and the threshold
-4. **Model**
+---
 
-It also shows the cost against what the large model would have charged, and the latency. Toggle the guard and press **Replay 300 requests** to watch the KPIs, the spend curve and the latency histogram fill up.
+## Configuration & Runbook
 
-![Router decision](screenshots/dashboard_router.png)
-
-## Run it
+### Install & Run
 
 ```bash
-pip install -r requirements.txt
-python server.py                   # dashboard at http://localhost:8000
-python -m unittest discover tests -v
-python train_router.py             # retrain the router (compares v1/v2/v3)
-python eval/run_eval.py            # full evaluation + all charts (~2 min)
-python data/build_dataset.py       # regenerate the question set
+# Base install (offline simulated mode, TF-IDF embedder, in-memory cache)
+pip install -e .
+
+# Optional extras
+pip install -e '.[dev]'         # pytest, ruff, openai SDK
+pip install -e '.[eval]'        # matplotlib for charts
+pip install -e '.[embeddings]'  # sentence-transformers (all-MiniLM-L6-v2)
+pip install -e '.[redis]'       # redis>=5.0 for RedisCacheStore
+
+# Start dashboard + OpenAI-compatible proxy at http://localhost:8000
+python server.py
 ```
 
-## Project structure
+### Configuration (`config.json` & `.env.example`)
+
+Copy `.env.example` to `.env` for local secrets (never commit `.env`):
+- `PORT=8000`
+- `GATEWAY_ADMIN_TOKEN=` — bearer / `X-Admin-Token` required for `/api/admin/purge` and cross-tenant `/api/feedback`
+- `OLLAMA_BASE_URL=http://localhost:11434` — live local Ollama (`mode: "live"`)
+- `OPENAI_API_KEY=` / `OPENAI_BASE_URL=https://api.openai.com/v1` — hosted OpenAI-compatible tier
+- `REDIS_URL=` — Redis Stack connection URL when `cache.backend` is `"redis"`
+
+Key `config.json` sections:
+- `models`: $N$ named tiers with `provider`, `model`, token pricing (`usd_per_m_input`, `usd_per_m_output`), latency profile, and `p_correct`.
+- `cache`: `backend` (`memory` / `redis`), `domain`, `slots_path` (`domains/saas/slots.yaml`), `threshold`, `top_k`, `ttl_s`, `max_entries`.
+- `router`: `threshold`, optional `lambda_cost` / `max_latency_ms` / `max_cost_usd` / `budget_usd`, and `cascade` (`enabled: false`, `band_low`, `band_high`, `verifier`).
+- `fault_tolerance`: `call_timeout_s`, `request_deadline_s`, `max_retries`, `backoff_base_s`, `backoff_max_s`, `cb_failure_threshold`, `cb_recovery_timeout_s`.
+
+### Tests & Benchmarks
+
+```bash
+pytest -W error::ResourceWarning -v          # 68 unit & integration tests
+ruff check . && ruff format --check .       # lint and formatting
+python train_router.py                      # retrain & calibrate router on validation split
+python eval/run_eval.py                     # 3,000-req simulated SaaS eval + 10-seed sweep
+python eval/eval_embedders.py               # tune & held-out eval on eval/pairs.jsonl
+python eval/bench_cache.py                  # lookup latency benchmark at 1k / 10k / 100k
+python eval/public_router_eval.py           # cached GSM8K + MMLU calibration & cascade eval
+```
+
+---
+
+## Project Structure
 
 ```
-llm-gateway/
+Semantic-Cache-Multi-Model-LLM-Routers/
 ├── gateway/
-│   ├── gateway.py     # cache -> guard -> router -> model, with cost/latency accounting
-│   ├── cache.py       # semantic cache + slot guard
-│   ├── router.py      # logistic-regression router (from scratch) + augmentation
-│   ├── providers.py   # simulated LLMs (swap for real API clients)
-│   └── text.py        # TF-IDF embedder, token estimate
-├── config.json        # model prices, latency, cache/router thresholds
-├── data/build_dataset.py
+│   ├── gateway.py        # N-tier routing, cache/coalescing, fault tolerance, cascade, PII bypass
+│   ├── cache.py          # CacheStore, InMemoryCacheStore, RedisCacheStore, SemanticCache quarantine/purge
+│   ├── slots.py          # Pydantic-validated slots.yaml loader & SlotExtractor
+│   ├── router.py         # Router, EmbeddingRouter, UtilityRouter, Platt/Isotonic calibration, Brier
+│   ├── verifier.py       # Non-gold HeuristicVerifier & ProviderVerifier
+│   ├── resilience.py     # CircuitBreaker, retry/backoff/Retry-After helpers, completion classifier
+│   ├── privacy.py        # Bidirectional PII/secret detector (Luhn + regex) & log redactor
+│   ├── providers.py      # SimulatedModel, OllamaProvider, OpenAICompatibleProvider
+│   ├── text.py           # Embedder protocol, TFIDFEmbedder, SentenceTransformerEmbedder
+│   ├── evaluator.py      # SimulatedEvaluator (kept separate from Gateway)
+│   └── traffic.py        # Zipf synthetic workload generator
+├── domains/
+│   ├── saas/slots.yaml
+│   └── ecommerce/slots.yaml
+├── data/
+│   ├── build_dataset.py
+│   ├── questions.json
+│   └── public_eval/      # cached GSM8K + MMLU questions & raw Ollama tier outputs
+├── eval/
+│   ├── run_eval.py
+│   ├── eval_embedders.py
+│   ├── bench_cache.py
+│   ├── public_router_eval.py
+│   └── pairs.jsonl
+├── models/               # saved router weights & validation training log
+├── tests/test_gateway.py # 68 tests
+├── web/                  # plain JS + canvas dashboard UI
+├── server.py             # FastAPI server
 ├── train_router.py
-├── eval/run_eval.py   # traffic replay, 10-sample robustness, sweeps, charts
-├── server.py          # dashboard API (Python standard library only)
-├── web/               # dashboard UI (plain JS + canvas charts)
-└── tests/             # 12 tests
+├── config.json
+└── pyproject.toml
 ```
 
-## Honest limitations
+---
 
-- **The LLMs are simulated.** This was built without API access. Each "model" has an explicit profile in `config.json`: price, latency, and how often it answers easy and hard questions correctly (small: 95% / 35%, large: 98% / 92%).
-  - So the accuracy numbers measure the **gateway's decisions** under those assumptions, not any real model.
-  - The prices are **illustrative**, set at a 10× ratio between the two models.
-  - To go live, replace `SimulatedModel.complete()` with a real API call. Nothing else changes.
-- **The embedder is TF-IDF, not a neural embedding model.** It runs offline but misses paraphrases that share no words ("cost" vs "price"). A neural embedder would catch more paraphrases, but would also score near-misses as *more* similar, which makes the slot guard more important, not less.
-- **The slot guard is hand-written for this domain** (plan names, numbers, intents). A different product needs its own slot list, or an entity extractor.
-  - **Known false block:** in "hey **team**, …" the word "team" looks like the *Team* plan, so the cache hit is refused. That's a safe failure (one extra model call) and it has its own test.
-- **The traffic is synthetic.** It has 75 question types with a skewed popularity curve. Real traffic will have a different repeat rate, and the cache savings scale with it.
-- **Cached wrong answers are never invalidated** (see finding 3).
+## Honest Limitations
+
+- **Simulated SaaS mode vs. real models:** `eval/run_eval.py` and the interactive dashboard default (`mode: "simulated"`) use `config.json` accuracy/latency profiles at a 10× tier price ratio rather than live API calls. Public benchmarks in `eval/public_router_eval.py` use real local `qwen2.5:0.5b` and `llama3.2:3b` via Ollama, where routing purely from surface prompt text gave weak difficulty signal.
+- **PII & secret detector (`gateway/privacy.py`) misses:**
+  - Unstructured personal entities: person names, street addresses, dates of birth, SSNs/national IDs/passports, medical data, and arbitrary free-text passwords without known key prefixes or `api_key=...` style assignments.
+  - Unformatted domestic 10-digit phone numbers lacking `+`, parentheses, spaces, dots, or hyphens (excluded to avoid false positives on IDs/timestamps), or numbers written as words.
+  - Short (<16 char) or unprefixed custom tokens, PEM/SSH private key blocks without assignment syntax, whitespace-split or base64-encoded secrets, and non-Luhn or truncated card numbers.
+- **Process-local quarantine & response tracking:** `Gateway._responses` (bounded LRU) and `SemanticCache._quarantined` live in process memory; `RedisCacheStore` deletions persist across restarts, while `response_id` ownership metadata covers only the running process.
+- **Strict slot matching trade-off:** Requiring exact slot equality prevents wrong hits (0 on SaaS `eval/pairs.jsonl`) at the cost of lower recall on `TFIDFEmbedder` (`18.3%` on `eval/pairs.jsonl`, rising to `61.0%` with `all-MiniLM-L6-v2`), and `HeuristicVerifier` only catches structural/uncertainty failures rather than confident wrong reasoning.
 
 ## License
+
 MIT
