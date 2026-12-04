@@ -1,4 +1,5 @@
 """Run:  python -m unittest discover tests -v"""
+
 import gc
 import sys
 import tempfile
@@ -9,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from gateway import Gateway  # noqa: E402
-from gateway.cache import SemanticCache, slots  # noqa: E402
+from gateway.cache import slots  # noqa: E402
 from gateway.router import Router  # noqa: E402
 
 
@@ -18,7 +19,9 @@ class TestSlotGuard(unittest.TestCase):
         self.assertNotEqual(slots("What is the price of the Pro plan?"), slots("What is the price of the Team plan?"))
 
     def test_cancel_vs_pause_is_blocked(self):
-        self.assertNotEqual(slots("How do I cancel my subscription?"), slots("How do I pause my subscription instead of cancelling?"))
+        self.assertNotEqual(
+            slots("How do I cancel my subscription?"), slots("How do I pause my subscription instead of cancelling?")
+        )
 
     def test_different_numbers_blocked(self):
         self.assertNotEqual(slots("cost gap for 5 seats"), slots("cost gap for 12 seats"))
@@ -32,7 +35,9 @@ class TestGateway(unittest.TestCase):
         g = Gateway()
         g.ask("How much does Pro cost per month?")
         r = g.ask("Hello! how much does pro cost per month thx")
-        self.assertTrue(r["cache_hit"]); self.assertFalse(r["wrong_cache_hit"]); self.assertEqual(r["cost_usd"], 0.0)
+        self.assertTrue(r["cache_hit"])
+        self.assertFalse(r["wrong_cache_hit"])
+        self.assertEqual(r["cost_usd"], 0.0)
 
     def test_known_limitation_plan_name_in_greeting(self):
         """'hey TEAM' looks like the Team plan to the slot guard, so the hit is refused.
@@ -40,13 +45,15 @@ class TestGateway(unittest.TestCase):
         g = Gateway()
         g.ask("How much does Pro cost per month?")
         r = g.ask("hey team, how much does pro cost per month thx")
-        self.assertFalse(r["cache_hit"]); self.assertEqual(r["cache_reason"], "blocked by slot guard")
+        self.assertFalse(r["cache_hit"])
+        self.assertEqual(r["cache_reason"], "blocked by slot guard")
 
     def test_guard_prevents_wrong_plan_answer(self):
         g = Gateway()
         g.ask("How much does Pro cost per month?")
         r = g.ask("How much does Team cost per month?")
-        self.assertFalse(r["cache_hit"]); self.assertEqual(r["cache_reason"], "blocked by slot guard")
+        self.assertFalse(r["cache_hit"])
+        self.assertEqual(r["cache_reason"], "blocked by slot guard")
 
     def test_without_guard_the_same_case_is_a_wrong_hit(self):
         g = Gateway(guard=False)
@@ -55,7 +62,12 @@ class TestGateway(unittest.TestCase):
 
     def test_router_sends_comparison_to_large_and_lookup_to_small(self):
         g = Gateway(use_cache=False)
-        self.assertEqual(g.ask("Recommend the most affordable plan for 15 users who need 150 GB and SSO, and explain the choice.")["model"], "large")
+        self.assertEqual(
+            g.ask("Recommend the most affordable plan for 15 users who need 150 GB and SSO, and explain the choice.")[
+                "model"
+            ],
+            "large",
+        )
         self.assertEqual(g.ask("What is the API limit for Pro?")["model"], "small")
 
     def test_cost_accounting(self):
@@ -68,7 +80,9 @@ class TestGateway(unittest.TestCase):
     def test_simulation_is_deterministic(self):
         a = Gateway(use_cache=False).ask("Pro vs Team storage?")
         b = Gateway(use_cache=False).ask("Pro vs Team storage?")
-        self.assertEqual((a["model"], a["correct"], round(a["latency_ms"], 6)), (b["model"], b["correct"], round(b["latency_ms"], 6)))
+        self.assertEqual(
+            (a["model"], a["correct"], round(a["latency_ms"], 6)), (b["model"], b["correct"], round(b["latency_ms"], 6))
+        )
 
 
 class TestRouterGeneralises(unittest.TestCase):
@@ -93,6 +107,19 @@ class TestRouterGeneralises(unittest.TestCase):
         self.assertEqual(resource_warnings, [])
         self.assertEqual(loaded.threshold, 0.6)
         self.assertTrue(loaded.use_length)
+
+    def test_server_does_not_import_matplotlib(self):
+        """server.py should import traffic helpers from gateway.traffic without pulling in matplotlib."""
+        import importlib
+
+        saved_mpl = sys.modules.pop("matplotlib", None)
+        try:
+            sys.modules.pop("server", None)
+            importlib.import_module("server")
+            self.assertNotIn("matplotlib", sys.modules)
+        finally:
+            if saved_mpl is not None:
+                sys.modules["matplotlib"] = saved_mpl
 
 
 if __name__ == "__main__":

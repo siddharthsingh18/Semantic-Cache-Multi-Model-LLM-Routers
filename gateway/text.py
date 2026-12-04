@@ -1,20 +1,26 @@
 """Tokenising + a from-scratch TF-IDF embedder (offline, no API key)."""
+
+from __future__ import annotations
+
 import math
 import re
 from collections import Counter
+from collections.abc import Iterable
 
 import numpy as np
 
-STOP = set("a an the and or of to in on for at by is are be it this that with as do does did i we my our me us you your can "
-           "what which how".split())
+STOP: set[str] = set(
+    "a an the and or of to in on for at by is are be it this that with as do does did i we my our me us you your can "
+    "what which how".split()
+)
 
 
-def words(text):
+def words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", text.lower())
 
 
-def tokens(text):
-    out = []
+def tokens(text: str) -> list[str]:
+    out: list[str] = []
     for w in words(text):
         if w in STOP:
             continue
@@ -24,23 +30,28 @@ def tokens(text):
     return out
 
 
-def approx_tokens(text):
+def approx_tokens(text: str) -> int:
     """Rough LLM token count (about 1.3 tokens per word), used for cost estimates."""
     return max(1, round(len(text.split()) * 1.3))
 
 
 class Embedder:
-    def fit(self, texts):
-        df = Counter()
+    def __init__(self) -> None:
+        self.index: dict[str, int] = {}
+        self.idf: np.ndarray = np.array([])
+
+    def fit(self, texts: Iterable[str]) -> Embedder:
+        df: Counter[str] = Counter()
+        n = 0
         for t in texts:
             df.update(set(tokens(t)))
+            n += 1
         vocab = sorted(df)
         self.index = {w: i for i, w in enumerate(vocab)}
-        n = len(texts)
         self.idf = np.array([math.log((1 + n) / (1 + df[w])) + 1 for w in vocab])
         return self
 
-    def embed(self, text):
+    def embed(self, text: str) -> np.ndarray:
         v = np.zeros(len(self.index))
         for w, c in Counter(tokens(text)).items():
             j = self.index.get(w)
@@ -50,17 +61,17 @@ class Embedder:
         return v / n if n else v
 
 
-_PRE = ["hi, ", "hello! ", "hey team, ", "quick one: ", "good morning. "]
-_POST = [" thanks", " thank you!", " thx", " (asking for my manager)", " - urgent"]
+_PRE: list[str] = ["hi, ", "hello! ", "hey team, ", "quick one: ", "good morning. "]
+_POST: list[str] = [" thanks", " thank you!", " thx", " (asking for my manager)", " - urgent"]
 
 
-def normalise(text):
+def normalise(text: str) -> str:
     """Map a user's message back to the canonical phrasing, ONLY to look up the simulation's
     ground truth (which answer is correct). The router and cache never see this."""
     t = text.strip().lower()
     for p in _PRE:
         if t.startswith(p):
-            t = t[len(p):]
+            t = t[len(p) :]
     for p in _POST:
         if t.endswith(p):
             t = t[: -len(p)]
