@@ -1,0 +1,1643 @@
+[
+ {
+  "id": "yearly_diff:Starter/Team/12",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 12 users, how much more per year does Team cost than Starter?",
+   "We have 12 people. What is the annual price difference between Starter and Team?",
+   "If 12 employees switch from Starter to Team, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Starter and Team for 12 seats."
+  ],
+  "test_variants": [
+   "Starter to Team, 12 seats, yearly delta?"
+  ],
+  "gold": "Team costs $2,448 more per year for 12 users ($25 vs $8 x 12 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Starter",
+    "Team"
+   ],
+   "numbers": [
+    12
+   ]
+  }
+ },
+ {
+  "id": "price:Team",
+  "type": "price",
+  "difficulty": "easy",
+  "train_variants": [
+   "What is the price of the Team plan?",
+   "How much does Team cost per month?",
+   "Team plan price?",
+   "What's the monthly cost for Team?"
+  ],
+  "test_variants": [
+   "Quick question from our finance team, which we need for next year's budget: what is the monthly price of Team?"
+  ],
+  "gold": "The Team plan costs $25 per user per month.",
+  "slots": {
+   "plans": [
+    "Team"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "compare_storage:Free/Pro",
+  "type": "compare_storage",
+  "difficulty": "hard",
+  "train_variants": [
+   "Which plan gives more storage, Free or Pro, and by how much?",
+   "Compare the storage of Free and Pro. What's the difference?",
+   "How much extra storage do I get moving from Free to Pro?",
+   "Between Free and Pro, which has more storage and what is the gap?"
+  ],
+  "test_variants": [
+   "Free vs Pro storage?"
+  ],
+  "gold": "Pro has more storage: 200 GB vs 5 GB.",
+  "slots": {
+   "plans": [
+    "Free",
+    "Pro"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "recommend:15/150/True",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 15, need at least 150 GB storage and SSO. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 15 users who need 150 GB and SSO, and explain the choice.",
+   "What plan should a 15-person company pick if they need 150 GB of storage and SSO? Justify it.",
+   "Help me choose: 15 seats, 150 GB minimum and SSO. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 15 users, 150 GB and SSO?"
+  ],
+  "gold": "Pro ($15/user/month) is the cheapest plan with at least 15 seats, 150 GB storage and SSO.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    15,
+    150
+   ]
+  }
+ },
+ {
+  "id": "recommend:15/150/False",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 15, need at least 150 GB storage. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 15 users who need 150 GB, and explain the choice.",
+   "What plan should a 15-person company pick if they need 150 GB of storage? Justify it.",
+   "Help me choose: 15 seats, 150 GB minimum. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 15 users, 150 GB?"
+  ],
+  "gold": "Pro ($15/user/month) is the cheapest plan with at least 15 seats, 150 GB storage.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    15,
+    150
+   ]
+  }
+ },
+ {
+  "id": "yearly_diff:Starter/Pro/12",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 12 users, how much more per year does Pro cost than Starter?",
+   "We have 12 people. What is the annual price difference between Starter and Pro?",
+   "If 12 employees switch from Starter to Pro, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Starter and Pro for 12 seats."
+  ],
+  "test_variants": [
+   "Starter to Pro, 12 seats, yearly delta?"
+  ],
+  "gold": "Pro costs $1,008 more per year for 12 users ($15 vs $8 x 12 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Starter",
+    "Pro"
+   ],
+   "numbers": [
+    12
+   ]
+  }
+ },
+ {
+  "id": "yearly_diff:Pro/Enterprise/40",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 40 users, how much more per year does Enterprise cost than Pro?",
+   "We have 40 people. What is the annual price difference between Pro and Enterprise?",
+   "If 40 employees switch from Pro to Enterprise, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Pro and Enterprise for 40 seats."
+  ],
+  "test_variants": [
+   "Pro to Enterprise, 40 seats, yearly delta?"
+  ],
+  "gold": "Enterprise costs $14,400 more per year for 40 users ($45 vs $15 x 40 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Pro",
+    "Enterprise"
+   ],
+   "numbers": [
+    40
+   ]
+  }
+ },
+ {
+  "id": "compare_storage:Pro/Team",
+  "type": "compare_storage",
+  "difficulty": "hard",
+  "train_variants": [
+   "Which plan gives more storage, Pro or Team, and by how much?",
+   "Compare the storage of Pro and Team. What's the difference?",
+   "How much extra storage do I get moving from Pro to Team?",
+   "Between Pro and Team, which has more storage and what is the gap?"
+  ],
+  "test_variants": [
+   "Pro vs Team storage?"
+  ],
+  "gold": "Team has more storage: 1 TB vs 200 GB.",
+  "slots": {
+   "plans": [
+    "Pro",
+    "Team"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "yearly_diff:Starter/Enterprise/40",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 40 users, how much more per year does Enterprise cost than Starter?",
+   "We have 40 people. What is the annual price difference between Starter and Enterprise?",
+   "If 40 employees switch from Starter to Enterprise, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Starter and Enterprise for 40 seats."
+  ],
+  "test_variants": [
+   "Starter to Enterprise, 40 seats, yearly delta?"
+  ],
+  "gold": "Enterprise costs $17,760 more per year for 40 users ($45 vs $8 x 40 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Starter",
+    "Enterprise"
+   ],
+   "numbers": [
+    40
+   ]
+  }
+ },
+ {
+  "id": "policy:pause",
+  "type": "policy",
+  "difficulty": "easy",
+  "train_variants": [
+   "How do I pause my subscription instead of cancelling?",
+   "What is the process to pause my subscription instead of cancelling?",
+   "Steps to pause my subscription instead of cancelling my CloudNote subscription?",
+   "Can you tell me how to pause my subscription instead of cancelling?"
+  ],
+  "test_variants": [
+   "I've been a customer for two years and I'm comparing my options, so please explain how to pause my subscription instead of cancelling."
+  ],
+  "gold": "Go to Settings > Billing > Pause. You can pause for up to 3 months without losing data.",
+  "slots": {
+   "plans": [],
+   "numbers": []
+  }
+ },
+ {
+  "id": "recommend:60/40/True",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 60, need at least 40 GB storage and SSO. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 60 users who need 40 GB and SSO, and explain the choice.",
+   "What plan should a 60-person company pick if they need 40 GB of storage and SSO? Justify it.",
+   "Help me choose: 60 seats, 40 GB minimum and SSO. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 60 users, 40 GB and SSO?"
+  ],
+  "gold": "Team ($25/user/month) is the cheapest plan with at least 60 seats, 40 GB storage and SSO.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    60,
+    40
+   ]
+  }
+ },
+ {
+  "id": "yearly_diff:Pro/Enterprise/12",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 12 users, how much more per year does Enterprise cost than Pro?",
+   "We have 12 people. What is the annual price difference between Pro and Enterprise?",
+   "If 12 employees switch from Pro to Enterprise, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Pro and Enterprise for 12 seats."
+  ],
+  "test_variants": [
+   "Pro to Enterprise, 12 seats, yearly delta?"
+  ],
+  "gold": "Enterprise costs $4,320 more per year for 12 users ($45 vs $15 x 12 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Pro",
+    "Enterprise"
+   ],
+   "numbers": [
+    12
+   ]
+  }
+ },
+ {
+  "id": "yearly_diff:Pro/Team/12",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 12 users, how much more per year does Team cost than Pro?",
+   "We have 12 people. What is the annual price difference between Pro and Team?",
+   "If 12 employees switch from Pro to Team, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Pro and Team for 12 seats."
+  ],
+  "test_variants": [
+   "Pro to Team, 12 seats, yearly delta?"
+  ],
+  "gold": "Team costs $1,440 more per year for 12 users ($25 vs $15 x 12 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Pro",
+    "Team"
+   ],
+   "numbers": [
+    12
+   ]
+  }
+ },
+ {
+  "id": "storage:Free",
+  "type": "storage",
+  "difficulty": "easy",
+  "train_variants": [
+   "How much storage comes with Free?",
+   "What is the storage limit on the Free plan?",
+   "Free storage?",
+   "How many GB do I get on Free?"
+  ],
+  "test_variants": [
+   "Hi! Our marketing team has been on the Free plan for a while and we were wondering, how much storage does it come with?"
+  ],
+  "gold": "Free includes 5 GB of storage.",
+  "slots": {
+   "plans": [
+    "Free"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "recommend:3/40/False",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 3, need at least 40 GB storage. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 3 users who need 40 GB, and explain the choice.",
+   "What plan should a 3-person company pick if they need 40 GB of storage? Justify it.",
+   "Help me choose: 3 seats, 40 GB minimum. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 3 users, 40 GB?"
+  ],
+  "gold": "Starter ($8/user/month) is the cheapest plan with at least 3 seats, 40 GB storage.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    3,
+    40
+   ]
+  }
+ },
+ {
+  "id": "storage:Pro",
+  "type": "storage",
+  "difficulty": "easy",
+  "train_variants": [
+   "How much storage comes with Pro?",
+   "What is the storage limit on the Pro plan?",
+   "Pro storage?",
+   "How many GB do I get on Pro?"
+  ],
+  "test_variants": [
+   "Hi! Our marketing team has been on the Pro plan for a while and we were wondering, how much storage does it come with?"
+  ],
+  "gold": "Pro includes 200 GB of storage.",
+  "slots": {
+   "plans": [
+    "Pro"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "recommend:15/800/True",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 15, need at least 800 GB storage and SSO. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 15 users who need 800 GB and SSO, and explain the choice.",
+   "What plan should a 15-person company pick if they need 800 GB of storage and SSO? Justify it.",
+   "Help me choose: 15 seats, 800 GB minimum and SSO. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 15 users, 800 GB and SSO?"
+  ],
+  "gold": "Team ($25/user/month) is the cheapest plan with at least 15 seats, 800 GB storage and SSO.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    15,
+    800
+   ]
+  }
+ },
+ {
+  "id": "sso:Starter",
+  "type": "sso",
+  "difficulty": "easy",
+  "train_variants": [
+   "Does the Starter plan support SSO?",
+   "Is single sign-on included in Starter?",
+   "Can I use SSO on Starter?"
+  ],
+  "test_variants": [
+   "Before we roll it out to the whole company and explain it to IT, can you confirm whether Starter has SSO?"
+  ],
+  "gold": "No, Starter does not include SSO.",
+  "slots": {
+   "plans": [
+    "Starter"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "api:Team",
+  "type": "api",
+  "difficulty": "easy",
+  "train_variants": [
+   "What is the API limit for Team?",
+   "How many API calls per day on Team?",
+   "Team API rate limit?"
+  ],
+  "test_variants": [
+   "Daily API cap on Team?"
+  ],
+  "gold": "Team allows 50,000 API calls per day.",
+  "slots": {
+   "plans": [
+    "Team"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "sso:Pro",
+  "type": "sso",
+  "difficulty": "easy",
+  "train_variants": [
+   "Does the Pro plan support SSO?",
+   "Is single sign-on included in Pro?",
+   "Can I use SSO on Pro?"
+  ],
+  "test_variants": [
+   "Before we roll it out to the whole company and explain it to IT, can you confirm whether Pro has SSO?"
+  ],
+  "gold": "Yes, Pro includes SSO.",
+  "slots": {
+   "plans": [
+    "Pro"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "troubleshoot:Pro/Team",
+  "type": "troubleshoot",
+  "difficulty": "hard",
+  "train_variants": [
+   "After upgrading from Pro to Team, why might some users still be unable to log in with SSO, and what should we check?",
+   "We moved from Pro to Team and SSO logins fail for part of the team. What could cause this and how do we fix it?",
+   "Explain why SSO might break for some accounts after switching from Pro to Team, step by step.",
+   "Our upgrade from Pro to Team left a few users locked out of SSO. Walk me through likely causes and fixes."
+  ],
+  "test_variants": [
+   "SSO broken after Pro to Team upgrade?"
+  ],
+  "gold": "Team supports SSO. Check that each user was re-provisioned after the upgrade, that the IdP domain is verified, and that their seat is assigned on the new plan.",
+  "slots": {
+   "plans": [
+    "Pro",
+    "Team"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "yearly_diff:Pro/Team/5",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 5 users, how much more per year does Team cost than Pro?",
+   "We have 5 people. What is the annual price difference between Pro and Team?",
+   "If 5 employees switch from Pro to Team, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Pro and Team for 5 seats."
+  ],
+  "test_variants": [
+   "Pro to Team, 5 seats, yearly delta?"
+  ],
+  "gold": "Team costs $600 more per year for 5 users ($25 vs $15 x 5 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Pro",
+    "Team"
+   ],
+   "numbers": [
+    5
+   ]
+  }
+ },
+ {
+  "id": "yearly_diff:Team/Enterprise/40",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 40 users, how much more per year does Enterprise cost than Team?",
+   "We have 40 people. What is the annual price difference between Team and Enterprise?",
+   "If 40 employees switch from Team to Enterprise, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Team and Enterprise for 40 seats."
+  ],
+  "test_variants": [
+   "Team to Enterprise, 40 seats, yearly delta?"
+  ],
+  "gold": "Enterprise costs $9,600 more per year for 40 users ($45 vs $25 x 40 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Team",
+    "Enterprise"
+   ],
+   "numbers": [
+    40
+   ]
+  }
+ },
+ {
+  "id": "policy:refund",
+  "type": "policy",
+  "difficulty": "easy",
+  "train_variants": [
+   "How do I get a refund?",
+   "What is the process to get a refund?",
+   "Steps to get a refund my CloudNote subscription?",
+   "Can you tell me how to get a refund?"
+  ],
+  "test_variants": [
+   "I've been a customer for two years and I'm comparing my options, so please explain how to get a refund."
+  ],
+  "gold": "You can request a full refund within 30 days of purchase.",
+  "slots": {
+   "plans": [],
+   "numbers": []
+  }
+ },
+ {
+  "id": "sso:Team",
+  "type": "sso",
+  "difficulty": "easy",
+  "train_variants": [
+   "Does the Team plan support SSO?",
+   "Is single sign-on included in Team?",
+   "Can I use SSO on Team?"
+  ],
+  "test_variants": [
+   "Before we roll it out to the whole company and explain it to IT, can you confirm whether Team has SSO?"
+  ],
+  "gold": "Yes, Team includes SSO.",
+  "slots": {
+   "plans": [
+    "Team"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "policy:cancel",
+  "type": "policy",
+  "difficulty": "easy",
+  "train_variants": [
+   "How do I cancel my subscription?",
+   "What is the process to cancel my subscription?",
+   "Steps to cancel my subscription my CloudNote subscription?",
+   "Can you tell me how to cancel my subscription?"
+  ],
+  "test_variants": [
+   "I've been a customer for two years and I'm comparing my options, so please explain how to cancel my subscription."
+  ],
+  "gold": "Go to Settings > Billing > Cancel subscription. Access continues until the end of the billing period.",
+  "slots": {
+   "plans": [],
+   "numbers": []
+  }
+ },
+ {
+  "id": "yearly_diff:Team/Enterprise/12",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 12 users, how much more per year does Enterprise cost than Team?",
+   "We have 12 people. What is the annual price difference between Team and Enterprise?",
+   "If 12 employees switch from Team to Enterprise, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Team and Enterprise for 12 seats."
+  ],
+  "test_variants": [
+   "Team to Enterprise, 12 seats, yearly delta?"
+  ],
+  "gold": "Enterprise costs $2,880 more per year for 12 users ($45 vs $25 x 12 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Team",
+    "Enterprise"
+   ],
+   "numbers": [
+    12
+   ]
+  }
+ },
+ {
+  "id": "compare_storage:Starter/Enterprise",
+  "type": "compare_storage",
+  "difficulty": "hard",
+  "train_variants": [
+   "Which plan gives more storage, Starter or Enterprise, and by how much?",
+   "Compare the storage of Starter and Enterprise. What's the difference?",
+   "How much extra storage do I get moving from Starter to Enterprise?",
+   "Between Starter and Enterprise, which has more storage and what is the gap?"
+  ],
+  "test_variants": [
+   "Starter vs Enterprise storage?"
+  ],
+  "gold": "Enterprise has more storage: 5 TB vs 50 GB.",
+  "slots": {
+   "plans": [
+    "Starter",
+    "Enterprise"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "api:Free",
+  "type": "api",
+  "difficulty": "easy",
+  "train_variants": [
+   "What is the API limit for Free?",
+   "How many API calls per day on Free?",
+   "Free API rate limit?"
+  ],
+  "test_variants": [
+   "Daily API cap on Free?"
+  ],
+  "gold": "Free allows 100 API calls per day.",
+  "slots": {
+   "plans": [
+    "Free"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "yearly_diff:Pro/Team/40",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 40 users, how much more per year does Team cost than Pro?",
+   "We have 40 people. What is the annual price difference between Pro and Team?",
+   "If 40 employees switch from Pro to Team, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Pro and Team for 40 seats."
+  ],
+  "test_variants": [
+   "Pro to Team, 40 seats, yearly delta?"
+  ],
+  "gold": "Team costs $4,800 more per year for 40 users ($25 vs $15 x 40 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Pro",
+    "Team"
+   ],
+   "numbers": [
+    40
+   ]
+  }
+ },
+ {
+  "id": "yearly_diff:Starter/Enterprise/5",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 5 users, how much more per year does Enterprise cost than Starter?",
+   "We have 5 people. What is the annual price difference between Starter and Enterprise?",
+   "If 5 employees switch from Starter to Enterprise, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Starter and Enterprise for 5 seats."
+  ],
+  "test_variants": [
+   "Starter to Enterprise, 5 seats, yearly delta?"
+  ],
+  "gold": "Enterprise costs $2,220 more per year for 5 users ($45 vs $8 x 5 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Starter",
+    "Enterprise"
+   ],
+   "numbers": [
+    5
+   ]
+  }
+ },
+ {
+  "id": "storage:Starter",
+  "type": "storage",
+  "difficulty": "easy",
+  "train_variants": [
+   "How much storage comes with Starter?",
+   "What is the storage limit on the Starter plan?",
+   "Starter storage?",
+   "How many GB do I get on Starter?"
+  ],
+  "test_variants": [
+   "Hi! Our marketing team has been on the Starter plan for a while and we were wondering, how much storage does it come with?"
+  ],
+  "gold": "Starter includes 50 GB of storage.",
+  "slots": {
+   "plans": [
+    "Starter"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "policy:export",
+  "type": "policy",
+  "difficulty": "easy",
+  "train_variants": [
+   "How do I export my data?",
+   "What is the process to export my data?",
+   "Steps to export my data my CloudNote subscription?",
+   "Can you tell me how to export my data?"
+  ],
+  "test_variants": [
+   "I've been a customer for two years and I'm comparing my options, so please explain how to export my data."
+  ],
+  "gold": "Go to Settings > Data > Export to download all notes as Markdown or PDF.",
+  "slots": {
+   "plans": [],
+   "numbers": []
+  }
+ },
+ {
+  "id": "troubleshoot:Team/Enterprise",
+  "type": "troubleshoot",
+  "difficulty": "hard",
+  "train_variants": [
+   "After upgrading from Team to Enterprise, why might some users still be unable to log in with SSO, and what should we check?",
+   "We moved from Team to Enterprise and SSO logins fail for part of the team. What could cause this and how do we fix it?",
+   "Explain why SSO might break for some accounts after switching from Team to Enterprise, step by step.",
+   "Our upgrade from Team to Enterprise left a few users locked out of SSO. Walk me through likely causes and fixes."
+  ],
+  "test_variants": [
+   "SSO broken after Team to Enterprise upgrade?"
+  ],
+  "gold": "Enterprise supports SSO. Check that each user was re-provisioned after the upgrade, that the IdP domain is verified, and that their seat is assigned on the new plan.",
+  "slots": {
+   "plans": [
+    "Team",
+    "Enterprise"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "compare_storage:Free/Enterprise",
+  "type": "compare_storage",
+  "difficulty": "hard",
+  "train_variants": [
+   "Which plan gives more storage, Free or Enterprise, and by how much?",
+   "Compare the storage of Free and Enterprise. What's the difference?",
+   "How much extra storage do I get moving from Free to Enterprise?",
+   "Between Free and Enterprise, which has more storage and what is the gap?"
+  ],
+  "test_variants": [
+   "Free vs Enterprise storage?"
+  ],
+  "gold": "Enterprise has more storage: 5 TB vs 5 GB.",
+  "slots": {
+   "plans": [
+    "Free",
+    "Enterprise"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "recommend:3/800/False",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 3, need at least 800 GB storage. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 3 users who need 800 GB, and explain the choice.",
+   "What plan should a 3-person company pick if they need 800 GB of storage? Justify it.",
+   "Help me choose: 3 seats, 800 GB minimum. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 3 users, 800 GB?"
+  ],
+  "gold": "Team ($25/user/month) is the cheapest plan with at least 3 seats, 800 GB storage.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    3,
+    800
+   ]
+  }
+ },
+ {
+  "id": "compare_storage:Free/Team",
+  "type": "compare_storage",
+  "difficulty": "hard",
+  "train_variants": [
+   "Which plan gives more storage, Free or Team, and by how much?",
+   "Compare the storage of Free and Team. What's the difference?",
+   "How much extra storage do I get moving from Free to Team?",
+   "Between Free and Team, which has more storage and what is the gap?"
+  ],
+  "test_variants": [
+   "Free vs Team storage?"
+  ],
+  "gold": "Team has more storage: 1 TB vs 5 GB.",
+  "slots": {
+   "plans": [
+    "Free",
+    "Team"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "yearly_diff:Team/Enterprise/5",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 5 users, how much more per year does Enterprise cost than Team?",
+   "We have 5 people. What is the annual price difference between Team and Enterprise?",
+   "If 5 employees switch from Team to Enterprise, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Team and Enterprise for 5 seats."
+  ],
+  "test_variants": [
+   "Team to Enterprise, 5 seats, yearly delta?"
+  ],
+  "gold": "Enterprise costs $1,200 more per year for 5 users ($45 vs $25 x 5 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Team",
+    "Enterprise"
+   ],
+   "numbers": [
+    5
+   ]
+  }
+ },
+ {
+  "id": "yearly_diff:Starter/Team/5",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 5 users, how much more per year does Team cost than Starter?",
+   "We have 5 people. What is the annual price difference between Starter and Team?",
+   "If 5 employees switch from Starter to Team, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Starter and Team for 5 seats."
+  ],
+  "test_variants": [
+   "Starter to Team, 5 seats, yearly delta?"
+  ],
+  "gold": "Team costs $1,020 more per year for 5 users ($25 vs $8 x 5 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Starter",
+    "Team"
+   ],
+   "numbers": [
+    5
+   ]
+  }
+ },
+ {
+  "id": "recommend:15/40/True",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 15, need at least 40 GB storage and SSO. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 15 users who need 40 GB and SSO, and explain the choice.",
+   "What plan should a 15-person company pick if they need 40 GB of storage and SSO? Justify it.",
+   "Help me choose: 15 seats, 40 GB minimum and SSO. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 15 users, 40 GB and SSO?"
+  ],
+  "gold": "Pro ($15/user/month) is the cheapest plan with at least 15 seats, 40 GB storage and SSO.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    15,
+    40
+   ]
+  }
+ },
+ {
+  "id": "api:Pro",
+  "type": "api",
+  "difficulty": "easy",
+  "train_variants": [
+   "What is the API limit for Pro?",
+   "How many API calls per day on Pro?",
+   "Pro API rate limit?"
+  ],
+  "test_variants": [
+   "Daily API cap on Pro?"
+  ],
+  "gold": "Pro allows 10,000 API calls per day.",
+  "slots": {
+   "plans": [
+    "Pro"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "recommend:60/150/False",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 60, need at least 150 GB storage. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 60 users who need 150 GB, and explain the choice.",
+   "What plan should a 60-person company pick if they need 150 GB of storage? Justify it.",
+   "Help me choose: 60 seats, 150 GB minimum. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 60 users, 150 GB?"
+  ],
+  "gold": "Team ($25/user/month) is the cheapest plan with at least 60 seats, 150 GB storage.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    60,
+    150
+   ]
+  }
+ },
+ {
+  "id": "api:Enterprise",
+  "type": "api",
+  "difficulty": "easy",
+  "train_variants": [
+   "What is the API limit for Enterprise?",
+   "How many API calls per day on Enterprise?",
+   "Enterprise API rate limit?"
+  ],
+  "test_variants": [
+   "Daily API cap on Enterprise?"
+  ],
+  "gold": "Enterprise allows 500,000 API calls per day.",
+  "slots": {
+   "plans": [
+    "Enterprise"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "price:Pro",
+  "type": "price",
+  "difficulty": "easy",
+  "train_variants": [
+   "What is the price of the Pro plan?",
+   "How much does Pro cost per month?",
+   "Pro plan price?",
+   "What's the monthly cost for Pro?"
+  ],
+  "test_variants": [
+   "Quick question from our finance team, which we need for next year's budget: what is the monthly price of Pro?"
+  ],
+  "gold": "The Pro plan costs $15 per user per month.",
+  "slots": {
+   "plans": [
+    "Pro"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "yearly_diff:Starter/Pro/40",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 40 users, how much more per year does Pro cost than Starter?",
+   "We have 40 people. What is the annual price difference between Starter and Pro?",
+   "If 40 employees switch from Starter to Pro, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Starter and Pro for 40 seats."
+  ],
+  "test_variants": [
+   "Starter to Pro, 40 seats, yearly delta?"
+  ],
+  "gold": "Pro costs $3,360 more per year for 40 users ($15 vs $8 x 40 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Starter",
+    "Pro"
+   ],
+   "numbers": [
+    40
+   ]
+  }
+ },
+ {
+  "id": "sso:Free",
+  "type": "sso",
+  "difficulty": "easy",
+  "train_variants": [
+   "Does the Free plan support SSO?",
+   "Is single sign-on included in Free?",
+   "Can I use SSO on Free?"
+  ],
+  "test_variants": [
+   "Before we roll it out to the whole company and explain it to IT, can you confirm whether Free has SSO?"
+  ],
+  "gold": "No, Free does not include SSO.",
+  "slots": {
+   "plans": [
+    "Free"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "price:Enterprise",
+  "type": "price",
+  "difficulty": "easy",
+  "train_variants": [
+   "What is the price of the Enterprise plan?",
+   "How much does Enterprise cost per month?",
+   "Enterprise plan price?",
+   "What's the monthly cost for Enterprise?"
+  ],
+  "test_variants": [
+   "Quick question from our finance team, which we need for next year's budget: what is the monthly price of Enterprise?"
+  ],
+  "gold": "The Enterprise plan costs $45 per user per month.",
+  "slots": {
+   "plans": [
+    "Enterprise"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "yearly_diff:Starter/Enterprise/12",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 12 users, how much more per year does Enterprise cost than Starter?",
+   "We have 12 people. What is the annual price difference between Starter and Enterprise?",
+   "If 12 employees switch from Starter to Enterprise, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Starter and Enterprise for 12 seats."
+  ],
+  "test_variants": [
+   "Starter to Enterprise, 12 seats, yearly delta?"
+  ],
+  "gold": "Enterprise costs $5,328 more per year for 12 users ($45 vs $8 x 12 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Starter",
+    "Enterprise"
+   ],
+   "numbers": [
+    12
+   ]
+  }
+ },
+ {
+  "id": "price:Free",
+  "type": "price",
+  "difficulty": "easy",
+  "train_variants": [
+   "What is the price of the Free plan?",
+   "How much does Free cost per month?",
+   "Free plan price?",
+   "What's the monthly cost for Free?"
+  ],
+  "test_variants": [
+   "Quick question from our finance team, which we need for next year's budget: what is the monthly price of Free?"
+  ],
+  "gold": "The Free plan costs $0 per user per month.",
+  "slots": {
+   "plans": [
+    "Free"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "troubleshoot:Starter/Pro",
+  "type": "troubleshoot",
+  "difficulty": "hard",
+  "train_variants": [
+   "After upgrading from Starter to Pro, why might some users still be unable to log in with SSO, and what should we check?",
+   "We moved from Starter to Pro and SSO logins fail for part of the team. What could cause this and how do we fix it?",
+   "Explain why SSO might break for some accounts after switching from Starter to Pro, step by step.",
+   "Our upgrade from Starter to Pro left a few users locked out of SSO. Walk me through likely causes and fixes."
+  ],
+  "test_variants": [
+   "SSO broken after Starter to Pro upgrade?"
+  ],
+  "gold": "Pro supports SSO. Check that each user was re-provisioned after the upgrade, that the IdP domain is verified, and that their seat is assigned on the new plan.",
+  "slots": {
+   "plans": [
+    "Starter",
+    "Pro"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "recommend:15/800/False",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 15, need at least 800 GB storage. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 15 users who need 800 GB, and explain the choice.",
+   "What plan should a 15-person company pick if they need 800 GB of storage? Justify it.",
+   "Help me choose: 15 seats, 800 GB minimum. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 15 users, 800 GB?"
+  ],
+  "gold": "Team ($25/user/month) is the cheapest plan with at least 15 seats, 800 GB storage.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    15,
+    800
+   ]
+  }
+ },
+ {
+  "id": "recommend:60/40/False",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 60, need at least 40 GB storage. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 60 users who need 40 GB, and explain the choice.",
+   "What plan should a 60-person company pick if they need 40 GB of storage? Justify it.",
+   "Help me choose: 60 seats, 40 GB minimum. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 60 users, 40 GB?"
+  ],
+  "gold": "Team ($25/user/month) is the cheapest plan with at least 60 seats, 40 GB storage.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    60,
+    40
+   ]
+  }
+ },
+ {
+  "id": "recommend:3/150/False",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 3, need at least 150 GB storage. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 3 users who need 150 GB, and explain the choice.",
+   "What plan should a 3-person company pick if they need 150 GB of storage? Justify it.",
+   "Help me choose: 3 seats, 150 GB minimum. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 3 users, 150 GB?"
+  ],
+  "gold": "Pro ($15/user/month) is the cheapest plan with at least 3 seats, 150 GB storage.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    3,
+    150
+   ]
+  }
+ },
+ {
+  "id": "recommend:3/800/True",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 3, need at least 800 GB storage and SSO. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 3 users who need 800 GB and SSO, and explain the choice.",
+   "What plan should a 3-person company pick if they need 800 GB of storage and SSO? Justify it.",
+   "Help me choose: 3 seats, 800 GB minimum and SSO. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 3 users, 800 GB and SSO?"
+  ],
+  "gold": "Team ($25/user/month) is the cheapest plan with at least 3 seats, 800 GB storage and SSO.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    3,
+    800
+   ]
+  }
+ },
+ {
+  "id": "sso:Enterprise",
+  "type": "sso",
+  "difficulty": "easy",
+  "train_variants": [
+   "Does the Enterprise plan support SSO?",
+   "Is single sign-on included in Enterprise?",
+   "Can I use SSO on Enterprise?"
+  ],
+  "test_variants": [
+   "Before we roll it out to the whole company and explain it to IT, can you confirm whether Enterprise has SSO?"
+  ],
+  "gold": "Yes, Enterprise includes SSO.",
+  "slots": {
+   "plans": [
+    "Enterprise"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "storage:Enterprise",
+  "type": "storage",
+  "difficulty": "easy",
+  "train_variants": [
+   "How much storage comes with Enterprise?",
+   "What is the storage limit on the Enterprise plan?",
+   "Enterprise storage?",
+   "How many GB do I get on Enterprise?"
+  ],
+  "test_variants": [
+   "Hi! Our marketing team has been on the Enterprise plan for a while and we were wondering, how much storage does it come with?"
+  ],
+  "gold": "Enterprise includes 5 TB of storage.",
+  "slots": {
+   "plans": [
+    "Enterprise"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "recommend:3/150/True",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 3, need at least 150 GB storage and SSO. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 3 users who need 150 GB and SSO, and explain the choice.",
+   "What plan should a 3-person company pick if they need 150 GB of storage and SSO? Justify it.",
+   "Help me choose: 3 seats, 150 GB minimum and SSO. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 3 users, 150 GB and SSO?"
+  ],
+  "gold": "Pro ($15/user/month) is the cheapest plan with at least 3 seats, 150 GB storage and SSO.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    3,
+    150
+   ]
+  }
+ },
+ {
+  "id": "yearly_diff:Starter/Team/40",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 40 users, how much more per year does Team cost than Starter?",
+   "We have 40 people. What is the annual price difference between Starter and Team?",
+   "If 40 employees switch from Starter to Team, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Starter and Team for 40 seats."
+  ],
+  "test_variants": [
+   "Starter to Team, 40 seats, yearly delta?"
+  ],
+  "gold": "Team costs $8,160 more per year for 40 users ($25 vs $8 x 40 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Starter",
+    "Team"
+   ],
+   "numbers": [
+    40
+   ]
+  }
+ },
+ {
+  "id": "compare_storage:Free/Starter",
+  "type": "compare_storage",
+  "difficulty": "hard",
+  "train_variants": [
+   "Which plan gives more storage, Free or Starter, and by how much?",
+   "Compare the storage of Free and Starter. What's the difference?",
+   "How much extra storage do I get moving from Free to Starter?",
+   "Between Free and Starter, which has more storage and what is the gap?"
+  ],
+  "test_variants": [
+   "Free vs Starter storage?"
+  ],
+  "gold": "Starter has more storage: 50 GB vs 5 GB.",
+  "slots": {
+   "plans": [
+    "Free",
+    "Starter"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "troubleshoot:Free/Starter",
+  "type": "troubleshoot",
+  "difficulty": "hard",
+  "train_variants": [
+   "After upgrading from Free to Starter, why might some users still be unable to log in with SSO, and what should we check?",
+   "We moved from Free to Starter and SSO logins fail for part of the team. What could cause this and how do we fix it?",
+   "Explain why SSO might break for some accounts after switching from Free to Starter, step by step.",
+   "Our upgrade from Free to Starter left a few users locked out of SSO. Walk me through likely causes and fixes."
+  ],
+  "test_variants": [
+   "SSO broken after Free to Starter upgrade?"
+  ],
+  "gold": "Starter does not support SSO, so SSO cannot work. Check that each user was re-provisioned after the upgrade, that the IdP domain is verified, and that their seat is assigned on the new plan.",
+  "slots": {
+   "plans": [
+    "Free",
+    "Starter"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "yearly_diff:Starter/Pro/5",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 5 users, how much more per year does Pro cost than Starter?",
+   "We have 5 people. What is the annual price difference between Starter and Pro?",
+   "If 5 employees switch from Starter to Pro, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Starter and Pro for 5 seats."
+  ],
+  "test_variants": [
+   "Starter to Pro, 5 seats, yearly delta?"
+  ],
+  "gold": "Pro costs $420 more per year for 5 users ($15 vs $8 x 5 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Starter",
+    "Pro"
+   ],
+   "numbers": [
+    5
+   ]
+  }
+ },
+ {
+  "id": "recommend:3/40/True",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 3, need at least 40 GB storage and SSO. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 3 users who need 40 GB and SSO, and explain the choice.",
+   "What plan should a 3-person company pick if they need 40 GB of storage and SSO? Justify it.",
+   "Help me choose: 3 seats, 40 GB minimum and SSO. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 3 users, 40 GB and SSO?"
+  ],
+  "gold": "Pro ($15/user/month) is the cheapest plan with at least 3 seats, 40 GB storage and SSO.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    3,
+    40
+   ]
+  }
+ },
+ {
+  "id": "compare_storage:Team/Enterprise",
+  "type": "compare_storage",
+  "difficulty": "hard",
+  "train_variants": [
+   "Which plan gives more storage, Team or Enterprise, and by how much?",
+   "Compare the storage of Team and Enterprise. What's the difference?",
+   "How much extra storage do I get moving from Team to Enterprise?",
+   "Between Team and Enterprise, which has more storage and what is the gap?"
+  ],
+  "test_variants": [
+   "Team vs Enterprise storage?"
+  ],
+  "gold": "Enterprise has more storage: 5 TB vs 1 TB.",
+  "slots": {
+   "plans": [
+    "Team",
+    "Enterprise"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "recommend:60/150/True",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 60, need at least 150 GB storage and SSO. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 60 users who need 150 GB and SSO, and explain the choice.",
+   "What plan should a 60-person company pick if they need 150 GB of storage and SSO? Justify it.",
+   "Help me choose: 60 seats, 150 GB minimum and SSO. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 60 users, 150 GB and SSO?"
+  ],
+  "gold": "Team ($25/user/month) is the cheapest plan with at least 60 seats, 150 GB storage and SSO.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    60,
+    150
+   ]
+  }
+ },
+ {
+  "id": "policy:upgrade",
+  "type": "policy",
+  "difficulty": "easy",
+  "train_variants": [
+   "How do I upgrade my plan?",
+   "What is the process to upgrade my plan?",
+   "Steps to upgrade my plan my CloudNote subscription?",
+   "Can you tell me how to upgrade my plan?"
+  ],
+  "test_variants": [
+   "I've been a customer for two years and I'm comparing my options, so please explain how to upgrade my plan."
+  ],
+  "gold": "Upgrades apply immediately and are prorated for the current month.",
+  "slots": {
+   "plans": [],
+   "numbers": []
+  }
+ },
+ {
+  "id": "compare_storage:Starter/Pro",
+  "type": "compare_storage",
+  "difficulty": "hard",
+  "train_variants": [
+   "Which plan gives more storage, Starter or Pro, and by how much?",
+   "Compare the storage of Starter and Pro. What's the difference?",
+   "How much extra storage do I get moving from Starter to Pro?",
+   "Between Starter and Pro, which has more storage and what is the gap?"
+  ],
+  "test_variants": [
+   "Starter vs Pro storage?"
+  ],
+  "gold": "Pro has more storage: 200 GB vs 50 GB.",
+  "slots": {
+   "plans": [
+    "Starter",
+    "Pro"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "compare_storage:Pro/Enterprise",
+  "type": "compare_storage",
+  "difficulty": "hard",
+  "train_variants": [
+   "Which plan gives more storage, Pro or Enterprise, and by how much?",
+   "Compare the storage of Pro and Enterprise. What's the difference?",
+   "How much extra storage do I get moving from Pro to Enterprise?",
+   "Between Pro and Enterprise, which has more storage and what is the gap?"
+  ],
+  "test_variants": [
+   "Pro vs Enterprise storage?"
+  ],
+  "gold": "Enterprise has more storage: 5 TB vs 200 GB.",
+  "slots": {
+   "plans": [
+    "Pro",
+    "Enterprise"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "recommend:60/800/False",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 60, need at least 800 GB storage. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 60 users who need 800 GB, and explain the choice.",
+   "What plan should a 60-person company pick if they need 800 GB of storage? Justify it.",
+   "Help me choose: 60 seats, 800 GB minimum. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 60 users, 800 GB?"
+  ],
+  "gold": "Team ($25/user/month) is the cheapest plan with at least 60 seats, 800 GB storage.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    60,
+    800
+   ]
+  }
+ },
+ {
+  "id": "price:Starter",
+  "type": "price",
+  "difficulty": "easy",
+  "train_variants": [
+   "What is the price of the Starter plan?",
+   "How much does Starter cost per month?",
+   "Starter plan price?",
+   "What's the monthly cost for Starter?"
+  ],
+  "test_variants": [
+   "Quick question from our finance team, which we need for next year's budget: what is the monthly price of Starter?"
+  ],
+  "gold": "The Starter plan costs $8 per user per month.",
+  "slots": {
+   "plans": [
+    "Starter"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "storage:Team",
+  "type": "storage",
+  "difficulty": "easy",
+  "train_variants": [
+   "How much storage comes with Team?",
+   "What is the storage limit on the Team plan?",
+   "Team storage?",
+   "How many GB do I get on Team?"
+  ],
+  "test_variants": [
+   "Hi! Our marketing team has been on the Team plan for a while and we were wondering, how much storage does it come with?"
+  ],
+  "gold": "Team includes 1 TB of storage.",
+  "slots": {
+   "plans": [
+    "Team"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "recommend:15/40/False",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 15, need at least 40 GB storage. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 15 users who need 40 GB, and explain the choice.",
+   "What plan should a 15-person company pick if they need 40 GB of storage? Justify it.",
+   "Help me choose: 15 seats, 40 GB minimum. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 15 users, 40 GB?"
+  ],
+  "gold": "Pro ($15/user/month) is the cheapest plan with at least 15 seats, 40 GB storage.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    15,
+    40
+   ]
+  }
+ },
+ {
+  "id": "yearly_diff:Pro/Enterprise/5",
+  "type": "yearly_diff",
+  "difficulty": "hard",
+  "train_variants": [
+   "For a team of 5 users, how much more per year does Enterprise cost than Pro?",
+   "We have 5 people. What is the annual price difference between Pro and Enterprise?",
+   "If 5 employees switch from Pro to Enterprise, how much extra do we pay per year?",
+   "Calculate the yearly cost gap between Pro and Enterprise for 5 seats."
+  ],
+  "test_variants": [
+   "Pro to Enterprise, 5 seats, yearly delta?"
+  ],
+  "gold": "Enterprise costs $1,800 more per year for 5 users ($45 vs $15 x 5 users x 12 months).",
+  "slots": {
+   "plans": [
+    "Pro",
+    "Enterprise"
+   ],
+   "numbers": [
+    5
+   ]
+  }
+ },
+ {
+  "id": "api:Starter",
+  "type": "api",
+  "difficulty": "easy",
+  "train_variants": [
+   "What is the API limit for Starter?",
+   "How many API calls per day on Starter?",
+   "Starter API rate limit?"
+  ],
+  "test_variants": [
+   "Daily API cap on Starter?"
+  ],
+  "gold": "Starter allows 1,000 API calls per day.",
+  "slots": {
+   "plans": [
+    "Starter"
+   ],
+   "numbers": []
+  }
+ },
+ {
+  "id": "recommend:60/800/True",
+  "type": "recommend",
+  "difficulty": "hard",
+  "train_variants": [
+   "We are a team of 60, need at least 800 GB storage and SSO. Which is the cheapest plan that fits and why?",
+   "Recommend the most affordable plan for 60 users who need 800 GB and SSO, and explain the choice.",
+   "What plan should a 60-person company pick if they need 800 GB of storage and SSO? Justify it.",
+   "Help me choose: 60 seats, 800 GB minimum and SSO. Which plan is cheapest and why?"
+  ],
+  "test_variants": [
+   "Cheapest plan for 60 users, 800 GB and SSO?"
+  ],
+  "gold": "Team ($25/user/month) is the cheapest plan with at least 60 seats, 800 GB storage and SSO.",
+  "slots": {
+   "plans": [],
+   "numbers": [
+    60,
+    800
+   ]
+  }
+ },
+ {
+  "id": "compare_storage:Starter/Team",
+  "type": "compare_storage",
+  "difficulty": "hard",
+  "train_variants": [
+   "Which plan gives more storage, Starter or Team, and by how much?",
+   "Compare the storage of Starter and Team. What's the difference?",
+   "How much extra storage do I get moving from Starter to Team?",
+   "Between Starter and Team, which has more storage and what is the gap?"
+  ],
+  "test_variants": [
+   "Starter vs Team storage?"
+  ],
+  "gold": "Team has more storage: 1 TB vs 50 GB.",
+  "slots": {
+   "plans": [
+    "Starter",
+    "Team"
+   ],
+   "numbers": []
+  }
+ }
+]

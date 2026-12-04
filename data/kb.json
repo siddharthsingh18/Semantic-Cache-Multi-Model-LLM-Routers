@@ -1,0 +1,46 @@
+{
+ "plans": {
+  "Free": {
+   "price": 0,
+   "storage": 5,
+   "seats": 1,
+   "sso": false,
+   "api": 100
+  },
+  "Starter": {
+   "price": 8,
+   "storage": 50,
+   "seats": 5,
+   "sso": false,
+   "api": 1000
+  },
+  "Pro": {
+   "price": 15,
+   "storage": 200,
+   "seats": 20,
+   "sso": true,
+   "api": 10000
+  },
+  "Team": {
+   "price": 25,
+   "storage": 1000,
+   "seats": 100,
+   "sso": true,
+   "api": 50000
+  },
+  "Enterprise": {
+   "price": 45,
+   "storage": 5000,
+   "seats": 1000,
+   "sso": true,
+   "api": 500000
+  }
+ },
+ "policy": {
+  "refund": "You can request a full refund within 30 days of purchase.",
+  "cancel": "Go to Settings > Billing > Cancel subscription. Access continues until the end of the billing period.",
+  "pause": "Go to Settings > Billing > Pause. You can pause for up to 3 months without losing data.",
+  "export": "Go to Settings > Data > Export to download all notes as Markdown or PDF.",
+  "upgrade": "Upgrades apply immediately and are prorated for the current month."
+ }
+}
