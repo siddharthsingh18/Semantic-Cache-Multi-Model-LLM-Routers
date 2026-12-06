@@ -129,8 +129,8 @@ export async function requestJson<T>(
   }
   if (creds.apiKey) {
     headers["X-API-Key"] = creds.apiKey;
-  } else if (creds.tenantId) {
-    headers["X-Tenant-ID"] = creds.tenantId;
+  } else {
+    headers["X-Tenant-ID"] = creds.tenantId || "default";
   }
   if (creds.adminToken) {
     headers["X-Admin-Token"] = creds.adminToken;

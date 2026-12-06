@@ -61,7 +61,7 @@ describe("AppShell & routes", () => {
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /Ask/i }));
-    expect(screen.getByRole("heading", { name: "Ask" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Ask through the gateway" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /Log/i }));
     expect(

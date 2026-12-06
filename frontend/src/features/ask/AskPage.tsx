@@ -1,61 +1,201 @@
-import { type FormEvent, useState } from "react";
-import { AuthErrorBanner, Badge, Button, GlassCard } from "../../components";
-import { useAsk } from "../../lib/queries";
-import styles from "../RoutePlaceholder.module.css";
+import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { AuthErrorBanner, Button, Chip, GlassCard, Skeleton } from "../../components";
+import { askGateway } from "../../lib/api";
+import { queryKeys, useExamples } from "../../lib/queries";
+import type { GatewayRecord } from "../../lib/types";
+import { useQueryClient } from "@tanstack/react-query";
+import styles from "./AskPage.module.css";
+import { DecisionTrace } from "./DecisionTrace";
+
+const MAX_EXAMPLE_CHIPS = 8;
 
 export function AskPage() {
+  const queryClient = useQueryClient();
+  const examples = useExamples();
+
   const [question, setQuestion] = useState("");
-  const ask = useAsk();
+  const [selectedExample, setSelectedExample] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [record, setRecord] = useState<GatewayRecord | null>(null);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const textareaId = useId();
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  const submitQuestion = async (rawText: string) => {
+    const trimmed = rawText.trim();
+    if (!trimmed) return;
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setPending(true);
+    setCancelled(false);
+    setError(null);
+
+    try {
+      const res = await askGateway({ question: trimmed }, controller.signal);
+      if (controller.signal.aborted) return;
+      setRecord(res);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.stats }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.log }),
+      ]);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setCancelled(true);
+      } else {
+        setError(err);
+      }
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setPending(false);
+      }
+    }
+  };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const trimmed = question.trim();
-    if (!trimmed) return;
-    ask.mutate({ question: trimmed });
+    void submitQuestion(question);
   };
 
-  return (
-    <section aria-labelledby="ask-title" className={styles.stack}>
-      <GlassCard className={styles.stack}>
-        <div className={styles.metaRow}>
-          <Badge tone="small">Route: /ask</Badge>
-          <h1 className={styles.heading} id="ask-title">
-            Ask
-          </h1>
-        </div>
-        <p className={styles.lead}>
-          Placeholder route connected to <code>POST /api/ask</code>.
-        </p>
+  const handleTextareaKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+      event.preventDefault();
+      void submitQuestion(question);
+    }
+  };
 
+  const handleCancel = () => {
+    abortRef.current?.abort();
+  };
+
+  const handleExampleClick = (promptText: string) => {
+    setSelectedExample(promptText);
+    setQuestion(promptText);
+    void submitQuestion(promptText);
+  };
+
+  const exampleList = (examples.data ?? []).slice(0, MAX_EXAMPLE_CHIPS);
+
+  return (
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <h1 className={styles.title}>Ask through the gateway</h1>
+        <p className={styles.subtitle}>
+          Inspect every stage: cache similarity, slot guard verification, router P(hard), model
+          tier, and cost savings.
+        </p>
+      </header>
+
+      <GlassCard className={styles.promptCard}>
         <form className={styles.form} onSubmit={handleSubmit}>
-          <input
-            aria-label="Prompt question"
-            className={styles.input}
+          <label className={styles.textareaLabel} htmlFor={textareaId}>
+            Prompt
+          </label>
+          <textarea
+            className={styles.textarea}
+            id={textareaId}
             onChange={(e) => {
               setQuestion(e.target.value);
+              if (selectedExample && e.target.value !== selectedExample) {
+                setSelectedExample(null);
+              }
             }}
-            placeholder="Ask a gateway question..."
+            onKeyDown={handleTextareaKeyDown}
+            placeholder="e.g. What is the price of the Pro plan?"
+            rows={4}
             value={question}
           />
-          <Button loading={ask.isPending} type="submit" variant="primary">
-            Send
-          </Button>
+          <div className={styles.formFooter}>
+            <span className={styles.hint}>Cmd/Ctrl + Enter to send · up to 500 characters</span>
+            <div className={styles.actionsRow}>
+              {pending && (
+                <Button onClick={handleCancel} variant="ghost">
+                  Cancel
+                </Button>
+              )}
+              <Button disabled={!question.trim()} loading={pending} type="submit" variant="primary">
+                ▶ Begin
+              </Button>
+            </div>
+          </div>
         </form>
 
-        {ask.isError && <AuthErrorBanner error={ask.error} title="Ask request failed" />}
-
-        {ask.isSuccess && (
-          <GlassCard tint="teal">
-            <div className={styles.metaRow}>
-              <Badge tone={ask.data.cache_hit ? "cache" : "small"}>{ask.data.model}</Badge>
-              <span className={styles.mono}>
-                {Math.round(ask.data.latency_ms)} ms · ${ask.data.cost_usd.toFixed(5)}
-              </span>
+        <div className={styles.examplesBlock}>
+          <span className={styles.examplesLabel}>Example prompts</span>
+          {examples.isPending && (
+            <div aria-busy="true" className={styles.chipsWrap}>
+              <Skeleton height="2.75rem" variant="rect" width="11rem" />
+              <Skeleton height="2.75rem" variant="rect" width="13rem" />
+              <Skeleton height="2.75rem" variant="rect" width="10rem" />
             </div>
-            <p className={styles.lead}>{ask.data.answer ?? ask.data.error ?? "No answer"}</p>
-          </GlassCard>
-        )}
+          )}
+          {examples.isError && (
+            <span className={styles.hint}>Could not load examples from /api/examples.</span>
+          )}
+          {examples.isSuccess && exampleList.length > 0 && (
+            <div className={styles.chipsWrap}>
+              {exampleList.map((ex) => (
+                <Chip
+                  key={ex}
+                  onClick={() => {
+                    handleExampleClick(ex);
+                  }}
+                  selected={selectedExample === ex}
+                >
+                  {ex}
+                </Chip>
+              ))}
+            </div>
+          )}
+        </div>
       </GlassCard>
-    </section>
+
+      {pending && (
+        <GlassCard aria-live="polite" className={styles.loaderCard} role="status" tint="violet">
+          <div className={styles.loaderLeft}>
+            <div aria-hidden="true" className={styles.breatheOrb} />
+            <div>
+              <div className={styles.loaderTitle}>Routing your prompt…</div>
+              <div className={styles.loaderSub}>
+                Checking semantic cache, slot guard, and model tiers.
+              </div>
+            </div>
+          </div>
+          <Button onClick={handleCancel} variant="ghost">
+            Cancel request
+          </Button>
+        </GlassCard>
+      )}
+
+      {cancelled && !pending && (
+        <GlassCard role="status">
+          <p className={styles.stepBody}>Request cancelled.</p>
+        </GlassCard>
+      )}
+
+      {error !== null && (
+        <AuthErrorBanner
+          error={error}
+          onRetry={() => {
+            void submitQuestion(question);
+          }}
+          retrying={pending}
+          title="Gateway could not complete this prompt"
+        />
+      )}
+
+      {record && <DecisionTrace key={record.response_id} record={record} />}
+    </div>
   );
 }
