@@ -1,0 +1,102 @@
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background-color: var(--color-bg-canvas);
+}
+
+.blob {
+  position: absolute;
+  border-radius: var(--radius-pill);
+  filter: blur(var(--blur-aurora));
+  will-change: transform;
+}
+
+.violet {
+  top: -18%;
+  left: -12%;
+  width: 62vw;
+  height: 62vw;
+  min-width: 24rem;
+  min-height: 24rem;
+  max-width: 56rem;
+  max-height: 56rem;
+  background: radial-gradient(circle at center, var(--color-aurora-violet) 0%, transparent 68%);
+  animation: driftViolet var(--duration-aurora-1) ease-in-out infinite alternate;
+}
+
+.magenta {
+  top: 12%;
+  right: -14%;
+  width: 56vw;
+  height: 56vw;
+  min-width: 22rem;
+  min-height: 22rem;
+  max-width: 50rem;
+  max-height: 50rem;
+  background: radial-gradient(circle at center, var(--color-aurora-magenta) 0%, transparent 68%);
+  animation: driftMagenta var(--duration-aurora-2) ease-in-out infinite alternate;
+}
+
+.teal {
+  bottom: -22%;
+  left: 22%;
+  width: 54vw;
+  height: 54vw;
+  min-width: 20rem;
+  min-height: 20rem;
+  max-width: 48rem;
+  max-height: 48rem;
+  background: radial-gradient(circle at center, var(--color-aurora-teal) 0%, transparent 68%);
+  animation: driftTeal var(--duration-aurora-3) ease-in-out infinite alternate;
+}
+
+.paused .blob {
+  animation-play-state: paused;
+}
+
+@keyframes driftViolet {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(8vw, 6vh, 0) scale(1.08);
+  }
+  100% {
+    transform: translate3d(14vw, -4vh, 0) scale(0.96);
+  }
+}
+
+@keyframes driftMagenta {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-10vw, 8vh, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(-6vw, -8vh, 0) scale(0.95);
+  }
+}
+
+@keyframes driftTeal {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-8vw, -7vh, 0) scale(1.07);
+  }
+  100% {
+    transform: translate3d(9vw, -3vh, 0) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blob {
+    animation: none;
+    transform: none;
+    will-change: auto;
+  }
+}
