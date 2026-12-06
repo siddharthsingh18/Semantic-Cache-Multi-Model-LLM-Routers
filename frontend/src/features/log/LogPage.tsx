@@ -1,60 +1,517 @@
-import { AuthErrorBanner, Badge, EmptyState, GlassCard, Skeleton } from "../../components";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  AuthErrorBanner,
+  Badge,
+  type BadgeTone,
+  Button,
+  Chip,
+  EmptyState,
+  GlassCard,
+  Skeleton,
+} from "../../components";
+import { formatUsd } from "../../lib/format";
 import { useLog } from "../../lib/queries";
-import styles from "../RoutePlaceholder.module.css";
+import type { GatewayRecord } from "../../lib/types";
+import { useMediaQuery } from "../../lib/useMediaQuery";
+import { LogDrawer } from "./LogDrawer";
+import styles from "./LogPage.module.css";
+
+export type LogFilter = "all" | "cache" | "guard" | "small" | "large" | "errors";
+
+const FILTERS: Array<{ id: LogFilter; label: string }> = [
+  { id: "all", label: "All" },
+  { id: "cache", label: "Cache hits" },
+  { id: "guard", label: "Blocked by guard" },
+  { id: "small", label: "Small" },
+  { id: "large", label: "Large" },
+  { id: "errors", label: "Errors" },
+];
+
+const VIRTUALIZE_THRESHOLD = 200;
+const CARD_ROW_HEIGHT = 112;
+const TABLE_ROW_HEIGHT = 54;
+const OVERSCAN = 8;
+const VIEWPORT_HEIGHT_FALLBACK = 600;
+
+function isRowError(r: GatewayRecord): boolean {
+  return (
+    Boolean(r.error) ||
+    r.finish_reason === "error" ||
+    r.correct === false ||
+    r.wrong_cache_hit === true
+  );
+}
+
+function matchesFilter(r: GatewayRecord, filter: LogFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "cache") return r.cache_hit;
+  if (filter === "guard") return r.cache_reason === "blocked by slot guard";
+  if (filter === "small") return !r.cache_hit && r.model === "small";
+  if (filter === "large") return !r.cache_hit && r.model === "large";
+  return isRowError(r);
+}
+
+function matchesSearch(r: GatewayRecord, query: string): boolean {
+  if (!query) return true;
+  const q = query.toLowerCase();
+  return (
+    r.question.toLowerCase().includes(q) ||
+    r.model.toLowerCase().includes(q) ||
+    (r.answer?.toLowerCase().includes(q) ?? false) ||
+    (r.cache_reason?.toLowerCase().includes(q) ?? false) ||
+    (r.cached_from?.toLowerCase().includes(q) ?? false) ||
+    r.response_id.toLowerCase().includes(q)
+  );
+}
+
+function tierTone(model: string): BadgeTone {
+  if (model === "cache") return "cache";
+  if (model === "small") return "small";
+  if (model === "large") return "large";
+  return "neutral";
+}
+
+function cacheStatusDisplay(r: GatewayRecord): { text: string; warn: boolean } {
+  if (r.cache_hit) {
+    const sim =
+      r.cache_similarity !== null && r.cache_similarity !== undefined
+        ? ` ${r.cache_similarity.toFixed(2)}`
+        : "";
+    return { text: `hit${sim}`, warn: false };
+  }
+  if (r.cache_reason === "blocked by slot guard") {
+    return { text: "guard blocked", warn: true };
+  }
+  return { text: r.cache_reason ?? "miss", warn: false };
+}
+
+function resultDisplay(r: GatewayRecord): { symbol: string; label: string; toneClass: string } {
+  if (r.wrong_cache_hit) {
+    return { symbol: "🚨", label: "wrong cache hit", toneClass: styles.resultWarn };
+  }
+  if (r.error || r.finish_reason === "error" || r.correct === false) {
+    return { symbol: "✗", label: "wrong or error", toneClass: styles.resultBad };
+  }
+  if (r.correct === true) {
+    return { symbol: "✓", label: "correct", toneClass: styles.resultOk };
+  }
+  return { symbol: "–", label: "not measured", toneClass: "" };
+}
 
 export function LogPage() {
-  const log = useLog();
+  const log = useLog({ pollMs: 2000 });
+  const isDesktop = useMediaQuery("(min-width: 900px)", true);
+  const searchId = useId();
+
+  const [filter, setFilter] = useState<LogFilter>("all");
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  // Stable row state: never reorders rows the user is reading.
+  const [orderedRows, setOrderedRows] = useState<GatewayRecord[]>([]);
+  const [bufferedNewRows, setBufferedNewRows] = useState<GatewayRecord[]>([]);
+  const [newRowIds, setNewRowIds] = useState<Set<string>>(() => new Set());
+  const seenIdsRef = useRef<Set<string>>(new Set());
+  const rowRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const lastOpenedIdRef = useRef<string | null>(null);
+  const selectedIdRef = useRef<string | null>(null);
+  selectedIdRef.current = selectedId;
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(VIEWPORT_HEIGHT_FALLBACK);
+
+  const mergeIncoming = useCallback((incoming: GatewayRecord[]) => {
+    if (seenIdsRef.current.size === 0) {
+      for (const r of incoming) {
+        seenIdsRef.current.add(r.response_id);
+      }
+      setOrderedRows(incoming);
+      return;
+    }
+
+    const incomingMap = new Map(incoming.map((r) => [r.response_id, r]));
+    const fresh = incoming.filter((r) => !seenIdsRef.current.has(r.response_id));
+
+    // Always keep existing rows in their current order, refreshing fields in place.
+    setOrderedRows((prev) => prev.map((r) => incomingMap.get(r.response_id) ?? r));
+
+    if (fresh.length === 0) {
+      return;
+    }
+
+    for (const r of fresh) {
+      seenIdsRef.current.add(r.response_id);
+    }
+
+    const isReadingMidList =
+      selectedIdRef.current !== null ||
+      (scrollRef.current ? scrollRef.current.scrollTop > 80 : false) ||
+      (typeof window !== "undefined" && window.scrollY > 120);
+
+    if (isReadingMidList) {
+      setBufferedNewRows((prev) => [...fresh, ...prev]);
+    } else {
+      setOrderedRows((prev) => [...fresh, ...prev]);
+      setNewRowIds(new Set(fresh.map((r) => r.response_id)));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (log.isSuccess) {
+      mergeIncoming(log.data);
+    }
+  }, [log.isSuccess, log.data, mergeIncoming]);
+
+  const revealBuffered = () => {
+    if (bufferedNewRows.length === 0) return;
+    for (const r of bufferedNewRows) {
+      seenIdsRef.current.add(r.response_id);
+    }
+    setOrderedRows((prev) => [...bufferedNewRows, ...prev]);
+    setNewRowIds(new Set(bufferedNewRows.map((r) => r.response_id)));
+    setBufferedNewRows([]);
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
+    }
+  };
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const obs = new ResizeObserver((entries) => {
+      const h = entries.at(0)?.contentRect.height ?? 0;
+      if (h > 0) setViewportHeight(h);
+    });
+    obs.observe(el);
+    return () => {
+      obs.disconnect();
+    };
+  }, []);
+
+  const filteredRows = useMemo(() => {
+    const q = search.trim();
+    return orderedRows.filter((r) => matchesFilter(r, filter) && matchesSearch(r, q));
+  }, [orderedRows, filter, search]);
+
+  const selectedRecord = useMemo(
+    () => orderedRows.find((r) => r.response_id === selectedId) ?? null,
+    [orderedRows, selectedId],
+  );
+
+  const openDrawer = (record: GatewayRecord) => {
+    lastOpenedIdRef.current = record.response_id;
+    setSelectedId(record.response_id);
+  };
+
+  const closeDrawer = useCallback(() => {
+    const targetId = lastOpenedIdRef.current;
+    setSelectedId(null);
+    if (targetId) {
+      rowRefs.current.get(targetId)?.focus();
+    }
+  }, []);
+
+  const isVirtualized = filteredRows.length > VIRTUALIZE_THRESHOLD;
+  const rowHeight = isDesktop ? TABLE_ROW_HEIGHT : CARD_ROW_HEIGHT;
+  const startIndex = isVirtualized ? Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN) : 0;
+  const endIndex = isVirtualized
+    ? Math.min(filteredRows.length, Math.ceil((scrollTop + viewportHeight) / rowHeight) + OVERSCAN)
+    : filteredRows.length;
+  const visibleRows = filteredRows.slice(startIndex, endIndex);
+  const topPad = startIndex * rowHeight;
+  const bottomPad = Math.max(0, (filteredRows.length - endIndex) * rowHeight);
+
+  const registerRowRef = (id: string, el: HTMLElement | null) => {
+    if (el) {
+      rowRefs.current.set(id, el);
+    } else {
+      rowRefs.current.delete(id);
+    }
+  };
 
   return (
-    <section aria-labelledby="log-title" className={styles.stack}>
-      <GlassCard className={styles.stack}>
-        <div className={styles.metaRow}>
-          <Badge tone="large">Route: /log</Badge>
-          <h1 className={styles.heading} id="log-title">
-            Request Log
-          </h1>
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <div>
+          <h1 className={styles.title}>Request log</h1>
+          <p className={styles.subtitle}>
+            Filter by routing tier, slot guard blocks, or errors, and inspect any request trace.
+          </p>
         </div>
-        <p className={styles.lead}>
-          Placeholder route connected to <code>GET /api/log</code> (last 25 entries, newest first).
-        </p>
+        <span className={styles.countMeta}>
+          Showing {filteredRows.length} of {orderedRows.length}
+        </span>
+      </header>
 
-        {log.isPending && (
-          <div aria-busy="true" className={styles.skeletonList}>
-            <Skeleton height="2.25rem" variant="rect" />
-            <Skeleton height="2.25rem" variant="rect" />
-          </div>
-        )}
-
-        {log.isError && (
-          <AuthErrorBanner
-            error={log.error}
-            onRetry={() => {
-              void log.refetch();
+      <GlassCard className={styles.controlsCard}>
+        <div className={styles.searchRow}>
+          <label className={styles.searchLabel} htmlFor={searchId}>
+            Search requests
+          </label>
+          <input
+            className={styles.searchInput}
+            id={searchId}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setScrollTop(0);
             }}
-            title="Could not load request log"
+            placeholder="Search question, answer, tier, or response ID..."
+            type="search"
+            value={search}
           />
-        )}
+          {(filter !== "all" || search.trim() !== "") && (
+            <Button
+              onClick={() => {
+                setFilter("all");
+                setSearch("");
+              }}
+              variant="ghost"
+            >
+              Clear filters
+            </Button>
+          )}
+        </div>
 
-        {log.isSuccess && log.data.length === 0 && (
-          <EmptyState
-            description="No request entries recorded yet. Send a question on /ask or replay traffic on /."
-            icon="☰"
-            title="Request log is empty"
-          />
-        )}
-
-        {log.isSuccess && log.data.length > 0 && (
-          <div className={styles.stack}>
-            <span className={styles.mono}>Loaded {log.data.length} recent log entries.</span>
-            {log.data.slice(0, 3).map((entry) => (
-              <div className={styles.metaRow} key={entry.response_id}>
-                <Badge tone={entry.cache_hit ? "cache" : "small"}>{entry.model}</Badge>
-                <span className={styles.lead}>{entry.question}</span>
-              </div>
-            ))}
-          </div>
-        )}
+        <div aria-label="Log filters" className={styles.chipsRow} role="group">
+          {FILTERS.map((f) => (
+            <Chip
+              key={f.id}
+              onClick={() => {
+                setFilter(f.id);
+                setScrollTop(0);
+              }}
+              selected={filter === f.id}
+            >
+              {f.label}
+            </Chip>
+          ))}
+        </div>
       </GlassCard>
-    </section>
+
+      {bufferedNewRows.length > 0 && (
+        <GlassCard className={styles.newBanner} tint="teal">
+          <span className={styles.subtitle}>
+            {bufferedNewRows.length} new request{bufferedNewRows.length === 1 ? "" : "s"} arrived
+            while reading.
+          </span>
+          <Button onClick={revealBuffered} variant="primary">
+            Show new rows
+          </Button>
+        </GlassCard>
+      )}
+
+      {log.isPending && orderedRows.length === 0 && (
+        <div aria-busy="true" className={styles.skeletonList} data-testid="log-skeleton">
+          <Skeleton height="3.5rem" variant="rect" />
+          <Skeleton height="3.5rem" variant="rect" />
+          <Skeleton height="3.5rem" variant="rect" />
+        </div>
+      )}
+
+      {log.isError && orderedRows.length === 0 && (
+        <AuthErrorBanner
+          error={log.error}
+          onRetry={() => {
+            void log.refetch();
+          }}
+          retrying={log.isFetching}
+          title="Could not load request log"
+        />
+      )}
+
+      {log.isSuccess && orderedRows.length === 0 && (
+        <EmptyState
+          description="Send a prompt on Ask or replay simulated traffic on Overview to inspect request logs."
+          icon="☰"
+          title="Request log is empty"
+        />
+      )}
+
+      {orderedRows.length > 0 && filteredRows.length === 0 && (
+        <EmptyState
+          action={
+            <Button
+              onClick={() => {
+                setFilter("all");
+                setSearch("");
+              }}
+              variant="ghost"
+            >
+              Reset filters
+            </Button>
+          }
+          description="No requests match your current filter and search query."
+          title="No matching requests"
+        />
+      )}
+
+      {filteredRows.length > 0 && (
+        <div
+          className={
+            isVirtualized ? `${styles.scrollArea} ${styles.scrollVirtualized}` : styles.scrollArea
+          }
+          data-virtualized={isVirtualized ? "true" : "false"}
+          onScroll={(e) => {
+            if (isVirtualized) {
+              setScrollTop(e.currentTarget.scrollTop);
+            }
+          }}
+          ref={scrollRef}
+        >
+          {isDesktop ? (
+            <GlassCard className={styles.tableCard}>
+              <div className={styles.tableWrap}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th className={styles.colQuestion} scope="col">
+                        Question
+                      </th>
+                      <th className={styles.colTier} scope="col">
+                        Tier
+                      </th>
+                      <th className={styles.colPhard} scope="col">
+                        P(hard)
+                      </th>
+                      <th className={styles.colCache} scope="col">
+                        Cache
+                      </th>
+                      <th className={styles.colCost} scope="col">
+                        Cost
+                      </th>
+                      <th className={styles.colLatency} scope="col">
+                        Latency
+                      </th>
+                      <th className={styles.colResult} scope="col">
+                        Result
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {topPad > 0 && (
+                      <tr aria-hidden="true">
+                        <td colSpan={7} style={{ height: `${String(topPad)}px`, padding: 0 }} />
+                      </tr>
+                    )}
+                    {visibleRows.map((row) => {
+                      const cacheInfo = cacheStatusDisplay(row);
+                      const resInfo = resultDisplay(row);
+                      const isSelected = row.response_id === selectedId;
+                      const isNew = newRowIds.has(row.response_id);
+                      const rowClasses = [
+                        styles.tableRow,
+                        isSelected ? styles.tableRowSelected : "",
+                        isNew ? styles.rowNew : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ");
+
+                      return (
+                        <tr className={rowClasses} key={row.response_id}>
+                          <td>
+                            <button
+                              className={styles.rowTrigger}
+                              onClick={() => {
+                                openDrawer(row);
+                              }}
+                              ref={(el) => {
+                                registerRowRef(row.response_id, el);
+                              }}
+                              type="button"
+                            >
+                              <span className={styles.rowTriggerText}>{row.question}</span>
+                            </button>
+                          </td>
+                          <td>
+                            <Badge tone={tierTone(row.model)}>{row.model}</Badge>
+                          </td>
+                          <td className={styles.mono}>
+                            {row.p_hard !== null && row.p_hard !== undefined
+                              ? row.p_hard.toFixed(2)
+                              : "–"}
+                          </td>
+                          <td>
+                            {cacheInfo.warn ? (
+                              <Badge tone="warning">{cacheInfo.text}</Badge>
+                            ) : (
+                              <span className={styles.mono}>{cacheInfo.text}</span>
+                            )}
+                          </td>
+                          <td className={styles.mono}>{formatUsd(row.cost_usd)}</td>
+                          <td className={styles.mono}>{Math.round(row.latency_ms)} ms</td>
+                          <td
+                            aria-label={resInfo.label}
+                            className={`${styles.resultCell} ${resInfo.toneClass}`}
+                          >
+                            {resInfo.symbol}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {bottomPad > 0 && (
+                      <tr aria-hidden="true">
+                        <td colSpan={7} style={{ height: `${String(bottomPad)}px`, padding: 0 }} />
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </GlassCard>
+          ) : (
+            <div className={styles.cardList}>
+              {topPad > 0 && <div aria-hidden="true" style={{ height: `${String(topPad)}px` }} />}
+              {visibleRows.map((row) => {
+                const cacheInfo = cacheStatusDisplay(row);
+                const resInfo = resultDisplay(row);
+                const isNew = newRowIds.has(row.response_id);
+
+                return (
+                  <GlassCard
+                    className={isNew ? `${styles.rowCard} ${styles.rowNew}` : styles.rowCard}
+                    elementRef={(el) => {
+                      registerRowRef(row.response_id, el);
+                    }}
+                    key={row.response_id}
+                    onClick={() => {
+                      openDrawer(row);
+                    }}
+                    pressable
+                  >
+                    <div className={styles.rowCardTop}>
+                      <span className={styles.rowQuestion}>{row.question}</span>
+                      <span aria-label={resInfo.label} className={resInfo.toneClass}>
+                        {resInfo.symbol}
+                      </span>
+                    </div>
+                    <div className={styles.rowCardMeta}>
+                      <Badge tone={tierTone(row.model)}>{row.model}</Badge>
+                      <span>
+                        P(hard){" "}
+                        {row.p_hard !== null && row.p_hard !== undefined
+                          ? row.p_hard.toFixed(2)
+                          : "–"}
+                      </span>
+                      {cacheInfo.warn ? (
+                        <Badge tone="warning">{cacheInfo.text}</Badge>
+                      ) : (
+                        <span>{cacheInfo.text}</span>
+                      )}
+                      <span>{formatUsd(row.cost_usd)}</span>
+                      <span>{Math.round(row.latency_ms)} ms</span>
+                    </div>
+                  </GlassCard>
+                );
+              })}
+              {bottomPad > 0 && (
+                <div aria-hidden="true" style={{ height: `${String(bottomPad)}px` }} />
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      <LogDrawer onClose={closeDrawer} record={selectedRecord} />
+    </div>
   );
 }

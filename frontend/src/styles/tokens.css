@@ -2,6 +2,8 @@
   /* Palette — Dark Obsidian Canvas & Frosted Glass Surfaces */
   --color-bg-canvas: #090612;
   --color-bg-elevated: #120d22;
+  --color-bg-drawer: #110c1f;
+  --color-bg-backdrop: rgba(5, 3, 10, 0.74);
   --color-bg-glass-fallback: #16102b;
   --color-bg-surface: rgba(255, 255, 255, 0.055);
   --color-bg-surface-hover: rgba(255, 255, 255, 0.09);
@@ -148,5 +150,6 @@
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
   --z-nav: 30;
   --z-toast: 40;
+  --z-drawer: 45;
   --z-tooltip: 50;
 }

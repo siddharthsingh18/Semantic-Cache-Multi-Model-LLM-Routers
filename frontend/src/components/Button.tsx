@@ -1,27 +1,30 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { forwardRef } from "react";
 import styles from "./Button.module.css";
 import { Spinner } from "./Spinner";
 
 export type ButtonVariant = "primary" | "ghost" | "icon";
 export type ButtonPreviewState = "default" | "hover" | "pressed" | "focus";
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   loading?: boolean;
   previewState?: ButtonPreviewState;
-  children: ReactNode;
+  children: React.ReactNode;
 }
 
-export function Button({
-  variant = "primary",
-  loading = false,
-  disabled = false,
-  previewState = "default",
-  type = "button",
-  className,
-  children,
-  ...rest
-}: ButtonProps) {
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = "primary",
+    loading = false,
+    disabled = false,
+    previewState = "default",
+    type = "button",
+    className,
+    children,
+    ...rest
+  },
+  ref,
+) {
   const isDisabled = disabled || loading;
   const stateClass = previewState !== "default" ? styles[`state-${previewState}`] : "";
   const classes = [
@@ -39,6 +42,7 @@ export function Button({
       aria-busy={loading ? "true" : undefined}
       className={classes}
       disabled={isDisabled}
+      ref={ref}
       type={type}
       {...rest}
     >
@@ -46,4 +50,4 @@ export function Button({
       {!(loading && variant === "icon") && children}
     </button>
   );
-}
+});

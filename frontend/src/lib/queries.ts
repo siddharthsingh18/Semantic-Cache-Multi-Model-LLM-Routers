@@ -44,11 +44,16 @@ export function useStats(options: UseStatsOptions = {}) {
   });
 }
 
-export function useLog() {
+export function useLog(options: UseStatsOptions = {}) {
+  const { pollMs = 2000 } = options;
+  const isVisible = useDocumentVisible();
+
   return useQuery({
     queryKey: queryKeys.log,
     queryFn: ({ signal }) => fetchLog(signal),
     placeholderData: keepPreviousData,
+    refetchInterval: isVisible && pollMs !== false ? pollMs : false,
+    refetchIntervalInBackground: false,
   });
 }
 

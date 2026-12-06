@@ -8,6 +8,7 @@ interface GlassCardBaseProps {
   tint?: GlassCardTint;
   pressable?: boolean;
   className?: string;
+  elementRef?: (el: HTMLElement | null) => void;
 }
 
 type StaticGlassCardProps = GlassCardBaseProps &
@@ -29,7 +30,7 @@ function isInteractive(props: GlassCardProps): props is InteractiveGlassCardProp
 }
 
 export function GlassCard(props: GlassCardProps) {
-  const { children, tint, pressable = false, className } = props;
+  const { children, tint, pressable = false, className, elementRef } = props;
   const interactive = isInteractive(props);
 
   const classes = [
@@ -49,12 +50,14 @@ export function GlassCard(props: GlassCardProps) {
     delete buttonProps.pressable;
     delete buttonProps.className;
     delete buttonProps.as;
+    delete buttonProps.elementRef;
 
     return (
       <button
         className={classes}
         data-pressable={pressable ? "true" : "false"}
         data-tint={tint ?? "neutral"}
+        ref={elementRef}
         type="button"
         {...buttonProps}
       >
@@ -71,12 +74,14 @@ export function GlassCard(props: GlassCardProps) {
   delete elementProps.className;
   delete elementProps.as;
   delete elementProps.onClick;
+  delete elementProps.elementRef;
 
   return (
     <Tag
       className={classes}
       data-pressable={pressable ? "true" : "false"}
       data-tint={tint ?? "neutral"}
+      ref={elementRef}
       {...elementProps}
     >
       {children}
