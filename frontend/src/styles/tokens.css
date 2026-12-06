@@ -1,0 +1,42 @@
+:root {
+  /* Surfaces */
+  --color-bg-canvas: #f1f5f9;
+  --color-bg-surface: #ffffff;
+  --color-bg-subtle: #f8fafc;
+  --color-bg-header: #0f172a;
+
+  /* Text */
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #64748b;
+  --color-text-inverse: #ffffff;
+  --color-text-inverse-muted: #94a3b8;
+
+  /* Borders */
+  --color-border-default: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+
+  /* Semantic & tier accents */
+  --color-accent-cache: #16a34a;
+  --color-accent-small: #4f46e5;
+  --color-accent-large: #0f172a;
+  --color-accent-warn: #f59e0b;
+  --color-accent-danger: #dc2626;
+  --color-focus-ring: #2563eb;
+
+  /* Typography */
+  --font-sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.5rem;
+
+  /* Spacing & radii */
+  --space-2: 0.5rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.875rem;
+}
