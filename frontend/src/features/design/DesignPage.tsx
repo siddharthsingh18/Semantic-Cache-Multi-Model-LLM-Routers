@@ -1,5 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  Badge,
+  Button,
+  Chip,
+  EmptyState,
+  ErrorState,
+  GlassCard,
+  Skeleton,
+  Spinner,
+  Switch,
+  Tabs,
+  Toast,
+  Tooltip,
+} from "../../components";
 import styles from "./DesignPage.module.css";
 
 interface TokenSpec {
@@ -10,6 +24,7 @@ interface TokenSpec {
 const SURFACE_COLORS: TokenSpec[] = [
   { name: "--color-bg-canvas", label: "deep obsidian canvas" },
   { name: "--color-bg-elevated", label: "elevated obsidian" },
+  { name: "--color-bg-glass-fallback", label: "solid fallback (no backdrop-filter)" },
   { name: "--color-bg-surface", label: "frosted glass card" },
   { name: "--color-bg-surface-hover", label: "glass card hover" },
   { name: "--color-bg-surface-subtle", label: "nested glass well" },
@@ -79,6 +94,7 @@ const RADII: TokenSpec[] = [
   { name: "--radius-sm", label: "0.625rem · 10px" },
   { name: "--radius-md", label: "0.875rem · 14px" },
   { name: "--radius-lg", label: "1.25rem · 20px" },
+  { name: "--radius-card", label: "1.5rem · 24px (GlassCard)" },
   { name: "--radius-xl", label: "1.625rem · 26px" },
   { name: "--radius-pill", label: "9999px · pill" },
 ];
@@ -136,7 +152,21 @@ const ALL_TOKEN_NAMES = [
 
 export function DesignPage() {
   const [pulseActive, setPulseActive] = useState(false);
+  const [cardTaps, setCardTaps] = useState(0);
+  const [selectedChip, setSelectedChip] = useState("pro");
+  const [activeTab, setActiveTab] = useState("overview");
+  const [guardEnabled, setGuardEnabled] = useState(true);
+  const [toastOpen, setToastOpen] = useState(true);
+  const [retrying, setRetrying] = useState(false);
+
   const resolved = useResolvedTokens(ALL_TOKEN_NAMES);
+
+  const handleRetryPreview = () => {
+    setRetrying(true);
+    window.setTimeout(() => {
+      setRetrying(false);
+    }, 600);
+  };
 
   return (
     <main className={styles.page}>
@@ -391,6 +421,318 @@ export function DesignPage() {
               }
             />
           </button>
+        </div>
+      </section>
+
+      <section aria-labelledby="component-kit" className={styles.section}>
+        <div className={styles.sectionHeader}>
+          <h2 className={styles.sectionTitle} id="component-kit">
+            Component Kit &amp; States
+          </h2>
+          <span className={styles.sectionMeta}>
+            44px min touch targets · keyboard reachable · solid GlassCard fallback
+          </span>
+        </div>
+
+        <div className={styles.kitStack}>
+          <div>
+            <h3 className={styles.groupLabel}>GlassCard (Neutral, Tints &amp; Pressable Tap)</h3>
+            <div className={styles.kitCardsGrid}>
+              <GlassCard>
+                <strong className={styles.tokenName}>Neutral GlassCard</strong>
+                <p className={styles.tokenValue}>24px radius with @supports solid fallback.</p>
+              </GlassCard>
+              <GlassCard tint="violet">
+                <strong className={styles.tokenName}>Violet Tint</strong>
+                <p className={styles.tokenValue}>Router &amp; reasoning emphasis surface.</p>
+              </GlassCard>
+              <GlassCard tint="teal">
+                <strong className={styles.tokenName}>Teal Tint</strong>
+                <p className={styles.tokenValue}>Semantic cache hit &amp; savings card.</p>
+              </GlassCard>
+              <GlassCard
+                onClick={() => {
+                  setCardTaps((n) => n + 1);
+                }}
+                pressable
+                tint="indigo"
+              >
+                <strong className={styles.tokenName}>Pressable Indigo Card</strong>
+                <p className={styles.tokenValue}>Tap or press Enter ({cardTaps} taps)</p>
+              </GlassCard>
+            </div>
+          </div>
+
+          <div>
+            <h3 className={styles.groupLabel}>
+              Button States (default, hover, pressed, focus, disabled, loading)
+            </h3>
+            <div className={styles.stateMatrix}>
+              <div className={styles.stateRow}>
+                <span className={styles.stateRowLabel}>primary</span>
+                <Button variant="primary">Default</Button>
+                <Button previewState="hover" variant="primary">
+                  Hover
+                </Button>
+                <Button previewState="pressed" variant="primary">
+                  Pressed
+                </Button>
+                <Button previewState="focus" variant="primary">
+                  Focus
+                </Button>
+                <Button disabled variant="primary">
+                  Disabled
+                </Button>
+                <Button loading variant="primary">
+                  Loading
+                </Button>
+              </div>
+              <div className={styles.stateRow}>
+                <span className={styles.stateRowLabel}>ghost</span>
+                <Button variant="ghost">Default</Button>
+                <Button previewState="hover" variant="ghost">
+                  Hover
+                </Button>
+                <Button previewState="pressed" variant="ghost">
+                  Pressed
+                </Button>
+                <Button previewState="focus" variant="ghost">
+                  Focus
+                </Button>
+                <Button disabled variant="ghost">
+                  Disabled
+                </Button>
+                <Button loading variant="ghost">
+                  Loading
+                </Button>
+              </div>
+              <div className={styles.stateRow}>
+                <span className={styles.stateRowLabel}>icon</span>
+                <Button aria-label="Icon default" variant="icon">
+                  ⚡
+                </Button>
+                <Button aria-label="Icon hover" previewState="hover" variant="icon">
+                  ⚡
+                </Button>
+                <Button aria-label="Icon pressed" previewState="pressed" variant="icon">
+                  ⚡
+                </Button>
+                <Button aria-label="Icon focus" previewState="focus" variant="icon">
+                  ⚡
+                </Button>
+                <Button aria-label="Icon disabled" disabled variant="icon">
+                  ⚡
+                </Button>
+                <Button aria-label="Icon loading" loading variant="icon">
+                  ⚡
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 className={styles.groupLabel}>Chip (aria-pressed) &amp; States</h3>
+            <div className={styles.stateMatrix}>
+              <div className={styles.stateRow}>
+                <span className={styles.stateRowLabel}>interactive</span>
+                {[
+                  { id: "pro", label: "Pro plan" },
+                  { id: "team", label: "Team plan" },
+                  { id: "sso", label: "SSO + 150 GB" },
+                ].map((c) => (
+                  <Chip
+                    key={c.id}
+                    onClick={() => {
+                      setSelectedChip(c.id);
+                    }}
+                    selected={selectedChip === c.id}
+                  >
+                    {c.label}
+                  </Chip>
+                ))}
+              </div>
+              <div className={styles.stateRow}>
+                <span className={styles.stateRowLabel}>states</span>
+                <Chip>Default</Chip>
+                <Chip previewState="hover">Hover</Chip>
+                <Chip previewState="pressed" selected>
+                  Pressed
+                </Chip>
+                <Chip previewState="focus">Focus</Chip>
+                <Chip disabled>Disabled</Chip>
+                <Chip loading>Loading</Chip>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 className={styles.groupLabel}>Tabs (Arrow / Home / End keyboard navigation)</h3>
+            <Tabs
+              ariaLabel="Design preview tabs"
+              items={[
+                {
+                  id: "overview",
+                  label: "Overview",
+                  panel: (
+                    <GlassCard>
+                      <span className={styles.tokenValue}>
+                        Overview panel — use Left/Right/Home/End keys on the tablist.
+                      </span>
+                    </GlassCard>
+                  ),
+                },
+                {
+                  id: "cache",
+                  label: "Semantic Cache",
+                  panel: (
+                    <GlassCard tint="teal">
+                      <span className={styles.tokenValue}>
+                        Cache panel — threshold 0.80 with YAML slot guard active.
+                      </span>
+                    </GlassCard>
+                  ),
+                },
+                {
+                  id: "router",
+                  label: "Router",
+                  panel: (
+                    <GlassCard tint="violet">
+                      <span className={styles.tokenValue}>
+                        Router panel — calibrated P(hard) logistic regression.
+                      </span>
+                    </GlassCard>
+                  ),
+                },
+                {
+                  id: "locked",
+                  label: "Disabled",
+                  disabled: true,
+                  panel: null,
+                },
+              ]}
+              onChange={setActiveTab}
+              value={activeTab}
+            />
+          </div>
+
+          <div>
+            <h3 className={styles.groupLabel}>Switch &amp; States</h3>
+            <div className={styles.stateMatrix}>
+              <div className={styles.stateRow}>
+                <span className={styles.stateRowLabel}>interactive</span>
+                <Switch
+                  checked={guardEnabled}
+                  label={guardEnabled ? "Slot guard enabled" : "Slot guard disabled"}
+                  onCheckedChange={setGuardEnabled}
+                />
+              </div>
+              <div className={styles.stateRow}>
+                <span className={styles.stateRowLabel}>states</span>
+                <Switch checked={false} label="Default" onCheckedChange={() => {}} />
+                <Switch
+                  checked={false}
+                  label="Hover"
+                  onCheckedChange={() => {}}
+                  previewState="hover"
+                />
+                <Switch checked label="Pressed" onCheckedChange={() => {}} previewState="pressed" />
+                <Switch
+                  checked={false}
+                  label="Focus"
+                  onCheckedChange={() => {}}
+                  previewState="focus"
+                />
+                <Switch checked disabled label="Disabled" onCheckedChange={() => {}} />
+                <Switch checked loading label="Loading" onCheckedChange={() => {}} />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 className={styles.groupLabel}>Badge, Tooltip, Skeleton &amp; Spinner</h3>
+            <div className={styles.stateMatrix}>
+              <div className={styles.stateRow}>
+                <span className={styles.stateRowLabel}>badges</span>
+                <Badge tone="neutral">neutral</Badge>
+                <Badge tone="cache">cache</Badge>
+                <Badge tone="small">small model</Badge>
+                <Badge tone="large">large model</Badge>
+                <Badge tone="success">✓ correct</Badge>
+                <Badge tone="warning">guard blocked</Badge>
+                <Badge tone="danger">✗ wrong hit</Badge>
+              </div>
+              <div className={styles.stateRow}>
+                <span className={styles.stateRowLabel}>tooltip</span>
+                <Tooltip content="Focus or hover here; press Escape to close.">
+                  Slot guard info ?
+                </Tooltip>
+                <span className={styles.stateRowLabel}>spinners</span>
+                <Spinner label="Small spinner" size="sm" />
+                <Spinner label="Medium spinner" size="md" />
+                <Spinner label="Large spinner" size="lg" />
+              </div>
+              <div className={styles.stateRow}>
+                <span className={styles.stateRowLabel}>skeleton</span>
+                <div className={styles.skeletonGroup}>
+                  <Skeleton height="2.75rem" variant="circle" width="2.75rem" />
+                  <div className={styles.skeletonLines}>
+                    <Skeleton variant="text" width="75%" />
+                    <Skeleton variant="text" width="45%" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 className={styles.groupLabel}>Toast, EmptyState &amp; ErrorState</h3>
+            <div className={styles.kitStack}>
+              <div className={styles.inlineWrap}>
+                {!toastOpen && (
+                  <Button
+                    onClick={() => {
+                      setToastOpen(true);
+                    }}
+                    variant="ghost"
+                  >
+                    Show toast again
+                  </Button>
+                )}
+              </div>
+              <Toast
+                description="Simulated traffic replay finished with 0 wrong cache hits."
+                onDismiss={() => {
+                  setToastOpen(false);
+                }}
+                open={toastOpen}
+                title="Replay complete"
+                tone="success"
+              />
+              <div className={styles.twoCol}>
+                <EmptyState
+                  action={
+                    <Button
+                      onClick={() => {
+                        setToastOpen(true);
+                      }}
+                      variant="primary"
+                    >
+                      Trigger replay
+                    </Button>
+                  }
+                  description="Send a prompt or replay 300 simulated requests to inspect gateway telemetry."
+                  icon="⚡"
+                  title="No requests recorded yet"
+                />
+                <ErrorState
+                  message="Could not reach FastAPI backend at http://127.0.0.1:8000."
+                  onRetry={handleRetryPreview}
+                  retrying={retrying}
+                  title="Gateway stats unavailable"
+                />
+              </div>
+            </div>
+          </div>
         </div>
       </section>
     </main>

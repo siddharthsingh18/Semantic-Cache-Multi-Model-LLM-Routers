@@ -1,0 +1,65 @@
+.card {
+  position: relative;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--color-border-default);
+  background: var(--color-bg-glass-fallback);
+  box-shadow: var(--shadow-md), var(--shadow-inset-glass);
+  padding: var(--space-5);
+  color: var(--color-text-primary);
+  text-align: left;
+  transition:
+    transform var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .card {
+    background: var(--color-bg-surface);
+    -webkit-backdrop-filter: blur(var(--blur-glass-md));
+    backdrop-filter: blur(var(--blur-glass-md));
+  }
+}
+
+.tint-violet {
+  background-image: var(--gradient-card-violet);
+  border-color: var(--color-border-accent);
+}
+
+.tint-teal {
+  background-image: var(--gradient-card-teal);
+}
+
+.tint-indigo {
+  background-image: var(--gradient-card-indigo);
+}
+
+.interactive {
+  width: 100%;
+  min-height: var(--touch-target-min);
+  cursor: pointer;
+}
+
+.interactive:hover:not(:disabled) {
+  background-color: var(--color-bg-surface-hover);
+  border-color: var(--color-border-strong);
+}
+
+.interactive:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pressable:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+
+  .pressable:active:not(:disabled) {
+    transform: none;
+  }
+}

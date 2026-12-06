@@ -1,0 +1,54 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-snug);
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.neutral {
+  background: var(--color-bg-pill);
+  border-color: var(--color-border-default);
+  color: var(--color-text-secondary);
+}
+
+.cache {
+  background: var(--color-tier-cache-soft);
+  border-color: var(--color-tier-cache);
+  color: var(--color-tier-cache);
+}
+
+.small {
+  background: var(--color-tier-small-soft);
+  border-color: var(--color-tier-small);
+  color: var(--color-tier-small);
+}
+
+.large {
+  background: var(--color-tier-large-soft);
+  border-color: var(--color-tier-large);
+  color: var(--color-tier-large);
+}
+
+.success {
+  background: var(--color-status-success-soft);
+  border-color: var(--color-status-success);
+  color: var(--color-status-success);
+}
+
+.warning {
+  background: var(--color-status-warning-soft);
+  border-color: var(--color-status-warning);
+  color: var(--color-status-warning);
+}
+
+.danger {
+  background: var(--color-status-danger-soft);
+  border-color: var(--color-status-danger);
+  color: var(--color-status-danger);
+}
