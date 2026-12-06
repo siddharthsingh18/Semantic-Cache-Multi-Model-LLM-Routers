@@ -19,9 +19,9 @@ export function AskPage() {
       <GlassCard className={styles.stack}>
         <div className={styles.metaRow}>
           <Badge tone="small">Route: /ask</Badge>
-          <h2 className={styles.heading} id="ask-title">
+          <h1 className={styles.heading} id="ask-title">
             Ask
-          </h2>
+          </h1>
         </div>
         <p className={styles.lead}>
           Placeholder route connected to <code>POST /api/ask</code>.

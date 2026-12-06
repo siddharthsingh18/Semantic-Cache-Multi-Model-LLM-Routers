@@ -10,9 +10,9 @@ export function LogPage() {
       <GlassCard className={styles.stack}>
         <div className={styles.metaRow}>
           <Badge tone="large">Route: /log</Badge>
-          <h2 className={styles.heading} id="log-title">
+          <h1 className={styles.heading} id="log-title">
             Request Log
-          </h2>
+          </h1>
         </div>
         <p className={styles.lead}>
           Placeholder route connected to <code>GET /api/log</code> (last 25 entries, newest first).

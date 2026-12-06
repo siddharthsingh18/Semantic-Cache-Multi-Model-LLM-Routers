@@ -89,50 +89,19 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-4);
 }
 
-.greetingHeader {
+.topBar {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: flex-end;
-  gap: var(--space-4);
-  padding: var(--space-5);
-  border-radius: var(--radius-card);
-  border: 1px solid var(--color-border-default);
-  background: var(--color-bg-glass-fallback);
-  box-shadow: var(--shadow-md), var(--shadow-inset-glass);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
 }
 
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .greetingHeader {
-    background: var(--color-bg-surface);
-    -webkit-backdrop-filter: blur(var(--blur-glass-md));
-    backdrop-filter: blur(var(--blur-glass-md));
-  }
-}
-
-.greetingText {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.eyebrow {
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-  color: var(--color-accent-teal);
-}
-
-.heading {
-  font-size: var(--font-size-2xl);
-}
-
-.subtitle {
+.greeting {
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
 }
@@ -142,6 +111,38 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+.healthPill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-surface-subtle);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.statusDot {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+
+.dotOk {
+  background: var(--color-status-success);
+  box-shadow: var(--shadow-sm);
+}
+
+.dotChecking {
+  background: var(--color-status-warning);
+}
+
+.dotError {
+  background: var(--color-status-danger);
 }
 
 .content {
@@ -228,10 +229,6 @@
 
   .designLink:hover {
     color: var(--color-text-primary);
-  }
-
-  .heading {
-    font-size: var(--font-size-3xl);
   }
 }
 

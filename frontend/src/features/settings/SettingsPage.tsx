@@ -33,9 +33,9 @@ export function SettingsPage() {
       <GlassCard className={styles.stack}>
         <div className={styles.metaRow}>
           <Badge tone="neutral">Route: /settings</Badge>
-          <h2 className={styles.heading} id="settings-title">
+          <h1 className={styles.heading} id="settings-title">
             Settings &amp; Credentials
-          </h2>
+          </h1>
         </div>
         <p className={styles.lead}>
           Credentials are held strictly in memory (never written to <code>localStorage</code>) and

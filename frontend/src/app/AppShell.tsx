@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
-import { Badge, ErrorBoundary, Spinner } from "../components";
+import { Badge, ErrorBoundary } from "../components";
 import { useAuthCredentials } from "../lib/authStore";
+import { getTimeGreeting } from "../lib/format";
 import { useHealth } from "../lib/queries";
 import styles from "./AppShell.module.css";
 
@@ -18,17 +19,21 @@ const NAV_ITEMS: NavItemSpec[] = [
   { to: "/settings", label: "Settings", icon: "⚙" },
 ];
 
-function timeGreeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning.";
-  if (hour < 18) return "Good afternoon.";
-  return "Good evening.";
-}
-
 export function AppShell() {
   const health = useHealth();
   const creds = useAuthCredentials();
   const hasCreds = Boolean(creds.apiKey || creds.adminToken);
+
+  const dotClass = health.isSuccess
+    ? styles.dotOk
+    : health.isError
+      ? styles.dotError
+      : styles.dotChecking;
+  const healthText = health.isSuccess
+    ? `Gateway ${health.data.status}`
+    : health.isError
+      ? "Gateway offline"
+      : "Checking gateway";
 
   return (
     <div className={styles.layout}>
@@ -64,25 +69,14 @@ export function AppShell() {
       </aside>
 
       <div className={styles.workspace}>
-        <header className={styles.greetingHeader}>
-          <div className={styles.greetingText}>
-            <p className={styles.eyebrow}>Semantic Cache &amp; Cost-Aware Routing</p>
-            <h1 className={styles.heading}>{timeGreeting()} Gateway is standing by.</h1>
-            <p className={styles.subtitle}>
-              Monitor cache hits, slot guard protection, and calibrated model routing.
-            </p>
-          </div>
+        <header className={styles.topBar}>
+          <span className={styles.greeting}>{getTimeGreeting()},</span>
           <div className={styles.statusCluster}>
-            {health.isPending && (
-              <Badge tone="neutral">
-                <Spinner decorative size="sm" /> Checking backend
-              </Badge>
-            )}
-            {health.isSuccess && <Badge tone="success">Backend {health.data.status}</Badge>}
-            {health.isError && <Badge tone="danger">Backend unreachable</Badge>}
-            <Badge tone={hasCreds ? "cache" : "neutral"}>
-              {hasCreds ? "In-memory token set" : "No auth headers"}
-            </Badge>
+            <span className={styles.healthPill} role="status">
+              <span aria-hidden="true" className={`${styles.statusDot} ${dotClass}`} />
+              <span>{healthText}</span>
+            </span>
+            {hasCreds && <Badge tone="cache">Token set</Badge>}
           </div>
         </header>
 

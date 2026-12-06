@@ -1,102 +1,314 @@
-import { AuthErrorBanner, Badge, Button, EmptyState, GlassCard, Skeleton } from "../../components";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  AuthErrorBanner,
+  Badge,
+  Button,
+  EmptyState,
+  GlassCard,
+  Skeleton,
+  Spinner,
+  Toast,
+} from "../../components";
+import { formatPercent, formatUsd } from "../../lib/format";
 import { useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
-import styles from "../RoutePlaceholder.module.css";
+import { useCountUp } from "../../lib/useCountUp";
+import styles from "./OverviewPage.module.css";
 
 export function OverviewPage() {
-  const stats = useStats();
+  const stats = useStats({ pollMs: 2000 });
   const replay = useReplay();
   const reset = useReset();
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const populated = stats.isSuccess && isPopulatedStats(stats.data) ? stats.data : null;
+  const splitMap = populated ? new Map(Object.entries(populated.split)) : null;
+  const smallCount = splitMap?.get("small") ?? 0;
+  const largeCount = splitMap?.get("large") ?? 0;
+  const cacheCount = splitMap?.get("cache") ?? 0;
+  const savedTarget = populated ? Math.max(0, populated.baseline - populated.cost) : 0;
+  const animatedSaved = useCountUp(savedTarget, 650);
+  const guardEnabled = populated?.guard ?? true;
+
+  const handleReplay = () => {
+    replay.mutate(
+      { n: 300 },
+      {
+        onSuccess: (res) => {
+          setToastMessage(`Replayed ${String(res.n)} requests through the gateway.`);
+        },
+      },
+    );
+  };
+
+  const handleReset = () => {
+    reset.mutate(
+      { guard: guardEnabled },
+      {
+        onSuccess: () => {
+          setToastMessage("Gateway cache and request log reset.");
+        },
+      },
+    );
+  };
+
+  const handleToggleGuard = () => {
+    const nextGuard = !guardEnabled;
+    reset.mutate(
+      { guard: nextGuard },
+      {
+        onSuccess: () => {
+          setToastMessage(
+            nextGuard
+              ? "Slot guard enabled (gateway reset)."
+              : "Slot guard disabled (gateway reset).",
+          );
+        },
+      },
+    );
+  };
 
   return (
-    <section aria-labelledby="overview-title" className={styles.stack}>
-      <GlassCard className={styles.stack}>
-        <div className={styles.metaRow}>
-          <Badge tone="cache">Route: /</Badge>
-          <h2 className={styles.heading} id="overview-title">
-            Overview
+    <div className={styles.page}>
+      <section aria-labelledby="home-headline" className={styles.heroHeader}>
+        <h1 className={styles.headline} id="home-headline">
+          Spend less. Answer faster.
+        </h1>
+        {stats.isPending ? (
+          <Skeleton variant="text" width="18rem" />
+        ) : populated ? (
+          <p className={styles.subhead}>
+            Saving {formatPercent(populated.savings)} ({formatUsd(savedTarget)}) against the
+            always-large baseline across {populated.n.toLocaleString()} requests
+            {populated.baseline_cost_estimated ? " (baseline estimated)" : ""}.
+          </p>
+        ) : (
+          <p className={styles.subhead}>
+            Semantic cache with YAML slot protection and calibrated model routing.
+          </p>
+        )}
+      </section>
+
+      {stats.isPending && (
+        <div aria-busy="true" className={styles.page} data-testid="overview-skeleton">
+          <GlassCard className={styles.heroCard} tint="violet">
+            <Skeleton variant="text" width="10rem" />
+            <Skeleton height="3.25rem" variant="rect" width="12rem" />
+            <Skeleton variant="text" width="60%" />
+          </GlassCard>
+          <div className={styles.kpiGrid}>
+            {Array.from({ length: 5 }, (_, idx) => (
+              <GlassCard className={styles.kpiTile} key={idx}>
+                <Skeleton variant="text" width="55%" />
+                <Skeleton height="1.75rem" variant="rect" width="70%" />
+                <Skeleton variant="text" width="80%" />
+              </GlassCard>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {stats.isError && !stats.data && (
+        <AuthErrorBanner
+          error={stats.error}
+          onRetry={() => {
+            void stats.refetch();
+          }}
+          retrying={stats.isFetching}
+          title="Could not load gateway stats"
+        />
+      )}
+
+      {stats.isSuccess && !populated && (
+        <EmptyState
+          action={
+            <Button loading={replay.isPending} onClick={handleReplay} variant="primary">
+              Replay 300 requests
+            </Button>
+          }
+          description="Send a prompt on Ask or replay 300 simulated requests to watch cache hits, slot guard blocks, and savings build."
+          icon="⚡"
+          title="No gateway traffic yet"
+        />
+      )}
+
+      {populated && (
+        <>
+          <GlassCard className={styles.heroCard} tint="violet">
+            <div className={styles.heroTopRow}>
+              <span className={styles.heroEyebrow}>Money saved vs always-large</span>
+              <Badge tone="cache">{formatPercent(populated.savings)} cheaper</Badge>
+            </div>
+
+            <div className={styles.heroMetricRow}>
+              <span className={styles.heroAmount} data-testid="hero-saved">
+                {formatUsd(animatedSaved)}
+              </span>
+              <span className={styles.heroUnit}>
+                saved ({formatUsd(populated.cost)} spent vs {formatUsd(populated.baseline)} baseline
+                {populated.baseline_cost_estimated ? " est." : ""})
+              </span>
+            </div>
+
+            <div className={styles.heroFooter}>
+              <span className={styles.heroMeta}>
+                {stats.isFetching ? "Refreshing stats…" : "Live polling · 2s while tab visible"}
+              </span>
+              <Link className={styles.heroCta} to="/ask">
+                ▶ Ask a prompt
+              </Link>
+            </div>
+          </GlassCard>
+
+          <section aria-label="Gateway KPIs" className={styles.kpiGrid}>
+            <GlassCard className={styles.kpiTile}>
+              <span className={styles.kpiLabel}>Requests</span>
+              <span className={styles.kpiValue}>{populated.n.toLocaleString()}</span>
+              <span className={styles.kpiSub}>
+                small {smallCount} · large {largeCount}
+              </span>
+            </GlassCard>
+
+            <GlassCard className={styles.kpiTile}>
+              <span className={styles.kpiLabel}>Cache hit rate</span>
+              <span className={styles.kpiValue}>{formatPercent(populated.hit_rate)}</span>
+              <span className={styles.kpiSub}>{cacheCount.toLocaleString()} served from cache</span>
+            </GlassCard>
+
+            <GlassCard className={styles.kpiTile}>
+              <span className={styles.kpiLabel}>Near-misses blocked</span>
+              <span className={styles.kpiValue}>{populated.blocked.toLocaleString()}</span>
+              <span className={styles.kpiSub}>
+                {guardEnabled ? "by slot guard" : "slot guard off"}
+              </span>
+            </GlassCard>
+
+            <GlassCard className={styles.kpiTile}>
+              <span className={styles.kpiLabel}>Latency p50 / p95</span>
+              <span className={styles.kpiValue}>
+                {Math.round(populated.p50)} / {Math.round(populated.p95)} ms
+              </span>
+              <span className={styles.kpiSub}>median / 95th percentile</span>
+            </GlassCard>
+
+            <GlassCard className={styles.kpiTile}>
+              <span className={styles.kpiLabel}>Accuracy</span>
+              {populated.accuracy === null ? (
+                <>
+                  <span className={styles.kpiValueMuted}>not measured</span>
+                  <span className={styles.kpiSub}>live mode (no ground truth)</span>
+                </>
+              ) : (
+                <>
+                  <span className={styles.kpiValue}>{formatPercent(populated.accuracy, 1)}</span>
+                  <span className={styles.kpiSub}>
+                    {populated.wrong_cache_hits
+                      ? `${String(populated.wrong_cache_hits)} wrong cache hits`
+                      : "0 wrong cache hits"}
+                  </span>
+                </>
+              )}
+            </GlassCard>
+          </section>
+        </>
+      )}
+
+      {stats.isError && stats.data && (
+        <AuthErrorBanner
+          error={stats.error}
+          onRetry={() => {
+            void stats.refetch();
+          }}
+          retrying={stats.isFetching}
+          title="Background refresh failed"
+        />
+      )}
+
+      <section aria-labelledby="modes-heading" className={styles.modesSection}>
+        <div className={styles.sectionHeader}>
+          <h2 className={styles.sectionTitle} id="modes-heading">
+            Gateway modes
           </h2>
-        </div>
-        <p className={styles.lead}>
-          Placeholder overview connected to <code>GET /api/stats</code>,{" "}
-          <code>POST /api/replay</code>, and <code>POST /api/reset</code>.
-        </p>
-
-        {stats.isPending && (
-          <div aria-busy="true" className={styles.skeletonList}>
-            <Skeleton variant="text" width="40%" />
-            <Skeleton height="3rem" variant="rect" width="100%" />
-          </div>
-        )}
-
-        {stats.isError && (
-          <AuthErrorBanner
-            error={stats.error}
-            onRetry={() => {
-              void stats.refetch();
-            }}
-            title="Could not load gateway stats"
-          />
-        )}
-
-        {stats.isSuccess && stats.data.n === 0 && (
-          <EmptyState
-            action={
-              <Button
-                loading={replay.isPending}
-                onClick={() => {
-                  replay.mutate({ n: 50 });
-                }}
-                variant="primary"
-              >
-                Replay 50 requests
-              </Button>
-            }
-            description="No gateway traffic has been logged yet. Replay simulated requests or send a prompt on /ask."
-            icon="⚡"
-            title="No traffic yet"
-          />
-        )}
-
-        {stats.isSuccess && isPopulatedStats(stats.data) && (
-          <div className={styles.metaRow}>
-            <Badge tone="success">{stats.data.n} requests</Badge>
-            <Badge tone="cache">{Math.round(stats.data.hit_rate * 100)}% cache hit</Badge>
-            <Badge tone="small">{Math.round(stats.data.savings * 100)}% cheaper</Badge>
-            <span className={styles.mono}>
-              p50 {Math.round(stats.data.p50)} ms / p95 {Math.round(stats.data.p95)} ms
-            </span>
-          </div>
-        )}
-
-        <div className={styles.metaRow}>
-          <Button
-            loading={replay.isPending}
-            onClick={() => {
-              replay.mutate({ n: 50 });
-            }}
-            variant="ghost"
-          >
-            Replay 50
-          </Button>
-          <Button
-            loading={reset.isPending}
-            onClick={() => {
-              reset.mutate({ guard: true });
-            }}
-            variant="ghost"
-          >
-            Reset gateway
-          </Button>
+          <span className={styles.sectionHint}>Swipe or tab through controls</span>
         </div>
 
-        {replay.isError && (
-          <AuthErrorBanner error={replay.error} title="Replay requires admin token" />
-        )}
-        {reset.isError && (
-          <AuthErrorBanner error={reset.error} title="Reset requires admin token" />
-        )}
-      </GlassCard>
-    </section>
+        <div className={styles.modeStrip}>
+          <GlassCard
+            className={styles.modeChip}
+            disabled={replay.isPending}
+            onClick={handleReplay}
+            pressable
+            tint="violet"
+          >
+            <div className={styles.modeTop}>
+              <span aria-hidden="true" className={styles.modeIcon}>
+                {replay.isPending ? <Spinner decorative size="sm" /> : "▶"}
+              </span>
+              <Badge tone="neutral">traffic</Badge>
+            </div>
+            <div>
+              <div className={styles.modeTitle}>
+                {replay.isPending ? "Replaying…" : "Replay 300"}
+              </div>
+              <div className={styles.modeSub}>Simulate 300 prompts</div>
+            </div>
+          </GlassCard>
+
+          <GlassCard
+            aria-pressed={guardEnabled}
+            className={styles.modeChip}
+            disabled={reset.isPending}
+            onClick={handleToggleGuard}
+            pressable
+            tint="teal"
+          >
+            <div className={styles.modeTop}>
+              <span aria-hidden="true" className={styles.modeIcon}>
+                ◈
+              </span>
+              <Badge tone={guardEnabled ? "cache" : "warning"}>{guardEnabled ? "on" : "off"}</Badge>
+            </div>
+            <div>
+              <div className={styles.modeTitle}>Guard {guardEnabled ? "on" : "off"}</div>
+              <div className={styles.modeSub}>Toggle slot guard</div>
+            </div>
+          </GlassCard>
+
+          <GlassCard
+            className={styles.modeChip}
+            disabled={reset.isPending}
+            onClick={handleReset}
+            pressable
+            tint="indigo"
+          >
+            <div className={styles.modeTop}>
+              <span aria-hidden="true" className={styles.modeIcon}>
+                {reset.isPending ? <Spinner decorative size="sm" /> : "↺"}
+              </span>
+              <Badge tone="neutral">state</Badge>
+            </div>
+            <div>
+              <div className={styles.modeTitle}>Reset</div>
+              <div className={styles.modeSub}>Clear cache &amp; log</div>
+            </div>
+          </GlassCard>
+        </div>
+      </section>
+
+      {replay.isError && (
+        <AuthErrorBanner error={replay.error} title="Replay requires admin token" />
+      )}
+      {reset.isError && <AuthErrorBanner error={reset.error} title="Reset requires admin token" />}
+
+      <Toast
+        onDismiss={() => {
+          setToastMessage(null);
+        }}
+        open={toastMessage !== null}
+        title={toastMessage ?? ""}
+        tone="success"
+      />
+    </div>
   );
 }

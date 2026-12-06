@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   askGateway,
   fetchExamples,
@@ -10,6 +10,7 @@ import {
   sendFeedback,
 } from "./api";
 import type { AskRequest, FeedbackRequest, ReplayRequest, ResetRequest } from "./types";
+import { useDocumentVisible } from "./useDocumentVisible";
 
 export const queryKeys = {
   health: ["health"] as const,
@@ -18,17 +19,28 @@ export const queryKeys = {
   examples: ["examples"] as const,
 };
 
+export interface UseStatsOptions {
+  pollMs?: number | false;
+}
+
 export function useHealth() {
   return useQuery({
     queryKey: queryKeys.health,
     queryFn: ({ signal }) => fetchHealth(signal),
+    refetchInterval: 15_000,
   });
 }
 
-export function useStats() {
+export function useStats(options: UseStatsOptions = {}) {
+  const { pollMs = 2000 } = options;
+  const isVisible = useDocumentVisible();
+
   return useQuery({
     queryKey: queryKeys.stats,
     queryFn: ({ signal }) => fetchStats(signal),
+    placeholderData: keepPreviousData,
+    refetchInterval: isVisible && pollMs !== false ? pollMs : false,
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -36,6 +48,7 @@ export function useLog() {
   return useQuery({
     queryKey: queryKeys.log,
     queryFn: ({ signal }) => fetchLog(signal),
+    placeholderData: keepPreviousData,
   });
 }
 

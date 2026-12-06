@@ -3,10 +3,10 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AppRoutes } from "./App";
 import { ErrorBoundary } from "../components";
 import { clearAuthCredentials } from "../lib/authStore";
 import { createQueryClient } from "../lib/queryClient";
+import { AppRoutes } from "./App";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -40,7 +40,7 @@ describe("AppShell & routes", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders greeting header, floating nav, and placeholder routes /, /ask, /log, /settings", async () => {
+  it("renders status dot, floating nav, and routes /, /ask, /log, /settings", async () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -52,11 +52,13 @@ describe("AppShell & routes", () => {
 
     renderWithRouter("/");
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      /Gateway is standing by\./i,
-    );
-    expect(await screen.findByText("Backend ok")).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "No traffic yet" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /Spend less\. Answer faster\./i }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Gateway ok")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "No gateway traffic yet" }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /Ask/i }));
     expect(screen.getByRole("heading", { name: "Ask" })).toBeInTheDocument();
@@ -83,8 +85,8 @@ describe("AppShell & routes", () => {
     });
 
     renderWithRouter("/");
-    expect(await screen.findByText("Backend ok")).toBeInTheDocument();
-    const replayBtn = await screen.findByRole("button", { name: "Replay 50 requests" });
+    expect(await screen.findByText("Gateway ok")).toBeInTheDocument();
+    const replayBtn = await screen.findByRole("button", { name: "Replay 300 requests" });
     await user.click(replayBtn);
 
     const alert = await screen.findByRole("alert");
