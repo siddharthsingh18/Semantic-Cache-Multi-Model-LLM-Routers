@@ -138,6 +138,7 @@
   --duration-fast: 150ms;
   --duration-normal: 250ms;
   --duration-slow: 450ms;
+  --duration-chart-draw: 700ms;
   --duration-spin: 750ms;
   --duration-shimmer: 1600ms;
   --duration-breathe: 2800ms;

@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -115,11 +115,22 @@ describe("OverviewPage", () => {
       { timeout: 2000 },
     );
 
-    expect(screen.getByText("300")).toBeInTheDocument();
-    expect(screen.getByText("87%")).toBeInTheDocument();
-    expect(screen.getByText("14")).toBeInTheDocument();
-    expect(screen.getByText("4 / 280 ms")).toBeInTheDocument();
-    expect(screen.getByText("95.1%")).toBeInTheDocument();
+    const kpis = within(screen.getByLabelText("Gateway KPIs"));
+    expect(kpis.getByText("300")).toBeInTheDocument();
+    expect(kpis.getByText("87%")).toBeInTheDocument();
+    expect(kpis.getByText("14")).toBeInTheDocument();
+    expect(kpis.getByText("4 / 280 ms")).toBeInTheDocument();
+    expect(kpis.getByText("95.1%")).toBeInTheDocument();
+
+    // Charts match Overview stats exactly
+    expect(screen.getByTestId("cost-chart-readout")).toHaveTextContent("Gateway $0.53");
+    expect(screen.getByTestId("cost-chart-readout")).toHaveTextContent("Always-large $5.23");
+    expect(screen.getByTestId("donut-centre-value")).toHaveTextContent("300");
+    expect(screen.getByRole("button", { name: /Served from cache/i })).toHaveTextContent(
+      "261 (87%)",
+    );
+    expect(screen.getByTestId("latency-p50-marker")).toHaveTextContent("p50 4ms");
+    expect(screen.getByTestId("latency-p95-marker")).toHaveTextContent("p95 280ms");
 
     // Switch to live mode (accuracy === null -> "not measured")
     statsPayload = { ...MOCK_POPULATED_STATS, accuracy: null, wrong_cache_hits: null };

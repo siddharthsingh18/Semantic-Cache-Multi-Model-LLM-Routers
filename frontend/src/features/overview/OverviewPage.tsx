@@ -4,10 +4,13 @@ import {
   AuthErrorBanner,
   Badge,
   Button,
+  CostChart,
   EmptyState,
   GlassCard,
+  LatencyHistogram,
   Skeleton,
   Spinner,
+  TierDonut,
   Toast,
 } from "../../components";
 import { formatPercent, formatUsd } from "../../lib/format";
@@ -210,6 +213,22 @@ export function OverviewPage() {
                 </>
               )}
             </GlassCard>
+          </section>
+
+          <section aria-label="Gateway charts" className={styles.chartsGrid}>
+            <div className={styles.chartWide}>
+              <CostChart
+                baselineEstimated={populated.baseline_cost_estimated}
+                cumBase={populated.cum_base}
+                cumCost={populated.cum_cost}
+              />
+            </div>
+            <TierDonut split={populated.split} />
+            <LatencyHistogram
+              latencies={populated.latencies}
+              p50={populated.p50}
+              p95={populated.p95}
+            />
           </section>
         </>
       )}

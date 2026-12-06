@@ -158,6 +158,26 @@
   color: var(--color-text-muted);
 }
 
+.chartsGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.chartWide {
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .chartsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .chartWide {
+    grid-column: span 2;
+  }
+}
+
 .modesSection {
   display: flex;
   flex-direction: column;

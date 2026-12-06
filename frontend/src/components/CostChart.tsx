@@ -1,0 +1,281 @@
+import { type KeyboardEvent, type MouseEvent, useId, useRef, useState } from "react";
+import { formatUsd } from "../lib/format";
+import { useContainerWidth } from "../lib/useContainerWidth";
+import styles from "./Charts.module.css";
+import { EmptyState } from "./EmptyState";
+import { ErrorState } from "./ErrorState";
+import { GlassCard } from "./GlassCard";
+import { Skeleton } from "./Skeleton";
+
+export interface CostChartProps {
+  cumCost: number[];
+  cumBase: number[];
+  baselineEstimated?: boolean;
+  loading?: boolean;
+  error?: unknown;
+  onRetry?: () => void;
+}
+
+const CHART_HEIGHT = 230;
+const PAD = { top: 20, right: 16, bottom: 28, left: 56 };
+
+function buildPolylinePath(
+  values: number[],
+  xFor: (index: number) => number,
+  yFor: (value: number) => number,
+): string {
+  return values
+    .map((val, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(val).toFixed(1)}`)
+    .join(" ");
+}
+
+export function CostChart({
+  cumCost,
+  cumBase,
+  baselineEstimated = false,
+  loading = false,
+  error,
+  onRetry,
+}: CostChartProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const measuredWidth = useContainerWidth(containerRef, 560);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const gradientId = useId();
+
+  const len = Math.min(cumCost.length, cumBase.length);
+
+  if (loading && len === 0) {
+    return (
+      <GlassCard className={styles.card}>
+        <div className={styles.header}>
+          <h3 className={styles.title}>Cumulative spend</h3>
+        </div>
+        <Skeleton height="14rem" variant="rect" />
+      </GlassCard>
+    );
+  }
+
+  if (error && len === 0) {
+    const message = error instanceof Error ? error.message : "Failed to load spend series.";
+    return (
+      <GlassCard className={styles.card}>
+        <div className={styles.header}>
+          <h3 className={styles.title}>Cumulative spend</h3>
+        </div>
+        <ErrorState message={message} onRetry={onRetry} title="Spend chart unavailable" />
+      </GlassCard>
+    );
+  }
+
+  if (len === 0) {
+    return (
+      <GlassCard className={styles.card}>
+        <div className={styles.header}>
+          <h3 className={styles.title}>Cumulative spend</h3>
+        </div>
+        <EmptyState
+          description="Send or replay prompts to compare cumulative gateway cost against the large-model baseline."
+          title="No spend data yet"
+        />
+      </GlassCard>
+    );
+  }
+
+  const width = Math.max(280, measuredWidth);
+  const plotW = Math.max(40, width - PAD.left - PAD.right);
+  const plotH = CHART_HEIGHT - PAD.top - PAD.bottom;
+
+  const costSeries = cumCost.slice(0, len);
+  const baseSeries = cumBase.slice(0, len);
+  const maxVal = Math.max(1e-9, ...costSeries, ...baseSeries);
+
+  const xFor = (i: number) =>
+    len === 1 ? PAD.left + plotW / 2 : PAD.left + (i / (len - 1)) * plotW;
+  const yFor = (val: number) => PAD.top + plotH - (val / maxVal) * plotH;
+
+  const gatewayPath = buildPolylinePath(costSeries, xFor, yFor);
+  const basePath = buildPolylinePath(baseSeries, xFor, yFor);
+  const areaPath =
+    len === 1
+      ? `${gatewayPath} L${xFor(0).toFixed(1)},${(PAD.top + plotH).toFixed(1)} Z`
+      : `${gatewayPath} L${xFor(len - 1).toFixed(1)},${(PAD.top + plotH).toFixed(1)} L${xFor(0).toFixed(1)},${(PAD.top + plotH).toFixed(1)} Z`;
+
+  const displayIdx = activeIndex !== null ? Math.min(activeIndex, len - 1) : len - 1;
+  const activeCost = costSeries[displayIdx];
+  const activeBase = baseSeries[displayIdx];
+  const activeSaved = Math.max(0, activeBase - activeCost);
+
+  const handleMouseMove = (event: MouseEvent<SVGSVGElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const svgX = ((event.clientX - rect.left) / rect.width) * width;
+    const ratio = Math.max(0, Math.min(1, (svgX - PAD.left) / plotW));
+    const idx = len === 1 ? 0 : Math.round(ratio * (len - 1));
+    setActiveIndex(idx);
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<SVGSVGElement>) => {
+    const current = activeIndex ?? len - 1;
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      setActiveIndex(Math.min(len - 1, current + 1));
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      setActiveIndex(Math.max(0, current - 1));
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setActiveIndex(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setActiveIndex(len - 1);
+    } else if (event.key === "Escape") {
+      setActiveIndex(null);
+    }
+  };
+
+  const yTicks = [0, 0.25, 0.5, 0.75, 1];
+  const summaryLabel = `Cumulative spend chart: gateway ${formatUsd(costSeries[len - 1])} versus always-large ${formatUsd(baseSeries[len - 1])}. Use left and right arrow keys to inspect samples.`;
+
+  return (
+    <GlassCard className={styles.card}>
+      <div className={styles.header}>
+        <h3 className={styles.title}>Cumulative spend</h3>
+        <span className={styles.subtitle}>
+          gateway vs always-large{baselineEstimated ? " (est.)" : ""}
+        </span>
+      </div>
+
+      <div aria-live="polite" className={styles.readout} data-testid="cost-chart-readout">
+        <span className={styles.readoutItem}>
+          <span aria-hidden="true" className={`${styles.dot} ${styles.dotCache}`} />
+          Gateway {formatUsd(activeCost)}
+        </span>
+        <span className={styles.readoutItem}>
+          <span aria-hidden="true" className={`${styles.dot} ${styles.dotBase}`} />
+          Always-large {formatUsd(activeBase)}
+        </span>
+        <span className={styles.readoutItem}>Saved {formatUsd(activeSaved)}</span>
+      </div>
+
+      <div className={styles.chartWrap} ref={containerRef}>
+        <svg
+          aria-label={summaryLabel}
+          className={`${styles.svg} ${styles.svgInteractive}`}
+          onBlur={() => {
+            setActiveIndex(null);
+          }}
+          onFocus={() => {
+            setActiveIndex((prev) => prev ?? len - 1);
+          }}
+          onKeyDown={handleKeyDown}
+          onMouseLeave={() => {
+            setActiveIndex(null);
+          }}
+          onMouseMove={handleMouseMove}
+          role="img"
+          tabIndex={0}
+          viewBox={`0 0 ${String(width)} ${String(CHART_HEIGHT)}`}
+        >
+          <defs>
+            <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="var(--color-tier-cache)" stopOpacity={0.28} />
+              <stop offset="100%" stopColor="var(--color-tier-cache)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+
+          {yTicks.map((t) => {
+            const y = PAD.top + plotH - t * plotH;
+            return (
+              <g key={t}>
+                <line
+                  className={styles.gridLine}
+                  x1={PAD.left}
+                  x2={width - PAD.right}
+                  y1={y}
+                  y2={y}
+                />
+                <text
+                  className={styles.axisLabel}
+                  dominantBaseline="middle"
+                  textAnchor="end"
+                  x={PAD.left - 8}
+                  y={y}
+                >
+                  {formatUsd(maxVal * t)}
+                </text>
+              </g>
+            );
+          })}
+
+          <path d={areaPath} fill={`url(#${gradientId})`} />
+          <path
+            className={`${styles.baseLine} ${styles.drawPath}`}
+            d={basePath}
+            pathLength={1000}
+          />
+          <path
+            className={`${styles.gatewayLine} ${styles.drawPath}`}
+            d={gatewayPath}
+            pathLength={1000}
+          />
+
+          <text className={styles.axisLabel} x={PAD.left} y={CHART_HEIGHT - 8}>
+            Start
+          </text>
+          <text
+            className={styles.axisLabel}
+            textAnchor="end"
+            x={width - PAD.right}
+            y={CHART_HEIGHT - 8}
+          >
+            Latest
+          </text>
+
+          {activeIndex !== null && (
+            <g data-testid="cost-crosshair">
+              <line
+                className={styles.crosshairLine}
+                x1={xFor(displayIdx)}
+                x2={xFor(displayIdx)}
+                y1={PAD.top}
+                y2={PAD.top + plotH}
+              />
+              <circle
+                className={styles.pointBase}
+                cx={xFor(displayIdx)}
+                cy={yFor(activeBase)}
+                r={4.5}
+              />
+              <circle
+                className={styles.pointCache}
+                cx={xFor(displayIdx)}
+                cy={yFor(activeCost)}
+                r={5}
+              />
+            </g>
+          )}
+        </svg>
+
+        <table className={styles.srOnly}>
+          <caption>Cumulative gateway spend versus always-large baseline</caption>
+          <thead>
+            <tr>
+              <th scope="col">Sample</th>
+              <th scope="col">Gateway spend</th>
+              <th scope="col">Always-large baseline</th>
+            </tr>
+          </thead>
+          <tbody>
+            {costSeries.map((val, idx) => (
+              <tr key={idx}>
+                <td>{idx + 1}</td>
+                <td>{formatUsd(val)}</td>
+                <td>{formatUsd(baseSeries[idx])}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </GlassCard>
+  );
+}
