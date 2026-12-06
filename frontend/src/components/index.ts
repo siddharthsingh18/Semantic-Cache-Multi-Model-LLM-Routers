@@ -1,8 +1,10 @@
 export { AuroraBackground } from "./AuroraBackground";
+export { AuthErrorBanner, type AuthErrorBannerProps } from "./AuthErrorBanner";
 export { Badge, type BadgeProps, type BadgeTone } from "./Badge";
 export { Button, type ButtonPreviewState, type ButtonProps, type ButtonVariant } from "./Button";
 export { Chip, type ChipProps } from "./Chip";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
+export { ErrorBoundary, type ErrorBoundaryProps } from "./ErrorBoundary";
 export { ErrorState, type ErrorStateProps } from "./ErrorState";
 export { GlassCard, type GlassCardProps, type GlassCardTint } from "./GlassCard";
 export { Skeleton, type SkeletonProps, type SkeletonVariant } from "./Skeleton";

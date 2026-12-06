@@ -143,6 +143,7 @@
   --duration-aurora-2: 76s;
   --duration-aurora-3: 88s;
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --z-nav: 30;
   --z-toast: 40;
   --z-tooltip: 50;
 }
