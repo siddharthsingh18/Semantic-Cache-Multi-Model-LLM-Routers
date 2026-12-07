@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -5,6 +6,7 @@ import {
   Badge,
   BrandMark,
   Button,
+  CacheHeatStrip,
   CostChart,
   EmptyState,
   ErrorBoundary,
@@ -13,6 +15,7 @@ import {
   HeadlineReveal,
   LatencyHistogram,
   OdometerCounter,
+  RequestFlowDiagram,
   Skeleton,
   Spinner,
   TierDonut,
@@ -21,7 +24,7 @@ import {
   type ToastTone,
 } from "../../components";
 import { formatPercent, formatUsd } from "../../lib/format";
-import { useReplay, useReset, useStats } from "../../lib/queries";
+import { queryKeys, useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
 import { useStaleFlag } from "../../lib/useConnectionStatus";
 import { useOrbParallax } from "../../lib/useScrollEffects";
@@ -42,6 +45,7 @@ interface OverviewToastState {
 }
 
 export function OverviewPage() {
+  const qc = useQueryClient();
   const stats = useStats({ pollMs: 2000 });
   const replay = useReplay();
   const reset = useReset();
@@ -297,6 +301,7 @@ export function OverviewPage() {
           error={stats.error}
           onRetry={() => {
             void stats.refetch();
+            void qc.refetchQueries({ queryKey: queryKeys.health });
           }}
           retrying={stats.isFetching}
           title="Stats unavailable"
@@ -581,6 +586,44 @@ export function OverviewPage() {
             <div className={styles.chartWide}>
               <ErrorBoundary
                 compact
+                fallbackTitle="Request flow unavailable"
+                onRetry={() => {
+                  void stats.refetch();
+                }}
+                resetKey={stats.dataUpdatedAt}
+              >
+                <RequestFlowDiagram
+                  blocked={populated.blocked}
+                  guardEnabled={guardEnabled}
+                  hitRate={populated.hit_rate}
+                  requestRateRpm={replay.isPending ? Math.max(120, requestRateRpm) : requestRateRpm}
+                  split={populated.split}
+                  total={populated.n}
+                />
+              </ErrorBoundary>
+            </div>
+            <div className={styles.chartWide}>
+              <ErrorBoundary
+                compact
+                fallbackTitle="Heat strip unavailable"
+                onRetry={() => {
+                  void stats.refetch();
+                }}
+                resetKey={stats.dataUpdatedAt}
+              >
+                <CacheHeatStrip
+                  cumBase={populated.cum_base}
+                  cumCost={populated.cum_cost}
+                  hitRate={populated.hit_rate}
+                  hitSeries={populated.hit_series}
+                  latencies={populated.latencies}
+                  total={populated.n}
+                />
+              </ErrorBoundary>
+            </div>
+            <div className={styles.chartWide}>
+              <ErrorBoundary
+                compact
                 fallbackTitle="Spend chart unavailable"
                 onRetry={() => {
                   void stats.refetch();
@@ -627,6 +670,7 @@ export function OverviewPage() {
           error={stats.error}
           onRetry={() => {
             void stats.refetch();
+            void qc.refetchQueries({ queryKey: queryKeys.health });
           }}
           retrying={stats.isFetching}
           title="Refresh paused"

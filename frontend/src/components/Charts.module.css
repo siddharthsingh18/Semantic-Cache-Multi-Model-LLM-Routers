@@ -41,6 +41,45 @@
   gap: var(--space-2);
 }
 
+.legendInline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.legendPill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-surface-subtle);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    opacity var(--duration-tap) var(--ease-standard),
+    border-color var(--duration-tap) var(--ease-standard),
+    background-color var(--duration-tap) var(--ease-standard),
+    transform var(--duration-tap) var(--ease-standard);
+}
+
+.legendPill:hover,
+.legendPill:focus-visible,
+.legendPillActive {
+  background: var(--color-bg-surface-hover);
+  border-color: var(--color-border-accent);
+}
+
+.legendPillDim {
+  opacity: 0.34;
+}
+
 .dot {
   width: var(--space-2);
   height: var(--space-2);
@@ -50,25 +89,34 @@
 
 .dotCache {
   background: var(--color-tier-cache);
+  box-shadow: 0 0 8px rgba(94, 234, 212, 0.55);
 }
 
 .dotSmall {
   background: var(--color-tier-small);
+  box-shadow: 0 0 8px rgba(199, 210, 254, 0.5);
 }
 
 .dotLarge {
   background: var(--color-tier-large);
+  box-shadow: 0 0 8px rgba(245, 208, 254, 0.5);
+}
+
+.dotBlocked {
+  background: var(--color-status-warning);
+  box-shadow: 0 0 8px rgba(253, 230, 138, 0.55);
 }
 
 .dotBase {
-  background: var(--color-text-muted);
+  background: #c4b5fd;
+  box-shadow: 0 0 8px rgba(196, 181, 253, 0.45);
 }
 
 .chartWrap {
   position: relative;
   width: 100%;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .svg {
@@ -83,6 +131,11 @@
   cursor: crosshair;
 }
 
+.svgInteractive:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
 .gridLine {
   stroke: var(--color-border-subtle);
   stroke-width: 1;
@@ -95,17 +148,39 @@
   fill: var(--color-text-secondary);
 }
 
+.seriesGroup {
+  transition: opacity var(--duration-tap) var(--ease-standard);
+}
+
+.seriesDim {
+  opacity: 0.22;
+}
+
+.baseGlow {
+  fill: none;
+  stroke: rgba(196, 181, 253, 0.34);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gatewayGlow {
+  fill: none;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.52;
+}
+
 .baseLine {
   fill: none;
-  stroke: var(--color-text-secondary);
-  stroke-opacity: 0.72;
   stroke-width: 2;
   stroke-dasharray: 5 4;
+  stroke-linecap: round;
 }
 
 .gatewayLine {
   fill: none;
-  stroke: var(--color-tier-cache);
   stroke-width: 2.75;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -134,11 +209,87 @@
 }
 
 .pointBase {
-  fill: var(--color-text-muted);
+  fill: #c4b5fd;
   stroke: var(--color-bg-canvas);
   stroke-width: 2;
 }
 
+.headDotCore {
+  fill: var(--color-tier-cache);
+  stroke: #ffffff;
+  stroke-width: 1.75;
+}
+
+.headDotHalo {
+  fill: rgba(94, 234, 212, 0.28);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: headAmbientPulse 2.4s var(--ease-standard) infinite;
+}
+
+.headArrivalRing {
+  fill: none;
+  stroke: var(--color-tier-cache);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: headArrivalRipple 820ms var(--ease-standard) 1 forwards;
+}
+
+.pausedAnim {
+  animation-play-state: paused !important;
+}
+
+/* Frosted glass floating chart tooltip */
+.glassTooltip {
+  position: absolute;
+  top: var(--space-1);
+  z-index: var(--z-tooltip);
+  min-width: 10.5rem;
+  max-width: min(16.5rem, calc(100% - 1rem));
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 11, 28, 0.78);
+  -webkit-backdrop-filter: blur(var(--blur-glass-sm)) saturate(1.3);
+  backdrop-filter: blur(var(--blur-glass-sm)) saturate(1.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    var(--shadow-md);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  line-height: var(--leading-snug);
+  pointer-events: none;
+  animation: chartTooltipFade var(--duration-tap) var(--ease-standard) both;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glassTooltip {
+    background: var(--color-bg-tooltip);
+  }
+}
+
+.tooltipTitle {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  margin-bottom: 0.2rem;
+}
+
+.tooltipRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltipVal {
+  font-family: var(--font-mono);
+  color: var(--color-text-primary);
+}
+
+/* Tier donut */
 .donutLayout {
   display: flex;
   flex-wrap: wrap;
@@ -147,6 +298,7 @@
 }
 
 .donutStage {
+  position: relative;
   flex: 0 0 auto;
   margin: 0 auto;
 }
@@ -158,11 +310,12 @@
 
 .donutArc {
   fill: none;
-  transition: opacity var(--duration-fast) var(--ease-standard);
+  cursor: pointer;
+  transition: opacity var(--duration-tap) var(--ease-standard);
 }
 
 .donutArcDim {
-  opacity: 0.35;
+  opacity: 0.26;
 }
 
 .donutValue {
@@ -170,8 +323,8 @@
   font-size: var(--font-size-2xl);
   font-weight: var(--font-weight-light);
   font-variation-settings: var(--font-settings-numeral);
-  font-variant-numeric: tabular-nums;
   letter-spacing: var(--tracking-display);
+  font-variant-numeric: tabular-nums;
   fill: var(--color-text-primary);
 }
 
@@ -205,13 +358,20 @@
   cursor: pointer;
   transition:
     transform var(--duration-tap) var(--ease-standard),
-    opacity var(--duration-tap) var(--ease-standard);
+    opacity var(--duration-tap) var(--ease-standard),
+    border-color var(--duration-tap) var(--ease-standard),
+    background-color var(--duration-tap) var(--ease-standard);
 }
 
 .legendButton:hover,
+.legendButton:focus-visible,
 .legendButtonActive {
   background: var(--color-bg-surface-hover);
   border-color: var(--color-border-accent);
+}
+
+.legendButtonDim {
+  opacity: 0.36;
 }
 
 .legendLeft {
@@ -225,6 +385,22 @@
   font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
+}
+
+/* Latency histogram */
+.barGroup {
+  cursor: pointer;
+  transition: opacity var(--duration-tap) var(--ease-standard);
+}
+
+.barGroupDim {
+  opacity: 0.24;
+}
+
+.barHighlightOutline {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1.25;
 }
 
 .barCache {
@@ -280,6 +456,160 @@
   fill: var(--color-status-warning);
 }
 
+/* Request-flow diagram */
+.flowSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: radial-gradient(
+    80% 90% at 38% 50%,
+    rgba(139, 92, 246, 0.08) 0%,
+    rgba(9, 6, 18, 0.16) 72%,
+    transparent 100%
+  );
+}
+
+.flowSvg:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.flowLaneGlow {
+  fill: none;
+  stroke-linecap: round;
+  opacity: 0.32;
+  transition: opacity var(--duration-tap) var(--ease-standard);
+}
+
+.flowLanePath {
+  fill: none;
+  stroke-linecap: round;
+  transition:
+    opacity var(--duration-tap) var(--ease-standard),
+    stroke-width var(--duration-tap) var(--ease-standard);
+}
+
+.flowLaneDim {
+  opacity: 0.2;
+}
+
+.flowNodeTitle {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: var(--font-weight-semibold);
+  fill: var(--color-text-primary);
+}
+
+.flowNodeMeta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  fill: var(--color-text-secondary);
+}
+
+.flowLensRing {
+  fill: rgba(124, 58, 237, 0.16);
+  stroke: rgba(221, 214, 254, 0.45);
+  stroke-width: 1.5;
+}
+
+.flowGuardArc {
+  fill: none;
+  stroke: rgba(253, 230, 138, 0.78);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.flowFooter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.flowMetaBadge {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+/* Cache heat strip */
+.heatStripRow {
+  display: grid;
+  grid-template-columns: repeat(min(var(--heat-cols, 12), 12), minmax(0, 1fr));
+  gap: 0.375rem;
+  align-items: stretch;
+  padding: var(--space-2) var(--space-1);
+}
+
+@media (min-width: 640px) {
+  .heatStripRow {
+    grid-template-columns: repeat(var(--heat-cols, 24), minmax(0, 1fr));
+  }
+}
+
+.heatCell {
+  position: relative;
+  min-height: 2.75rem;
+  min-width: 0;
+  border-radius: var(--radius-xs);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  padding: 0;
+  transition:
+    transform var(--duration-tap) var(--ease-standard),
+    opacity var(--duration-tap) var(--ease-standard),
+    box-shadow var(--duration-tap) var(--ease-standard),
+    border-color var(--duration-tap) var(--ease-standard);
+}
+
+.heatCell:hover,
+.heatCell:focus-visible,
+.heatCellActive {
+  transform: translateY(-2px) scale(1.04);
+  border-color: rgba(255, 255, 255, 0.72);
+  z-index: 2;
+}
+
+.heatCellDim {
+  opacity: 0.24;
+}
+
+.heatCold {
+  background: linear-gradient(180deg, rgba(148, 163, 184, 0.2) 0%, rgba(71, 85, 105, 0.28) 100%);
+  box-shadow: 0 0 8px rgba(148, 163, 184, 0.12);
+}
+
+.heatWarming {
+  background: linear-gradient(180deg, rgba(167, 139, 250, 0.42) 0%, rgba(124, 58, 237, 0.45) 100%);
+  box-shadow: 0 0 12px rgba(167, 139, 250, 0.28);
+}
+
+.heatWarm {
+  background: linear-gradient(180deg, rgba(45, 212, 191, 0.48) 0%, rgba(13, 148, 136, 0.5) 100%);
+  box-shadow: 0 0 14px rgba(45, 212, 191, 0.36);
+}
+
+.heatHot {
+  background: linear-gradient(180deg, rgba(110, 231, 183, 0.72) 0%, rgba(45, 212, 191, 0.66) 100%);
+  box-shadow: 0 0 18px rgba(94, 234, 212, 0.56);
+}
+
+.heatAxis {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
 .srOnly {
   position: absolute;
   top: 0;
@@ -319,6 +649,40 @@
   }
 }
 
+@keyframes headAmbientPulse {
+  0%,
+  100% {
+    transform: scale(0.9);
+    opacity: 0.36;
+  }
+  50% {
+    transform: scale(1.45);
+    opacity: 0.85;
+  }
+}
+
+@keyframes headArrivalRipple {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+@keyframes chartTooltipFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .drawPath,
   .drawArc {
@@ -331,8 +695,33 @@
     transform: scaleY(1);
   }
 
+  .headDotHalo,
+  .headArrivalRing {
+    animation: none;
+  }
+
+  .headArrivalRing {
+    display: none;
+  }
+
+  .glassTooltip {
+    animation: none;
+  }
+
   .legendButton,
-  .donutArc {
+  .legendPill,
+  .donutArc,
+  .seriesGroup,
+  .barGroup,
+  .heatCell,
+  .flowLaneGlow,
+  .flowLanePath {
     transition: none;
+  }
+
+  .heatCell:hover,
+  .heatCell:focus-visible,
+  .heatCellActive {
+    transform: none;
   }
 }

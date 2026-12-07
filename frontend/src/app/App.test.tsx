@@ -55,7 +55,9 @@ describe("AppShell & routes", () => {
     expect(
       await screen.findByRole("heading", { name: /Spend less\. Answer faster\./i }),
     ).toBeInTheDocument();
-    expect(await screen.findByTestId("connection-badge")).toHaveTextContent("live");
+    await waitFor(() => {
+      expect(screen.getByTestId("connection-badge")).toHaveTextContent("live");
+    });
     expect(await screen.findByRole("heading", { name: "No traffic yet" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /Ask/i }));
@@ -85,7 +87,9 @@ describe("AppShell & routes", () => {
     });
 
     renderWithRouter("/");
-    expect(await screen.findByTestId("connection-badge")).toHaveTextContent("live");
+    await waitFor(() => {
+      expect(screen.getByTestId("connection-badge")).toHaveTextContent("live");
+    });
     const replayBtn = await screen.findByRole("button", { name: "Replay 300" });
     await user.click(replayBtn);
 

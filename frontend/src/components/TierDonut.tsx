@@ -1,4 +1,4 @@
-import { type CSSProperties, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, useRef, useState } from "react";
 import { useContainerWidth } from "../lib/useContainerWidth";
 import styles from "./Charts.module.css";
 import { EmptyState } from "./EmptyState";
@@ -119,7 +119,28 @@ export function TierDonut({ split, loading = false, error, onRetry }: TierDonutP
   const centreNumber = activeSeg ? activeSeg.count.toLocaleString() : total.toLocaleString();
   const centreCaption = activeSeg ? `${activeSeg.key} (${String(activeSeg.pct)}%)` : "requests";
 
-  const summary = `Tier split across ${String(total)} requests: cache ${String(counts.cache)}, small ${String(counts.small)}, large ${String(counts.large)}.`;
+  const populatedTiers = segments.filter((s) => s.count > 0).map((s) => s.key);
+  const handleSvgKeyDown = (event: KeyboardEvent<SVGSVGElement>) => {
+    if (populatedTiers.length === 0) return;
+    if (event.key === "Escape") {
+      setActiveTier(null);
+      return;
+    }
+    if (
+      event.key === "ArrowRight" ||
+      event.key === "ArrowDown" ||
+      event.key === "ArrowLeft" ||
+      event.key === "ArrowUp"
+    ) {
+      event.preventDefault();
+      const idx = activeTier ? populatedTiers.indexOf(activeTier) : -1;
+      const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
+      const nextIdx = idx === -1 ? 0 : (idx + step + populatedTiers.length) % populatedTiers.length;
+      setActiveTier(populatedTiers[nextIdx]);
+    }
+  };
+
+  const summary = `Tier split across ${String(total)} requests: cache ${String(counts.cache)}, small ${String(counts.small)}, large ${String(counts.large)}. Use arrow keys or the legend to inspect tiers.`;
 
   return (
     <GlassCard className={styles.card}>
@@ -132,9 +153,20 @@ export function TierDonut({ split, loading = false, error, onRetry }: TierDonutP
         <div className={styles.donutStage}>
           <svg
             aria-label={summary}
-            className={styles.svg}
+            className={`${styles.svg} ${styles.svgInteractive}`}
             height={size}
+            onBlur={() => {
+              setActiveTier(null);
+            }}
+            onFocus={() => {
+              setActiveTier((prev) => prev ?? populatedTiers[0]);
+            }}
+            onKeyDown={handleSvgKeyDown}
+            onMouseLeave={() => {
+              setActiveTier(null);
+            }}
             role="img"
+            tabIndex={0}
             viewBox={`0 0 ${String(size)} ${String(size)}`}
             width={size}
           >
@@ -160,6 +192,9 @@ export function TierDonut({ split, loading = false, error, onRetry }: TierDonutP
                   cx={cx}
                   cy={cy}
                   key={seg.key}
+                  onMouseEnter={() => {
+                    setActiveTier(seg.key);
+                  }}
                   pathLength={1000}
                   r={radius}
                   stroke={seg.color}
@@ -189,19 +224,45 @@ export function TierDonut({ split, loading = false, error, onRetry }: TierDonutP
               {centreCaption}
             </text>
           </svg>
+
+          {activeSeg && (
+            <div
+              className={styles.glassTooltip}
+              data-testid="donut-chart-tooltip"
+              role="status"
+              style={{
+                left: "50%",
+                transform: "translateX(-50%)",
+              }}
+            >
+              <div className={styles.tooltipTitle}>{activeSeg.label}</div>
+              <div className={styles.tooltipRow}>
+                <span>Requests</span>
+                <span className={styles.tooltipVal}>{activeSeg.count.toLocaleString()}</span>
+              </div>
+              <div className={styles.tooltipRow}>
+                <span>Share</span>
+                <span className={styles.tooltipVal}>{activeSeg.pct}%</span>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className={styles.legendList} role="group" aria-label="Tier breakdown legend">
           {segments.map((seg) => {
             const isSelected = activeTier === seg.key;
+            const isDimmed = activeTier !== null && activeTier !== seg.key;
             return (
               <button
                 aria-pressed={isSelected}
-                className={
-                  isSelected
-                    ? `${styles.legendButton} ${styles.legendButtonActive}`
-                    : styles.legendButton
-                }
+                className={[
+                  styles.legendButton,
+                  isSelected ? styles.legendButtonActive : "",
+                  isDimmed ? styles.legendButtonDim : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                data-dimmed={isDimmed ? "true" : "false"}
                 key={seg.key}
                 onBlur={() => {
                   setActiveTier(null);

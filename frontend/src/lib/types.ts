@@ -125,6 +125,7 @@ export interface StatsPopulatedResponse {
   cache_errors: number;
   cum_cost: number[];
   cum_base: number[];
+  hit_series?: number[];
   latencies: number[];
   guard: boolean | null;
   mode?: GatewayMode;
@@ -160,6 +161,7 @@ const statsPopulatedSchema: z.ZodType<StatsPopulatedResponse> = z.object({
   cache_errors: z.number(),
   cum_cost: z.array(z.number()),
   cum_base: z.array(z.number()),
+  hit_series: z.array(z.number()).optional(),
   latencies: z.array(z.number()),
   guard: z.boolean().nullable(),
   mode: z.enum(["simulated", "live"]).optional(),

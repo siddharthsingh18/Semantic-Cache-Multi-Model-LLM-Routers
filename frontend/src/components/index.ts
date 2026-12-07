@@ -17,6 +17,8 @@ export {
   type BrandMarkVariant,
 } from "./BrandMark";
 export { Button, type ButtonPreviewState, type ButtonProps, type ButtonVariant } from "./Button";
+export { CacheHeatStrip, type CacheHeatStripProps } from "./CacheHeatStrip";
+export { type HeatBand } from "./chartHelpers";
 export { Chip, type ChipProps } from "./Chip";
 export { ChipGroup, type ChipGroupItem, type ChipGroupProps } from "./ChipGroup";
 export { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog";
@@ -36,6 +38,12 @@ export {
 } from "./Input";
 export { LatencyHistogram, type LatencyHistogramProps } from "./LatencyHistogram";
 export { OdometerCounter, type OdometerCounterProps } from "./OdometerCounter";
+export {
+  type FlowLaneKey,
+  RequestFlowDiagram,
+  type RequestFlowDiagramProps,
+} from "./RequestFlowDiagram";
+export { MAX_FLOW_PARTICLES } from "./chartHelpers";
 export { SendStopButton, type SendStopButtonProps } from "./SendStopButton";
 export { Skeleton, type SkeletonProps, type SkeletonVariant } from "./Skeleton";
 export { Spinner, type SpinnerProps, type SpinnerSize } from "./Spinner";

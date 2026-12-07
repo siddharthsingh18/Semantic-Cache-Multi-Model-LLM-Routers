@@ -188,6 +188,14 @@ def stats(gw: Gateway | None = None) -> dict[str, Any]:
     step = max(1, len(entries) // 200)
     cum_cost = [float(x) for x in np.cumsum([r["cost_usd"] for r in entries])[::step]]
     cum_base = [float(x) for x in np.cumsum([r["baseline_cost_usd"] for r in entries])[::step]]
+    bucket_count = min(24, len(entries))
+    hit_series: list[float] = []
+    for i in range(bucket_count):
+        start = (i * len(entries)) // bucket_count
+        end = max(start + 1, ((i + 1) * len(entries)) // bucket_count)
+        window = entries[start:end]
+        hits = sum(1 for r in window if r.get("cache_hit") or r.get("model") == "cache")
+        hit_series.append(round(hits / len(window), 4))
     measured = [r["correct"] for r in entries if r["correct"] is not None]
     accuracy = float(np.mean(measured)) if measured else None
     wrong_hits = int(sum(bool(r.get("wrong_cache_hit")) for r in entries)) if measured else None
@@ -198,6 +206,7 @@ def stats(gw: Gateway | None = None) -> dict[str, Any]:
         baseline_cost_estimated=any(r.get("baseline_cost_estimated") for r in entries),
         savings=float(1 - cost / base) if base else 0.0,
         hit_rate=float(split["cache"] / len(entries)),
+        hit_series=hit_series,
         p50=float(np.percentile(lat, 50)),
         p95=float(np.percentile(lat, 95)),
         accuracy=accuracy,

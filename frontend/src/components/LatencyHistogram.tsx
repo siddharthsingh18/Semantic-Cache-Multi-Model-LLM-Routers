@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { type KeyboardEvent, useRef, useState } from "react";
 import { useContainerWidth } from "../lib/useContainerWidth";
 import styles from "./Charts.module.css";
 import { EmptyState } from "./EmptyState";
@@ -15,19 +15,27 @@ export interface LatencyHistogramProps {
   onRetry?: () => void;
 }
 
+type LatencyTier = "cache" | "small" | "large";
+
 const EDGES = [1, 3, 10, 30, 100, 300, 1000, 3000, 10000] as const;
 const COMPACT_LABELS = [
   "1–3",
   "3–10",
   "10–30",
   "30–100",
-  "100–300",
+  ".1–.3s",
   ".3–1s",
   "1–3s",
   "3–10s",
 ] as const;
 const CHART_HEIGHT = 238;
 const PAD = { top: 46, right: 16, bottom: 30, left: 20 };
+
+const TIER_FILTERS: Array<{ key: LatencyTier; label: string; dotClass: string }> = [
+  { key: "cache", label: "Cache (≤30ms)", dotClass: styles.dotCache },
+  { key: "small", label: "Small (30ms–3s)", dotClass: styles.dotSmall },
+  { key: "large", label: "Large (≥3s)", dotClass: styles.dotLarge },
+];
 
 function formatEdge(ms: number): string {
   return ms >= 1000 ? `${String(ms / 1000)}s` : `${String(ms)}ms`;
@@ -40,6 +48,18 @@ function bucketIndexFor(ms: number): number {
   return EDGES.length - 2;
 }
 
+function tierForBucket(index: number): LatencyTier {
+  if (EDGES[index + 1] <= 30) return "cache";
+  if (EDGES[index] >= 3000) return "large";
+  return "small";
+}
+
+function tierLabel(tier: LatencyTier): string {
+  if (tier === "cache") return "Cache speed";
+  if (tier === "large") return "Large model band";
+  return "Small model band";
+}
+
 function msToBucketX(ms: number, plotLeft: number, bucketWidth: number): number {
   const clamped = Math.max(EDGES[0], Math.min(EDGES[EDGES.length - 1], ms));
   const idx = bucketIndexFor(clamped);
@@ -50,8 +70,9 @@ function msToBucketX(ms: number, plotLeft: number, bucketWidth: number): number 
 }
 
 function barClassForBucket(index: number): string {
-  if (EDGES[index + 1] <= 30) return styles.barCache;
-  if (EDGES[index] >= 3000) return styles.barLarge;
+  const tier = tierForBucket(index);
+  if (tier === "cache") return styles.barCache;
+  if (tier === "large") return styles.barLarge;
   return styles.barSmall;
 }
 
@@ -65,6 +86,8 @@ export function LatencyHistogram({
 }: LatencyHistogramProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const measuredWidth = useContainerWidth(containerRef, 560);
+  const [activeBucket, setActiveBucket] = useState<number | null>(null);
+  const [highlightTier, setHighlightTier] = useState<LatencyTier | null>(null);
 
   if (loading && latencies.length === 0) {
     return (
@@ -127,7 +150,40 @@ export function LatencyHistogram({
   const p95Anchor = p95X > width - 85 ? "end" : Math.abs(p95X - p50X) < 64 ? "start" : "middle";
   const p50Anchor = p50X < PAD.left + 32 ? "start" : Math.abs(p95X - p50X) < 64 ? "end" : "middle";
 
-  const summary = `Latency histogram over ${String(latencies.length)} samples from 1 ms to 10 s: p50 ${String(Math.round(p50))} ms, p95 ${String(Math.round(p95))} ms.`;
+  const firstPopulated = counts.findIndex((c) => c > 0);
+
+  const handleKeyDown = (event: KeyboardEvent<SVGSVGElement>) => {
+    const current = activeBucket ?? (firstPopulated >= 0 ? firstPopulated : 0);
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      setActiveBucket(Math.min(bucketCount - 1, current + 1));
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      setActiveBucket(Math.max(0, current - 1));
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setActiveBucket(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setActiveBucket(bucketCount - 1);
+    } else if (event.key === "Escape") {
+      setActiveBucket(null);
+    }
+  };
+
+  const activeCount = activeBucket !== null ? counts[activeBucket] : 0;
+  const activeSharePct =
+    activeBucket !== null ? Math.round((activeCount / latencies.length) * 100) : 0;
+  const activeLabel =
+    activeBucket !== null
+      ? `${formatEdge(EDGES[activeBucket])}–${formatEdge(EDGES[activeBucket + 1])}`
+      : "";
+  const activeCenterPct =
+    activeBucket !== null
+      ? Math.max(20, Math.min(80, ((PAD.left + (activeBucket + 0.5) * bucketW) / width) * 100))
+      : 50;
+
+  const summary = `Latency histogram over ${String(latencies.length)} samples from 1 ms to 10 s: p50 ${String(Math.round(p50))} ms, p95 ${String(Math.round(p95))} ms. Use left and right arrow keys to inspect buckets.`;
 
   return (
     <GlassCard className={styles.card}>
@@ -138,11 +194,62 @@ export function LatencyHistogram({
         </span>
       </div>
 
+      <div aria-label="Latency band legend" className={styles.legendInline} role="group">
+        {TIER_FILTERS.map((item) => {
+          const isSelected = highlightTier === item.key;
+          const isDimmed = highlightTier !== null && highlightTier !== item.key;
+          return (
+            <button
+              aria-pressed={isSelected}
+              className={[
+                styles.legendPill,
+                isSelected ? styles.legendPillActive : "",
+                isDimmed ? styles.legendPillDim : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              data-dimmed={isDimmed ? "true" : "false"}
+              key={item.key}
+              onBlur={() => {
+                setHighlightTier(null);
+              }}
+              onClick={() => {
+                setHighlightTier((prev) => (prev === item.key ? null : item.key));
+              }}
+              onFocus={() => {
+                setHighlightTier(item.key);
+              }}
+              onMouseEnter={() => {
+                setHighlightTier(item.key);
+              }}
+              onMouseLeave={() => {
+                setHighlightTier(null);
+              }}
+              type="button"
+            >
+              <span aria-hidden="true" className={`${styles.dot} ${item.dotClass}`} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className={styles.chartWrap} ref={containerRef}>
         <svg
           aria-label={summary}
-          className={styles.svg}
+          className={`${styles.svg} ${styles.svgInteractive}`}
+          onBlur={() => {
+            setActiveBucket(null);
+          }}
+          onFocus={() => {
+            setActiveBucket((prev) => prev ?? (firstPopulated >= 0 ? firstPopulated : 0));
+          }}
+          onKeyDown={handleKeyDown}
+          onMouseLeave={() => {
+            setActiveBucket(null);
+          }}
           role="img"
+          tabIndex={0}
           viewBox={`0 0 ${String(width)} ${String(CHART_HEIGHT)}`}
         >
           <line
@@ -161,9 +268,28 @@ export function LatencyHistogram({
             const label = `${formatEdge(EDGES[i])}–${formatEdge(EDGES[i + 1])}`;
             const axisText =
               width < 380 && i % 2 === 1 ? "" : width < 560 ? COMPACT_LABELS[i] : label;
+            const bucketTier = tierForBucket(i);
+            const isDimmed =
+              (highlightTier !== null && highlightTier !== bucketTier) ||
+              (activeBucket !== null && activeBucket !== i);
+            const isFocusedBar = activeBucket === i;
 
             return (
-              <g key={label}>
+              <g
+                className={isDimmed ? `${styles.barGroup} ${styles.barGroupDim}` : styles.barGroup}
+                data-dimmed={isDimmed ? "true" : "false"}
+                key={label}
+                onMouseEnter={() => {
+                  setActiveBucket(i);
+                }}
+              >
+                <rect
+                  fill="transparent"
+                  height={plotH + 16}
+                  width={bucketW}
+                  x={PAD.left + i * bucketW}
+                  y={PAD.top - 8}
+                />
                 {count > 0 && (
                   <>
                     <rect
@@ -175,6 +301,16 @@ export function LatencyHistogram({
                       x={x}
                       y={y}
                     />
+                    {isFocusedBar && (
+                      <rect
+                        className={styles.barHighlightOutline}
+                        height={barH}
+                        rx={4}
+                        width={w}
+                        x={x}
+                        y={y}
+                      />
+                    )}
                     <text className={styles.barCount} textAnchor="middle" x={x + w / 2} y={y - 6}>
                       {count}
                     </text>
@@ -206,6 +342,30 @@ export function LatencyHistogram({
             </text>
           </g>
         </svg>
+
+        {activeBucket !== null && (
+          <div
+            className={styles.glassTooltip}
+            data-testid="latency-chart-tooltip"
+            role="status"
+            style={{
+              left: `${String(activeCenterPct)}%`,
+              transform: "translateX(-50%)",
+            }}
+          >
+            <div className={styles.tooltipTitle}>{activeLabel}</div>
+            <div className={styles.tooltipRow}>
+              <span>Band</span>
+              <span className={styles.tooltipVal}>{tierLabel(tierForBucket(activeBucket))}</span>
+            </div>
+            <div className={styles.tooltipRow}>
+              <span>Requests</span>
+              <span className={styles.tooltipVal}>
+                {activeCount} ({activeSharePct}%)
+              </span>
+            </div>
+          </div>
+        )}
 
         <table className={styles.srOnly}>
           <caption>Log-scale latency distribution buckets</caption>

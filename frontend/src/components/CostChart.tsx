@@ -1,6 +1,9 @@
-import { type KeyboardEvent, type MouseEvent, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type MouseEvent, useEffect, useId, useRef, useState } from "react";
 import { formatUsd } from "../lib/format";
 import { useContainerWidth } from "../lib/useContainerWidth";
+import { useDocumentVisible } from "../lib/useDocumentVisible";
+import { useInViewport } from "../lib/useInViewport";
+import { useReducedMotion } from "../lib/useReducedMotion";
 import styles from "./Charts.module.css";
 import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
@@ -15,6 +18,8 @@ export interface CostChartProps {
   error?: unknown;
   onRetry?: () => void;
 }
+
+export type CostSeriesKey = "gateway" | "baseline";
 
 const CHART_HEIGHT = 230;
 const PAD = { top: 20, right: 16, bottom: 28, left: 56 };
@@ -39,10 +44,35 @@ export function CostChart({
 }: CostChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const measuredWidth = useContainerWidth(containerRef, 560);
+  const isInViewport = useInViewport(containerRef);
+  const isDocVisible = useDocumentVisible();
+  const reducedMotion = useReducedMotion();
+
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const gradientId = useId();
+  const [highlightSeries, setHighlightSeries] = useState<CostSeriesKey | null>(null);
+  const [arrivalPulseKey, setArrivalPulseKey] = useState(0);
+
+  const areaGradId = useId();
+  const gatewayStrokeId = useId();
+  const baseStrokeId = useId();
+  const glowFilterId = useId();
 
   const len = Math.min(cumCost.length, cumBase.length);
+  const latestCost = len > 0 ? cumCost[len - 1] : 0;
+  const latestBase = len > 0 ? cumBase[len - 1] : 0;
+  const dataSignature = `${String(len)}:${latestCost.toFixed(6)}:${latestBase.toFixed(6)}`;
+  const prevSigRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (len === 0) {
+      prevSigRef.current = null;
+      return;
+    }
+    if (prevSigRef.current !== null && prevSigRef.current !== dataSignature) {
+      setArrivalPulseKey((prev) => prev + 1);
+    }
+    prevSigRef.current = dataSignature;
+  }, [dataSignature, len]);
 
   if (loading && len === 0) {
     return (
@@ -111,6 +141,13 @@ export function CostChart({
   const activeBase = baseSeries[displayIdx];
   const activeSaved = Math.max(0, activeBase - activeCost);
 
+  const headX = xFor(len - 1);
+  const headY = yFor(costSeries[len - 1]);
+  const animPaused = !isInViewport || !isDocVisible;
+
+  const gatewayDimmed = highlightSeries !== null && highlightSeries !== "gateway";
+  const baseDimmed = highlightSeries !== null && highlightSeries !== "baseline";
+
   const handleMouseMove = (event: MouseEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     if (rect.width <= 0) return;
@@ -142,6 +179,8 @@ export function CostChart({
   const yTicks = [0, 0.25, 0.5, 0.75, 1];
   const summaryLabel = `Cumulative spend chart: gateway ${formatUsd(costSeries[len - 1])} versus always-large ${formatUsd(baseSeries[len - 1])}. Use left and right arrow keys to inspect samples.`;
 
+  const activeXPct = Math.max(18, Math.min(82, (xFor(displayIdx) / width) * 100));
+
   return (
     <GlassCard className={styles.card}>
       <div className={styles.header}>
@@ -152,14 +191,68 @@ export function CostChart({
       </div>
 
       <div aria-live="polite" className={styles.readout} data-testid="cost-chart-readout">
-        <span className={styles.readoutItem}>
-          <span aria-hidden="true" className={`${styles.dot} ${styles.dotCache}`} />
-          Gateway {formatUsd(activeCost)}
-        </span>
-        <span className={styles.readoutItem}>
-          <span aria-hidden="true" className={`${styles.dot} ${styles.dotBase}`} />
-          Always-large {formatUsd(activeBase)}
-        </span>
+        <div className={styles.legendInline} role="group" aria-label="Spend series legend">
+          <button
+            aria-pressed={highlightSeries === "gateway"}
+            className={[
+              styles.legendPill,
+              highlightSeries === "gateway" ? styles.legendPillActive : "",
+              gatewayDimmed ? styles.legendPillDim : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            onBlur={() => {
+              setHighlightSeries(null);
+            }}
+            onClick={() => {
+              setHighlightSeries((prev) => (prev === "gateway" ? null : "gateway"));
+            }}
+            onFocus={() => {
+              setHighlightSeries("gateway");
+            }}
+            onMouseEnter={() => {
+              setHighlightSeries("gateway");
+            }}
+            onMouseLeave={() => {
+              setHighlightSeries(null);
+            }}
+            type="button"
+          >
+            <span aria-hidden="true" className={`${styles.dot} ${styles.dotCache}`} />
+            <span>Gateway {formatUsd(activeCost)}</span>
+          </button>
+
+          <button
+            aria-pressed={highlightSeries === "baseline"}
+            className={[
+              styles.legendPill,
+              highlightSeries === "baseline" ? styles.legendPillActive : "",
+              baseDimmed ? styles.legendPillDim : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            onBlur={() => {
+              setHighlightSeries(null);
+            }}
+            onClick={() => {
+              setHighlightSeries((prev) => (prev === "baseline" ? null : "baseline"));
+            }}
+            onFocus={() => {
+              setHighlightSeries("baseline");
+            }}
+            onMouseEnter={() => {
+              setHighlightSeries("baseline");
+            }}
+            onMouseLeave={() => {
+              setHighlightSeries(null);
+            }}
+            type="button"
+          >
+            <span aria-hidden="true" className={`${styles.dot} ${styles.dotBase}`} />
+            <span>Always-large {formatUsd(activeBase)}</span>
+          </button>
+        </div>
+
         <span className={styles.readoutItem}>Saved {formatUsd(activeSaved)}</span>
       </div>
 
@@ -183,10 +276,26 @@ export function CostChart({
           viewBox={`0 0 ${String(width)} ${String(CHART_HEIGHT)}`}
         >
           <defs>
-            <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-tier-cache)" stopOpacity={0.28} />
-              <stop offset="100%" stopColor="var(--color-tier-cache)" stopOpacity={0} />
+            <linearGradient id={areaGradId} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="#2dd4bf" stopOpacity={0.3} />
+              <stop offset="55%" stopColor="#8b5cf6" stopOpacity={0.1} />
+              <stop offset="100%" stopColor="#090612" stopOpacity={0} />
             </linearGradient>
+
+            <linearGradient id={gatewayStrokeId} x1="0%" x2="100%" y1="0%" y2="0%">
+              <stop offset="0%" stopColor="#a78bfa" />
+              <stop offset="50%" stopColor="#2dd4bf" />
+              <stop offset="100%" stopColor="#5eead4" />
+            </linearGradient>
+
+            <linearGradient id={baseStrokeId} x1="0%" x2="100%" y1="0%" y2="0%">
+              <stop offset="0%" stopColor="rgba(196, 181, 253, 0.56)" />
+              <stop offset="100%" stopColor="rgba(245, 208, 254, 0.84)" />
+            </linearGradient>
+
+            <filter height="160%" id={glowFilterId} width="120%" x="-10%" y="-30%">
+              <feGaussianBlur stdDeviation="3.5" />
+            </filter>
           </defs>
 
           {yTicks.map((t) => {
@@ -213,17 +322,71 @@ export function CostChart({
             );
           })}
 
-          <path d={areaPath} fill={`url(#${gradientId})`} />
-          <path
-            className={`${styles.baseLine} ${styles.drawPath}`}
-            d={basePath}
-            pathLength={1000}
-          />
-          <path
-            className={`${styles.gatewayLine} ${styles.drawPath}`}
-            d={gatewayPath}
-            pathLength={1000}
-          />
+          <g
+            className={
+              baseDimmed ? `${styles.seriesGroup} ${styles.seriesDim}` : styles.seriesGroup
+            }
+          >
+            <path className={styles.baseGlow} d={basePath} filter={`url(#${glowFilterId})`} />
+            <path
+              className={`${styles.baseLine} ${styles.drawPath}`}
+              d={basePath}
+              pathLength={1000}
+              stroke={`url(#${baseStrokeId})`}
+            />
+          </g>
+
+          <g
+            className={
+              gatewayDimmed ? `${styles.seriesGroup} ${styles.seriesDim}` : styles.seriesGroup
+            }
+          >
+            <path d={areaPath} fill={`url(#${areaGradId})`} />
+            <path
+              className={styles.gatewayGlow}
+              d={gatewayPath}
+              filter={`url(#${glowFilterId})`}
+              stroke={`url(#${gatewayStrokeId})`}
+            />
+            <path
+              className={`${styles.gatewayLine} ${styles.drawPath}`}
+              d={gatewayPath}
+              pathLength={1000}
+              stroke={`url(#${gatewayStrokeId})`}
+            />
+
+            <g
+              data-arrival-pulse={String(arrivalPulseKey)}
+              data-paused={animPaused ? "true" : "false"}
+              data-testid="cost-live-head"
+            >
+              <circle
+                className={
+                  animPaused ? `${styles.headDotHalo} ${styles.pausedAnim}` : styles.headDotHalo
+                }
+                cx={headX}
+                cy={headY}
+                r={7}
+              />
+              {!reducedMotion && !animPaused && arrivalPulseKey > 0 && (
+                <circle
+                  className={styles.headArrivalRing}
+                  cx={headX}
+                  cy={headY}
+                  data-testid="cost-live-head-pulse"
+                  key={arrivalPulseKey}
+                  r={6}
+                />
+              )}
+              <circle
+                className={styles.headDotCore}
+                cx={headX}
+                cy={headY}
+                data-testid="cost-live-head-dot"
+                r={4}
+              />
+            </g>
+          </g>
 
           <text className={styles.axisLabel} x={PAD.left} y={CHART_HEIGHT - 8}>
             Start
@@ -261,6 +424,34 @@ export function CostChart({
             </g>
           )}
         </svg>
+
+        {activeIndex !== null && (
+          <div
+            className={styles.glassTooltip}
+            data-testid="cost-chart-tooltip"
+            role="status"
+            style={{
+              left: `${String(activeXPct)}%`,
+              transform: "translateX(-50%)",
+            }}
+          >
+            <div className={styles.tooltipTitle}>
+              Sample {displayIdx + 1} / {len}
+            </div>
+            <div className={styles.tooltipRow}>
+              <span>Gateway</span>
+              <span className={styles.tooltipVal}>{formatUsd(activeCost)}</span>
+            </div>
+            <div className={styles.tooltipRow}>
+              <span>Always-large</span>
+              <span className={styles.tooltipVal}>{formatUsd(activeBase)}</span>
+            </div>
+            <div className={styles.tooltipRow}>
+              <span>Saved</span>
+              <span className={styles.tooltipVal}>{formatUsd(activeSaved)}</span>
+            </div>
+          </div>
+        )}
 
         <table className={styles.srOnly}>
           <caption>Cumulative gateway spend versus always-large baseline</caption>
