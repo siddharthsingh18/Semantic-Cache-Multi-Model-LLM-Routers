@@ -15,7 +15,9 @@
   user-select: none;
   transition:
     transform var(--duration-tap) var(--ease-standard),
-    opacity var(--duration-tap) var(--ease-standard);
+    opacity var(--duration-tap) var(--ease-standard),
+    background-color var(--duration-tap) var(--ease-standard),
+    border-color var(--duration-tap) var(--ease-standard);
 }
 
 .primary {

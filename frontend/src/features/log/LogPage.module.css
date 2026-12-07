@@ -151,9 +151,12 @@
 .table th {
   text-align: left;
   padding: var(--space-3) var(--space-4);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-muted);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  background: var(--color-bg-surface-subtle);
   border-bottom: 1px solid var(--color-border-default);
 }
 
@@ -187,7 +190,7 @@
 }
 
 .table td {
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--color-border-subtle);
   vertical-align: middle;
   color: var(--color-text-secondary);
@@ -269,6 +272,13 @@
   animation: backdropFade var(--duration-ui) var(--ease-standard) backwards;
 }
 
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .backdrop {
+    -webkit-backdrop-filter: blur(var(--blur-glass-sm));
+    backdrop-filter: blur(var(--blur-glass-sm));
+  }
+}
+
 .drawer {
   position: relative;
   width: 100%;
@@ -277,7 +287,7 @@
   border-left: 1px solid var(--color-border-default);
   box-shadow: var(--shadow-lg);
   overflow-y: auto;
-  padding: var(--space-5);
+  padding: var(--space-5) var(--space-5) var(--space-8);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);

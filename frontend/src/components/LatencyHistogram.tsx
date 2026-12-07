@@ -26,8 +26,8 @@ const COMPACT_LABELS = [
   "1–3s",
   "3–10s",
 ] as const;
-const CHART_HEIGHT = 230;
-const PAD = { top: 38, right: 16, bottom: 28, left: 20 };
+const CHART_HEIGHT = 238;
+const PAD = { top: 46, right: 16, bottom: 30, left: 20 };
 
 function formatEdge(ms: number): string {
   return ms >= 1000 ? `${String(ms / 1000)}s` : `${String(ms)}ms`;
@@ -175,7 +175,7 @@ export function LatencyHistogram({
                       x={x}
                       y={y}
                     />
-                    <text className={styles.barCount} textAnchor="middle" x={x + w / 2} y={y - 5}>
+                    <text className={styles.barCount} textAnchor="middle" x={x + w / 2} y={y - 6}>
                       {count}
                     </text>
                   </>
@@ -193,15 +193,15 @@ export function LatencyHistogram({
           })}
 
           <g data-testid="latency-p50-marker">
-            <line className={styles.markerP50} x1={p50X} x2={p50X} y1={18} y2={PAD.top + plotH} />
-            <text className={styles.markerLabelP50} textAnchor={p50Anchor} x={p50X} y={12}>
+            <line className={styles.markerP50} x1={p50X} x2={p50X} y1={22} y2={PAD.top + plotH} />
+            <text className={styles.markerLabelP50} textAnchor={p50Anchor} x={p50X} y={14}>
               p50 {Math.round(p50)}ms
             </text>
           </g>
 
           <g data-testid="latency-p95-marker">
-            <line className={styles.markerP95} x1={p95X} x2={p95X} y1={18} y2={PAD.top + plotH} />
-            <text className={styles.markerLabelP95} textAnchor={p95Anchor} x={p95X} y={12}>
+            <line className={styles.markerP95} x1={p95X} x2={p95X} y1={22} y2={PAD.top + plotH} />
+            <text className={styles.markerLabelP95} textAnchor={p95Anchor} x={p95X} y={14}>
               p95 {Math.round(p95)}ms
             </text>
           </g>

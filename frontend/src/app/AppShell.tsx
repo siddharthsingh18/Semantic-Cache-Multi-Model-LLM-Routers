@@ -1,7 +1,6 @@
 import { Link, NavLink, Outlet, matchPath, useLocation } from "react-router-dom";
 import { Badge, ErrorBoundary } from "../components";
 import { useAuthCredentials } from "../lib/authStore";
-import { getTimeGreeting } from "../lib/format";
 import { useHealth } from "../lib/queries";
 import { useConnectionStatus } from "../lib/useConnectionStatus";
 import { useGlidingIndicator } from "../lib/useGlidingIndicator";
@@ -31,6 +30,8 @@ export function AppShell() {
   const activeNavIndex = NAV_ITEMS.findIndex((item) =>
     Boolean(matchPath({ path: item.to, end: Boolean(item.end) }, location.pathname)),
   );
+  const activeRouteLabel = NAV_ITEMS[activeNavIndex]?.label ?? "Overview";
+  const routeKicker = `Gateway Console · ${activeRouteLabel}`;
   const { containerRef, indicatorRef, setItemRef, hasIndicator, indicatorStyle } =
     useGlidingIndicator(activeNavIndex);
 
@@ -93,7 +94,7 @@ export function AppShell() {
 
       <div className={styles.workspace}>
         <header className={styles.topBar}>
-          <span className={styles.greeting}>{getTimeGreeting()},</span>
+          <span className={styles.routeKicker}>{routeKicker}</span>
           <div className={styles.statusCluster}>
             <span
               aria-label={`Connection status: ${connection.status}`}

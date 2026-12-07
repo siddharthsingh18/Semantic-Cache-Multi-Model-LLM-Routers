@@ -138,13 +138,14 @@
 .traceList {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .stepCard {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
   animation: stepEnter var(--duration-ui) var(--ease-standard) backwards;
   animation-delay: calc(var(--step-index, 0) * var(--duration-stagger));
 }
@@ -176,7 +177,7 @@
 
 .guardWarning {
   border-color: var(--color-status-warning);
-  background: var(--color-status-warning-soft);
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.22) 0%, rgba(17, 12, 34, 0.88) 100%);
 }
 
 .probTrack {
@@ -214,7 +215,7 @@
 .metricsRow {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: var(--space-3) var(--space-6);
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-border-subtle);
 }

@@ -4,7 +4,6 @@ import {
   Badge,
   Button,
   ConfirmDialog,
-  EmptyState,
   ErrorBoundary,
   GlassCard,
   HeadlineReveal,
@@ -360,12 +359,18 @@ export function SettingsPage() {
           </div>
 
           {!hasStoredCreds && (
-            <EmptyState
-              description="Using default unauthenticated tenant unless an API key or admin token is supplied below."
-              headingLevel="h3"
-              icon="⚙"
-              title="No credentials configured"
-            />
+            <div className={styles.unconfiguredNotice} role="status">
+              <span aria-hidden="true" className={styles.noticeIcon}>
+                ⚙
+              </span>
+              <div className={styles.noticeBody}>
+                <h3 className={styles.noticeTitle}>No credentials configured</h3>
+                <p className={styles.optionHint}>
+                  Using default unauthenticated tenant unless an API key or admin token is supplied
+                  below.
+                </p>
+              </div>
+            </div>
           )}
 
           <form className={styles.form} onSubmit={handleSubmit}>

@@ -399,7 +399,9 @@ export function OverviewPage() {
           <h2 className={styles.sectionTitle} id="modes-heading">
             Gateway modes
           </h2>
-          <span className={styles.sectionHint}>Swipe or tab through controls</span>
+          <span className={styles.sectionHint}>
+            Run traffic replays, toggle slot guard, or reset
+          </span>
         </div>
 
         <div className={styles.modeStrip}>

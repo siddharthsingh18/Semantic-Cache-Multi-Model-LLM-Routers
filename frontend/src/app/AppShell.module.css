@@ -59,7 +59,7 @@
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .rail {
-    background: var(--color-bg-surface);
+    background: var(--color-bg-dock);
     -webkit-backdrop-filter: blur(var(--blur-glass-lg));
     backdrop-filter: blur(var(--blur-glass-lg));
   }
@@ -116,6 +116,24 @@
     opacity var(--duration-tap) var(--ease-standard);
 }
 
+@media (max-width: 399px) {
+  .rail {
+    width: calc(
+      100% - var(--space-3) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)
+    );
+  }
+
+  .navItem {
+    padding: 0 var(--space-1);
+    gap: 0.25rem;
+    font-size: 0.7rem;
+  }
+
+  .navIcon {
+    font-size: 0.75rem;
+  }
+}
+
 .navItem:hover {
   color: var(--color-text-primary);
 }
@@ -164,9 +182,13 @@
   padding: var(--space-1) 0;
 }
 
-.greeting {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
+.routeKicker {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
 }
 
 .statusCluster {
@@ -235,6 +257,7 @@
     max-width: none;
     padding: var(--space-4);
     border-radius: var(--radius-card);
+    background: var(--color-bg-surface);
     display: flex;
     flex-direction: column;
     gap: var(--space-5);

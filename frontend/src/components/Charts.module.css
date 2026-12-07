@@ -19,18 +19,16 @@
 
 .subtitle {
   font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }
 
 .readout {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-surface-subtle);
-  border: 1px solid var(--color-border-subtle);
+  gap: var(--space-2) var(--space-4);
+  padding: 0 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border-subtle);
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
@@ -91,13 +89,14 @@
 
 .axisLabel {
   font-family: var(--font-sans);
-  font-size: var(--font-size-2xs);
-  fill: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  fill: var(--color-text-secondary);
 }
 
 .baseLine {
   fill: none;
-  stroke: var(--color-text-muted);
+  stroke: var(--color-text-secondary);
+  stroke-opacity: 0.72;
   stroke-width: 2;
   stroke-dasharray: 5 4;
 }
@@ -242,7 +241,7 @@
 
 .barCount {
   font-family: var(--font-sans);
-  font-size: var(--font-size-2xs);
+  font-size: var(--font-size-xs);
   fill: var(--color-text-primary);
 }
 
@@ -260,14 +259,14 @@
 
 .markerLabelP50 {
   font-family: var(--font-sans);
-  font-size: var(--font-size-2xs);
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   fill: var(--color-tier-cache);
 }
 
 .markerLabelP95 {
   font-family: var(--font-sans);
-  font-size: var(--font-size-2xs);
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   fill: var(--color-status-warning);
 }

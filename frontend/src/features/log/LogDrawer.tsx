@@ -92,8 +92,8 @@ export function LogDrawer({
 
     const anim = panel.animate(
       [
-        { opacity: 0, transform: "scale(0.98)" },
-        { opacity: 1, transform: "scale(1)" },
+        { opacity: 0, transform: "translate3d(24px, 0, 0)" },
+        { opacity: 1, transform: "translate3d(0, 0, 0)" },
       ],
       {
         duration: FLIP_DURATION_MS,

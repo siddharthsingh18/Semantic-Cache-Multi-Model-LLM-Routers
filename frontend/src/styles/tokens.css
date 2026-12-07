@@ -12,6 +12,7 @@
   --color-bg-surface-contrast: #05030a;
   --color-bg-tooltip: #1b1433;
   --color-bg-pill: rgba(20, 15, 36, 0.74);
+  --color-bg-dock: rgba(13, 9, 26, 0.9);
   --color-bg-pill-active: #ffffff;
   --color-bg-pill-active-hover: #e2e8f0;
   --color-bg-pill-active-pressed: #cbd5e1;
@@ -41,15 +42,15 @@
   );
 
   /* Borders */
-  --color-border-subtle: rgba(255, 255, 255, 0.12);
-  --color-border-default: rgba(255, 255, 255, 0.18);
-  --color-border-strong: rgba(255, 255, 255, 0.28);
-  --color-border-accent: rgba(196, 181, 253, 0.5);
+  --color-border-subtle: rgba(255, 255, 255, 0.15);
+  --color-border-default: rgba(255, 255, 255, 0.2);
+  --color-border-strong: rgba(255, 255, 255, 0.3);
+  --color-border-accent: rgba(196, 181, 253, 0.54);
 
   /* Text */
   --color-text-primary: #f8fafc;
-  --color-text-secondary: #e2ddf5;
-  --color-text-muted: #ccc6e6;
+  --color-text-secondary: #e6e1f8;
+  --color-text-muted: #d6d1ee;
   --color-text-inverse: #090612;
 
   /* Brand, Gateway Tier & Semantic Accents */
@@ -94,7 +95,7 @@
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
 
-  --leading-heading: 1.02;
+  --leading-heading: 1.08;
   --leading-snug: 1.25;
   --leading-normal: 1.5;
 
@@ -138,9 +139,9 @@
 
   /* Durations, Easing & Z-index */
   --duration-tap: 150ms;
-  --duration-ui: 300ms;
-  --duration-hero: 700ms;
-  --duration-stagger: 60ms;
+  --duration-ui: 240ms;
+  --duration-hero: 640ms;
+  --duration-stagger: 45ms;
   --duration-fast: var(--duration-tap);
   --duration-normal: var(--duration-ui);
   --duration-slow: var(--duration-hero);
@@ -156,6 +157,12 @@
   --z-toast: 40;
   --z-drawer: 45;
   --z-tooltip: 50;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --blur-aurora: 56px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

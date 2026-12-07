@@ -12,13 +12,11 @@
 
 .wordInner {
   display: inline-block;
-  will-change: transform, opacity;
   animation: lineReveal var(--duration-hero) var(--ease-standard) backwards;
   animation-delay: calc(var(--line-index, 0) * var(--duration-stagger));
 }
 
 .reduced .wordInner {
-  will-change: opacity;
   animation: lineFade var(--duration-ui) var(--ease-standard) backwards;
   animation-delay: 0ms;
 }
