@@ -7,6 +7,7 @@ export interface ErrorStateProps {
   onRetry?: () => void;
   retryLabel?: string;
   retrying?: boolean;
+  headingLevel?: "h2" | "h3" | "h4";
   className?: string;
 }
 
@@ -16,13 +17,15 @@ export function ErrorState({
   onRetry,
   retryLabel = "Try again",
   retrying = false,
+  headingLevel = "h2",
   className,
 }: ErrorStateProps) {
   const classes = [styles.root, className ?? ""].filter(Boolean).join(" ");
+  const Heading = headingLevel;
 
   return (
     <div className={classes} role="alert">
-      <h3 className={styles.title}>{title}</h3>
+      <Heading className={styles.title}>{title}</Heading>
       <p className={styles.message}>{message}</p>
       {onRetry && (
         <Button loading={retrying} onClick={onRetry} variant="ghost">

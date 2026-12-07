@@ -84,7 +84,12 @@ export function LatencyHistogram({
         <div className={styles.header}>
           <h3 className={styles.title}>Latency distribution</h3>
         </div>
-        <ErrorState message={message} onRetry={onRetry} title="Latency histogram unavailable" />
+        <ErrorState
+          headingLevel="h3"
+          message={message}
+          onRetry={onRetry}
+          title="Latency histogram unavailable"
+        />
       </GlassCard>
     );
   }
@@ -97,6 +102,7 @@ export function LatencyHistogram({
         </div>
         <EmptyState
           description="Log-scale latency buckets (1 ms to 10 s) will populate once requests complete."
+          headingLevel="h3"
           title="No latency samples yet"
         />
       </GlassCard>
@@ -110,7 +116,7 @@ export function LatencyHistogram({
   }
 
   const maxCount = Math.max(1, ...counts);
-  const width = Math.max(300, measuredWidth);
+  const width = Math.max(220, measuredWidth);
   const plotW = Math.max(80, width - PAD.left - PAD.right);
   const plotH = CHART_HEIGHT - PAD.top - PAD.bottom;
   const bucketW = plotW / bucketCount;

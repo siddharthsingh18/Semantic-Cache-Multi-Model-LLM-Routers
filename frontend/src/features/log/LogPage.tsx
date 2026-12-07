@@ -304,6 +304,14 @@ export function LogPage() {
         </span>
       </header>
 
+      <div aria-live="polite" className={styles.searchLabel} data-testid="log-live-announcement">
+        {newRowIds.size > 0
+          ? `${String(newRowIds.size)} new gateway request${newRowIds.size === 1 ? "" : "s"} added to log.`
+          : bufferedNewRows.length > 0
+            ? `${String(bufferedNewRows.length)} new gateway request${bufferedNewRows.length === 1 ? "" : "s"} waiting.`
+            : ""}
+      </div>
+
       <GlassCard className={styles.controlsCard} enterIndex={0}>
         <div className={styles.searchRow}>
           <label className={styles.searchLabel} htmlFor={searchId}>

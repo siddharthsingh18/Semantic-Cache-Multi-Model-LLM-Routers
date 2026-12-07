@@ -1,6 +1,7 @@
-import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef } from "react";
+import { type KeyboardEvent, useId, useLayoutEffect, useRef } from "react";
 import { Button, ErrorBoundary } from "../../components";
 import type { GatewayRecord } from "../../lib/types";
+import { useFocusTrap } from "../../lib/useFocusTrap";
 import { useReducedMotion } from "../../lib/useReducedMotion";
 import { supportsViewTransitions } from "../../lib/viewTransition";
 import { DecisionTrace } from "../ask/DecisionTrace";
@@ -35,22 +36,11 @@ export function LogDrawer({
   const drawerRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
 
-  useEffect(() => {
-    if (!record) return;
-    closeRef.current?.focus();
-
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [record, onClose]);
+  useFocusTrap(drawerRef, Boolean(record), {
+    initialFocusRef: closeRef,
+    onClose,
+    restoreFocus: false,
+  });
 
   useLayoutEffect(() => {
     if (!record) return;
@@ -148,6 +138,7 @@ export function LogDrawer({
         ref={drawerRef}
         role="dialog"
         style={vtStyle}
+        tabIndex={-1}
       >
         <div className={styles.drawerHeader}>
           <h2 className={styles.drawerTitle} id={titleId}>

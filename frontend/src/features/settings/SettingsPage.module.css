@@ -166,6 +166,7 @@
 
 .rangeInput {
   width: 10rem;
+  min-height: var(--touch-target-min);
   accent-color: var(--color-accent-primary);
   cursor: not-allowed;
   opacity: 0.5;

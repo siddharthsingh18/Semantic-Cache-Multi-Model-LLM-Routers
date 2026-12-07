@@ -1,7 +1,8 @@
-import { type KeyboardEvent, useEffect, useId, useRef } from "react";
+import { type KeyboardEvent, useId, useRef } from "react";
+import { useFocusTrap } from "../lib/useFocusTrap";
 import { Button } from "./Button";
-import { GlassCard } from "./GlassCard";
 import styles from "./ConfirmDialog.module.css";
+import { GlassCard } from "./GlassCard";
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -26,34 +27,25 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const titleId = useId();
   const descId = useId();
+  const dialogRef = useRef<HTMLElement | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    returnFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    cancelRef.current?.focus();
-
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
+  useFocusTrap(dialogRef, open, {
+    initialFocusRef: cancelRef,
+    onClose: () => {
+      if (!loading) {
         onCancel();
       }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      returnFocusRef.current?.focus();
-    };
-  }, [open, onCancel]);
+    },
+    restoreFocus: true,
+  });
 
   if (!open) {
     return null;
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !loading) {
       event.stopPropagation();
       onCancel();
     }
@@ -73,8 +65,12 @@ export function ConfirmDialog({
         aria-labelledby={titleId}
         aria-modal="true"
         className={styles.dialog}
+        elementRef={(el) => {
+          dialogRef.current = el;
+        }}
         onKeyDown={handleKeyDown}
         role="alertdialog"
+        tabIndex={-1}
         tint="violet"
       >
         <h2 className={styles.title} id={titleId}>

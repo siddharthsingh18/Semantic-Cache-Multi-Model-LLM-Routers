@@ -3,73 +3,73 @@
   --color-bg-canvas: #090612;
   --color-bg-elevated: #120d22;
   --color-bg-drawer: #110c1f;
-  --color-bg-backdrop: rgba(5, 3, 10, 0.74);
+  --color-bg-backdrop: rgba(5, 3, 10, 0.78);
   --color-bg-glass-fallback: #16102b;
-  --color-bg-surface: rgba(255, 255, 255, 0.055);
-  --color-bg-surface-hover: rgba(255, 255, 255, 0.09);
-  --color-bg-surface-active: rgba(255, 255, 255, 0.13);
-  --color-bg-surface-subtle: rgba(255, 255, 255, 0.03);
+  --color-bg-surface: rgba(15, 11, 28, 0.72);
+  --color-bg-surface-hover: rgba(24, 18, 44, 0.82);
+  --color-bg-surface-active: rgba(34, 26, 60, 0.88);
+  --color-bg-surface-subtle: rgba(12, 9, 24, 0.64);
   --color-bg-surface-contrast: #05030a;
   --color-bg-tooltip: #1b1433;
-  --color-bg-pill: rgba(255, 255, 255, 0.08);
+  --color-bg-pill: rgba(20, 15, 36, 0.74);
   --color-bg-pill-active: #ffffff;
   --color-bg-pill-active-hover: #e2e8f0;
   --color-bg-pill-active-pressed: #cbd5e1;
-  --color-shimmer-base: rgba(255, 255, 255, 0.06);
-  --color-shimmer-highlight: rgba(255, 255, 255, 0.14);
+  --color-shimmer-base: rgba(255, 255, 255, 0.08);
+  --color-shimmer-highlight: rgba(255, 255, 255, 0.16);
 
   /* Aurora Radial Blobs (Violet, Magenta, Teal) */
-  --color-aurora-violet: rgba(124, 58, 237, 0.42);
-  --color-aurora-magenta: rgba(217, 70, 239, 0.3);
-  --color-aurora-teal: rgba(45, 212, 191, 0.24);
+  --color-aurora-violet: rgba(124, 58, 237, 0.34);
+  --color-aurora-magenta: rgba(217, 70, 239, 0.24);
+  --color-aurora-teal: rgba(45, 212, 191, 0.2);
 
   /* Card Gradients */
   --gradient-card-violet: linear-gradient(
     135deg,
-    rgba(139, 92, 246, 0.26) 0%,
-    rgba(217, 70, 239, 0.14) 100%
+    rgba(88, 28, 135, 0.42) 0%,
+    rgba(17, 12, 34, 0.78) 100%
   );
   --gradient-card-teal: linear-gradient(
     135deg,
-    rgba(45, 212, 191, 0.22) 0%,
-    rgba(56, 189, 248, 0.1) 100%
+    rgba(17, 94, 89, 0.38) 0%,
+    rgba(17, 12, 34, 0.78) 100%
   );
   --gradient-card-indigo: linear-gradient(
     135deg,
-    rgba(99, 102, 241, 0.24) 0%,
-    rgba(168, 85, 247, 0.12) 100%
+    rgba(55, 48, 163, 0.42) 0%,
+    rgba(17, 12, 34, 0.78) 100%
   );
 
   /* Borders */
-  --color-border-subtle: rgba(255, 255, 255, 0.09);
-  --color-border-default: rgba(255, 255, 255, 0.14);
-  --color-border-strong: rgba(255, 255, 255, 0.24);
-  --color-border-accent: rgba(167, 139, 250, 0.45);
+  --color-border-subtle: rgba(255, 255, 255, 0.12);
+  --color-border-default: rgba(255, 255, 255, 0.18);
+  --color-border-strong: rgba(255, 255, 255, 0.28);
+  --color-border-accent: rgba(196, 181, 253, 0.5);
 
   /* Text */
   --color-text-primary: #f8fafc;
-  --color-text-secondary: #b8b2d1;
-  --color-text-muted: #8b84a8;
+  --color-text-secondary: #e2ddf5;
+  --color-text-muted: #ccc6e6;
   --color-text-inverse: #090612;
 
   /* Brand, Gateway Tier & Semantic Accents */
-  --color-accent-primary: #a78bfa;
-  --color-accent-secondary: #e879f9;
-  --color-accent-teal: #2dd4bf;
+  --color-accent-primary: #c4b5fd;
+  --color-accent-secondary: #f0abfc;
+  --color-accent-teal: #5eead4;
 
-  --color-tier-cache: #2dd4bf;
-  --color-tier-cache-soft: rgba(45, 212, 191, 0.16);
-  --color-tier-small: #818cf8;
-  --color-tier-small-soft: rgba(129, 140, 248, 0.18);
-  --color-tier-large: #e879f9;
-  --color-tier-large-soft: rgba(232, 121, 249, 0.18);
+  --color-tier-cache: #5eead4;
+  --color-tier-cache-soft: rgba(20, 184, 166, 0.22);
+  --color-tier-small: #c7d2fe;
+  --color-tier-small-soft: rgba(99, 102, 241, 0.24);
+  --color-tier-large: #f5d0fe;
+  --color-tier-large-soft: rgba(192, 38, 211, 0.22);
 
-  --color-status-success: #34d399;
-  --color-status-success-soft: rgba(52, 211, 153, 0.15);
-  --color-status-warning: #fbbf24;
-  --color-status-warning-soft: rgba(251, 191, 36, 0.16);
-  --color-status-danger: #fb7185;
-  --color-status-danger-soft: rgba(251, 113, 133, 0.16);
+  --color-status-success: #6ee7b7;
+  --color-status-success-soft: rgba(16, 185, 129, 0.2);
+  --color-status-warning: #fde68a;
+  --color-status-warning-soft: rgba(217, 119, 6, 0.22);
+  --color-status-danger: #fecdd3;
+  --color-status-danger-soft: rgba(225, 29, 72, 0.22);
 
   --color-focus-ring: #2dd4bf;
 
@@ -121,7 +121,7 @@
   --radius-card: 1.5rem;
   --radius-xl: 1.625rem;
   --radius-pill: 9999px;
-  --touch-target-min: 2.75rem;
+  --touch-target-min: 2.8125rem;
 
   /* Shadows */
   --shadow-sm: 0 4px 14px rgba(4, 2, 10, 0.35);

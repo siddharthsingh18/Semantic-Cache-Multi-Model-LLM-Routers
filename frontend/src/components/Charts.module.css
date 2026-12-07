@@ -69,13 +69,14 @@
   position: relative;
   width: 100%;
   min-width: 0;
+  overflow: hidden;
 }
 
 .svg {
   display: block;
   width: 100%;
   height: auto;
-  overflow: visible;
+  overflow: hidden;
   border-radius: var(--radius-sm);
 }
 
@@ -273,7 +274,10 @@
 
 .srOnly {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 1px;
+  max-width: 1px;
   height: 1px;
   padding: 0;
   margin: -1px;

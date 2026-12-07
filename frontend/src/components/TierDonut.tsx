@@ -67,7 +67,12 @@ export function TierDonut({ split, loading = false, error, onRetry }: TierDonutP
         <div className={styles.header}>
           <h3 className={styles.title}>Where requests went</h3>
         </div>
-        <ErrorState message={message} onRetry={onRetry} title="Tier split unavailable" />
+        <ErrorState
+          headingLevel="h3"
+          message={message}
+          onRetry={onRetry}
+          title="Tier split unavailable"
+        />
       </GlassCard>
     );
   }
@@ -80,6 +85,7 @@ export function TierDonut({ split, loading = false, error, onRetry }: TierDonutP
         </div>
         <EmptyState
           description="Request distribution across cache, small, and large tiers will appear once traffic arrives."
+          headingLevel="h3"
           title="No routed requests yet"
         />
       </GlassCard>

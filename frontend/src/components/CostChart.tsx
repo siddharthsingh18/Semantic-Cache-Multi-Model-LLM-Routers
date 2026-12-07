@@ -62,7 +62,12 @@ export function CostChart({
         <div className={styles.header}>
           <h3 className={styles.title}>Cumulative spend</h3>
         </div>
-        <ErrorState message={message} onRetry={onRetry} title="Spend chart unavailable" />
+        <ErrorState
+          headingLevel="h3"
+          message={message}
+          onRetry={onRetry}
+          title="Spend chart unavailable"
+        />
       </GlassCard>
     );
   }
@@ -75,13 +80,14 @@ export function CostChart({
         </div>
         <EmptyState
           description="Send or replay prompts to compare cumulative gateway cost against the large-model baseline."
+          headingLevel="h3"
           title="No spend data yet"
         />
       </GlassCard>
     );
   }
 
-  const width = Math.max(280, measuredWidth);
+  const width = Math.max(220, measuredWidth);
   const plotW = Math.max(40, width - PAD.left - PAD.right);
   const plotH = CHART_HEIGHT - PAD.top - PAD.bottom;
 

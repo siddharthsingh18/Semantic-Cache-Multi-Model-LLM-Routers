@@ -43,6 +43,9 @@ export function AppShell() {
 
   return (
     <div className={styles.layout}>
+      <a className={styles.skipLink} href="#main-content">
+        Skip to main content
+      </a>
       <aside aria-label="Primary navigation" className={styles.rail}>
         <div className={styles.brandBlock}>
           <span className={styles.brandTitle}>⚡ LLM Gateway</span>
@@ -111,7 +114,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className={styles.content}>
+        <main className={styles.content} id="main-content" tabIndex={-1}>
           <ErrorBoundary>
             <Outlet />
           </ErrorBoundary>

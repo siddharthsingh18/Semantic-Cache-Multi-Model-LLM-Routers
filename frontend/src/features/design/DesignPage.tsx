@@ -723,10 +723,12 @@ export function DesignPage() {
                     </Button>
                   }
                   description="Send a prompt or replay 300 simulated requests to inspect gateway telemetry."
+                  headingLevel="h4"
                   icon="⚡"
                   title="No requests recorded yet"
                 />
                 <ErrorState
+                  headingLevel="h4"
                   message="Could not reach FastAPI backend at http://127.0.0.1:8000."
                   onRetry={handleRetryPreview}
                   retrying={retrying}

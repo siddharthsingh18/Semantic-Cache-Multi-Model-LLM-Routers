@@ -362,6 +362,7 @@ export function SettingsPage() {
           {!hasStoredCreds && (
             <EmptyState
               description="Using default unauthenticated tenant unless an API key or admin token is supplied below."
+              headingLevel="h3"
               icon="⚙"
               title="No credentials configured"
             />
@@ -584,7 +585,11 @@ export function SettingsPage() {
           </div>
 
           {lastAdminError !== null && (
-            <AuthErrorBanner error={lastAdminError.error} title={lastAdminError.title} />
+            <AuthErrorBanner
+              error={lastAdminError.error}
+              headingLevel="h3"
+              title={lastAdminError.title}
+            />
           )}
         </GlassCard>
       </ErrorBoundary>

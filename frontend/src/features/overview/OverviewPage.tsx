@@ -335,7 +335,10 @@ export function OverviewPage() {
             </GlassCard>
           </section>
 
-          <section aria-label="Gateway charts" className={styles.chartsGrid}>
+          <section aria-labelledby="charts-heading" className={styles.chartsGrid}>
+            <h2 className={styles.srOnly} id="charts-heading">
+              Gateway analytics charts
+            </h2>
             <div className={styles.chartWide}>
               <ErrorBoundary
                 compact

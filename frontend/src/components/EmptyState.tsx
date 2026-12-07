@@ -6,11 +6,20 @@ export interface EmptyStateProps {
   title: string;
   description?: string;
   action?: ReactNode;
+  headingLevel?: "h2" | "h3" | "h4";
   className?: string;
 }
 
-export function EmptyState({ icon, title, description, action, className }: EmptyStateProps) {
+export function EmptyState({
+  icon,
+  title,
+  description,
+  action,
+  headingLevel = "h2",
+  className,
+}: EmptyStateProps) {
   const classes = [styles.root, className ?? ""].filter(Boolean).join(" ");
+  const Heading = headingLevel;
 
   return (
     <section aria-label={title} className={classes}>
@@ -19,7 +28,7 @@ export function EmptyState({ icon, title, description, action, className }: Empt
           {icon}
         </div>
       )}
-      <h3 className={styles.title}>{title}</h3>
+      <Heading className={styles.title}>{title}</Heading>
       {description && <p className={styles.description}>{description}</p>}
       {action && <div className={styles.action}>{action}</div>}
     </section>
