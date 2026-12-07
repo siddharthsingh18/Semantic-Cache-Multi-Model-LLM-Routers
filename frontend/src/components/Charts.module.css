@@ -199,8 +199,8 @@
   font-size: var(--font-size-xs);
   cursor: pointer;
   transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
+    transform var(--duration-tap) var(--ease-standard),
+    opacity var(--duration-tap) var(--ease-standard);
 }
 
 .legendButton:hover,

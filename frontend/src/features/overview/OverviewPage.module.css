@@ -130,11 +130,17 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   box-shadow: var(--shadow-sm);
-  transition: background-color var(--duration-fast) var(--ease-standard);
+  transition:
+    transform var(--duration-tap) var(--ease-standard),
+    opacity var(--duration-tap) var(--ease-standard);
 }
 
 .heroCta:hover {
   background: var(--color-bg-pill-active-hover);
+}
+
+.heroCta:active {
+  transform: scale(0.98);
 }
 
 .kpiGrid {
@@ -276,6 +282,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .heroCta {
-    transition: none;
+    transition: opacity var(--duration-tap) var(--ease-standard);
+  }
+
+  .heroCta:active {
+    transform: none;
   }
 }

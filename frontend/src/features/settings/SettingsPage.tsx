@@ -1,5 +1,5 @@
 import { type FormEvent, useId, useState } from "react";
-import { Badge, Button, GlassCard, Toast } from "../../components";
+import { Badge, Button, GlassCard, HeadlineReveal, Toast } from "../../components";
 import { clearAuthCredentials, setAuthCredentials, useAuthCredentials } from "../../lib/authStore";
 import styles from "../RoutePlaceholder.module.css";
 
@@ -30,12 +30,14 @@ export function SettingsPage() {
 
   return (
     <section aria-labelledby="settings-title" className={styles.stack}>
-      <GlassCard className={styles.stack}>
+      <GlassCard className={styles.stack} enterIndex={0}>
         <div className={styles.metaRow}>
           <Badge tone="neutral">Route: /settings</Badge>
-          <h1 className={styles.heading} id="settings-title">
-            Settings &amp; Credentials
-          </h1>
+          <HeadlineReveal
+            className={styles.heading}
+            id="settings-title"
+            text="Settings & Credentials"
+          />
         </div>
         <p className={styles.lead}>
           Credentials are held strictly in memory (never written to <code>localStorage</code>) and

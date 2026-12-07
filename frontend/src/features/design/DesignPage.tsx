@@ -7,6 +7,7 @@ import {
   EmptyState,
   ErrorState,
   GlassCard,
+  HeadlineReveal,
   Skeleton,
   Spinner,
   Switch,
@@ -115,9 +116,10 @@ const BLURS: TokenSpec[] = [
 ];
 
 const DURATIONS: TokenSpec[] = [
-  { name: "--duration-fast", label: "150ms · hover / focus" },
-  { name: "--duration-normal", label: "250ms · card / pill state" },
-  { name: "--duration-slow", label: "450ms · meter / panel motion" },
+  { name: "--duration-tap", label: "150ms · taps & active feedback" },
+  { name: "--duration-ui", label: "300ms · UI changes & transitions" },
+  { name: "--duration-hero", label: "700ms · hero entrances & count-ups" },
+  { name: "--duration-stagger", label: "60ms · card stagger step" },
   { name: "--duration-aurora-1", label: "64s · violet blob drift" },
   { name: "--duration-aurora-2", label: "76s · magenta blob drift" },
   { name: "--duration-aurora-3", label: "88s · teal blob drift" },
@@ -173,7 +175,7 @@ export function DesignPage() {
       <header className={styles.header}>
         <div>
           <p className={styles.eyebrow}>Visual Foundation &amp; Design System</p>
-          <h1 className={styles.title}>LLM Gateway Design Tokens</h1>
+          <HeadlineReveal className={styles.title} text="LLM Gateway Design Tokens" />
           <p className={styles.lead}>
             Dark obsidian canvas with drifting violet, magenta, and teal aurora fields, frosted
             bento surfaces, editorial Fraunces headings, and Inter UI typography.

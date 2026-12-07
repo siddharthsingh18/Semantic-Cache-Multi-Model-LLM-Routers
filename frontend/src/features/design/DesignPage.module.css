@@ -88,8 +88,8 @@
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
   transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
+    transform var(--duration-tap) var(--ease-standard),
+    opacity var(--duration-tap) var(--ease-standard);
   cursor: pointer;
 }
 
@@ -308,9 +308,8 @@
   cursor: pointer;
   text-align: left;
   transition:
-    transform var(--duration-normal) var(--ease-standard),
-    background-color var(--duration-normal) var(--ease-standard),
-    border-color var(--duration-normal) var(--ease-standard);
+    transform var(--duration-ui) var(--ease-standard),
+    opacity var(--duration-ui) var(--ease-standard);
 }
 
 .durationDemo:hover {
@@ -324,11 +323,13 @@
   border-radius: var(--radius-pill);
   background: var(--color-accent-teal);
   flex-shrink: 0;
-  transition: transform var(--duration-slow) var(--ease-standard);
+  transition:
+    transform var(--duration-ui) var(--ease-standard),
+    opacity var(--duration-ui) var(--ease-standard);
 }
 
 .durationDotActive {
-  transform: scale(1.35);
+  transform: scale(1.25);
   background: var(--color-accent-secondary);
 }
 

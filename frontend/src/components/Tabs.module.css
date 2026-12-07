@@ -5,6 +5,7 @@
 }
 
 .tablist {
+  position: relative;
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -16,7 +17,30 @@
   max-width: 100%;
 }
 
+.tabIndicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  transform-origin: 0 0;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border-accent);
+  background: var(--gradient-card-violet);
+  box-shadow: var(--shadow-sm), var(--shadow-inset-glass);
+  transition: opacity var(--duration-ui) var(--ease-standard);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .tabIndicator {
+    -webkit-backdrop-filter: blur(var(--blur-glass-sm));
+    backdrop-filter: blur(var(--blur-glass-sm));
+  }
+}
+
 .tab {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -31,24 +55,26 @@
   font-weight: var(--font-weight-medium);
   cursor: pointer;
   transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard);
+    transform var(--duration-tap) var(--ease-standard),
+    opacity var(--duration-tap) var(--ease-standard);
 }
 
 .tab:hover:not(:disabled) {
   color: var(--color-text-primary);
-  background: var(--color-bg-pill);
 }
 
 .tab:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 .tab[aria-selected="true"] {
-  background: var(--color-bg-pill-active);
-  color: var(--color-text-inverse);
-  box-shadow: var(--shadow-sm);
+  color: var(--color-text-primary);
+}
+
+.tablist[data-has-indicator="false"] .tab[aria-selected="true"] {
+  background: var(--gradient-card-violet);
+  border-color: var(--color-border-accent);
+  box-shadow: var(--shadow-sm), var(--shadow-inset-glass);
 }
 
 .tab:disabled {
@@ -61,8 +87,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tab {
-    transition: none;
+  .tab,
+  .tabIndicator {
+    transition: opacity var(--duration-tap) var(--ease-standard);
   }
 
   .tab:active:not(:disabled) {

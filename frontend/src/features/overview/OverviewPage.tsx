@@ -8,6 +8,7 @@ import {
   EmptyState,
   GatewayOrb,
   GlassCard,
+  HeadlineReveal,
   LatencyHistogram,
   Skeleton,
   Spinner,
@@ -67,7 +68,16 @@ export function OverviewPage() {
   const largeCount = splitMap?.get("large") ?? 0;
   const cacheCount = splitMap?.get("cache") ?? 0;
   const savedTarget = populated ? Math.max(0, populated.baseline - populated.cost) : 0;
-  const animatedSaved = useCountUp(savedTarget, 650);
+  const animatedSaved = useCountUp(savedTarget, 700);
+  const animatedN = useCountUp(populated?.n ?? 0, 700);
+  const animatedSmall = useCountUp(smallCount, 700);
+  const animatedLarge = useCountUp(largeCount, 700);
+  const animatedCache = useCountUp(cacheCount, 700);
+  const animatedHitRate = useCountUp(populated?.hit_rate ?? 0, 700);
+  const animatedBlocked = useCountUp(populated?.blocked ?? 0, 700);
+  const animatedP50 = useCountUp(populated?.p50 ?? 0, 700);
+  const animatedP95 = useCountUp(populated?.p95 ?? 0, 700);
+  const animatedAccuracy = useCountUp(populated?.accuracy ?? 0, 700);
   const guardEnabled = populated?.guard ?? true;
 
   const handleReplay = () => {
@@ -111,9 +121,11 @@ export function OverviewPage() {
   return (
     <div className={styles.page}>
       <section aria-labelledby="home-headline" className={styles.heroHeader}>
-        <h1 className={styles.headline} id="home-headline">
-          Spend less. Answer faster.
-        </h1>
+        <HeadlineReveal
+          className={styles.headline}
+          id="home-headline"
+          text="Spend less. Answer faster."
+        />
         {stats.isPending ? (
           <Skeleton variant="text" width="18rem" />
         ) : populated ? (
@@ -131,7 +143,7 @@ export function OverviewPage() {
 
       {stats.isPending && (
         <div aria-busy="true" className={styles.page} data-testid="overview-skeleton">
-          <GlassCard className={styles.heroCard} tint="violet">
+          <GlassCard className={styles.heroCard} enterIndex={0} enterRole="hero" tint="violet">
             <Skeleton variant="text" width="10rem" />
             <Skeleton height="3.25rem" variant="rect" width="12rem" />
             <Skeleton variant="text" width="60%" />
@@ -174,7 +186,7 @@ export function OverviewPage() {
 
       {populated && (
         <>
-          <GlassCard className={styles.heroCard} tint="violet">
+          <GlassCard className={styles.heroCard} enterIndex={0} enterRole="hero" tint="violet">
             <div className={styles.heroBody}>
               <div className={styles.heroTopRow}>
                 <span className={styles.heroEyebrow}>Money saved vs always-large</span>
@@ -213,37 +225,41 @@ export function OverviewPage() {
           </GlassCard>
 
           <section aria-label="Gateway KPIs" className={styles.kpiGrid}>
-            <GlassCard className={styles.kpiTile}>
+            <GlassCard className={styles.kpiTile} enterIndex={1}>
               <span className={styles.kpiLabel}>Requests</span>
-              <span className={styles.kpiValue}>{populated.n.toLocaleString()}</span>
+              <span className={styles.kpiValue}>{Math.round(animatedN).toLocaleString()}</span>
               <span className={styles.kpiSub}>
-                small {smallCount} · large {largeCount}
+                small {Math.round(animatedSmall)} · large {Math.round(animatedLarge)}
               </span>
             </GlassCard>
 
-            <GlassCard className={styles.kpiTile}>
+            <GlassCard className={styles.kpiTile} enterIndex={2}>
               <span className={styles.kpiLabel}>Cache hit rate</span>
-              <span className={styles.kpiValue}>{formatPercent(populated.hit_rate)}</span>
-              <span className={styles.kpiSub}>{cacheCount.toLocaleString()} served from cache</span>
+              <span className={styles.kpiValue}>{formatPercent(animatedHitRate)}</span>
+              <span className={styles.kpiSub}>
+                {Math.round(animatedCache).toLocaleString()} served from cache
+              </span>
             </GlassCard>
 
-            <GlassCard className={styles.kpiTile}>
+            <GlassCard className={styles.kpiTile} enterIndex={3}>
               <span className={styles.kpiLabel}>Near-misses blocked</span>
-              <span className={styles.kpiValue}>{populated.blocked.toLocaleString()}</span>
+              <span className={styles.kpiValue}>
+                {Math.round(animatedBlocked).toLocaleString()}
+              </span>
               <span className={styles.kpiSub}>
                 {guardEnabled ? "by slot guard" : "slot guard off"}
               </span>
             </GlassCard>
 
-            <GlassCard className={styles.kpiTile}>
+            <GlassCard className={styles.kpiTile} enterIndex={4}>
               <span className={styles.kpiLabel}>Latency p50 / p95</span>
               <span className={styles.kpiValue}>
-                {Math.round(populated.p50)} / {Math.round(populated.p95)} ms
+                {Math.round(animatedP50)} / {Math.round(animatedP95)} ms
               </span>
               <span className={styles.kpiSub}>median / 95th percentile</span>
             </GlassCard>
 
-            <GlassCard className={styles.kpiTile}>
+            <GlassCard className={styles.kpiTile} enterIndex={5}>
               <span className={styles.kpiLabel}>Accuracy</span>
               {populated.accuracy === null ? (
                 <>
@@ -252,7 +268,7 @@ export function OverviewPage() {
                 </>
               ) : (
                 <>
-                  <span className={styles.kpiValue}>{formatPercent(populated.accuracy, 1)}</span>
+                  <span className={styles.kpiValue}>{formatPercent(animatedAccuracy, 1)}</span>
                   <span className={styles.kpiSub}>
                     {populated.wrong_cache_hits
                       ? `${String(populated.wrong_cache_hits)} wrong cache hits`
@@ -304,6 +320,7 @@ export function OverviewPage() {
           <GlassCard
             className={styles.modeChip}
             disabled={replay.isPending}
+            enterIndex={0}
             onClick={handleReplay}
             pressable
             tint="violet"
@@ -326,6 +343,7 @@ export function OverviewPage() {
             aria-pressed={guardEnabled}
             className={styles.modeChip}
             disabled={reset.isPending}
+            enterIndex={1}
             onClick={handleToggleGuard}
             pressable
             tint="teal"
@@ -345,6 +363,7 @@ export function OverviewPage() {
           <GlassCard
             className={styles.modeChip}
             disabled={reset.isPending}
+            enterIndex={2}
             onClick={handleReset}
             pressable
             tint="indigo"

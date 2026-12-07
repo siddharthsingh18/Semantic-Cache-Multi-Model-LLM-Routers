@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useId, useRef } from "react";
+import { useGlidingIndicator } from "../lib/useGlidingIndicator";
 import styles from "./Tabs.module.css";
 
 export interface TabItem<T extends string = string> {
@@ -25,6 +26,12 @@ export function Tabs<T extends string = string>({
 }: TabsProps<T>) {
   const baseId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const activeIndex = Math.max(
+    0,
+    items.findIndex((item) => item.id === value),
+  );
+  const { containerRef, indicatorRef, setItemRef, hasIndicator, indicatorStyle } =
+    useGlidingIndicator(activeIndex);
 
   if (items.length === 0) {
     return null;
@@ -75,7 +82,19 @@ export function Tabs<T extends string = string>({
 
   return (
     <div className={className ? `${styles.root} ${className}` : styles.root}>
-      <div aria-label={ariaLabel} className={styles.tablist} role="tablist">
+      <div
+        aria-label={ariaLabel}
+        className={styles.tablist}
+        data-has-indicator={hasIndicator ? "true" : "false"}
+        ref={containerRef}
+        role="tablist"
+      >
+        <span
+          aria-hidden="true"
+          className={styles.tabIndicator}
+          ref={indicatorRef}
+          style={indicatorStyle}
+        />
         {items.map((item, idx) => {
           const isSelected = item.id === activeItem.id;
           const tabId = `${baseId}-tab-${item.id}`;
@@ -98,6 +117,7 @@ export function Tabs<T extends string = string>({
               }}
               ref={(el) => {
                 tabRefs.current[idx] = el;
+                setItemRef(idx, el);
               }}
               role="tab"
               tabIndex={isSelected ? 0 : -1}

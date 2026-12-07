@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "../lib/useReducedMotion";
 import styles from "./GatewayOrb.module.css";
 
 export interface GatewayOrbProps {
@@ -75,13 +76,6 @@ function makeGlowSprite(color: string): HTMLCanvasElement | null {
   return sprite;
 }
 
-function checkReducedMotion(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false;
-  }
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
 export function GatewayOrb({
   requestRateRpm = 0,
   cacheHits = 0,
@@ -96,7 +90,7 @@ export function GatewayOrb({
   const [isTabVisible, setIsTabVisible] = useState(() =>
     typeof document === "undefined" ? true : !document.hidden,
   );
-  const [reducedMotion, setReducedMotion] = useState(checkReducedMotion);
+  const reducedMotion = useReducedMotion();
 
   // Reactive animation signals stored in refs to avoid restarting the rAF loop
   const rateRef = useRef(requestRateRpm);
@@ -133,25 +127,14 @@ export function GatewayOrb({
     vy: 0,
   });
 
-  // Track tab visibility and prefers-reduced-motion
+  // Track tab visibility
   useEffect(() => {
     const onVisChange = () => {
       setIsTabVisible(!document.hidden);
     };
     document.addEventListener("visibilitychange", onVisChange);
-
-    const mql =
-      typeof window !== "undefined" && typeof window.matchMedia === "function"
-        ? window.matchMedia("(prefers-reduced-motion: reduce)")
-        : null;
-    const onMotionChange = (event: MediaQueryListEvent) => {
-      setReducedMotion(event.matches);
-    };
-    mql?.addEventListener("change", onMotionChange);
-
     return () => {
       document.removeEventListener("visibilitychange", onVisChange);
-      mql?.removeEventListener("change", onMotionChange);
     };
   }, []);
 

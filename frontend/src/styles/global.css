@@ -52,3 +52,26 @@ textarea {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
+
+/* Shared-element View Transitions styling (composited snapshots only) */
+::view-transition-group(request-detail-card) {
+  animation-duration: var(--duration-ui);
+  animation-timing-function: var(--ease-standard);
+}
+
+::view-transition-old(request-detail-card),
+::view-transition-new(request-detail-card) {
+  animation-duration: var(--duration-ui);
+  animation-timing-function: var(--ease-standard);
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: var(--duration-tap) !important;
+  }
+}

@@ -137,10 +137,14 @@
   --blur-aurora: 96px;
 
   /* Durations, Easing & Z-index */
-  --duration-fast: 150ms;
-  --duration-normal: 250ms;
-  --duration-slow: 450ms;
-  --duration-chart-draw: 700ms;
+  --duration-tap: 150ms;
+  --duration-ui: 300ms;
+  --duration-hero: 700ms;
+  --duration-stagger: 60ms;
+  --duration-fast: var(--duration-tap);
+  --duration-normal: var(--duration-ui);
+  --duration-slow: var(--duration-hero);
+  --duration-chart-draw: var(--duration-hero);
   --duration-spin: 750ms;
   --duration-shimmer: 1600ms;
   --duration-breathe: 2800ms;
@@ -152,4 +156,10 @@
   --z-toast: 40;
   --z-drawer: 45;
   --z-tooltip: 50;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-stagger: 0ms;
+  }
 }

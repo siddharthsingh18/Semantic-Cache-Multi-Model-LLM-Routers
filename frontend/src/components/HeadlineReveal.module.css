@@ -1,0 +1,52 @@
+.heading {
+  /* Inherits exact display typography and max-width from page CSS without layout shifts */
+}
+
+.wordOuter {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+.wordInner {
+  display: inline-block;
+  will-change: transform, opacity;
+  animation: lineReveal var(--duration-hero) var(--ease-standard) backwards;
+  animation-delay: calc(var(--line-index, 0) * var(--duration-stagger));
+}
+
+.reduced .wordInner {
+  will-change: opacity;
+  animation: lineFade var(--duration-ui) var(--ease-standard) backwards;
+  animation-delay: 0ms;
+}
+
+@keyframes lineReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 105%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes lineFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wordInner {
+    will-change: opacity;
+    animation: lineFade var(--duration-ui) var(--ease-standard) backwards;
+    animation-delay: 0ms;
+  }
+}

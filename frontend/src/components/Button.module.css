@@ -14,10 +14,8 @@
   white-space: nowrap;
   user-select: none;
   transition:
-    transform var(--duration-fast) var(--ease-standard),
-    background-color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard),
-    box-shadow var(--duration-fast) var(--ease-standard);
+    transform var(--duration-tap) var(--ease-standard),
+    opacity var(--duration-tap) var(--ease-standard);
 }
 
 .primary {
@@ -35,7 +33,7 @@
 .primary:active:not(:disabled),
 .primary.state-pressed {
   background-color: var(--color-bg-pill-active-pressed);
-  transform: translateY(1px);
+  transform: scale(0.98);
 }
 
 .ghost {
@@ -54,7 +52,7 @@
 .ghost:active:not(:disabled),
 .ghost.state-pressed {
   background-color: var(--color-bg-surface-active);
-  transform: translateY(1px);
+  transform: scale(0.98);
 }
 
 .icon {
@@ -75,7 +73,7 @@
 .icon:active:not(:disabled),
 .icon.state-pressed {
   background-color: var(--color-bg-surface-active);
-  transform: translateY(1px);
+  transform: scale(0.98);
 }
 
 .state-focus {

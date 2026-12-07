@@ -45,7 +45,9 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   box-shadow: var(--shadow-sm);
-  transition: background-color var(--duration-fast) var(--ease-standard);
+  transition:
+    transform var(--duration-tap) var(--ease-standard),
+    opacity var(--duration-tap) var(--ease-standard);
 }
 
 .settingsLink:hover {

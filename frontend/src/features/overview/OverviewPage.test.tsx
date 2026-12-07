@@ -108,19 +108,18 @@ describe("OverviewPage", () => {
     renderOverview();
 
     expect(await screen.findByText("90% cheaper")).toBeInTheDocument();
+    const kpis = within(screen.getByLabelText("Gateway KPIs"));
     await waitFor(
       () => {
         expect(screen.getByTestId("hero-saved")).toHaveTextContent("$4.70");
+        expect(kpis.getByText("300")).toBeInTheDocument();
+        expect(kpis.getByText("87%")).toBeInTheDocument();
+        expect(kpis.getByText("14")).toBeInTheDocument();
+        expect(kpis.getByText("4 / 280 ms")).toBeInTheDocument();
+        expect(kpis.getByText("95.1%")).toBeInTheDocument();
       },
-      { timeout: 2000 },
+      { timeout: 2500 },
     );
-
-    const kpis = within(screen.getByLabelText("Gateway KPIs"));
-    expect(kpis.getByText("300")).toBeInTheDocument();
-    expect(kpis.getByText("87%")).toBeInTheDocument();
-    expect(kpis.getByText("14")).toBeInTheDocument();
-    expect(kpis.getByText("4 / 280 ms")).toBeInTheDocument();
-    expect(kpis.getByText("95.1%")).toBeInTheDocument();
 
     // Charts match Overview stats exactly
     expect(screen.getByTestId("cost-chart-readout")).toHaveTextContent("Gateway $0.53");

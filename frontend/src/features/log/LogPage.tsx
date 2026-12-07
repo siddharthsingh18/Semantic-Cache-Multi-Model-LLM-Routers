@@ -7,13 +7,16 @@ import {
   Chip,
   EmptyState,
   GlassCard,
+  HeadlineReveal,
   Skeleton,
 } from "../../components";
 import { formatUsd } from "../../lib/format";
 import { useLog } from "../../lib/queries";
 import type { GatewayRecord } from "../../lib/types";
 import { useMediaQuery } from "../../lib/useMediaQuery";
-import { LogDrawer } from "./LogDrawer";
+import { useReducedMotion } from "../../lib/useReducedMotion";
+import { runSharedElementTransition, supportsViewTransitions } from "../../lib/viewTransition";
+import { type CardOriginRect, LogDrawer } from "./LogDrawer";
 import styles from "./LogPage.module.css";
 
 export type LogFilter = "all" | "cache" | "guard" | "small" | "large" | "errors";
@@ -101,11 +104,14 @@ function resultDisplay(r: GatewayRecord): { symbol: string; label: string; toneC
 export function LogPage() {
   const log = useLog({ pollMs: 2000 });
   const isDesktop = useMediaQuery("(min-width: 900px)", true);
+  const reducedMotion = useReducedMotion();
   const searchId = useId();
 
   const [filter, setFilter] = useState<LogFilter>("all");
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [originRect, setOriginRect] = useState<CardOriginRect | null>(null);
+  const [usedViewTransition, setUsedViewTransition] = useState(false);
 
   // Stable row state: never reorders rows the user is reading.
   const [orderedRows, setOrderedRows] = useState<GatewayRecord[]>([]);
@@ -201,16 +207,59 @@ export function LogPage() {
 
   const openDrawer = (record: GatewayRecord) => {
     lastOpenedIdRef.current = record.response_id;
+    const sourceEl = rowRefs.current.get(record.response_id) ?? null;
+    const rect = sourceEl ? sourceEl.getBoundingClientRect() : null;
+    const nextOrigin =
+      rect && rect.width > 0 && rect.height > 0
+        ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+        : null;
+
+    const canUseVt = !reducedMotion && supportsViewTransitions() && Boolean(sourceEl);
+    if (canUseVt && sourceEl) {
+      sourceEl.style.viewTransitionName = "request-detail-card";
+      runSharedElementTransition({
+        reducedMotion,
+        update: () => {
+          sourceEl.style.viewTransitionName = "";
+          setOriginRect(nextOrigin);
+          setUsedViewTransition(true);
+          setSelectedId(record.response_id);
+        },
+      });
+      return;
+    }
+
+    setOriginRect(nextOrigin);
+    setUsedViewTransition(false);
     setSelectedId(record.response_id);
   };
 
   const closeDrawer = useCallback(() => {
     const targetId = lastOpenedIdRef.current;
-    setSelectedId(null);
-    if (targetId) {
-      rowRefs.current.get(targetId)?.focus();
+    const sourceEl = targetId ? (rowRefs.current.get(targetId) ?? null) : null;
+    const canUseVt = !reducedMotion && supportsViewTransitions() && Boolean(sourceEl);
+
+    runSharedElementTransition({
+      reducedMotion: !canUseVt,
+      update: () => {
+        if (canUseVt && sourceEl) {
+          sourceEl.style.viewTransitionName = "request-detail-card";
+        }
+        setSelectedId(null);
+        setOriginRect(null);
+        setUsedViewTransition(false);
+      },
+    });
+
+    if (sourceEl) {
+      if (canUseVt) {
+        window.setTimeout(() => {
+          sourceEl.style.viewTransitionName = "";
+        }, 350);
+      }
+      sourceEl.focus();
     }
-  }, []);
+  }, [reducedMotion]);
 
   const isVirtualized = filteredRows.length > VIRTUALIZE_THRESHOLD;
   const rowHeight = isDesktop ? TABLE_ROW_HEIGHT : CARD_ROW_HEIGHT;
@@ -234,7 +283,7 @@ export function LogPage() {
     <div className={styles.page}>
       <header className={styles.header}>
         <div>
-          <h1 className={styles.title}>Request log</h1>
+          <HeadlineReveal className={styles.title} text="Request log" />
           <p className={styles.subtitle}>
             Filter by routing tier, slot guard blocks, or errors, and inspect any request trace.
           </p>
@@ -244,7 +293,7 @@ export function LogPage() {
         </span>
       </header>
 
-      <GlassCard className={styles.controlsCard}>
+      <GlassCard className={styles.controlsCard} enterIndex={0}>
         <div className={styles.searchRow}>
           <label className={styles.searchLabel} htmlFor={searchId}>
             Search requests
@@ -461,7 +510,7 @@ export function LogPage() {
           ) : (
             <div className={styles.cardList}>
               {topPad > 0 && <div aria-hidden="true" style={{ height: `${String(topPad)}px` }} />}
-              {visibleRows.map((row) => {
+              {visibleRows.map((row, idx) => {
                 const cacheInfo = cacheStatusDisplay(row);
                 const resInfo = resultDisplay(row);
                 const isNew = newRowIds.has(row.response_id);
@@ -472,6 +521,7 @@ export function LogPage() {
                     elementRef={(el) => {
                       registerRowRef(row.response_id, el);
                     }}
+                    enterIndex={isVirtualized ? undefined : Math.min(idx, 8)}
                     key={row.response_id}
                     onClick={() => {
                       openDrawer(row);
@@ -511,7 +561,12 @@ export function LogPage() {
         </div>
       )}
 
-      <LogDrawer onClose={closeDrawer} record={selectedRecord} />
+      <LogDrawer
+        onClose={closeDrawer}
+        originRect={originRect}
+        record={selectedRecord}
+        usedViewTransition={usedViewTransition}
+      />
     </div>
   );
 }

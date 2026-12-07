@@ -1,5 +1,12 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { AuthErrorBanner, Button, Chip, GlassCard, Skeleton } from "../../components";
+import {
+  AuthErrorBanner,
+  Button,
+  Chip,
+  GlassCard,
+  HeadlineReveal,
+  Skeleton,
+} from "../../components";
 import { askGateway } from "../../lib/api";
 import { queryKeys, useExamples } from "../../lib/queries";
 import type { GatewayRecord } from "../../lib/types";
@@ -90,14 +97,14 @@ export function AskPage() {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <h1 className={styles.title}>Ask through the gateway</h1>
+        <HeadlineReveal className={styles.title} text="Ask through the gateway" />
         <p className={styles.subtitle}>
           Inspect every stage: cache similarity, slot guard verification, router P(hard), model
           tier, and cost savings.
         </p>
       </header>
 
-      <GlassCard className={styles.promptCard}>
+      <GlassCard className={styles.promptCard} enterIndex={0}>
         <form className={styles.form} onSubmit={handleSubmit}>
           <label className={styles.textareaLabel} htmlFor={textareaId}>
             Prompt

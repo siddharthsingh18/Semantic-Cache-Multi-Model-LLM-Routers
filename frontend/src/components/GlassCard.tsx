@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, ReactNode } from "react";
 import styles from "./GlassCard.module.css";
 
 export type GlassCardTint = "violet" | "teal" | "indigo";
@@ -7,6 +7,8 @@ interface GlassCardBaseProps {
   children: ReactNode;
   tint?: GlassCardTint;
   pressable?: boolean;
+  enterIndex?: number;
+  enterRole?: "ui" | "hero";
   className?: string;
   elementRef?: (el: HTMLElement | null) => void;
 }
@@ -30,7 +32,15 @@ function isInteractive(props: GlassCardProps): props is InteractiveGlassCardProp
 }
 
 export function GlassCard(props: GlassCardProps) {
-  const { children, tint, pressable = false, className, elementRef } = props;
+  const {
+    children,
+    tint,
+    pressable = false,
+    enterIndex,
+    enterRole = "ui",
+    className,
+    elementRef,
+  } = props;
   const interactive = isInteractive(props);
 
   const classes = [
@@ -38,19 +48,35 @@ export function GlassCard(props: GlassCardProps) {
     tint ? styles[`tint-${tint}`] : "",
     interactive ? styles.interactive : "",
     pressable ? styles.pressable : "",
+    enterIndex !== undefined ? (enterRole === "hero" ? styles.enterHero : styles.enterUi) : "",
     className ?? "",
   ]
     .filter(Boolean)
     .join(" ");
+
+  const mergedStyle: CSSProperties | undefined =
+    enterIndex !== undefined || props.style
+      ? {
+          ...props.style,
+          ...(enterIndex !== undefined
+            ? ({
+                "--enter-index": String(Math.min(10, Math.max(0, enterIndex))),
+              } as CSSProperties)
+            : {}),
+        }
+      : undefined;
 
   if (interactive) {
     const buttonProps: Record<string, unknown> = { ...props };
     delete buttonProps.children;
     delete buttonProps.tint;
     delete buttonProps.pressable;
+    delete buttonProps.enterIndex;
+    delete buttonProps.enterRole;
     delete buttonProps.className;
     delete buttonProps.as;
     delete buttonProps.elementRef;
+    delete buttonProps.style;
 
     return (
       <button
@@ -58,6 +84,7 @@ export function GlassCard(props: GlassCardProps) {
         data-pressable={pressable ? "true" : "false"}
         data-tint={tint ?? "neutral"}
         ref={elementRef}
+        style={mergedStyle}
         type="button"
         {...buttonProps}
       >
@@ -71,10 +98,13 @@ export function GlassCard(props: GlassCardProps) {
   delete elementProps.children;
   delete elementProps.tint;
   delete elementProps.pressable;
+  delete elementProps.enterIndex;
+  delete elementProps.enterRole;
   delete elementProps.className;
   delete elementProps.as;
   delete elementProps.onClick;
   delete elementProps.elementRef;
+  delete elementProps.style;
 
   return (
     <Tag
@@ -82,6 +112,7 @@ export function GlassCard(props: GlassCardProps) {
       data-pressable={pressable ? "true" : "false"}
       data-tint={tint ?? "neutral"}
       ref={elementRef}
+      style={mergedStyle}
       {...elementProps}
     >
       {children}

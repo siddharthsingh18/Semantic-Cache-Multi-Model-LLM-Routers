@@ -67,8 +67,8 @@
   cursor: pointer;
   flex-shrink: 0;
   transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
+    transform var(--duration-tap) var(--ease-standard),
+    opacity var(--duration-tap) var(--ease-standard);
 }
 
 .dismiss:hover {

@@ -197,7 +197,7 @@
 }
 
 .tableRow {
-  transition: background-color var(--duration-fast) var(--ease-standard);
+  transition: opacity var(--duration-tap) var(--ease-standard);
 }
 
 .tableRow:hover {
@@ -266,6 +266,7 @@
   background: var(--color-bg-backdrop);
   display: flex;
   justify-content: flex-end;
+  animation: backdropFade var(--duration-ui) var(--ease-standard) backwards;
 }
 
 .drawer {
@@ -280,7 +281,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  animation: drawerEnter var(--duration-normal) var(--ease-standard) both;
 }
 
 @media (min-width: 900px) {
@@ -349,32 +349,33 @@
 @keyframes slideInRow {
   from {
     opacity: 0;
-    transform: translateY(-10px);
+    transform: translate3d(0, -10px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
-@keyframes drawerEnter {
+@keyframes backdropFade {
   from {
     opacity: 0;
-    transform: translateX(16px);
   }
   to {
     opacity: 1;
-    transform: translateX(0);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rowNew,
-  .drawer {
-    animation: none;
+  .rowNew {
+    animation: backdropFade var(--duration-tap) var(--ease-standard) backwards;
+  }
+
+  .backdrop {
+    animation-duration: var(--duration-tap);
   }
 
   .tableRow {
-    transition: none;
+    transition: opacity var(--duration-tap) var(--ease-standard);
   }
 }
