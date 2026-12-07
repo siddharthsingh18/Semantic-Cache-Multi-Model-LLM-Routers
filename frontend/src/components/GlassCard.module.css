@@ -168,6 +168,43 @@
   animation-delay: calc(var(--enter-index, 0) * var(--duration-stagger));
 }
 
+@keyframes cardScrollEnter {
+  from {
+    opacity: 0.15;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .scrollReveal {
+    animation: cardScrollEnter linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 55%;
+  }
+}
+
+@supports not (animation-timeline: view()) {
+  .scrollReveal {
+    transition:
+      opacity var(--duration-ui) var(--ease-standard),
+      transform var(--duration-ui) var(--ease-standard);
+  }
+
+  .scrollReveal[data-revealed="false"] {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+
+  .scrollReveal[data-revealed="true"] {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .interactive:active:not(:disabled),
 .pressable:active:not(:disabled) {
   transform: scale(0.98);
@@ -217,9 +254,12 @@
   }
 
   .enterUi,
-  .enterHero {
+  .enterHero,
+  .scrollReveal {
     animation: cardFade var(--duration-ui) var(--ease-standard) backwards;
     animation-delay: 0ms;
+    opacity: 1;
+    transform: none;
   }
 
   .interactive:active:not(:disabled),

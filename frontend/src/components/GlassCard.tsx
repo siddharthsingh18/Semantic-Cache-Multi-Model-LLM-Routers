@@ -1,4 +1,12 @@
-import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, ReactNode } from "react";
+import {
+  type ButtonHTMLAttributes,
+  type CSSProperties,
+  type HTMLAttributes,
+  type ReactNode,
+  useCallback,
+  useRef,
+} from "react";
+import { useScrollReveal } from "../lib/useScrollEffects";
 import styles from "./GlassCard.module.css";
 
 export type GlassCardTint = "violet" | "teal" | "indigo";
@@ -9,6 +17,7 @@ interface GlassCardBaseProps {
   pressable?: boolean;
   enterIndex?: number;
   enterRole?: "ui" | "hero";
+  scrollReveal?: boolean;
   className?: string;
   elementRef?: (el: HTMLElement | null) => void;
 }
@@ -38,10 +47,21 @@ export function GlassCard(props: GlassCardProps) {
     pressable = false,
     enterIndex,
     enterRole = "ui",
+    scrollReveal,
     className,
     elementRef,
   } = props;
   const interactive = isInteractive(props);
+  const cardRef = useRef<HTMLElement | null>(null);
+  const assignRef = useCallback(
+    (node: HTMLElement | null) => {
+      cardRef.current = node;
+      elementRef?.(node);
+    },
+    [elementRef],
+  );
+  const enableScrollReveal = scrollReveal ?? (enterIndex !== undefined && enterRole !== "hero");
+  const { revealed } = useScrollReveal(cardRef, enableScrollReveal);
 
   const classes = [
     styles.card,
@@ -49,6 +69,7 @@ export function GlassCard(props: GlassCardProps) {
     interactive ? styles.interactive : "",
     pressable ? styles.pressable : "",
     enterIndex !== undefined ? (enterRole === "hero" ? styles.enterHero : styles.enterUi) : "",
+    enableScrollReveal ? styles.scrollReveal : "",
     className ?? "",
   ]
     .filter(Boolean)
@@ -73,6 +94,7 @@ export function GlassCard(props: GlassCardProps) {
     delete buttonProps.pressable;
     delete buttonProps.enterIndex;
     delete buttonProps.enterRole;
+    delete buttonProps.scrollReveal;
     delete buttonProps.className;
     delete buttonProps.as;
     delete buttonProps.elementRef;
@@ -83,8 +105,10 @@ export function GlassCard(props: GlassCardProps) {
         className={classes}
         data-glass-card="true"
         data-pressable={pressable ? "true" : "false"}
+        data-revealed={revealed ? "true" : "false"}
+        data-scroll-reveal={enableScrollReveal ? "true" : undefined}
         data-tint={tint ?? "neutral"}
-        ref={elementRef}
+        ref={assignRef}
         style={mergedStyle}
         type="button"
         {...buttonProps}
@@ -101,6 +125,7 @@ export function GlassCard(props: GlassCardProps) {
   delete elementProps.pressable;
   delete elementProps.enterIndex;
   delete elementProps.enterRole;
+  delete elementProps.scrollReveal;
   delete elementProps.className;
   delete elementProps.as;
   delete elementProps.onClick;
@@ -112,8 +137,10 @@ export function GlassCard(props: GlassCardProps) {
       className={classes}
       data-glass-card="true"
       data-pressable={pressable ? "true" : "false"}
+      data-revealed={revealed ? "true" : "false"}
+      data-scroll-reveal={enableScrollReveal ? "true" : undefined}
       data-tint={tint ?? "neutral"}
-      ref={elementRef}
+      ref={assignRef}
       style={mergedStyle}
       {...elementProps}
     >

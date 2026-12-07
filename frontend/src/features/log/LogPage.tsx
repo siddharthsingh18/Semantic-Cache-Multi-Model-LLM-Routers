@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   AuthErrorBanner,
   Badge,
@@ -16,10 +17,10 @@ import { useLog } from "../../lib/queries";
 import type { GatewayRecord } from "../../lib/types";
 import { useStaleFlag } from "../../lib/useConnectionStatus";
 import { useMediaQuery } from "../../lib/useMediaQuery";
-import { useReducedMotion } from "../../lib/useReducedMotion";
-import { runSharedElementTransition, supportsViewTransitions } from "../../lib/viewTransition";
+import { type SharedElementSpec, useTransition } from "../../lib/useTransition";
 import { type CardOriginRect, LogDrawer } from "./LogDrawer";
 import styles from "./LogPage.module.css";
+import { logRecordTint } from "./logTint";
 
 export type LogFilter = "all" | "cache" | "guard" | "small" | "large" | "errors";
 
@@ -106,12 +107,18 @@ function resultDisplay(r: GatewayRecord): { symbol: string; label: string; toneC
 export function LogPage() {
   const log = useLog({ pollMs: 2000 });
   const isDesktop = useMediaQuery("(min-width: 900px)", true);
-  const reducedMotion = useReducedMotion();
+  const {
+    isSupported: vtSupported,
+    navigate,
+    reducedMotion,
+    registerSharedHandler,
+  } = useTransition();
+  const [searchParams] = useSearchParams();
   const searchId = useId();
 
   const [filter, setFilter] = useState<LogFilter>("all");
   const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedId = searchParams.get("request");
   const [originRect, setOriginRect] = useState<CardOriginRect | null>(null);
   const [usedViewTransition, setUsedViewTransition] = useState(false);
 
@@ -122,7 +129,10 @@ export function LogPage() {
   const [newRowIds, setNewRowIds] = useState<Set<string>>(() => new Set());
   const seenIdsRef = useRef<Set<string>>(new Set());
   const rowRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const rowTitleRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const rowGlowRefs = useRef<Map<string, HTMLElement>>(new Map());
   const lastOpenedIdRef = useRef<string | null>(null);
+  const openedInSessionRef = useRef(false);
   const selectedIdRef = useRef<string | null>(null);
   selectedIdRef.current = selectedId;
 
@@ -203,6 +213,39 @@ export function LogPage() {
     return orderedRows.filter((r) => matchesFilter(r, filter) && matchesSearch(r, q));
   }, [orderedRows, filter, search]);
 
+  const resolveRowSpec = useCallback((id: string): SharedElementSpec | null => {
+    const card = rowRefs.current.get(id) ?? null;
+    if (!card) return null;
+    return {
+      prefix: "request-detail",
+      card,
+      title: rowTitleRefs.current.get(id) ?? null,
+      glow: rowGlowRefs.current.get(id) ?? null,
+    };
+  }, []);
+
+  useEffect(() => {
+    return registerSharedHandler({
+      id: "log-detail",
+      getKey: (loc) => {
+        if (!loc.pathname.endsWith("/log")) return null;
+        return new URLSearchParams(loc.search).get("request");
+      },
+      resolveSpec: resolveRowSpec,
+    });
+  }, [registerSharedHandler, resolveRowSpec]);
+
+  const prevSelectedIdRef = useRef<string | null>(selectedId);
+  useEffect(() => {
+    const prev = prevSelectedIdRef.current;
+    prevSelectedIdRef.current = selectedId;
+    if (prev && !selectedId) {
+      setOriginRect(null);
+      setUsedViewTransition(false);
+      rowRefs.current.get(prev)?.focus();
+    }
+  }, [selectedId]);
+
   const selectedRecord = useMemo(
     () => orderedRows.find((r) => r.response_id === selectedId) ?? null,
     [orderedRows, selectedId],
@@ -210,6 +253,7 @@ export function LogPage() {
 
   const openDrawer = (record: GatewayRecord) => {
     lastOpenedIdRef.current = record.response_id;
+    openedInSessionRef.current = true;
     const sourceEl = rowRefs.current.get(record.response_id) ?? null;
     const rect = sourceEl ? sourceEl.getBoundingClientRect() : null;
     const nextOrigin =
@@ -217,52 +261,23 @@ export function LogPage() {
         ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
         : null;
 
-    const canUseVt = !reducedMotion && supportsViewTransitions() && Boolean(sourceEl);
-    if (canUseVt && sourceEl) {
-      sourceEl.style.viewTransitionName = "request-detail-card";
-      runSharedElementTransition({
-        reducedMotion,
-        update: () => {
-          sourceEl.style.viewTransitionName = "";
-          setOriginRect(nextOrigin);
-          setUsedViewTransition(true);
-          setSelectedId(record.response_id);
-        },
-      });
-      return;
-    }
-
     setOriginRect(nextOrigin);
-    setUsedViewTransition(false);
-    setSelectedId(record.response_id);
+    setUsedViewTransition(vtSupported && !reducedMotion && Boolean(sourceEl));
+    navigate(`/log?request=${encodeURIComponent(record.response_id)}`, {
+      kind: "shared",
+      source: resolveRowSpec(record.response_id),
+    });
   };
 
   const closeDrawer = useCallback(() => {
-    const targetId = lastOpenedIdRef.current;
-    const sourceEl = targetId ? (rowRefs.current.get(targetId) ?? null) : null;
-    const canUseVt = !reducedMotion && supportsViewTransitions() && Boolean(sourceEl);
-
-    runSharedElementTransition({
-      reducedMotion: !canUseVt,
-      update: () => {
-        if (canUseVt && sourceEl) {
-          sourceEl.style.viewTransitionName = "request-detail-card";
-        }
-        setSelectedId(null);
-        setOriginRect(null);
-        setUsedViewTransition(false);
-      },
-    });
-
-    if (sourceEl) {
-      if (canUseVt) {
-        window.setTimeout(() => {
-          sourceEl.style.viewTransitionName = "";
-        }, 350);
-      }
-      sourceEl.focus();
+    if (!selectedIdRef.current) return;
+    if (openedInSessionRef.current) {
+      openedInSessionRef.current = false;
+      navigate(-1);
+      return;
     }
-  }, [reducedMotion]);
+    navigate("/log", { kind: "shared" });
+  }, [navigate]);
 
   const isVirtualized = filteredRows.length > VIRTUALIZE_THRESHOLD;
   const rowHeight = isDesktop ? TABLE_ROW_HEIGHT : CARD_ROW_HEIGHT;
@@ -279,6 +294,14 @@ export function LogPage() {
       rowRefs.current.set(id, el);
     } else {
       rowRefs.current.delete(id);
+    }
+  };
+
+  const registerMapRef = (map: Map<string, HTMLElement>, id: string, el: HTMLElement | null) => {
+    if (el) {
+      map.set(id, el);
+    } else {
+      map.delete(id);
     }
   };
 
@@ -507,11 +530,25 @@ export function LogPage() {
                                 }}
                                 type="button"
                               >
-                                <span className={styles.rowTriggerText}>{row.question}</span>
+                                <span
+                                  className={styles.rowTriggerText}
+                                  ref={(el) => {
+                                    registerMapRef(rowTitleRefs.current, row.response_id, el);
+                                  }}
+                                >
+                                  {row.question}
+                                </span>
                               </button>
                             </td>
                             <td>
-                              <Badge tone={tierTone(row.model)}>{row.model}</Badge>
+                              <span
+                                ref={(el) => {
+                                  registerMapRef(rowGlowRefs.current, row.response_id, el);
+                                }}
+                                style={{ display: "inline-flex" }}
+                              >
+                                <Badge tone={tierTone(row.model)}>{row.model}</Badge>
+                              </span>
                             </td>
                             <td className={styles.mono}>
                               {row.p_hard !== null && row.p_hard !== undefined
@@ -556,6 +593,9 @@ export function LogPage() {
                   const resInfo = resultDisplay(row);
                   const isNew = newRowIds.has(row.response_id);
 
+                  const tint = logRecordTint(row);
+                  const cardTint = tint === "amber" ? undefined : tint;
+
                   return (
                     <GlassCard
                       className={isNew ? `${styles.rowCard} ${styles.rowNew}` : styles.rowCard}
@@ -568,15 +608,30 @@ export function LogPage() {
                         openDrawer(row);
                       }}
                       pressable
+                      tint={cardTint}
                     >
                       <div className={styles.rowCardTop}>
-                        <span className={styles.rowQuestion}>{row.question}</span>
+                        <span
+                          className={styles.rowQuestion}
+                          ref={(el) => {
+                            registerMapRef(rowTitleRefs.current, row.response_id, el);
+                          }}
+                        >
+                          {row.question}
+                        </span>
                         <span aria-label={resInfo.label} className={resInfo.toneClass}>
                           {resInfo.symbol}
                         </span>
                       </div>
                       <div className={styles.rowCardMeta}>
-                        <Badge tone={tierTone(row.model)}>{row.model}</Badge>
+                        <span
+                          ref={(el) => {
+                            registerMapRef(rowGlowRefs.current, row.response_id, el);
+                          }}
+                          style={{ display: "inline-flex" }}
+                        >
+                          <Badge tone={tierTone(row.model)}>{row.model}</Badge>
+                        </span>
                         <span>
                           P(hard){" "}
                           {row.p_hard !== null && row.p_hard !== undefined

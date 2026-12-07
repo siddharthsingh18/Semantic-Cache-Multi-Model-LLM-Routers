@@ -1,9 +1,12 @@
+import { useRef } from "react";
 import { Link, NavLink, Outlet, matchPath, useLocation } from "react-router-dom";
 import { Badge, BrandLockup, ErrorBoundary } from "../components";
 import { useAuthCredentials } from "../lib/authStore";
 import { useHealth } from "../lib/queries";
 import { useConnectionStatus } from "../lib/useConnectionStatus";
 import { useGlidingIndicator } from "../lib/useGlidingIndicator";
+import { useHeaderScrollEffect } from "../lib/useScrollEffects";
+import { useTransition } from "../lib/useTransition";
 import styles from "./AppShell.module.css";
 
 interface NavItemSpec {
@@ -34,6 +37,10 @@ export function AppShell() {
   const routeKicker = `Gateway Console · ${activeRouteLabel}`;
   const { containerRef, indicatorRef, setItemRef, hasIndicator, indicatorStyle } =
     useGlidingIndicator(activeNavIndex);
+  const { isSupported: vtSupported, reducedMotion } = useTransition();
+  const headerRef = useRef<HTMLElement | null>(null);
+  const { scrolled } = useHeaderScrollEffect(headerRef);
+  const vtEnabled = vtSupported && !reducedMotion;
 
   const dotClass =
     connection.status === "live"
@@ -61,8 +68,13 @@ export function AppShell() {
           <span
             aria-hidden="true"
             className={styles.navIndicator}
+            data-vt-indicator="true"
             ref={indicatorRef}
-            style={indicatorStyle}
+            style={
+              vtEnabled
+                ? { ...indicatorStyle, viewTransitionName: "nav-pill-indicator" }
+                : indicatorStyle
+            }
           />
           {NAV_ITEMS.map((item, idx) => (
             <NavLink
@@ -92,7 +104,11 @@ export function AppShell() {
       </aside>
 
       <div className={styles.workspace}>
-        <header className={styles.topBar}>
+        <header
+          className={styles.topBar}
+          data-scrolled={scrolled ? "true" : "false"}
+          ref={headerRef}
+        >
           <span className={styles.routeKicker}>{routeKicker}</span>
           <div className={styles.statusCluster}>
             <span
@@ -114,7 +130,12 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className={styles.content} id="main-content" tabIndex={-1}>
+        <main
+          className={styles.content}
+          id="main-content"
+          style={vtEnabled ? { viewTransitionName: "route-content" } : undefined}
+          tabIndex={-1}
+        >
           <ErrorBoundary>
             <Outlet />
           </ErrorBoundary>

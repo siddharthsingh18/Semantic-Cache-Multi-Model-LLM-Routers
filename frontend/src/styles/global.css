@@ -83,25 +83,107 @@ textarea {
   outline-offset: 2px;
 }
 
-/* Shared-element View Transitions styling (composited snapshots only) */
-::view-transition-group(request-detail-card) {
+/* Choreography: View Transitions for routes, tab indicator, and shared-element details */
+@keyframes vtRouteOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes vtRouteIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+::view-transition-old(route-content) {
+  animation: vtRouteOut var(--duration-ui) var(--ease-standard) both;
+}
+
+::view-transition-new(route-content) {
+  animation: vtRouteIn var(--duration-ui) var(--ease-standard) both;
+}
+
+html[data-vt-kind="shared"]::view-transition-old(route-content),
+html[data-vt-kind="shared"]::view-transition-new(route-content) {
+  animation: none;
+}
+
+::view-transition-group(nav-pill-indicator) {
   animation-duration: var(--duration-ui);
   animation-timing-function: var(--ease-standard);
+  z-index: 15;
+}
+
+::view-transition-old(nav-pill-indicator),
+::view-transition-new(nav-pill-indicator) {
+  height: 100%;
+  width: 100%;
+}
+
+/* Shared-element View Transitions styling (composited snapshots only) */
+::view-transition-group(request-detail-card),
+::view-transition-group(overview-detail-card) {
+  animation-duration: var(--duration-ui);
+  animation-timing-function: var(--ease-standard);
+  z-index: 20;
+}
+
+::view-transition-group(request-detail-glow),
+::view-transition-group(overview-detail-glow) {
+  animation-duration: var(--duration-ui);
+  animation-timing-function: var(--ease-standard);
+  z-index: 21;
+}
+
+::view-transition-group(request-detail-title),
+::view-transition-group(overview-detail-title) {
+  animation-duration: var(--duration-ui);
+  animation-timing-function: var(--ease-standard);
+  z-index: 22;
 }
 
 ::view-transition-old(request-detail-card),
-::view-transition-new(request-detail-card) {
+::view-transition-new(request-detail-card),
+::view-transition-old(request-detail-glow),
+::view-transition-new(request-detail-glow),
+::view-transition-old(overview-detail-card),
+::view-transition-new(overview-detail-card),
+::view-transition-old(overview-detail-glow),
+::view-transition-new(overview-detail-glow) {
   animation-duration: var(--duration-ui);
   animation-timing-function: var(--ease-standard);
   height: 100%;
   width: 100%;
-  object-fit: cover;
+}
+
+::view-transition-old(request-detail-title),
+::view-transition-new(request-detail-title),
+::view-transition-old(overview-detail-title),
+::view-transition-new(overview-detail-title) {
+  animation-duration: var(--duration-ui);
+  animation-timing-function: var(--ease-standard);
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  object-position: left top;
 }
 
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {
-    animation-duration: var(--duration-tap) !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
   }
 }

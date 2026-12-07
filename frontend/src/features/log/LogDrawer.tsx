@@ -1,11 +1,20 @@
 import { type KeyboardEvent, useId, useLayoutEffect, useRef } from "react";
-import { Button, ErrorBoundary } from "../../components";
+import { createPortal } from "react-dom";
+import { Badge, type BadgeTone, Button, ErrorBoundary } from "../../components";
 import type { GatewayRecord } from "../../lib/types";
 import { useFocusTrap } from "../../lib/useFocusTrap";
-import { useReducedMotion } from "../../lib/useReducedMotion";
-import { supportsViewTransitions } from "../../lib/viewTransition";
+import { useTransition } from "../../lib/useTransition";
 import { DecisionTrace } from "../ask/DecisionTrace";
 import styles from "./LogPage.module.css";
+import { logRecordTint } from "./logTint";
+
+function drawerBadgeTone(record: GatewayRecord): BadgeTone {
+  if (record.cache_reason === "blocked by slot guard") return "warning";
+  if (record.cache_hit || record.model === "cache") return "cache";
+  if (record.model === "large" || record.model.includes("70b")) return "large";
+  if (record.model === "small") return "small";
+  return "neutral";
+}
 
 export interface CardOriginRect {
   left: number;
@@ -34,7 +43,7 @@ export function LogDrawer({
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
-  const reducedMotion = useReducedMotion();
+  const { getSharedStyles, reducedMotion } = useTransition();
 
   useFocusTrap(drawerRef, Boolean(record), {
     initialFocusRef: closeRef,
@@ -116,12 +125,10 @@ export function LogDrawer({
     }
   };
 
-  const vtStyle =
-    usedViewTransition && !reducedMotion && supportsViewTransitions()
-      ? { viewTransitionName: "request-detail-card" }
-      : undefined;
+  const shared = getSharedStyles("request-detail", true);
+  const tint = logRecordTint(record);
 
-  return (
+  const drawerTree = (
     <div
       className={styles.backdrop}
       onClick={(e) => {
@@ -134,22 +141,36 @@ export function LogDrawer({
         aria-labelledby={titleId}
         aria-modal="true"
         className={styles.drawer}
+        data-tint={tint}
         onKeyDown={handleDialogKeyDown}
         ref={drawerRef}
         role="dialog"
-        style={vtStyle}
+        style={shared?.card}
         tabIndex={-1}
       >
         <div className={styles.drawerHeader}>
-          <h2 className={styles.drawerTitle} id={titleId}>
-            Request detail
-          </h2>
+          <div className={styles.drawerHeaderMeta}>
+            <h2 className={styles.drawerTitle} id={titleId}>
+              Request detail
+            </h2>
+            <span style={{ display: "inline-flex", ...shared?.glow }}>
+              <Badge tone={drawerBadgeTone(record)}>
+                {record.cache_reason === "blocked by slot guard"
+                  ? "Blocked"
+                  : record.cache_hit || record.model === "cache"
+                    ? "Cache hit"
+                    : record.model}
+              </Badge>
+            </span>
+          </div>
           <Button aria-label="Close detail drawer" onClick={onClose} ref={closeRef} variant="icon">
             ✕
           </Button>
         </div>
 
-        <p className={styles.drawerQuestion}>&ldquo;{record.question}&rdquo;</p>
+        <p className={styles.drawerQuestion} style={shared?.title}>
+          &ldquo;{record.question}&rdquo;
+        </p>
         <span className={styles.mono}>
           id: {record.response_id} · tenant: {record.tenant_id}
         </span>
@@ -165,4 +186,6 @@ export function LogDrawer({
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(drawerTree, document.body) : drawerTree;
 }

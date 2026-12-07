@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { lazy, Suspense, useState } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Route, Routes } from "react-router-dom";
 import { AuroraBackground, BrandMark, GlassCard, Skeleton } from "../components";
 import { useSharedLightModel } from "../lib/lightModel";
 import { createQueryClient } from "../lib/queryClient";
 import { AppShell } from "./AppShell";
+import { TransitionBrowserRouter, TransitionProvider } from "./TransitionRouter";
 
 const OverviewPage = lazy(() =>
   import("../features/overview/OverviewPage").then((m) => ({ default: m.OverviewPage })),
@@ -47,19 +48,47 @@ interface AppProps {
 }
 
 export function AppRoutes() {
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const warm = () => {
+      void import("../features/overview/OverviewPage");
+      void import("../features/ask/AskPage");
+      void import("../features/log/LogPage");
+      void import("../features/settings/SettingsPage");
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(warm, { timeout: 1200 });
+      return () => {
+        if (typeof w.cancelIdleCallback === "function") {
+          w.cancelIdleCallback(id);
+        }
+      };
+    }
+    const timer = window.setTimeout(warm, 200);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, []);
+
   return (
-    <Suspense fallback={<RouteLoadingFallback />}>
-      <Routes>
-        <Route element={<AppShell />} path="/">
-          <Route element={<OverviewPage />} index />
-          <Route element={<AskPage />} path="ask" />
-          <Route element={<LogPage />} path="log" />
-          <Route element={<SettingsPage />} path="settings" />
-        </Route>
-        <Route element={<DesignPage />} path="/design" />
-        <Route element={<WelcomePage />} path="/welcome" />
-      </Routes>
-    </Suspense>
+    <TransitionProvider>
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <Routes>
+          <Route element={<AppShell />} path="/">
+            <Route element={<OverviewPage />} index />
+            <Route element={<AskPage />} path="ask" />
+            <Route element={<LogPage />} path="log" />
+            <Route element={<SettingsPage />} path="settings" />
+          </Route>
+          <Route element={<DesignPage />} path="/design" />
+          <Route element={<WelcomePage />} path="/welcome" />
+        </Routes>
+      </Suspense>
+    </TransitionProvider>
   );
 }
 
@@ -70,14 +99,9 @@ export function App({ queryClient }: AppProps) {
   return (
     <QueryClientProvider client={queryClient ?? defaultClient}>
       <AuroraBackground />
-      <BrowserRouter
-        future={{
-          v7_startTransition: true,
-          v7_relativeSplatPath: true,
-        }}
-      >
+      <TransitionBrowserRouter>
         <AppRoutes />
-      </BrowserRouter>
+      </TransitionBrowserRouter>
     </QueryClientProvider>
   );
 }

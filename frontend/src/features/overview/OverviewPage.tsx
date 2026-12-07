@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   AuthErrorBanner,
   Badge,
@@ -24,6 +24,14 @@ import { useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
 import { useStaleFlag } from "../../lib/useConnectionStatus";
 import { useCountUp } from "../../lib/useCountUp";
+import { useOrbParallax } from "../../lib/useScrollEffects";
+import { type SharedElementSpec, useTransition } from "../../lib/useTransition";
+import { OverviewDetailModal } from "./OverviewDetailModal";
+import {
+  OVERVIEW_DETAIL_META,
+  type OverviewDetailKey,
+  parseOverviewDetailKey,
+} from "./overviewDetailMeta";
 import styles from "./OverviewPage.module.css";
 
 interface OverviewToastState {
@@ -96,6 +104,92 @@ export function OverviewPage() {
   const hitNum = hitPctText.endsWith("%") ? hitPctText.slice(0, -1) : hitPctText;
   const accPctText = formatPercent(animatedAccuracy, 1);
   const accNum = accPctText.endsWith("%") ? accPctText.slice(0, -1) : accPctText;
+
+  const {
+    isSupported: vtSupported,
+    navigate,
+    reducedMotion,
+    registerSharedHandler,
+  } = useTransition();
+  const [searchParams] = useSearchParams();
+  const activeDetailKey = parseOverviewDetailKey(searchParams.get("detail"));
+  const [usedDetailVt, setUsedDetailVt] = useState(false);
+  const openedDetailInSessionRef = useRef(false);
+  const activeDetailRef = useRef<OverviewDetailKey | null>(activeDetailKey);
+  activeDetailRef.current = activeDetailKey;
+
+  const heroOrbRef = useRef<HTMLDivElement | null>(null);
+  useOrbParallax(heroOrbRef, 24);
+
+  const kpiCardRefs = useRef<Map<OverviewDetailKey, HTMLElement>>(new Map());
+  const kpiTitleRefs = useRef<Map<OverviewDetailKey, HTMLElement>>(new Map());
+  const kpiGlowRefs = useRef<Map<OverviewDetailKey, HTMLElement>>(new Map());
+
+  const setMapRef = (
+    map: Map<OverviewDetailKey, HTMLElement>,
+    key: OverviewDetailKey,
+    el: HTMLElement | null,
+  ) => {
+    if (el) {
+      map.set(key, el);
+    } else {
+      map.delete(key);
+    }
+  };
+
+  const resolveDetailSpec = useCallback((key: string): SharedElementSpec | null => {
+    const parsed = parseOverviewDetailKey(key);
+    if (!parsed) return null;
+    const card = kpiCardRefs.current.get(parsed) ?? null;
+    if (!card) return null;
+    return {
+      prefix: "overview-detail",
+      card,
+      title: kpiTitleRefs.current.get(parsed) ?? null,
+      glow: kpiGlowRefs.current.get(parsed) ?? null,
+    };
+  }, []);
+
+  useEffect(() => {
+    return registerSharedHandler({
+      id: "overview-detail",
+      getKey: (loc) => {
+        if (loc.pathname !== "/") return null;
+        return parseOverviewDetailKey(new URLSearchParams(loc.search).get("detail"));
+      },
+      resolveSpec: resolveDetailSpec,
+    });
+  }, [registerSharedHandler, resolveDetailSpec]);
+
+  const prevDetailRef = useRef<OverviewDetailKey | null>(activeDetailKey);
+  useEffect(() => {
+    const prev = prevDetailRef.current;
+    prevDetailRef.current = activeDetailKey;
+    if (prev && !activeDetailKey) {
+      setUsedDetailVt(false);
+      kpiCardRefs.current.get(prev)?.focus();
+    }
+  }, [activeDetailKey]);
+
+  const openDetail = (key: OverviewDetailKey) => {
+    openedDetailInSessionRef.current = true;
+    const sourceSpec = resolveDetailSpec(key);
+    setUsedDetailVt(vtSupported && !reducedMotion && Boolean(sourceSpec?.card));
+    navigate(`/?detail=${encodeURIComponent(key)}`, {
+      kind: "shared",
+      source: sourceSpec,
+    });
+  };
+
+  const closeDetail = useCallback(() => {
+    if (!activeDetailRef.current) return;
+    if (openedDetailInSessionRef.current) {
+      openedDetailInSessionRef.current = false;
+      navigate(-1);
+      return;
+    }
+    navigate("/", { kind: "shared" });
+  }, [navigate]);
 
   const handleReplay = () => {
     setToast({
@@ -269,7 +363,7 @@ export function OverviewPage() {
               </div>
             </div>
 
-            <div className={styles.heroOrbCol}>
+            <div className={styles.heroOrbCol} ref={heroOrbRef}>
               <ErrorBoundary compact fallbackTitle="Orb unavailable" resetKey={stats.dataUpdatedAt}>
                 <GatewayOrb
                   cacheHits={cacheCount}
@@ -282,27 +376,111 @@ export function OverviewPage() {
           </GlassCard>
 
           <section aria-label="Gateway KPIs" className={styles.kpiGrid}>
-            <GlassCard className={styles.kpiTile} enterIndex={1}>
-              <span className={styles.kpiLabel}>Requests</span>
+            <GlassCard
+              className={styles.kpiTile}
+              elementRef={(el) => {
+                setMapRef(kpiCardRefs.current, "requests", el);
+              }}
+              enterIndex={1}
+              onClick={() => {
+                openDetail("requests");
+              }}
+              pressable
+              tint={OVERVIEW_DETAIL_META.requests.tint}
+            >
+              <div className={styles.kpiTop}>
+                <span
+                  className={styles.kpiLabel}
+                  ref={(el) => {
+                    setMapRef(kpiTitleRefs.current, "requests", el);
+                  }}
+                >
+                  Requests
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={styles.kpiGlow}
+                  data-tint={OVERVIEW_DETAIL_META.requests.tint}
+                  ref={(el) => {
+                    setMapRef(kpiGlowRefs.current, "requests", el);
+                  }}
+                />
+              </div>
               <span className={styles.kpiValue}>{Math.round(animatedN).toLocaleString()}</span>
               <span className={styles.kpiSub}>
                 small {Math.round(animatedSmall)} · large {Math.round(animatedLarge)}
               </span>
             </GlassCard>
 
-            <GlassCard className={styles.kpiTile} enterIndex={2}>
-              <span className={styles.kpiLabel}>Cache hit rate</span>
+            <GlassCard
+              className={styles.kpiTile}
+              elementRef={(el) => {
+                setMapRef(kpiCardRefs.current, "cache", el);
+              }}
+              enterIndex={2}
+              onClick={() => {
+                openDetail("cache");
+              }}
+              pressable
+              tint={OVERVIEW_DETAIL_META.cache.tint}
+            >
+              <div className={styles.kpiTop}>
+                <span
+                  className={styles.kpiLabel}
+                  ref={(el) => {
+                    setMapRef(kpiTitleRefs.current, "cache", el);
+                  }}
+                >
+                  Cache hit rate
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={styles.kpiGlow}
+                  data-tint={OVERVIEW_DETAIL_META.cache.tint}
+                  ref={(el) => {
+                    setMapRef(kpiGlowRefs.current, "cache", el);
+                  }}
+                />
+              </div>
               <span className={styles.kpiValue}>
                 {hitNum}
                 <span className={styles.kpiUnit}>%</span>
               </span>
               <span className={styles.kpiSub}>
-                {Math.round(animatedCache).toLocaleString()} served from cache
+                {Math.round(animatedCache).toLocaleString()} cache hits
               </span>
             </GlassCard>
 
-            <GlassCard className={styles.kpiTile} enterIndex={3}>
-              <span className={styles.kpiLabel}>Near-misses blocked</span>
+            <GlassCard
+              className={styles.kpiTile}
+              elementRef={(el) => {
+                setMapRef(kpiCardRefs.current, "guard", el);
+              }}
+              enterIndex={3}
+              onClick={() => {
+                openDetail("guard");
+              }}
+              pressable
+              tint={OVERVIEW_DETAIL_META.guard.tint}
+            >
+              <div className={styles.kpiTop}>
+                <span
+                  className={styles.kpiLabel}
+                  ref={(el) => {
+                    setMapRef(kpiTitleRefs.current, "guard", el);
+                  }}
+                >
+                  Near-misses blocked
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={styles.kpiGlow}
+                  data-tint={OVERVIEW_DETAIL_META.guard.tint}
+                  ref={(el) => {
+                    setMapRef(kpiGlowRefs.current, "guard", el);
+                  }}
+                />
+              </div>
               <span className={styles.kpiValue}>
                 {Math.round(animatedBlocked).toLocaleString()}
               </span>
@@ -311,8 +489,36 @@ export function OverviewPage() {
               </span>
             </GlassCard>
 
-            <GlassCard className={styles.kpiTile} enterIndex={4}>
-              <span className={styles.kpiLabel}>Latency p50 / p95</span>
+            <GlassCard
+              className={styles.kpiTile}
+              elementRef={(el) => {
+                setMapRef(kpiCardRefs.current, "latency", el);
+              }}
+              enterIndex={4}
+              onClick={() => {
+                openDetail("latency");
+              }}
+              pressable
+              tint={OVERVIEW_DETAIL_META.latency.tint}
+            >
+              <div className={styles.kpiTop}>
+                <span
+                  className={styles.kpiLabel}
+                  ref={(el) => {
+                    setMapRef(kpiTitleRefs.current, "latency", el);
+                  }}
+                >
+                  Latency p50 / p95
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={styles.kpiGlow}
+                  data-tint={OVERVIEW_DETAIL_META.latency.tint}
+                  ref={(el) => {
+                    setMapRef(kpiGlowRefs.current, "latency", el);
+                  }}
+                />
+              </div>
               <span className={styles.kpiValue}>
                 {Math.round(animatedP50)} / {Math.round(animatedP95)}
                 <span className={styles.kpiUnit}> ms</span>
@@ -320,8 +526,36 @@ export function OverviewPage() {
               <span className={styles.kpiSub}>median / 95th percentile</span>
             </GlassCard>
 
-            <GlassCard className={styles.kpiTile} enterIndex={5}>
-              <span className={styles.kpiLabel}>Accuracy</span>
+            <GlassCard
+              className={styles.kpiTile}
+              elementRef={(el) => {
+                setMapRef(kpiCardRefs.current, "accuracy", el);
+              }}
+              enterIndex={5}
+              onClick={() => {
+                openDetail("accuracy");
+              }}
+              pressable
+              tint={OVERVIEW_DETAIL_META.accuracy.tint}
+            >
+              <div className={styles.kpiTop}>
+                <span
+                  className={styles.kpiLabel}
+                  ref={(el) => {
+                    setMapRef(kpiTitleRefs.current, "accuracy", el);
+                  }}
+                >
+                  Accuracy
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={styles.kpiGlow}
+                  data-tint={OVERVIEW_DETAIL_META.accuracy.tint}
+                  ref={(el) => {
+                    setMapRef(kpiGlowRefs.current, "accuracy", el);
+                  }}
+                />
+              </div>
               {populated.accuracy === null ? (
                 <>
                   <span className={styles.kpiValueMuted}>not measured</span>
@@ -482,6 +716,13 @@ export function OverviewPage() {
         <AuthErrorBanner error={replay.error} title="Replay requires admin token" />
       )}
       {reset.isError && <AuthErrorBanner error={reset.error} title="Reset requires admin token" />}
+
+      <OverviewDetailModal
+        detailKey={activeDetailKey}
+        onClose={closeDetail}
+        stats={populated}
+        usedViewTransition={usedDetailVt}
+      />
 
       <Toast
         action={toast?.action}

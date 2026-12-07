@@ -1,11 +1,14 @@
 import { flushSync } from "react-dom";
 
+export interface ViewTransitionHandle {
+  finished: Promise<void>;
+  ready: Promise<void>;
+  updateCallbackDone: Promise<void>;
+  skipTransition?: () => void;
+}
+
 interface DocumentWithViewTransition {
-  startViewTransition?: (callback: () => void) => {
-    finished: Promise<void>;
-    ready: Promise<void>;
-    updateCallbackDone: Promise<void>;
-  };
+  startViewTransition?: (callback: () => void) => ViewTransitionHandle;
 }
 
 /**
@@ -16,6 +19,65 @@ export function supportsViewTransitions(): boolean {
     typeof document !== "undefined" &&
     typeof (document as unknown as DocumentWithViewTransition).startViewTransition === "function"
   );
+}
+
+/**
+ * Low-level lifecycle wrapper around `document.startViewTransition` + `flushSync`.
+ * Components must not call this directly; use `useTransition` instead.
+ */
+export function startViewTransitionCycle({
+  reducedMotion,
+  kind,
+  beforeOldSnapshot,
+  update,
+  afterDomCommit,
+  onFinished,
+}: {
+  reducedMotion: boolean;
+  kind?: "route" | "route-pop" | "shared";
+  beforeOldSnapshot?: () => void;
+  update: () => void;
+  afterDomCommit?: (usedViewTransition: boolean) => void;
+  onFinished?: () => void;
+}): boolean {
+  if (!reducedMotion && supportsViewTransitions()) {
+    const doc = document as unknown as DocumentWithViewTransition;
+    const root = document.documentElement;
+    if (kind) {
+      root.dataset.vtKind = kind;
+    }
+    beforeOldSnapshot?.();
+
+    const finish = () => {
+      if (kind && root.dataset.vtKind === kind) {
+        delete root.dataset.vtKind;
+      }
+      onFinished?.();
+    };
+
+    try {
+      const vt = doc.startViewTransition?.(() => {
+        flushSync(() => {
+          update();
+        });
+        afterDomCommit?.(true);
+      });
+      if (vt) {
+        void vt.finished.then(finish, finish);
+      } else {
+        finish();
+      }
+      return true;
+    } catch {
+      finish();
+      return false;
+    }
+  }
+
+  update();
+  afterDomCommit?.(false);
+  onFinished?.();
+  return false;
 }
 
 /**
