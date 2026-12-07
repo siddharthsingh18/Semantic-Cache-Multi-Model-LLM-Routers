@@ -6,12 +6,19 @@ import {
   fetchHealth,
   fetchLog,
   fetchStats,
+  purgeAdminCache,
   replayTraffic,
   resetGateway,
   sendFeedback,
 } from "./api";
 import { getQueryFailureStreak, recordQueryFailure, recordQuerySuccess } from "./connectionStore";
-import type { AskRequest, FeedbackRequest, ReplayRequest, ResetRequest } from "./types";
+import type {
+  AdminPurgeRequest,
+  AskRequest,
+  FeedbackRequest,
+  ReplayRequest,
+  ResetRequest,
+} from "./types";
 import { useDocumentVisible } from "./useDocumentVisible";
 
 export const queryKeys = {
@@ -221,5 +228,18 @@ export function useReset() {
 export function useFeedback() {
   return useMutation({
     mutationFn: (req: FeedbackRequest) => sendFeedback(req),
+  });
+}
+
+export function usePurgeCache() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (req: AdminPurgeRequest) => purgeAdminCache(req),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.stats }),
+        qc.invalidateQueries({ queryKey: queryKeys.log }),
+      ]);
+    },
   });
 }

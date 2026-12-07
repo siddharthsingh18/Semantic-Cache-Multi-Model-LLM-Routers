@@ -1,11 +1,19 @@
 import { z } from "zod";
 
+export type GatewayMode = "simulated" | "live";
+
 export interface HealthResponse {
   status: string;
+  mode?: GatewayMode;
+  guard?: boolean | null;
+  similarity_threshold?: number | null;
 }
 
 export const healthResponseSchema: z.ZodType<HealthResponse> = z.object({
   status: z.string(),
+  mode: z.enum(["simulated", "live"]).optional(),
+  guard: z.boolean().nullable().optional(),
+  similarity_threshold: z.number().nullable().optional(),
 });
 
 export interface AttemptRecord {
@@ -96,6 +104,9 @@ export const logResponseSchema: z.ZodType<GatewayRecord[]> = z.array(gatewayReco
 
 export interface StatsEmptyResponse {
   n: 0;
+  mode?: GatewayMode;
+  guard?: boolean | null;
+  similarity_threshold?: number | null;
 }
 
 export interface StatsPopulatedResponse {
@@ -116,6 +127,8 @@ export interface StatsPopulatedResponse {
   cum_base: number[];
   latencies: number[];
   guard: boolean | null;
+  mode?: GatewayMode;
+  similarity_threshold?: number | null;
 }
 
 export type StatsResponse = StatsEmptyResponse | StatsPopulatedResponse;
@@ -126,6 +139,9 @@ export function isPopulatedStats(stats: StatsResponse): stats is StatsPopulatedR
 
 const statsEmptySchema: z.ZodType<StatsEmptyResponse> = z.object({
   n: z.literal(0),
+  mode: z.enum(["simulated", "live"]).optional(),
+  guard: z.boolean().nullable().optional(),
+  similarity_threshold: z.number().nullable().optional(),
 });
 
 const statsPopulatedSchema: z.ZodType<StatsPopulatedResponse> = z.object({
@@ -146,6 +162,8 @@ const statsPopulatedSchema: z.ZodType<StatsPopulatedResponse> = z.object({
   cum_base: z.array(z.number()),
   latencies: z.array(z.number()),
   guard: z.boolean().nullable(),
+  mode: z.enum(["simulated", "live"]).optional(),
+  similarity_threshold: z.number().nullable().optional(),
 });
 
 export const statsResponseSchema: z.ZodType<StatsResponse> = z.union([
