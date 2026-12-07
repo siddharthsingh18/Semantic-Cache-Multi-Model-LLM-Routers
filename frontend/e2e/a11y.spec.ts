@@ -92,7 +92,7 @@ async function installApiMocks(page: Page) {
   );
 }
 
-const ROUTES = ["/", "/ask", "/log", "/settings", "/design"] as const;
+const ROUTES = ["/", "/ask", "/log", "/settings", "/design", "/welcome"] as const;
 const VIEWPORTS = [320, 360, 390, 768, 1024, 1440] as const;
 
 test.describe("Accessibility & Responsive Audit", () => {

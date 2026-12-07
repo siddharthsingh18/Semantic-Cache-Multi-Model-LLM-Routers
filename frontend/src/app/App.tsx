@@ -16,6 +16,9 @@ const SettingsPage = lazy(() =>
 const DesignPage = lazy(() =>
   import("../features/design/DesignPage").then((m) => ({ default: m.DesignPage })),
 );
+const WelcomePage = lazy(() =>
+  import("../features/welcome/WelcomePage").then((m) => ({ default: m.WelcomePage })),
+);
 
 function RouteLoadingFallback() {
   return (
@@ -43,6 +46,7 @@ export function AppRoutes() {
           <Route element={<SettingsPage />} path="settings" />
         </Route>
         <Route element={<DesignPage />} path="/design" />
+        <Route element={<WelcomePage />} path="/welcome" />
       </Routes>
     </Suspense>
   );

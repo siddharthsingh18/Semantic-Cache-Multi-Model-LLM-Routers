@@ -120,7 +120,9 @@ describe("Resilience, backoff polling, stale state, partial failure & toasts", (
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByTestId("connection-badge")).toHaveTextContent("live");
+    await waitFor(() => {
+      expect(screen.getByTestId("connection-badge")).toHaveTextContent("live");
+    });
     expect(await screen.findByText("90% cheaper")).toBeInTheDocument();
 
     // Server starts failing: 1st failure -> reconnecting, keeps last good data visible

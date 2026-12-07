@@ -98,6 +98,7 @@ const ROUTES: Array<{ path: string; slug: string }> = [
   { path: "/log", slug: "log" },
   { path: "/settings", slug: "settings" },
   { path: "/design", slug: "design" },
+  { path: "/welcome", slug: "welcome" },
 ];
 
 const WIDTHS: Array<{ label: string; width: number; height: number }> = [
@@ -118,6 +119,7 @@ test.describe("Visual snapshots (mobile & desktop)", () => {
 
         const masks = [
           page.locator('[data-testid="gateway-orb"]'),
+          page.locator('[data-testid="welcome-cursor-orb"]'),
           page.locator("header > span").first(),
         ];
 
