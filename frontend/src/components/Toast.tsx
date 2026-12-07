@@ -1,13 +1,21 @@
 import { type KeyboardEvent, useEffect } from "react";
+import { Button } from "./Button";
 import styles from "./Toast.module.css";
 
 export type ToastTone = "info" | "success" | "warning" | "danger";
+
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+  loading?: boolean;
+}
 
 export interface ToastProps {
   open?: boolean;
   tone?: ToastTone;
   title: string;
   description?: string;
+  action?: ToastAction;
   onDismiss?: () => void;
   autoHideMs?: number;
   className?: string;
@@ -18,6 +26,7 @@ export function Toast({
   tone = "info",
   title,
   description,
+  action,
   onDismiss,
   autoHideMs,
   className,
@@ -57,16 +66,23 @@ export function Toast({
         <strong className={styles.title}>{title}</strong>
         {description && <p className={styles.description}>{description}</p>}
       </div>
-      {onDismiss && (
-        <button
-          aria-label={`Dismiss ${title}`}
-          className={styles.dismiss}
-          onClick={onDismiss}
-          type="button"
-        >
-          ✕
-        </button>
-      )}
+      <div className={styles.actions}>
+        {action && (
+          <Button loading={action.loading} onClick={action.onClick} variant="ghost">
+            {action.label}
+          </Button>
+        )}
+        {onDismiss && (
+          <button
+            aria-label={`Dismiss ${title}`}
+            className={styles.dismiss}
+            onClick={onDismiss}
+            type="button"
+          >
+            ✕
+          </button>
+        )}
+      </div>
     </div>
   );
 }

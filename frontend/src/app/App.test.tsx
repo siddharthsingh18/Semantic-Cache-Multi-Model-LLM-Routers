@@ -55,7 +55,7 @@ describe("AppShell & routes", () => {
     expect(
       screen.getByRole("heading", { name: /Spend less\. Answer faster\./i }),
     ).toBeInTheDocument();
-    expect(await screen.findByText("Gateway ok")).toBeInTheDocument();
+    expect(await screen.findByTestId("connection-badge")).toHaveTextContent("live");
     expect(
       await screen.findByRole("heading", { name: "No gateway traffic yet" }),
     ).toBeInTheDocument();
@@ -85,7 +85,7 @@ describe("AppShell & routes", () => {
     });
 
     renderWithRouter("/");
-    expect(await screen.findByText("Gateway ok")).toBeInTheDocument();
+    expect(await screen.findByTestId("connection-badge")).toHaveTextContent("live");
     const replayBtn = await screen.findByRole("button", { name: "Replay 300 requests" });
     await user.click(replayBtn);
 

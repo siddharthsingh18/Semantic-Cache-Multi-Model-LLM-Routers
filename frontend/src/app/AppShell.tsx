@@ -3,6 +3,7 @@ import { Badge, ErrorBoundary } from "../components";
 import { useAuthCredentials } from "../lib/authStore";
 import { getTimeGreeting } from "../lib/format";
 import { useHealth } from "../lib/queries";
+import { useConnectionStatus } from "../lib/useConnectionStatus";
 import { useGlidingIndicator } from "../lib/useGlidingIndicator";
 import styles from "./AppShell.module.css";
 
@@ -21,7 +22,8 @@ const NAV_ITEMS: NavItemSpec[] = [
 ];
 
 export function AppShell() {
-  const health = useHealth();
+  useHealth();
+  const connection = useConnectionStatus();
   const creds = useAuthCredentials();
   const location = useLocation();
   const hasCreds = Boolean(creds.apiKey || creds.adminToken);
@@ -32,16 +34,12 @@ export function AppShell() {
   const { containerRef, indicatorRef, setItemRef, hasIndicator, indicatorStyle } =
     useGlidingIndicator(activeNavIndex);
 
-  const dotClass = health.isSuccess
-    ? styles.dotOk
-    : health.isError
-      ? styles.dotError
-      : styles.dotChecking;
-  const healthText = health.isSuccess
-    ? `Gateway ${health.data.status}`
-    : health.isError
-      ? "Gateway offline"
-      : "Checking gateway";
+  const dotClass =
+    connection.status === "live"
+      ? styles.dotOk
+      : connection.status === "reconnecting"
+        ? styles.dotChecking
+        : styles.dotError;
 
   return (
     <div className={styles.layout}>
@@ -94,10 +92,21 @@ export function AppShell() {
         <header className={styles.topBar}>
           <span className={styles.greeting}>{getTimeGreeting()},</span>
           <div className={styles.statusCluster}>
-            <span className={styles.healthPill} role="status">
+            <span
+              aria-label={`Connection status: ${connection.status}`}
+              className={styles.healthPill}
+              data-connection-status={connection.status}
+              data-testid="connection-badge"
+              role="status"
+            >
               <span aria-hidden="true" className={`${styles.statusDot} ${dotClass}`} />
-              <span>{healthText}</span>
+              <span>{connection.status}</span>
             </span>
+            {connection.isStale && (
+              <Badge data-testid="global-stale-badge" tone="warning">
+                Stale data
+              </Badge>
+            )}
             {hasCreds && <Badge tone="cache">Token set</Badge>}
           </div>
         </header>

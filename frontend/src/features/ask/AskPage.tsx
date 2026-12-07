@@ -3,6 +3,8 @@ import {
   AuthErrorBanner,
   Button,
   Chip,
+  EmptyState,
+  ErrorBoundary,
   GlassCard,
   HeadlineReveal,
   Skeleton,
@@ -148,7 +150,18 @@ export function AskPage() {
             </div>
           )}
           {examples.isError && (
-            <span className={styles.hint}>Could not load examples from /api/examples.</span>
+            <div className={styles.actionsRow} role="alert">
+              <span className={styles.hint}>Could not load examples from /api/examples.</span>
+              <Button
+                loading={examples.isFetching}
+                onClick={() => {
+                  void examples.refetch();
+                }}
+                variant="ghost"
+              >
+                Try again
+              </Button>
+            </div>
           )}
           {examples.isSuccess && exampleList.length > 0 && (
             <div className={styles.chipsWrap}>
@@ -202,7 +215,23 @@ export function AskPage() {
         />
       )}
 
-      {record && <DecisionTrace key={record.response_id} record={record} />}
+      {!pending && !record && error === null && !cancelled && (
+        <EmptyState
+          description="Submit a question or click an example chip above to trace cache similarity, slot guard checks, and routing decisions."
+          icon="✦"
+          title="No prompt traced yet"
+        />
+      )}
+
+      {record && (
+        <ErrorBoundary
+          compact
+          fallbackTitle="Could not display decision trace"
+          resetKey={record.response_id}
+        >
+          <DecisionTrace key={record.response_id} record={record} />
+        </ErrorBoundary>
+      )}
     </div>
   );
 }

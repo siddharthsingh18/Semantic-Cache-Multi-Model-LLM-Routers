@@ -16,5 +16,5 @@ export { Spinner, type SpinnerProps, type SpinnerSize } from "./Spinner";
 export { Switch, type SwitchProps } from "./Switch";
 export { Tabs, type TabItem, type TabsProps } from "./Tabs";
 export { TierDonut, type TierDonutProps, type TierKey } from "./TierDonut";
-export { Toast, type ToastProps, type ToastTone } from "./Toast";
+export { Toast, type ToastAction, type ToastProps, type ToastTone } from "./Toast";
 export { Tooltip, type TooltipProps } from "./Tooltip";

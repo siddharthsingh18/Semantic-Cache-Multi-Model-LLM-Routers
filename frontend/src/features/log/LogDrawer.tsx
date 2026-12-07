@@ -1,5 +1,5 @@
 import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef } from "react";
-import { Button } from "../../components";
+import { Button, ErrorBoundary } from "../../components";
 import type { GatewayRecord } from "../../lib/types";
 import { useReducedMotion } from "../../lib/useReducedMotion";
 import { supportsViewTransitions } from "../../lib/viewTransition";
@@ -163,7 +163,13 @@ export function LogDrawer({
           id: {record.response_id} · tenant: {record.tenant_id}
         </span>
 
-        <DecisionTrace key={record.response_id} record={record} />
+        <ErrorBoundary
+          compact
+          fallbackTitle="Could not display decision trace"
+          resetKey={record.response_id}
+        >
+          <DecisionTrace key={record.response_id} record={record} />
+        </ErrorBoundary>
 
         <details className={styles.jsonDetails}>
           <summary className={styles.jsonSummary}>Raw JSON payload</summary>

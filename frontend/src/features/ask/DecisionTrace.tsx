@@ -7,6 +7,8 @@ import {
   Button,
   GlassCard,
   type GlassCardTint,
+  Toast,
+  type ToastAction,
   Tooltip,
 } from "../../components";
 import { formatUsd } from "../../lib/format";
@@ -38,7 +40,13 @@ export function DecisionTrace({ record }: DecisionTraceProps) {
   const feedback = useFeedback();
   const [voted, setVoted] = useState<"up" | "down" | null>(null);
   const [pendingVote, setPendingVote] = useState<"up" | "down" | null>(null);
+  const [lastAttemptVote, setLastAttemptVote] = useState<"up" | "down">("up");
   const [quarantined, setQuarantined] = useState(false);
+  const [toastInfo, setToastInfo] = useState<{
+    title: string;
+    description: string;
+    action?: ToastAction;
+  } | null>(null);
 
   const blockedByGuard = record.cache_reason === "blocked by slot guard";
   const hasRouterStep = !record.cache_hit;
@@ -58,6 +66,7 @@ export function DecisionTrace({ record }: DecisionTraceProps) {
 
   const submitVote = (rating: "up" | "down") => {
     if (!canGiveFeedback) return;
+    setLastAttemptVote(rating);
     setPendingVote(rating);
     feedback.mutate(
       {
@@ -70,6 +79,24 @@ export function DecisionTrace({ record }: DecisionTraceProps) {
         onSuccess: (res) => {
           setVoted(rating);
           setQuarantined(res.quarantined);
+          setToastInfo({
+            title: "Feedback sent",
+            description: res.quarantined
+              ? "Marked down and quarantined cache entry."
+              : rating === "up"
+                ? "Marked helpful."
+                : "Recorded feedback for this response.",
+            action: res.quarantined
+              ? undefined
+              : {
+                  label: "Undo",
+                  onClick: () => {
+                    setVoted(null);
+                    setQuarantined(false);
+                    setToastInfo(null);
+                  },
+                },
+          });
         },
         onSettled: () => {
           setPendingVote(null);
@@ -249,8 +276,26 @@ export function DecisionTrace({ record }: DecisionTraceProps) {
         </div>
 
         {feedback.isError && (
-          <AuthErrorBanner error={feedback.error} title="Could not submit feedback" />
+          <AuthErrorBanner
+            error={feedback.error}
+            onRetry={() => {
+              submitVote(lastAttemptVote);
+            }}
+            retrying={feedback.isPending}
+            title="Could not submit feedback"
+          />
         )}
+
+        <Toast
+          action={toastInfo?.action}
+          description={toastInfo?.description}
+          onDismiss={() => {
+            setToastInfo(null);
+          }}
+          open={toastInfo !== null}
+          title={toastInfo?.title ?? ""}
+          tone="success"
+        />
       </GlassCard>
     </section>
   );

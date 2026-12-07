@@ -6,6 +6,7 @@ import {
   Button,
   Chip,
   EmptyState,
+  ErrorBoundary,
   GlassCard,
   HeadlineReveal,
   Skeleton,
@@ -13,6 +14,7 @@ import {
 import { formatUsd } from "../../lib/format";
 import { useLog } from "../../lib/queries";
 import type { GatewayRecord } from "../../lib/types";
+import { useStaleFlag } from "../../lib/useConnectionStatus";
 import { useMediaQuery } from "../../lib/useMediaQuery";
 import { useReducedMotion } from "../../lib/useReducedMotion";
 import { runSharedElementTransition, supportsViewTransitions } from "../../lib/viewTransition";
@@ -115,6 +117,7 @@ export function LogPage() {
 
   // Stable row state: never reorders rows the user is reading.
   const [orderedRows, setOrderedRows] = useState<GatewayRecord[]>([]);
+  const stale = useStaleFlag(log.dataUpdatedAt, orderedRows.length > 0);
   const [bufferedNewRows, setBufferedNewRows] = useState<GatewayRecord[]>([]);
   const [newRowIds, setNewRowIds] = useState<Set<string>>(() => new Set());
   const seenIdsRef = useRef<Set<string>>(new Set());
@@ -290,6 +293,14 @@ export function LogPage() {
         </div>
         <span className={styles.countMeta}>
           Showing {filteredRows.length} of {orderedRows.length}
+          {stale.isStale ? (
+            <>
+              {" "}
+              <Badge data-testid="log-stale-badge" tone="warning">
+                Stale · {String(stale.staleSeconds)}s ago
+              </Badge>
+            </>
+          ) : null}
         </span>
       </header>
 
@@ -369,6 +380,17 @@ export function LogPage() {
         />
       )}
 
+      {log.isError && orderedRows.length > 0 && (
+        <AuthErrorBanner
+          error={log.error}
+          onRetry={() => {
+            void log.refetch();
+          }}
+          retrying={log.isFetching}
+          title="Background log refresh failed"
+        />
+      )}
+
       {log.isSuccess && orderedRows.length === 0 && (
         <EmptyState
           description="Send a prompt on Ask or replay simulated traffic on Overview to inspect request logs."
@@ -396,169 +418,181 @@ export function LogPage() {
       )}
 
       {filteredRows.length > 0 && (
-        <div
-          className={
-            isVirtualized ? `${styles.scrollArea} ${styles.scrollVirtualized}` : styles.scrollArea
-          }
-          data-virtualized={isVirtualized ? "true" : "false"}
-          onScroll={(e) => {
-            if (isVirtualized) {
-              setScrollTop(e.currentTarget.scrollTop);
-            }
+        <ErrorBoundary
+          compact
+          fallbackTitle="Could not render log rows"
+          onRetry={() => {
+            void log.refetch();
           }}
-          ref={scrollRef}
+          resetKey={orderedRows.length}
         >
-          {isDesktop ? (
-            <GlassCard className={styles.tableCard}>
-              <div className={styles.tableWrap}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      <th className={styles.colQuestion} scope="col">
-                        Question
-                      </th>
-                      <th className={styles.colTier} scope="col">
-                        Tier
-                      </th>
-                      <th className={styles.colPhard} scope="col">
-                        P(hard)
-                      </th>
-                      <th className={styles.colCache} scope="col">
-                        Cache
-                      </th>
-                      <th className={styles.colCost} scope="col">
-                        Cost
-                      </th>
-                      <th className={styles.colLatency} scope="col">
-                        Latency
-                      </th>
-                      <th className={styles.colResult} scope="col">
-                        Result
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {topPad > 0 && (
-                      <tr aria-hidden="true">
-                        <td colSpan={7} style={{ height: `${String(topPad)}px`, padding: 0 }} />
+          <div
+            className={
+              isVirtualized ? `${styles.scrollArea} ${styles.scrollVirtualized}` : styles.scrollArea
+            }
+            data-virtualized={isVirtualized ? "true" : "false"}
+            onScroll={(e) => {
+              if (isVirtualized) {
+                setScrollTop(e.currentTarget.scrollTop);
+              }
+            }}
+            ref={scrollRef}
+          >
+            {isDesktop ? (
+              <GlassCard className={styles.tableCard}>
+                <div className={styles.tableWrap}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr>
+                        <th className={styles.colQuestion} scope="col">
+                          Question
+                        </th>
+                        <th className={styles.colTier} scope="col">
+                          Tier
+                        </th>
+                        <th className={styles.colPhard} scope="col">
+                          P(hard)
+                        </th>
+                        <th className={styles.colCache} scope="col">
+                          Cache
+                        </th>
+                        <th className={styles.colCost} scope="col">
+                          Cost
+                        </th>
+                        <th className={styles.colLatency} scope="col">
+                          Latency
+                        </th>
+                        <th className={styles.colResult} scope="col">
+                          Result
+                        </th>
                       </tr>
-                    )}
-                    {visibleRows.map((row) => {
-                      const cacheInfo = cacheStatusDisplay(row);
-                      const resInfo = resultDisplay(row);
-                      const isSelected = row.response_id === selectedId;
-                      const isNew = newRowIds.has(row.response_id);
-                      const rowClasses = [
-                        styles.tableRow,
-                        isSelected ? styles.tableRowSelected : "",
-                        isNew ? styles.rowNew : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" ");
-
-                      return (
-                        <tr className={rowClasses} key={row.response_id}>
-                          <td>
-                            <button
-                              className={styles.rowTrigger}
-                              onClick={() => {
-                                openDrawer(row);
-                              }}
-                              ref={(el) => {
-                                registerRowRef(row.response_id, el);
-                              }}
-                              type="button"
-                            >
-                              <span className={styles.rowTriggerText}>{row.question}</span>
-                            </button>
-                          </td>
-                          <td>
-                            <Badge tone={tierTone(row.model)}>{row.model}</Badge>
-                          </td>
-                          <td className={styles.mono}>
-                            {row.p_hard !== null && row.p_hard !== undefined
-                              ? row.p_hard.toFixed(2)
-                              : "–"}
-                          </td>
-                          <td>
-                            {cacheInfo.warn ? (
-                              <Badge tone="warning">{cacheInfo.text}</Badge>
-                            ) : (
-                              <span className={styles.mono}>{cacheInfo.text}</span>
-                            )}
-                          </td>
-                          <td className={styles.mono}>{formatUsd(row.cost_usd)}</td>
-                          <td className={styles.mono}>{Math.round(row.latency_ms)} ms</td>
-                          <td
-                            aria-label={resInfo.label}
-                            className={`${styles.resultCell} ${resInfo.toneClass}`}
-                          >
-                            {resInfo.symbol}
-                          </td>
+                    </thead>
+                    <tbody>
+                      {topPad > 0 && (
+                        <tr aria-hidden="true">
+                          <td colSpan={7} style={{ height: `${String(topPad)}px`, padding: 0 }} />
                         </tr>
-                      );
-                    })}
-                    {bottomPad > 0 && (
-                      <tr aria-hidden="true">
-                        <td colSpan={7} style={{ height: `${String(bottomPad)}px`, padding: 0 }} />
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </GlassCard>
-          ) : (
-            <div className={styles.cardList}>
-              {topPad > 0 && <div aria-hidden="true" style={{ height: `${String(topPad)}px` }} />}
-              {visibleRows.map((row, idx) => {
-                const cacheInfo = cacheStatusDisplay(row);
-                const resInfo = resultDisplay(row);
-                const isNew = newRowIds.has(row.response_id);
-
-                return (
-                  <GlassCard
-                    className={isNew ? `${styles.rowCard} ${styles.rowNew}` : styles.rowCard}
-                    elementRef={(el) => {
-                      registerRowRef(row.response_id, el);
-                    }}
-                    enterIndex={isVirtualized ? undefined : Math.min(idx, 8)}
-                    key={row.response_id}
-                    onClick={() => {
-                      openDrawer(row);
-                    }}
-                    pressable
-                  >
-                    <div className={styles.rowCardTop}>
-                      <span className={styles.rowQuestion}>{row.question}</span>
-                      <span aria-label={resInfo.label} className={resInfo.toneClass}>
-                        {resInfo.symbol}
-                      </span>
-                    </div>
-                    <div className={styles.rowCardMeta}>
-                      <Badge tone={tierTone(row.model)}>{row.model}</Badge>
-                      <span>
-                        P(hard){" "}
-                        {row.p_hard !== null && row.p_hard !== undefined
-                          ? row.p_hard.toFixed(2)
-                          : "–"}
-                      </span>
-                      {cacheInfo.warn ? (
-                        <Badge tone="warning">{cacheInfo.text}</Badge>
-                      ) : (
-                        <span>{cacheInfo.text}</span>
                       )}
-                      <span>{formatUsd(row.cost_usd)}</span>
-                      <span>{Math.round(row.latency_ms)} ms</span>
-                    </div>
-                  </GlassCard>
-                );
-              })}
-              {bottomPad > 0 && (
-                <div aria-hidden="true" style={{ height: `${String(bottomPad)}px` }} />
-              )}
-            </div>
-          )}
-        </div>
+                      {visibleRows.map((row) => {
+                        const cacheInfo = cacheStatusDisplay(row);
+                        const resInfo = resultDisplay(row);
+                        const isSelected = row.response_id === selectedId;
+                        const isNew = newRowIds.has(row.response_id);
+                        const rowClasses = [
+                          styles.tableRow,
+                          isSelected ? styles.tableRowSelected : "",
+                          isNew ? styles.rowNew : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" ");
+
+                        return (
+                          <tr className={rowClasses} key={row.response_id}>
+                            <td>
+                              <button
+                                className={styles.rowTrigger}
+                                onClick={() => {
+                                  openDrawer(row);
+                                }}
+                                ref={(el) => {
+                                  registerRowRef(row.response_id, el);
+                                }}
+                                type="button"
+                              >
+                                <span className={styles.rowTriggerText}>{row.question}</span>
+                              </button>
+                            </td>
+                            <td>
+                              <Badge tone={tierTone(row.model)}>{row.model}</Badge>
+                            </td>
+                            <td className={styles.mono}>
+                              {row.p_hard !== null && row.p_hard !== undefined
+                                ? row.p_hard.toFixed(2)
+                                : "–"}
+                            </td>
+                            <td>
+                              {cacheInfo.warn ? (
+                                <Badge tone="warning">{cacheInfo.text}</Badge>
+                              ) : (
+                                <span className={styles.mono}>{cacheInfo.text}</span>
+                              )}
+                            </td>
+                            <td className={styles.mono}>{formatUsd(row.cost_usd)}</td>
+                            <td className={styles.mono}>{Math.round(row.latency_ms)} ms</td>
+                            <td
+                              aria-label={resInfo.label}
+                              className={`${styles.resultCell} ${resInfo.toneClass}`}
+                            >
+                              {resInfo.symbol}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {bottomPad > 0 && (
+                        <tr aria-hidden="true">
+                          <td
+                            colSpan={7}
+                            style={{ height: `${String(bottomPad)}px`, padding: 0 }}
+                          />
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </GlassCard>
+            ) : (
+              <div className={styles.cardList}>
+                {topPad > 0 && <div aria-hidden="true" style={{ height: `${String(topPad)}px` }} />}
+                {visibleRows.map((row, idx) => {
+                  const cacheInfo = cacheStatusDisplay(row);
+                  const resInfo = resultDisplay(row);
+                  const isNew = newRowIds.has(row.response_id);
+
+                  return (
+                    <GlassCard
+                      className={isNew ? `${styles.rowCard} ${styles.rowNew}` : styles.rowCard}
+                      elementRef={(el) => {
+                        registerRowRef(row.response_id, el);
+                      }}
+                      enterIndex={isVirtualized ? undefined : Math.min(idx, 8)}
+                      key={row.response_id}
+                      onClick={() => {
+                        openDrawer(row);
+                      }}
+                      pressable
+                    >
+                      <div className={styles.rowCardTop}>
+                        <span className={styles.rowQuestion}>{row.question}</span>
+                        <span aria-label={resInfo.label} className={resInfo.toneClass}>
+                          {resInfo.symbol}
+                        </span>
+                      </div>
+                      <div className={styles.rowCardMeta}>
+                        <Badge tone={tierTone(row.model)}>{row.model}</Badge>
+                        <span>
+                          P(hard){" "}
+                          {row.p_hard !== null && row.p_hard !== undefined
+                            ? row.p_hard.toFixed(2)
+                            : "–"}
+                        </span>
+                        {cacheInfo.warn ? (
+                          <Badge tone="warning">{cacheInfo.text}</Badge>
+                        ) : (
+                          <span>{cacheInfo.text}</span>
+                        )}
+                        <span>{formatUsd(row.cost_usd)}</span>
+                        <span>{Math.round(row.latency_ms)} ms</span>
+                      </div>
+                    </GlassCard>
+                  );
+                })}
+                {bottomPad > 0 && (
+                  <div aria-hidden="true" style={{ height: `${String(bottomPad)}px` }} />
+                )}
+              </div>
+            )}
+          </div>
+        </ErrorBoundary>
       )}
 
       <LogDrawer

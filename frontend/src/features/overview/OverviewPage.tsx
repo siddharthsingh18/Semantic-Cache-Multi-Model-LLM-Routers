@@ -6,6 +6,7 @@ import {
   Button,
   CostChart,
   EmptyState,
+  ErrorBoundary,
   GatewayOrb,
   GlassCard,
   HeadlineReveal,
@@ -14,18 +15,29 @@ import {
   Spinner,
   TierDonut,
   Toast,
+  type ToastAction,
+  type ToastTone,
 } from "../../components";
 import { formatPercent, formatUsd } from "../../lib/format";
 import { useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
+import { useStaleFlag } from "../../lib/useConnectionStatus";
 import { useCountUp } from "../../lib/useCountUp";
 import styles from "./OverviewPage.module.css";
+
+interface OverviewToastState {
+  title: string;
+  description?: string;
+  tone: ToastTone;
+  action?: ToastAction;
+}
 
 export function OverviewPage() {
   const stats = useStats({ pollMs: 2000 });
   const replay = useReplay();
   const reset = useReset();
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const stale = useStaleFlag(stats.dataUpdatedAt, Boolean(stats.data));
+  const [toast, setToast] = useState<OverviewToastState | null>(null);
   const [requestRateRpm, setRequestRateRpm] = useState(0);
   const rateSampleRef = useRef<{ n: number | null; ts: number }>({ n: null, ts: 0 });
 
@@ -62,7 +74,7 @@ export function OverviewPage() {
     setRequestRateRpm((prevRate) => (prevRate < 2 ? 0 : Math.round(prevRate * 0.6)));
   }, [currentN, stats.dataUpdatedAt]);
 
-  const populated = stats.isSuccess && isPopulatedStats(stats.data) ? stats.data : null;
+  const populated = stats.data && isPopulatedStats(stats.data) ? stats.data : null;
   const splitMap = populated ? new Map(Object.entries(populated.split)) : null;
   const smallCount = splitMap?.get("small") ?? 0;
   const largeCount = splitMap?.get("large") ?? 0;
@@ -81,11 +93,29 @@ export function OverviewPage() {
   const guardEnabled = populated?.guard ?? true;
 
   const handleReplay = () => {
+    setToast({
+      title: "Replay started",
+      description: "Simulating 300 requests through the gateway…",
+      tone: "info",
+    });
     replay.mutate(
       { n: 300 },
       {
         onSuccess: (res) => {
-          setToastMessage(`Replayed ${String(res.n)} requests through the gateway.`);
+          setToast({
+            title: "Replay complete",
+            description: `Replayed ${String(res.n)} requests through the gateway.`,
+            tone: "success",
+            action: {
+              label: "Undo",
+              onClick: () => {
+                handleReset();
+              },
+            },
+          });
+        },
+        onError: () => {
+          setToast(null);
         },
       },
     );
@@ -96,26 +126,39 @@ export function OverviewPage() {
       { guard: guardEnabled },
       {
         onSuccess: () => {
-          setToastMessage("Gateway cache and request log reset.");
+          setToast({
+            title: "Reset done",
+            description: "Gateway cache and request log cleared.",
+            tone: "success",
+          });
+        },
+      },
+    );
+  };
+
+  const applyGuardState = (nextGuard: boolean) => {
+    reset.mutate(
+      { guard: nextGuard },
+      {
+        onSuccess: () => {
+          setToast({
+            title: nextGuard ? "Slot guard enabled" : "Slot guard disabled",
+            description: "Gateway reset with updated slot guard setting.",
+            tone: "success",
+            action: {
+              label: "Undo",
+              onClick: () => {
+                applyGuardState(!nextGuard);
+              },
+            },
+          });
         },
       },
     );
   };
 
   const handleToggleGuard = () => {
-    const nextGuard = !guardEnabled;
-    reset.mutate(
-      { guard: nextGuard },
-      {
-        onSuccess: () => {
-          setToastMessage(
-            nextGuard
-              ? "Slot guard enabled (gateway reset)."
-              : "Slot guard disabled (gateway reset).",
-          );
-        },
-      },
-    );
+    applyGuardState(!guardEnabled);
   };
 
   return (
@@ -190,7 +233,14 @@ export function OverviewPage() {
             <div className={styles.heroBody}>
               <div className={styles.heroTopRow}>
                 <span className={styles.heroEyebrow}>Money saved vs always-large</span>
-                <Badge tone="cache">{formatPercent(populated.savings)} cheaper</Badge>
+                <div className={styles.heroBadges}>
+                  {stale.isStale && (
+                    <Badge data-testid="overview-stale-badge" tone="warning">
+                      Stale · {String(stale.staleSeconds)}s ago
+                    </Badge>
+                  )}
+                  <Badge tone="cache">{formatPercent(populated.savings)} cheaper</Badge>
+                </div>
               </div>
 
               <div className={styles.heroMetricRow}>
@@ -215,12 +265,18 @@ export function OverviewPage() {
             </div>
 
             <div className={styles.heroOrbCol}>
-              <GatewayOrb
-                cacheHits={cacheCount}
-                guardBlocks={populated.blocked}
-                largeCalls={largeCount}
-                requestRateRpm={replay.isPending ? Math.max(120, requestRateRpm) : requestRateRpm}
-              />
+              <ErrorBoundary
+                compact
+                fallbackTitle="Orb visual unavailable"
+                resetKey={stats.dataUpdatedAt}
+              >
+                <GatewayOrb
+                  cacheHits={cacheCount}
+                  guardBlocks={populated.blocked}
+                  largeCalls={largeCount}
+                  requestRateRpm={replay.isPending ? Math.max(120, requestRateRpm) : requestRateRpm}
+                />
+              </ErrorBoundary>
             </div>
           </GlassCard>
 
@@ -281,18 +337,45 @@ export function OverviewPage() {
 
           <section aria-label="Gateway charts" className={styles.chartsGrid}>
             <div className={styles.chartWide}>
-              <CostChart
-                baselineEstimated={populated.baseline_cost_estimated}
-                cumBase={populated.cum_base}
-                cumCost={populated.cum_cost}
-              />
+              <ErrorBoundary
+                compact
+                fallbackTitle="Spend chart unavailable"
+                onRetry={() => {
+                  void stats.refetch();
+                }}
+                resetKey={stats.dataUpdatedAt}
+              >
+                <CostChart
+                  baselineEstimated={populated.baseline_cost_estimated}
+                  cumBase={populated.cum_base}
+                  cumCost={populated.cum_cost}
+                />
+              </ErrorBoundary>
             </div>
-            <TierDonut split={populated.split} />
-            <LatencyHistogram
-              latencies={populated.latencies}
-              p50={populated.p50}
-              p95={populated.p95}
-            />
+            <ErrorBoundary
+              compact
+              fallbackTitle="Tier donut unavailable"
+              onRetry={() => {
+                void stats.refetch();
+              }}
+              resetKey={stats.dataUpdatedAt}
+            >
+              <TierDonut split={populated.split} />
+            </ErrorBoundary>
+            <ErrorBoundary
+              compact
+              fallbackTitle="Latency histogram unavailable"
+              onRetry={() => {
+                void stats.refetch();
+              }}
+              resetKey={stats.dataUpdatedAt}
+            >
+              <LatencyHistogram
+                latencies={populated.latencies}
+                p50={populated.p50}
+                p95={populated.p95}
+              />
+            </ErrorBoundary>
           </section>
         </>
       )}
@@ -388,12 +471,14 @@ export function OverviewPage() {
       {reset.isError && <AuthErrorBanner error={reset.error} title="Reset requires admin token" />}
 
       <Toast
+        action={toast?.action}
+        description={toast?.description}
         onDismiss={() => {
-          setToastMessage(null);
+          setToast(null);
         }}
-        open={toastMessage !== null}
-        title={toastMessage ?? ""}
-        tone="success"
+        open={toast !== null}
+        title={toast?.title ?? ""}
+        tone={toast?.tone ?? "success"}
       />
     </div>
   );
