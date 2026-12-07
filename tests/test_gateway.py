@@ -361,8 +361,8 @@ class TestServerAPI(unittest.TestCase):
                 self.assertIsNone(s["accuracy"])
                 self.assertTrue(s["baseline_cost_estimated"])
 
-                app_js = (ROOT / "web" / "app.js").read_text()
-                self.assertIn("not measured", app_js)
+                overview_tsx = (ROOT / "frontend" / "src" / "features" / "overview" / "OverviewPage.tsx").read_text()
+                self.assertIn("not measured", overview_tsx)
         finally:
             with server.STATE_LOCK:
                 server.STATE["ev"] = old_ev
@@ -1649,6 +1649,46 @@ class TestCacheStoreAndRedis(unittest.IsolatedAsyncioTestCase):
         # Verify SemanticCache wrapping RedisCacheStore satisfies CacheStore protocol
         self.assertIsInstance(store2, type(gw2.cache.store_backend))
         self.assertIsInstance(gw2.cache, SemanticCache)
+
+    def test_redis_search_parses_resp3_dict_reply_format(self):
+        from gateway.cache import RedisCacheStore
+        from gateway.slots import SlotExtractor, slots_to_json
+        from gateway.text import TFIDFEmbedder
+
+        emb = TFIDFEmbedder().fit(["How much does Pro cost per month?"])
+        vec = emb.embed("How much does Pro cost per month?")
+        slots_json = slots_to_json(SlotExtractor.from_yaml().extract("How much does Pro cost per month?"))
+
+        class DictReplyRedis:
+            def execute_command(self, *args):
+                cmd = args[0]
+                if cmd == "FT.SEARCH":
+                    return {
+                        b"attributes": [],
+                        b"format": b"STRING",
+                        b"results": [
+                            {
+                                b"id": b"llm_gw:cache:abc123",
+                                b"extra_attributes": {
+                                    b"score": b"0.05",
+                                    b"text": b"How much does Pro cost per month?",
+                                    b"value": b'{"answer": "$20/mo"}',
+                                    b"slots": slots_json.encode("utf-8"),
+                                },
+                                b"values": [],
+                            }
+                        ],
+                        b"total_results": 1,
+                        b"warning": [],
+                    }
+                return b"OK"
+
+        store = RedisCacheStore(client=DictReplyRedis())
+        hits = store.search("How much does Pro cost per month?", vec, namespace="default", top_k=5)
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0].key_id, "llm_gw:cache:abc123")
+        self.assertEqual(hits[0].value, {"answer": "$20/mo"})
+        self.assertAlmostEqual(hits[0].similarity, 0.95)
 
     async def test_redis_outage_serves_without_cache_and_counts_error(self):
         from fastapi.testclient import TestClient
@@ -3310,6 +3350,50 @@ class TestObservabilityAndSecurity(unittest.IsolatedAsyncioTestCase):
                     server.STATE["ev"] = old_ev
                     server.STATE["gw"] = old_gw
                     server.STATE["key_store"] = old_ks
+
+
+class TestFrontendStaticServing(unittest.TestCase):
+    def test_spa_fallback_and_cache_headers(self):
+        import tempfile
+
+        from fastapi.testclient import TestClient
+
+        import server
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dist = Path(tmpdir)
+            (dist / "assets").mkdir()
+            (dist / "index.html").write_text("<!doctype html><html><body>SPA Root</body></html>")
+            (dist / "assets" / "index-ABC12345.js").write_text("console.log('ok');")
+
+            old_dist = server.FRONTEND_DIST
+            server.FRONTEND_DIST = dist
+            try:
+                with TestClient(server.app) as client:
+                    for route in ("/", "/index.html", "/ask", "/log", "/settings", "/design"):
+                        resp = client.get(route)
+                        self.assertEqual(resp.status_code, 200, route)
+                        self.assertIn("SPA Root", resp.text)
+                        self.assertIn("no-cache", resp.headers.get("cache-control", "").lower())
+
+                    asset = client.get("/assets/index-ABC12345.js")
+                    self.assertEqual(asset.status_code, 200)
+                    self.assertEqual(
+                        asset.headers.get("cache-control"),
+                        "public, max-age=31536000, immutable",
+                    )
+
+                    missing_asset = client.get("/assets/does-not-exist.js")
+                    self.assertEqual(missing_asset.status_code, 404)
+
+                    missing_api = client.get("/api/nonexistent")
+                    self.assertEqual(missing_api.status_code, 404)
+
+                    health = client.get("/healthz")
+                    self.assertEqual(health.status_code, 200)
+                    self.assertEqual(health.json(), {"status": "ok"})
+            finally:
+                server.FRONTEND_DIST = old_dist
 
 
 if __name__ == "__main__":

@@ -1,5 +1,16 @@
 # syntax=docker/dockerfile:1
 
+FROM node:20-alpine AS frontend-builder
+
+WORKDIR /frontend
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+
+COPY frontend/ ./
+RUN npm run build
+
+
 FROM python:3.12-slim AS builder
 
 ENV PIP_NO_CACHE_DIR=1 \
@@ -31,12 +42,12 @@ RUN groupadd --system gateway \
 WORKDIR /app
 
 COPY --from=builder /opt/venv /opt/venv
+COPY --from=frontend-builder --chown=gateway:gateway /frontend/dist ./frontend/dist
 COPY --chown=gateway:gateway server.py config.json ./
 COPY --chown=gateway:gateway gateway ./gateway
 COPY --chown=gateway:gateway domains ./domains
 COPY --chown=gateway:gateway data/questions.json ./data/questions.json
 COPY --chown=gateway:gateway models ./models
-COPY --chown=gateway:gateway web ./web
 
 USER gateway
 

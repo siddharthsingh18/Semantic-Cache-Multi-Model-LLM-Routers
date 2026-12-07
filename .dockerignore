@@ -13,6 +13,10 @@ data/public_eval
 screenshots
 dist
 build
+**/node_modules
+frontend/dist
+frontend/test-results
+frontend/playwright-report
 deploy/grafana
 deploy/prometheus
 tests

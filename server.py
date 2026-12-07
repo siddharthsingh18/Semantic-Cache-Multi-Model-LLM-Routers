@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import mimetypes
 import os
 import sys
 import threading
@@ -17,8 +18,7 @@ from typing import Any, Literal
 import numpy as np
 import uvicorn
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from gateway import CircuitOpenError, DeadlineExceededError, Gateway
@@ -29,6 +29,12 @@ from gateway.text import TFIDFEmbedder
 from gateway.traffic import make_traffic
 
 ROOT = Path(__file__).resolve().parent
+FRONTEND_DIST = ROOT / "frontend" / "dist"
+
+# Ensure webfont and module extensions resolve consistently in minimal container images.
+mimetypes.add_type("application/javascript", ".mjs")
+mimetypes.add_type("font/woff", ".woff")
+mimetypes.add_type("font/woff2", ".woff2")
 
 _ALLOWED_CHAT_FIELDS = {"messages", "model", "temperature", "max_tokens", "stream", "n"}
 
@@ -613,7 +619,45 @@ async def post_chat_completions(request: Request) -> Any:
     return StreamingResponse(sse_stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
-app.mount("/", StaticFiles(directory=str(ROOT / "web"), html=True), name="web")
+def _frontend_index_response(dist_root: Path) -> Response:
+    index_file = dist_root / "index.html"
+    if not index_file.is_file():
+        return JSONResponse(
+            {"error": "Frontend build not found; run 'npm --prefix frontend run build'."},
+            status_code=503,
+        )
+    return FileResponse(
+        index_file,
+        media_type="text/html; charset=utf-8",
+        headers={"Cache-Control": "no-cache, must-revalidate"},
+    )
+
+
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False, response_model=None)
+@app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False, response_model=None)
+def serve_frontend(full_path: str = "") -> Response:
+    rel = full_path.lstrip("/")
+    if rel == "api" or rel.startswith("api/") or rel == "v1" or rel.startswith("v1/"):
+        return JSONResponse({"error": "Not found"}, status_code=404)
+
+    dist_root = FRONTEND_DIST.resolve()
+    if rel and rel != "index.html":
+        try:
+            candidate = (dist_root / rel).resolve()
+            candidate.relative_to(dist_root)
+        except ValueError:
+            return JSONResponse({"error": "Forbidden"}, status_code=403)
+
+        if candidate.is_file():
+            cache_control = (
+                "public, max-age=31536000, immutable" if rel.startswith("assets/") else "no-cache, must-revalidate"
+            )
+            return FileResponse(candidate, headers={"Cache-Control": cache_control})
+
+        if rel.startswith("assets/"):
+            return JSONResponse({"error": "Asset not found"}, status_code=404)
+
+    return _frontend_index_response(dist_root)
 
 
 if __name__ == "__main__":

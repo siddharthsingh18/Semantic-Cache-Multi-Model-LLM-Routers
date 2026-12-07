@@ -42,12 +42,15 @@ flowchart LR
 docker compose up --build
 ```
 
-- **Gateway (`0.0.0.0:8000` inside container only, bound to `127.0.0.1:8000` on host):** [http://127.0.0.1:8000](http://127.0.0.1:8000) (`UI`, `/api/*`, `/v1/chat/completions`, `/metrics`, `/healthz`)
-- **Prometheus:** [http://127.0.0.1:9090](http://127.0.0.1:9090) (scrapes `gateway:8000/metrics` every 5s via [deploy/prometheus/prometheus.yml](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/deploy/prometheus/prometheus.yml))
-- **Grafana:** [http://127.0.0.1:3000](http://127.0.0.1:3000) (anonymous Viewer enabled, auto-provisioned `"LLM Gateway Observability"` dashboard in [deploy/grafana/dashboards/llm-gateway.json](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/deploy/grafana/dashboards/llm-gateway.json))
+The multi-stage [Dockerfile](Dockerfile) compiles the React + Vite frontend (`frontend/dist`) in a Node 20 stage and copies only the static bundle into a slim, non-root Python 3.12 runtime image.
+
+- **Gateway & Dashboard (`0.0.0.0:8000` inside container, `127.0.0.1:8000` on host):** [http://127.0.0.1:8000](http://127.0.0.1:8000) — serves the SPA (`/`, `/ask`, `/log`, `/settings`, `/design`), `/api/*`, `/v1/chat/completions`, `/metrics`, and `/healthz`
+- **Admin controls (optional):** export `GATEWAY_ADMIN_TOKEN` before `docker compose up` (or configure it in `/settings` after startup) to enable Replay, Reset, and Cache Purge actions
+- **Prometheus:** [http://127.0.0.1:9090](http://127.0.0.1:9090) (scrapes `gateway:8000/metrics` every 5s via [deploy/prometheus/prometheus.yml](deploy/prometheus/prometheus.yml))
+- **Grafana:** [http://127.0.0.1:3000](http://127.0.0.1:3000) (anonymous Viewer enabled, auto-provisioned `"LLM Gateway Observability"` dashboard in [deploy/grafana/dashboards/llm-gateway.json](deploy/grafana/dashboards/llm-gateway.json))
 - **Redis Stack:** `127.0.0.1:6379` (`GATEWAY_CACHE_BACKEND=redis`, `REDIS_URL=redis://redis:6379/0`)
 
-### Option B — Local Python (`127.0.0.1` Only)
+### Option B — Local Python + Frontend (`127.0.0.1` Only)
 
 ```bash
 pip install -e .                 # Base dependencies (+ opentelemetry-api)
@@ -56,11 +59,26 @@ pip install -e '.[eval]'         # matplotlib plots
 pip install -e '.[embeddings]'   # sentence-transformers (all-MiniLM-L6-v2)
 pip install -e '.[redis]'        # redis>=5.0 for RedisCacheStore
 
+npm --prefix frontend ci && npm --prefix frontend run build
 cp .env.example .env             # Optional config (simulated mode needs no API keys)
-python server.py                 # Binds strictly to http://127.0.0.1:8000
+python server.py                 # Binds strictly to http://127.0.0.1:8000 and serves frontend/dist
 ```
 
-Set `"mode": "live"` in [config.json](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/config.json) (and `OLLAMA_BASE_URL` / `OPENAI_API_KEY` in `.env`) to send traffic to real models.
+For hot-reload frontend development against a running Python backend on `:8000`, run `npm --prefix frontend run dev` (`http://127.0.0.1:5173`, proxying `/api`, `/v1`, `/healthz`, and `/metrics`).
+
+Set `"mode": "live"` in [config.json](config.json) (and `OLLAMA_BASE_URL` / `OPENAI_API_KEY` in `.env`) to send traffic to real models.
+
+---
+
+## Dashboard Screenshots
+
+| Overview (Savings, Hit Rate & Spend/Latency Charts) | Ask (5-Stage Cache -> Slot Guard -> Router Trace) |
+|---|---|
+| ![Overview dashboard](screenshots/dashboard_overview.png) | ![Ask decision trace](screenshots/dashboard_ask.png) |
+
+| Request Log (Filters, Tiers & Guard Blocks) | Settings (Session Credentials & Policy Controls) |
+|---|---|
+| ![Request log](screenshots/dashboard_log.png) | ![Settings screen](screenshots/dashboard_settings.png) |
 
 ---
 
@@ -187,5 +205,6 @@ Simulated evaluations and hardware/live-model runs are kept strictly separate. A
 
 - Core package: [gateway/](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/gateway) (`gateway.py`, `cache.py`, `slots.py`, `router.py`, `verifier.py`, `resilience.py`, `privacy.py`, `auth.py`, `log_store.py`, `telemetry.py`, `providers.py`, `text.py`, `evaluator.py`, `traffic.py`)
 - Domain configs & benchmarks: [domains/](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/domains), [eval/](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/eval), [train_router.py](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/train_router.py)
-- Deployment & CI: [Dockerfile](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/Dockerfile), [docker-compose.yml](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/docker-compose.yml), [deploy/](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/deploy), [.github/workflows/ci.yml](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/.github/workflows/ci.yml)
+- Web UI & E2E suite: [frontend/](frontend) (React + Vite dashboard served from `frontend/dist` by [server.py](server.py))
+- Deployment & CI: [Dockerfile](Dockerfile), [docker-compose.yml](docker-compose.yml), [deploy/](deploy), [.github/workflows/ci.yml](.github/workflows/ci.yml)
 - Hard engineering Q&A (20 questions): [docs/interview.md](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/docs/interview.md)

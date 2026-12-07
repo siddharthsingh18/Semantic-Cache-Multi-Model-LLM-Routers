@@ -364,6 +364,92 @@ class RedisCacheStore:
     def _decode(val: Any) -> str:
         return val.decode("utf-8") if isinstance(val, bytes) else str(val)
 
+    def _dict_get(self, mapping: dict[Any, Any], key: str, default: Any = None) -> Any:
+        bkey = key.encode("utf-8")
+        if key in mapping:
+            return mapping[key]
+        if bkey in mapping:
+            return mapping[bkey]
+        return default
+
+    def _iter_ft_search_rows(self, raw: Any) -> list[tuple[str, dict[str, str]]]:
+        """Normalize RESP2 list and redis-py 7/8 RESP3 dict replies from FT.SEARCH."""
+        if not raw:
+            return []
+        rows: list[tuple[str, dict[str, str]]] = []
+        if isinstance(raw, dict):
+            docs = self._dict_get(raw, "results") or []
+            for doc in docs:
+                if not isinstance(doc, dict):
+                    continue
+                key_id = self._decode(self._dict_get(doc, "id", ""))
+                raw_attrs = self._dict_get(doc, "extra_attributes")
+                if raw_attrs is None:
+                    raw_attrs = self._dict_get(doc, "fields") or {}
+                fields: dict[str, str] = {}
+                if isinstance(raw_attrs, dict):
+                    fields = {self._decode(k): self._decode(v) for k, v in raw_attrs.items()}
+                elif isinstance(raw_attrs, (list, tuple)):
+                    for j in range(0, len(raw_attrs) - 1, 2):
+                        fields[self._decode(raw_attrs[j])] = self._decode(raw_attrs[j + 1])
+                rows.append((key_id, fields))
+            return rows
+
+        if isinstance(raw, (list, tuple)) and len(raw) >= 2:
+            # RediSearch RESP2 reply: [total_count, key1, [f1, v1, ...], key2, [...], ...]
+            for idx in range(1, len(raw) - 1, 2):
+                key_id = self._decode(raw[idx])
+                fields_list = raw[idx + 1]
+                fields = {
+                    self._decode(fields_list[j]): self._decode(fields_list[j + 1])
+                    for j in range(0, len(fields_list) - 1, 2)
+                }
+                rows.append((key_id, fields))
+        return rows
+
+    def _dict_get(self, mapping: dict[Any, Any], key: str, default: Any = None) -> Any:
+        bkey = key.encode("utf-8")
+        if key in mapping:
+            return mapping[key]
+        if bkey in mapping:
+            return mapping[bkey]
+        return default
+
+    def _iter_ft_search_rows(self, raw: Any) -> list[tuple[str, dict[str, str]]]:
+        """Normalize RESP2 list and redis-py 7/8 RESP3 dict replies from FT.SEARCH."""
+        if not raw:
+            return []
+        rows: list[tuple[str, dict[str, str]]] = []
+        if isinstance(raw, dict):
+            docs = self._dict_get(raw, "results") or []
+            for doc in docs:
+                if not isinstance(doc, dict):
+                    continue
+                key_id = self._decode(self._dict_get(doc, "id", ""))
+                raw_attrs = self._dict_get(doc, "extra_attributes")
+                if raw_attrs is None:
+                    raw_attrs = self._dict_get(doc, "fields") or {}
+                fields: dict[str, str] = {}
+                if isinstance(raw_attrs, dict):
+                    fields = {self._decode(k): self._decode(v) for k, v in raw_attrs.items()}
+                elif isinstance(raw_attrs, (list, tuple)):
+                    for j in range(0, len(raw_attrs) - 1, 2):
+                        fields[self._decode(raw_attrs[j])] = self._decode(raw_attrs[j + 1])
+                rows.append((key_id, fields))
+            return rows
+
+        if isinstance(raw, (list, tuple)) and len(raw) >= 2:
+            # RediSearch RESP2 reply: [total_count, key1, [f1, v1, ...], key2, [...], ...]
+            for idx in range(1, len(raw) - 1, 2):
+                key_id = self._decode(raw[idx])
+                fields_list = raw[idx + 1]
+                fields = {
+                    self._decode(fields_list[j]): self._decode(fields_list[j + 1])
+                    for j in range(0, len(fields_list) - 1, 2)
+                }
+                rows.append((key_id, fields))
+        return rows
+
     def search(self, text: str, vec: np.ndarray, namespace: str, top_k: int) -> list[CacheCandidate]:
         if top_k <= 0 or vec.size == 0 or not np.any(vec):
             return []
@@ -390,16 +476,11 @@ class RedisCacheStore:
             "DIALECT",
             "2",
         )
-        if not raw or len(raw) < 2:
+        rows = self._iter_ft_search_rows(raw)
+        if not rows:
             return []
         out: list[CacheCandidate] = []
-        # RediSearch reply: [total_count, key1, [f1, v1, ...], key2, [...], ...]
-        for idx in range(1, len(raw), 2):
-            key_id = self._decode(raw[idx])
-            fields_list = raw[idx + 1]
-            fields: dict[str, str] = {}
-            for j in range(0, len(fields_list), 2):
-                fields[self._decode(fields_list[j])] = self._decode(fields_list[j + 1])
+        for key_id, fields in rows:
             raw_score = float(fields.get("score", "1.0"))
             sim = 0.0 if math.isnan(raw_score) else (1.0 - raw_score)
             cand_text = fields.get("text", "")
