@@ -150,10 +150,52 @@ describe("GatewayOrb", () => {
     });
 
     fireEvent.pointerMove(orb, { clientX: 180, clientY: 40 });
+    fireEvent.pointerUp(orb);
     fireEvent.pointerLeave(orb);
     fireEvent.pointerDown(orb, { clientX: 20, clientY: 180 });
     fireEvent.pointerCancel(orb);
 
     expect(orb).toBeInTheDocument();
+  });
+
+  it("selects quality tiers from device capabilities and exposes 24k/12k/4.5k point budgets", async () => {
+    const { detectInitialQualityTier, QUALITY_TIER_SPECS } = await import("./gatewayOrb3d");
+
+    expect(QUALITY_TIER_SPECS.high.pointCount).toBe(24_000);
+    expect(QUALITY_TIER_SPECS.medium.pointCount).toBe(12_000);
+    expect(QUALITY_TIER_SPECS.low.pointCount).toBe(4_500);
+
+    vi.stubGlobal("innerWidth", 1440);
+    vi.stubGlobal("navigator", { hardwareConcurrency: 8, deviceMemory: 8 });
+    expect(detectInitialQualityTier()).toBe("high");
+
+    vi.stubGlobal("innerWidth", 390);
+    vi.stubGlobal("navigator", { hardwareConcurrency: 4, deviceMemory: 4 });
+    expect(detectInitialQualityTier()).toBe("medium");
+
+    vi.stubGlobal("navigator", {
+      hardwareConcurrency: 8,
+      deviceMemory: 8,
+      connection: { saveData: true },
+    });
+    expect(detectInitialQualityTier()).toBe("low");
+  });
+
+  it("does not lazy-load 3D module when prefers-reduced-motion is reduce and renders static frame", () => {
+    const ctx = mockCanvas2D();
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("prefers-reduced-motion"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+
+    const { container } = render(<GatewayOrb requestRateRpm={30} />);
+    expect(container.querySelector('[data-testid="gateway-orb"]')).toHaveAttribute(
+      "data-orb-renderer",
+      "static2d",
+    );
+    expect(container.querySelector('[data-testid="gateway-orb-3d"]')).toBeNull();
+    expect(ctx.clearRect).toHaveBeenCalledTimes(1);
   });
 });

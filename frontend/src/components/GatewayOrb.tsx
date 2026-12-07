@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "../lib/useReducedMotion";
 import styles from "./GatewayOrb.module.css";
+import type { Orb3DController, OrbQualityTier } from "./gatewayOrb3d";
 
 export interface GatewayOrbProps {
   requestRateRpm?: number;
@@ -14,7 +15,7 @@ interface SpherePoint {
   x: number;
   y: number;
   z: number;
-  band: number; // 0 = violet, 1 = magenta, 2 = teal
+  band: number;
   phase: number;
 }
 
@@ -25,12 +26,12 @@ interface OrbPalette {
   amber: string;
 }
 
-const POINT_COUNT = 2000;
+const POINT_COUNT = 1800;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
 function buildSpherePoints(count: number): SpherePoint[] {
   const pts: SpherePoint[] = new Array<SpherePoint>(count);
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < count; i += 1) {
     const y = 1 - (i / (count - 1)) * 2;
     const radiusAtY = Math.sqrt(Math.max(0, 1 - y * y));
     const theta = GOLDEN_ANGLE * i;
@@ -84,17 +85,25 @@ export function GatewayOrb({
   className,
 }: GatewayOrbProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fallbackCanvasRef = useRef<HTMLCanvasElement>(null);
+  const webglCanvasRef = useRef<HTMLCanvasElement>(null);
+  const orb3dRef = useRef<Orb3DController | null>(null);
 
   const [isVisibleOnScreen, setIsVisibleOnScreen] = useState(true);
   const [isTabVisible, setIsTabVisible] = useState(() =>
     typeof document === "undefined" ? true : !document.hidden,
   );
+  const [webglReady, setWebglReady] = useState(false);
+  const [webglFailed, setWebglFailed] = useState(false);
+  const [qualityTier, setQualityTier] = useState<OrbQualityTier>("medium");
+
   const reducedMotion = useReducedMotion();
 
-  // Reactive animation signals stored in refs to avoid restarting the rAF loop
   const rateRef = useRef(requestRateRpm);
   rateRef.current = requestRateRpm;
+
+  const signalsRef = useRef({ requestRateRpm, cacheHits, guardBlocks, largeCalls });
+  signalsRef.current = { requestRateRpm, cacheHits, guardBlocks, largeCalls };
 
   const prevCountsRef = useRef({ cacheHits, guardBlocks, largeCalls });
   const effectsRef = useRef({
@@ -115,9 +124,15 @@ export function GatewayOrb({
       effectsRef.current.violetSwell = 1;
     }
     prevCountsRef.current = { cacheHits, guardBlocks, largeCalls };
-  }, [cacheHits, guardBlocks, largeCalls]);
 
-  // Pointer/finger spring state
+    orb3dRef.current?.setSignals({
+      requestRateRpm,
+      cacheHits,
+      guardBlocks,
+      largeCalls,
+    });
+  }, [requestRateRpm, cacheHits, guardBlocks, largeCalls]);
+
   const springRef = useRef({
     targetX: 0,
     targetY: 0,
@@ -158,22 +173,30 @@ export function GatewayOrb({
     };
   }, []);
 
-  // Size canvas cleanly with DPR capped at 2
+  const shouldAnimate = isVisibleOnScreen && isTabVisible && !reducedMotion;
+  const shouldUseWebGL = !reducedMotion && !webglFailed;
+
+  // Size fallback canvas cleanly with DPR capped at 2, and notify 3D renderer on resize
   const sizeRef = useRef({ cssSize: 220, dpr: 1 });
   useEffect(() => {
     const wrap = wrapRef.current;
-    const canvas = canvasRef.current;
-    if (!wrap || !canvas) return;
+    const fallbackCanvas = fallbackCanvasRef.current;
+    if (!wrap) return;
 
     const applySize = (nextCssWidth: number) => {
       const cssSize = Math.max(120, Math.round(nextCssWidth || 220));
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       sizeRef.current = { cssSize, dpr };
-      const targetPx = Math.round(cssSize * dpr);
-      if (canvas.width !== targetPx || canvas.height !== targetPx) {
-        canvas.width = targetPx;
-        canvas.height = targetPx;
+
+      if (fallbackCanvas) {
+        const targetPx = Math.round(cssSize * dpr);
+        if (fallbackCanvas.width !== targetPx || fallbackCanvas.height !== targetPx) {
+          fallbackCanvas.width = targetPx;
+          fallbackCanvas.height = targetPx;
+        }
       }
+
+      orb3dRef.current?.setSize(cssSize);
     };
 
     applySize(wrap.clientWidth);
@@ -195,11 +218,78 @@ export function GatewayOrb({
     };
   }, []);
 
-  const shouldAnimate = isVisibleOnScreen && isTabVisible && !reducedMotion;
-
-  // Main Canvas 2D render / animation loop
+  // Lazy-load OGL 3D renderer only when reduced motion is off
   useEffect(() => {
-    const canvas = canvasRef.current;
+    if (!shouldUseWebGL) {
+      setWebglReady(false);
+      return;
+    }
+
+    const canvas = webglCanvasRef.current;
+    if (!canvas) {
+      return;
+    }
+
+    let cancelled = false;
+
+    void import("./gatewayOrb3d")
+      .then(({ createGatewayOrb3D }) => {
+        if (cancelled) return;
+        const controller = createGatewayOrb3D({
+          canvas,
+          initialCssSize: sizeRef.current.cssSize,
+          initialSignals: signalsRef.current,
+          onTierChange: (tier) => {
+            if (!cancelled) setQualityTier(tier);
+          },
+          onContextLost: () => {
+            if (!cancelled) {
+              setWebglReady(false);
+              setWebglFailed(true);
+            }
+          },
+        });
+
+        if (!controller) {
+          setWebglFailed(true);
+          setWebglReady(false);
+          return;
+        }
+
+        orb3dRef.current = controller;
+        controller.setPaused(!shouldAnimate);
+        setWebglReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setWebglFailed(true);
+          setWebglReady(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (orb3dRef.current) {
+        orb3dRef.current.dispose();
+        orb3dRef.current = null;
+      }
+      setWebglReady(false);
+    };
+    // Intentionally initialize once per WebGL eligibility flip; pause/signals update via refs/methods
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shouldUseWebGL]);
+
+  // Sync pause state to active 3D controller without re-initializing WebGL
+  useEffect(() => {
+    orb3dRef.current?.setPaused(!shouldAnimate);
+  }, [shouldAnimate]);
+
+  // Static reduced-motion / 2D fallback canvas renderer
+  useEffect(() => {
+    if (webglReady) {
+      return;
+    }
+    const canvas = fallbackCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -229,7 +319,6 @@ export function GatewayOrb({
       const fx = effectsRef.current;
 
       if (!staticOnly) {
-        // Spring physics toward pointer/finger
         const stiffness = 140;
         const damping = 16;
         const ax = (spring.targetX - spring.x) * stiffness - spring.vx * damping;
@@ -239,12 +328,10 @@ export function GatewayOrb({
         spring.x += spring.vx * dt;
         spring.y += spring.vy * dt;
 
-        // Pulse rate scales gently with recent request rate
         const rateBoost = Math.min(2.6, rateRef.current / 90);
         breathPhase += dt * (1.25 + rateBoost * 1.4);
         spinAngle += dt * (0.18 + rateBoost * 0.14);
 
-        // Decay event effects
         fx.tealRipple = Math.max(0, fx.tealRipple - dt * 1.1);
         fx.amberFlicker = Math.max(0, fx.amberFlicker - dt * 2.4);
         fx.violetSwell = Math.max(0, fx.violetSwell - dt * 1.0);
@@ -257,7 +344,6 @@ export function GatewayOrb({
       const swellScale = fx.violetSwell * 0.09;
       const baseRadius = cssSize * (0.34 + breathe + swellScale);
 
-      // Soft radial outer glow
       if (palette.violet && palette.magenta && palette.teal) {
         const halo = ctx.createRadialGradient(
           cx + spring.x * 12,
@@ -271,7 +357,7 @@ export function GatewayOrb({
         halo.addColorStop(0.55, palette.violet);
         halo.addColorStop(1, "transparent");
         ctx.globalCompositeOperation = "source-over";
-        ctx.globalAlpha = 0.22 + fx.violetSwell * 0.16;
+        ctx.globalAlpha = 0.24 + fx.violetSwell * 0.16;
         ctx.fillStyle = halo;
         ctx.beginPath();
         ctx.arc(cx, cy, baseRadius * 1.45, 0, Math.PI * 2);
@@ -286,24 +372,21 @@ export function GatewayOrb({
       const sinX = Math.sin(rotX);
 
       ctx.globalCompositeOperation = "lighter";
-
       const rippleFront = (1 - fx.tealRipple) * 2 - 1;
 
-      for (let i = 0; i < SPHERE_POINTS.length; i++) {
+      for (let i = 0; i < SPHERE_POINTS.length; i += 1) {
         const pt = SPHERE_POINTS[i];
-        // Subtle harmonic wave on sphere surface
         const wave = 1 + 0.055 * Math.sin(pt.phase * 3 + breathPhase * 1.3 + pt.y * 4);
         const sx = pt.x * wave;
         const sy = pt.y * wave;
         const sz = pt.z * wave;
 
-        // Rotate around Y then X
         const x1 = sx * cosY - sz * sinY;
         const z1 = sx * sinY + sz * cosY;
         const y2 = sy * cosX - z1 * sinX;
         const z2 = sy * sinX + z1 * cosX;
 
-        const depth = (z2 + 1.35) / 2.35; // ~0.15 back .. 1.0 front
+        const depth = (z2 + 1.35) / 2.35;
         if (depth <= 0.15) continue;
 
         const px = cx + x1 * baseRadius + spring.x * depth * 10;
@@ -360,20 +443,24 @@ export function GatewayOrb({
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [shouldAnimate]);
+  }, [shouldAnimate, webglReady]);
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
     const nx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     const ny = ((event.clientY - rect.top) / rect.height) * 2 - 1;
-    springRef.current.targetX = Math.max(-1, Math.min(1, nx));
-    springRef.current.targetY = Math.max(-1, Math.min(1, ny));
+    const clampedX = Math.max(-1, Math.min(1, nx));
+    const clampedY = Math.max(-1, Math.min(1, ny));
+    springRef.current.targetX = clampedX;
+    springRef.current.targetY = clampedY;
+    orb3dRef.current?.setPointerTarget(clampedX, clampedY);
   };
 
   const resetPointer = () => {
     springRef.current.targetX = 0;
     springRef.current.targetY = 0;
+    orb3dRef.current?.setPointerTarget(0, 0);
   };
 
   const roundedRate = Math.max(0, Math.round(requestRateRpm));
@@ -386,6 +473,8 @@ export function GatewayOrb({
     <div
       aria-label={rateLabel}
       className={className ? `${styles.orbWrap} ${className}` : styles.orbWrap}
+      data-orb-renderer={webglReady ? "webgl3d" : reducedMotion ? "static2d" : "fallback2d"}
+      data-quality-tier={webglReady ? qualityTier : "static"}
       data-rate-rpm={String(roundedRate)}
       data-reduced-motion={reducedMotion ? "true" : "false"}
       data-running={shouldAnimate ? "true" : "false"}
@@ -394,10 +483,26 @@ export function GatewayOrb({
       onPointerDown={handlePointerMove}
       onPointerLeave={resetPointer}
       onPointerMove={handlePointerMove}
+      onPointerUp={resetPointer}
       ref={wrapRef}
       role="img"
     >
-      <canvas aria-hidden="true" className={styles.canvas} ref={canvasRef} />
+      {!webglReady && (
+        <canvas
+          aria-hidden="true"
+          className={styles.canvas}
+          data-testid="gateway-orb-fallback"
+          ref={fallbackCanvasRef}
+        />
+      )}
+      {shouldUseWebGL && (
+        <canvas
+          aria-hidden="true"
+          className={webglReady ? styles.canvas : styles.canvasHidden}
+          data-testid="gateway-orb-3d"
+          ref={webglCanvasRef}
+        />
+      )}
     </div>
   );
 }
