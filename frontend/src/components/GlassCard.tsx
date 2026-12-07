@@ -81,6 +81,7 @@ export function GlassCard(props: GlassCardProps) {
     return (
       <button
         className={classes}
+        data-glass-card="true"
         data-pressable={pressable ? "true" : "false"}
         data-tint={tint ?? "neutral"}
         ref={elementRef}
@@ -109,6 +110,7 @@ export function GlassCard(props: GlassCardProps) {
   return (
     <Tag
       className={classes}
+      data-glass-card="true"
       data-pressable={pressable ? "true" : "false"}
       data-tint={tint ?? "neutral"}
       ref={elementRef}

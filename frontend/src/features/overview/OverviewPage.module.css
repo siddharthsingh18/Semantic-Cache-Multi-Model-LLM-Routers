@@ -145,6 +145,8 @@
 }
 
 .heroCta {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -152,22 +154,72 @@
   min-height: var(--touch-target-min);
   padding: 0 var(--space-5);
   border-radius: var(--radius-pill);
-  background: var(--color-bg-pill-active);
+  background-color: var(--color-bg-pill-active);
+  background-image: linear-gradient(180deg, #ffffff 0%, #ede9fe 100%);
   color: var(--color-text-inverse);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
-  box-shadow: var(--shadow-sm);
+  box-shadow:
+    var(--shadow-pill-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
   transition:
     transform var(--duration-tap) var(--ease-standard),
     opacity var(--duration-tap) var(--ease-standard);
 }
 
-.heroCta:hover {
-  background: var(--color-bg-pill-active-hover);
+.heroCta::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(
+    85% 115% at 50% 45%,
+    var(--color-glow-primary-pill) 0%,
+    rgba(139, 92, 246, 0.16) 55%,
+    transparent 80%
+  );
+  filter: blur(var(--blur-glow-sm));
+  opacity: 0.62;
+  transform: scale(0.98);
+  animation: heroHaloBreathe var(--duration-breathe) ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .heroCta:hover {
+    background-color: var(--color-bg-pill-active-hover);
+    background-image: linear-gradient(180deg, #ffffff 0%, #ddd6fe 100%);
+  }
+
+  .heroCta:hover::after {
+    opacity: 0.96;
+  }
 }
 
 .heroCta:active {
   transform: scale(0.98);
+}
+
+@keyframes heroHaloBreathe {
+  from {
+    opacity: 0.48;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 0.92;
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroCta::after {
+    animation: none;
+    opacity: 0.65;
+    transform: none;
+    will-change: auto;
+  }
 }
 
 .kpiGrid {

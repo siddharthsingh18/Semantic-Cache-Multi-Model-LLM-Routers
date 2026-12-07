@@ -1,4 +1,6 @@
 .button {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -23,13 +25,36 @@
 .primary {
   padding: 0 var(--space-5);
   background-color: var(--color-bg-pill-active);
+  background-image: linear-gradient(180deg, #ffffff 0%, #ede9fe 100%);
   color: var(--color-text-inverse);
-  box-shadow: var(--shadow-sm);
+  box-shadow:
+    var(--shadow-pill-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
-.primary:hover:not(:disabled),
+.primary::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(
+    85% 115% at 50% 45%,
+    var(--color-glow-primary-pill) 0%,
+    rgba(139, 92, 246, 0.16) 55%,
+    transparent 80%
+  );
+  filter: blur(var(--blur-glow-sm));
+  opacity: 0.62;
+  transform: scale(0.98);
+  animation: primaryHaloBreathe var(--duration-breathe) ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
 .primary.state-hover {
   background-color: var(--color-bg-pill-active-hover);
+  background-image: linear-gradient(180deg, #ffffff 0%, #ddd6fe 100%);
 }
 
 .primary:active:not(:disabled),
@@ -38,14 +63,19 @@
   transform: scale(0.98);
 }
 
+.primary:active:not(:disabled)::after,
+.primary.state-pressed::after {
+  opacity: 1;
+}
+
 .ghost {
   padding: 0 var(--space-4);
   background-color: var(--color-bg-pill);
   border-color: var(--color-border-strong);
   color: var(--color-text-primary);
+  box-shadow: inset 0 1px 0 var(--light-ambient-rim);
 }
 
-.ghost:hover:not(:disabled),
 .ghost.state-hover {
   background-color: var(--color-bg-surface-hover);
   border-color: var(--color-border-accent);
@@ -64,9 +94,9 @@
   background-color: var(--color-bg-pill);
   border-color: var(--color-border-default);
   color: var(--color-text-primary);
+  box-shadow: inset 0 1px 0 var(--light-ambient-rim);
 }
 
-.icon:hover:not(:disabled),
 .icon.state-hover {
   background-color: var(--color-bg-surface-hover);
   border-color: var(--color-border-accent);
@@ -76,6 +106,32 @@
 .icon.state-pressed {
   background-color: var(--color-bg-surface-active);
   transform: scale(0.98);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover:not(:disabled) {
+    background-color: var(--color-bg-pill-active-hover);
+    background-image: linear-gradient(180deg, #ffffff 0%, #ddd6fe 100%);
+  }
+
+  .primary:hover:not(:disabled)::after {
+    opacity: 0.96;
+  }
+
+  .ghost:hover:not(:disabled),
+  .icon:hover:not(:disabled) {
+    background-color: var(--color-bg-surface-hover);
+    border-color: var(--color-border-accent);
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .ghost:active:not(:disabled),
+  .icon:active:not(:disabled) {
+    box-shadow:
+      0 0 20px var(--color-glow-touch),
+      inset 0 1px 0 var(--light-ambient-rim);
+  }
 }
 
 .state-focus {
@@ -88,13 +144,36 @@
   cursor: not-allowed;
 }
 
+.primary:disabled::after {
+  animation: none;
+  opacity: 0;
+}
+
 .loading {
   cursor: progress;
+}
+
+@keyframes primaryHaloBreathe {
+  from {
+    opacity: 0.48;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 0.92;
+    transform: scale(1.06);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .button {
     transition: none;
+  }
+
+  .primary::after {
+    animation: none;
+    opacity: 0.65;
+    transform: none;
+    will-change: auto;
   }
 
   .primary:active:not(:disabled),

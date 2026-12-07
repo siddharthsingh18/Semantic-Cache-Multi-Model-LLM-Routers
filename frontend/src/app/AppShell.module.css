@@ -134,12 +134,21 @@
   }
 }
 
-.navItem:hover {
-  color: var(--color-text-primary);
+@media (hover: hover) and (pointer: fine) {
+  .navItem:hover,
+  .navItemActive:hover {
+    color: var(--color-text-primary);
+  }
 }
 
 .navItem:active {
   transform: scale(0.98);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .navItem:active {
+    box-shadow: 0 0 18px var(--color-glow-touch);
+  }
 }
 
 .navItemActive {
@@ -150,10 +159,6 @@
   background: var(--gradient-card-violet);
   border: 1px solid var(--color-border-accent);
   box-shadow: var(--shadow-sm), var(--shadow-inset-glass);
-}
-
-.navItemActive:hover {
-  color: var(--color-text-primary);
 }
 
 .navIcon {

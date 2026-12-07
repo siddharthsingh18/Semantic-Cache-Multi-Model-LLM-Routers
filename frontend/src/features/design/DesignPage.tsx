@@ -108,13 +108,34 @@ const SHADOWS: TokenSpec[] = [
   { name: "--shadow-md", label: "card elevation 2" },
   { name: "--shadow-lg", label: "hero / modal elevation" },
   { name: "--shadow-glow-violet", label: "accent violet halo" },
-  { name: "--shadow-inset-glass", label: "top glass highlight" },
+  { name: "--shadow-card-neutral", label: "neutral tinted card shadow" },
+  { name: "--shadow-card-violet", label: "violet tinted card shadow" },
+  { name: "--shadow-card-teal", label: "teal tinted card shadow" },
+  { name: "--shadow-card-indigo", label: "indigo tinted card shadow" },
+  { name: "--shadow-pill-glow", label: "primary pill halo glow" },
+  { name: "--shadow-inset-glass", label: "top rim + soft inner highlight" },
+];
+
+const LIGHT_DIRECTIONS: TokenSpec[] = [
+  { name: "--light-ambient-angle", label: "top-down ambient key light" },
+  { name: "--light-ambient-rim", label: "top specular edge rim" },
+  { name: "--light-accent-color", label: "pointer accent spotlight fill" },
+  { name: "--light-accent-border", label: "pointer accent border catchlight" },
+  { name: "--color-glow-neutral", label: "neutral glow" },
+  { name: "--color-glow-violet", label: "violet tint glow" },
+  { name: "--color-glow-teal", label: "teal tint glow" },
+  { name: "--color-glow-indigo", label: "indigo tint glow" },
+  { name: "--color-glow-primary-pill", label: "primary CTA halo glow" },
+  { name: "--color-glow-touch", label: "touch press soft glow" },
 ];
 
 const BLURS: TokenSpec[] = [
   { name: "--blur-glass-sm", label: "12px · compact surface" },
   { name: "--blur-glass-md", label: "20px · standard card" },
   { name: "--blur-glass-lg", label: "32px · overlay" },
+  { name: "--blur-glow-sm", label: "12px · primary halo blur" },
+  { name: "--blur-glow-md", label: "24px · card spotlight blur" },
+  { name: "--blur-glow-lg", label: "48px · ambient bloom blur" },
   { name: "--blur-aurora", label: "96px · aurora blobs" },
 ];
 
@@ -152,6 +173,7 @@ const ALL_TOKEN_NAMES = [
   ...AURORA_AND_GRADIENTS,
   ...ACCENT_AND_TEXT_COLORS,
   ...BORDER_TOKENS,
+  ...LIGHT_DIRECTIONS,
   ...DURATIONS,
 ].map((t) => t.name);
 
@@ -381,7 +403,21 @@ export function DesignPage() {
         </div>
 
         <div>
-          <h3 className={styles.groupLabel}>Backdrop Blurs</h3>
+          <h3 className={styles.groupLabel}>
+            Light Model (Ambient Top &amp; Pointer Accent Glows)
+          </h3>
+          <div className={styles.effectsGrid}>
+            {LIGHT_DIRECTIONS.map((tok) => (
+              <div className={styles.swatchCard} key={tok.name}>
+                <span className={styles.tokenName}>{tok.name}</span>
+                <span className={styles.tokenValue}>{resolved[tok.name] || tok.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <h3 className={styles.groupLabel}>Backdrop &amp; Glow Blur Radii</h3>
           <div className={styles.effectsGrid}>
             {BLURS.map((b) => (
               <div

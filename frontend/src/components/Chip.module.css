@@ -25,16 +25,29 @@
     color var(--duration-tap) var(--ease-standard);
 }
 
-.chip:hover:not(:disabled),
 .state-hover {
   background-color: var(--color-bg-surface-hover);
   border-color: var(--color-border-strong);
   color: var(--color-text-primary);
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover:not(:disabled) {
+    background-color: var(--color-bg-surface-hover);
+    border-color: var(--color-border-strong);
+    color: var(--color-text-primary);
+  }
+}
+
 .chip:active:not(:disabled),
 .state-pressed {
   transform: scale(0.98);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .chip:active:not(:disabled) {
+    box-shadow: 0 0 18px var(--color-glow-touch);
+  }
 }
 
 .selected {

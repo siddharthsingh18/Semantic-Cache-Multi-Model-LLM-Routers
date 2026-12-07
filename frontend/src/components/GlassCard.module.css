@@ -1,9 +1,22 @@
 .card {
+  --mx: 50%;
+  --my: 0%;
+  --card-shadow: var(--shadow-card-neutral);
+  --card-border-ambient: var(--gradient-border-ambient);
+  --card-border-pointer: var(--light-accent-border);
+  --card-spotlight: var(--light-accent-color);
+  --card-touch-glow: var(--color-glow-touch);
+
   position: relative;
   border-radius: var(--radius-card);
   border: 1px solid var(--color-border-default);
-  background: var(--color-bg-glass-fallback);
-  box-shadow: var(--shadow-md), var(--shadow-inset-glass);
+  background-color: var(--color-bg-glass-fallback);
+  background-image: var(--light-ambient-top-sheen), var(--texture-glass-noise);
+  background-size:
+    100% 100%,
+    160px 160px;
+  background-repeat: no-repeat, repeat;
+  box-shadow: var(--card-shadow), var(--shadow-inset-glass);
   padding: var(--space-5);
   color: var(--color-text-primary);
   text-align: left;
@@ -16,23 +29,101 @@
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .card {
-    background: var(--color-bg-surface);
+    background-color: var(--color-bg-surface);
     -webkit-backdrop-filter: blur(var(--blur-glass-md));
     backdrop-filter: blur(var(--blur-glass-md));
   }
 }
 
+@supports ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
+  .card {
+    border-color: transparent;
+  }
+
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    z-index: 2;
+    background: var(--card-border-ambient);
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+}
+
+/* Pointer-following radial spotlight & touch press glow layer (no layout shift) */
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 0%),
+    var(--card-spotlight) 0%,
+    transparent 65%
+  );
+  transition: opacity var(--duration-ui) var(--ease-standard);
+}
+
 .tint-violet {
-  background-image: var(--gradient-card-violet);
+  --card-shadow: var(--shadow-card-violet);
+  --card-border-ambient: var(--gradient-border-ambient-violet);
+  --card-spotlight: rgba(196, 181, 253, 0.16);
+  --card-touch-glow: rgba(196, 181, 253, 0.28);
+  background-image:
+    var(--light-ambient-top-sheen), var(--texture-glass-noise), var(--gradient-card-violet);
+  background-size:
+    100% 100%,
+    160px 160px,
+    100% 100%;
+  background-repeat: no-repeat, repeat, no-repeat;
   border-color: var(--color-border-accent);
 }
 
 .tint-teal {
-  background-image: var(--gradient-card-teal);
+  --card-shadow: var(--shadow-card-teal);
+  --card-border-ambient: var(--gradient-border-ambient-teal);
+  --card-spotlight: rgba(94, 234, 212, 0.14);
+  --card-touch-glow: rgba(94, 234, 212, 0.24);
+  background-image:
+    var(--light-ambient-top-sheen), var(--texture-glass-noise), var(--gradient-card-teal);
+  background-size:
+    100% 100%,
+    160px 160px,
+    100% 100%;
+  background-repeat: no-repeat, repeat, no-repeat;
 }
 
 .tint-indigo {
-  background-image: var(--gradient-card-indigo);
+  --card-shadow: var(--shadow-card-indigo);
+  --card-border-ambient: var(--gradient-border-ambient-indigo);
+  --card-spotlight: rgba(165, 180, 252, 0.15);
+  --card-touch-glow: rgba(165, 180, 252, 0.26);
+  background-image:
+    var(--light-ambient-top-sheen), var(--texture-glass-noise), var(--gradient-card-indigo);
+  background-size:
+    100% 100%,
+    160px 160px,
+    100% 100%;
+  background-repeat: no-repeat, repeat, no-repeat;
+}
+
+@supports ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
+  .tint-violet {
+    border-color: transparent;
+  }
 }
 
 .interactive {
@@ -41,9 +132,25 @@
   cursor: pointer;
 }
 
-.interactive:hover:not(:disabled) {
-  background-color: var(--color-bg-surface-hover);
-  border-color: var(--color-border-strong);
+/* Hover spotlight & interactive hover ONLY on devices with real hover + fine pointer */
+@media (hover: hover) and (pointer: fine) {
+  .card[data-pointer-lit="true"]::after {
+    opacity: 1;
+  }
+
+  .card[data-pointer-lit="true"]::before {
+    background:
+      radial-gradient(
+        240px circle at var(--mx, 50%) var(--my, 0%),
+        var(--card-border-pointer) 0%,
+        transparent 72%
+      ),
+      var(--card-border-ambient);
+  }
+
+  .interactive:hover:not(:disabled) {
+    background-color: var(--color-bg-surface-hover);
+  }
 }
 
 .interactive:disabled {
@@ -64,6 +171,20 @@
 .interactive:active:not(:disabled),
 .pressable:active:not(:disabled) {
   transform: scale(0.98);
+}
+
+/* Touch devices (and explicit touch press): soft glow on press */
+.card[data-touch-lit="true"]::after {
+  opacity: 1;
+  background: radial-gradient(circle at 50% 50%, var(--card-touch-glow) 0%, transparent 72%);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .interactive:active:not(:disabled)::after,
+  .pressable:active:not(:disabled)::after {
+    opacity: 1;
+    background: radial-gradient(circle at 50% 50%, var(--card-touch-glow) 0%, transparent 72%);
+  }
 }
 
 @keyframes cardEnter {
@@ -89,6 +210,10 @@
 @media (prefers-reduced-motion: reduce) {
   .card {
     transition: opacity var(--duration-tap) var(--ease-standard);
+  }
+
+  .card::after {
+    transition: none;
   }
 
   .enterUi,

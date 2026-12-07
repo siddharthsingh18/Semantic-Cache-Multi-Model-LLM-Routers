@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuroraBackground, BrandMark, GlassCard, Skeleton } from "../components";
+import { useSharedLightModel } from "../lib/lightModel";
 import { createQueryClient } from "../lib/queryClient";
 import { AppShell } from "./AppShell";
 
@@ -64,6 +65,7 @@ export function AppRoutes() {
 
 export function App({ queryClient }: AppProps) {
   const [defaultClient] = useState(createQueryClient);
+  useSharedLightModel();
 
   return (
     <QueryClientProvider client={queryClient ?? defaultClient}>
