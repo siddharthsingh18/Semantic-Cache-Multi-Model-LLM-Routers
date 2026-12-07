@@ -47,7 +47,7 @@ test.describe("Consistent light model", () => {
                 .map((s) => {
                   const el = s.node;
                   if (!el) return "unknown";
-                  return `${el.tagName}.${String(el.className).slice(0, 40)}`;
+                  return `${el.tagName}.${(el.getAttribute("class") ?? "").slice(0, 40)}`;
                 })
                 .join(",");
               (window as unknown as { __clsSources: string[] }).__clsSources.push(

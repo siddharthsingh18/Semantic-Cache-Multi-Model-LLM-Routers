@@ -1,4 +1,10 @@
-export { AuroraBackground } from "./AuroraBackground";
+export { AuroraBackground, type AuroraBackgroundProps } from "./AuroraBackground";
+export {
+  AURORA_TIER_PALETTES,
+  type AuroraPalette,
+  type AuroraTierTheme,
+  type RgbVec3,
+} from "./auroraShader";
 export { AuthErrorBanner, type AuthErrorBannerProps } from "./AuthErrorBanner";
 export { Badge, type BadgeProps, type BadgeTone } from "./Badge";
 export {

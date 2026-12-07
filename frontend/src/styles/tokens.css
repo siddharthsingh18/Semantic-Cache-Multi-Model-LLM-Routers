@@ -19,10 +19,14 @@
   --color-shimmer-base: rgba(255, 255, 255, 0.08);
   --color-shimmer-highlight: rgba(255, 255, 255, 0.16);
 
-  /* Aurora Radial Blobs (Violet, Magenta, Teal) */
+  /* Aurora Radial Blobs (Violet, Magenta, Teal) & WebGL Uniform Palette */
   --color-aurora-violet: rgba(124, 58, 237, 0.34);
   --color-aurora-magenta: rgba(217, 70, 239, 0.24);
   --color-aurora-teal: rgba(45, 212, 191, 0.2);
+  --aurora-uniform-base: #090612;
+  --aurora-uniform-primary: #7c3aed;
+  --aurora-uniform-secondary: #d946ef;
+  --aurora-uniform-thread: #2dd4bf;
 
   /* Light Model — Glow Colors & Two-Direction Lighting */
   --color-glow-neutral: rgba(226, 232, 240, 0.14);
@@ -232,4 +236,38 @@
   :root {
     --duration-stagger: 0ms;
   }
+}
+
+/* Tier theme presets (Prompt 26) — shift WebGL aurora uniforms & CSS fallback */
+:root[data-tier-theme="cache"],
+:root[data-tier="cache"] {
+  --aurora-uniform-base: #070a13;
+  --aurora-uniform-primary: #2dd4bf;
+  --aurora-uniform-secondary: #38bdf8;
+  --aurora-uniform-thread: #5eead4;
+  --color-aurora-violet: rgba(45, 212, 191, 0.3);
+  --color-aurora-magenta: rgba(56, 189, 248, 0.24);
+  --color-aurora-teal: rgba(94, 234, 212, 0.22);
+}
+
+:root[data-tier-theme="small"],
+:root[data-tier="small"] {
+  --aurora-uniform-base: #080816;
+  --aurora-uniform-primary: #6366f1;
+  --aurora-uniform-secondary: #8b5cf6;
+  --aurora-uniform-thread: #2dd4bf;
+  --color-aurora-violet: rgba(99, 102, 241, 0.34);
+  --color-aurora-magenta: rgba(139, 92, 246, 0.24);
+  --color-aurora-teal: rgba(45, 212, 191, 0.2);
+}
+
+:root[data-tier-theme="large"],
+:root[data-tier="large"] {
+  --aurora-uniform-base: #0e0515;
+  --aurora-uniform-primary: #c026d3;
+  --aurora-uniform-secondary: #7c3aed;
+  --aurora-uniform-thread: #5eead4;
+  --color-aurora-violet: rgba(192, 38, 211, 0.32);
+  --color-aurora-magenta: rgba(124, 58, 237, 0.26);
+  --color-aurora-teal: rgba(94, 234, 212, 0.2);
 }
