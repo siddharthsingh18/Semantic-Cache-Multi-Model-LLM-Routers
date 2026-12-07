@@ -131,6 +131,7 @@ describe("OverviewPage", () => {
     );
     expect(screen.getByTestId("latency-p50-marker")).toHaveTextContent("p50 4ms");
     expect(screen.getByTestId("latency-p95-marker")).toHaveTextContent("p95 280ms");
+    expect(screen.getByTestId("gateway-orb")).toBeInTheDocument();
 
     // Switch to live mode (accuracy === null -> "not measured")
     statsPayload = { ...MOCK_POPULATED_STATS, accuracy: null, wrong_cache_hits: null };

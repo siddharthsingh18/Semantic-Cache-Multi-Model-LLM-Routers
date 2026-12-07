@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AuthErrorBanner,
@@ -6,6 +6,7 @@ import {
   Button,
   CostChart,
   EmptyState,
+  GatewayOrb,
   GlassCard,
   LatencyHistogram,
   Skeleton,
@@ -24,6 +25,41 @@ export function OverviewPage() {
   const replay = useReplay();
   const reset = useReset();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [requestRateRpm, setRequestRateRpm] = useState(0);
+  const rateSampleRef = useRef<{ n: number | null; ts: number }>({ n: null, ts: 0 });
+
+  const currentN = stats.isSuccess ? stats.data.n : null;
+  useEffect(() => {
+    if (currentN === null) return;
+    const now = Date.now();
+    const prev = rateSampleRef.current;
+    if (prev.n === null) {
+      rateSampleRef.current = { n: currentN, ts: now };
+      if (currentN > 0) {
+        setRequestRateRpm(Math.min(180, currentN));
+      }
+      return;
+    }
+    if (currentN === 0) {
+      rateSampleRef.current = { n: 0, ts: now };
+      setRequestRateRpm(0);
+      return;
+    }
+    if (currentN > prev.n) {
+      const elapsedMin = Math.max(1 / 60, (now - prev.ts) / 60_000);
+      const rpm = Math.round((currentN - prev.n) / elapsedMin);
+      rateSampleRef.current = { n: currentN, ts: now };
+      setRequestRateRpm(Math.min(1800, rpm));
+      return;
+    }
+    if (currentN < prev.n) {
+      rateSampleRef.current = { n: currentN, ts: now };
+      setRequestRateRpm(0);
+      return;
+    }
+    rateSampleRef.current = { n: currentN, ts: now };
+    setRequestRateRpm((prevRate) => (prevRate < 2 ? 0 : Math.round(prevRate * 0.6)));
+  }, [currentN, stats.dataUpdatedAt]);
 
   const populated = stats.isSuccess && isPopulatedStats(stats.data) ? stats.data : null;
   const splitMap = populated ? new Map(Object.entries(populated.split)) : null;
@@ -139,28 +175,40 @@ export function OverviewPage() {
       {populated && (
         <>
           <GlassCard className={styles.heroCard} tint="violet">
-            <div className={styles.heroTopRow}>
-              <span className={styles.heroEyebrow}>Money saved vs always-large</span>
-              <Badge tone="cache">{formatPercent(populated.savings)} cheaper</Badge>
+            <div className={styles.heroBody}>
+              <div className={styles.heroTopRow}>
+                <span className={styles.heroEyebrow}>Money saved vs always-large</span>
+                <Badge tone="cache">{formatPercent(populated.savings)} cheaper</Badge>
+              </div>
+
+              <div className={styles.heroMetricRow}>
+                <span className={styles.heroAmount} data-testid="hero-saved">
+                  {formatUsd(animatedSaved)}
+                </span>
+                <span className={styles.heroUnit}>
+                  saved ({formatUsd(populated.cost)} spent vs {formatUsd(populated.baseline)}{" "}
+                  baseline
+                  {populated.baseline_cost_estimated ? " est." : ""})
+                </span>
+              </div>
+
+              <div className={styles.heroFooter}>
+                <span className={styles.heroMeta}>
+                  {stats.isFetching ? "Refreshing stats…" : "Live polling · 2s while tab visible"}
+                </span>
+                <Link className={styles.heroCta} to="/ask">
+                  ▶ Ask a prompt
+                </Link>
+              </div>
             </div>
 
-            <div className={styles.heroMetricRow}>
-              <span className={styles.heroAmount} data-testid="hero-saved">
-                {formatUsd(animatedSaved)}
-              </span>
-              <span className={styles.heroUnit}>
-                saved ({formatUsd(populated.cost)} spent vs {formatUsd(populated.baseline)} baseline
-                {populated.baseline_cost_estimated ? " est." : ""})
-              </span>
-            </div>
-
-            <div className={styles.heroFooter}>
-              <span className={styles.heroMeta}>
-                {stats.isFetching ? "Refreshing stats…" : "Live polling · 2s while tab visible"}
-              </span>
-              <Link className={styles.heroCta} to="/ask">
-                ▶ Ask a prompt
-              </Link>
+            <div className={styles.heroOrbCol}>
+              <GatewayOrb
+                cacheHits={cacheCount}
+                guardBlocks={populated.blocked}
+                largeCalls={largeCount}
+                requestRateRpm={replay.isPending ? Math.max(120, requestRateRpm) : requestRateRpm}
+              />
             </div>
           </GlassCard>
 

@@ -30,10 +30,31 @@
 }
 
 .heroCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5);
+}
+
+@media (min-width: 768px) {
+  .heroCard {
+    grid-template-columns: minmax(0, 1.35fr) minmax(12rem, 15rem);
+    padding: var(--space-6);
+  }
+}
+
+.heroBody {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-6);
+  min-width: 0;
+}
+
+.heroOrbCol {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .heroTopRow {
