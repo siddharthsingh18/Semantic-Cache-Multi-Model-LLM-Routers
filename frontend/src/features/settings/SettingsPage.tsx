@@ -293,7 +293,7 @@ export function SettingsPage() {
             void health.refetch();
           }}
           retrying={health.isFetching}
-          title="Gateway health check failed"
+          title="Health check failed"
         />
       )}
 
@@ -304,7 +304,7 @@ export function SettingsPage() {
             void stats.refetch();
           }}
           retrying={stats.isFetching}
-          title="Could not read gateway mode"
+          title="Mode check failed"
         />
       )}
 
@@ -349,7 +349,7 @@ export function SettingsPage() {
         </GlassCard>
       )}
 
-      <ErrorBoundary compact fallbackTitle="Credentials form unavailable">
+      <ErrorBoundary compact fallbackTitle="Credentials unavailable">
         <GlassCard className={styles.cardStack} enterIndex={1}>
           <div className={styles.sectionHeader}>
             <h2 className={styles.sectionTitle}>Credentials &amp; Tenant</h2>
@@ -364,7 +364,7 @@ export function SettingsPage() {
                 ⚙
               </span>
               <div className={styles.noticeBody}>
-                <h3 className={styles.noticeTitle}>No credentials configured</h3>
+                <h3 className={styles.noticeTitle}>No credentials set</h3>
                 <p className={styles.optionHint}>
                   Using default unauthenticated tenant unless an API key or admin token is supplied
                   below.
@@ -441,7 +441,7 @@ export function SettingsPage() {
 
             <div className={styles.actionsRow}>
               <Button type="submit" variant="primary">
-                Save in memory
+                Save
               </Button>
               <Button onClick={handleClear} variant="ghost">
                 Clear
@@ -451,7 +451,7 @@ export function SettingsPage() {
         </GlassCard>
       </ErrorBoundary>
 
-      <ErrorBoundary compact fallbackTitle="Gateway controls unavailable">
+      <ErrorBoundary compact fallbackTitle="Controls unavailable">
         <GlassCard className={styles.cardStack} enterIndex={2}>
           <div className={styles.sectionHeader}>
             <h2 className={styles.sectionTitle}>Gateway Policy Controls</h2>
@@ -519,7 +519,7 @@ export function SettingsPage() {
               }}
               variant="ghost"
             >
-              Replay 300 requests
+              Replay 300
             </Button>
             <Button
               loading={reset.isPending}
@@ -532,7 +532,7 @@ export function SettingsPage() {
               }}
               variant="ghost"
             >
-              Reset gateway
+              Reset
             </Button>
           </div>
 
@@ -584,7 +584,7 @@ export function SettingsPage() {
                 }}
                 variant="ghost"
               >
-                Purge cache
+                Purge
               </Button>
             </div>
           </div>

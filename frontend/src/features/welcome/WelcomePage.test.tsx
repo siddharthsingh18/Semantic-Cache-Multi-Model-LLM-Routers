@@ -39,7 +39,7 @@ describe("WelcomePage (/welcome)", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Cut LLM spend 90% without wrong answers." }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Open live dashboard/i })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: /Open dashboard/i })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: /Inspect a prompt/i })).toHaveAttribute("href", "/ask");
     expect(screen.getByTestId("welcome-cursor-orb")).toBeInTheDocument();
 
@@ -99,7 +99,7 @@ describe("WelcomePage (/welcome)", () => {
     const storySection = document.getElementById("how-it-works");
     expect(storySection).toHaveAttribute("data-pinned", "false");
 
-    const primaryCta = screen.getByRole("link", { name: /Open live dashboard/i });
+    const primaryCta = screen.getByRole("link", { name: /Open dashboard/i });
     expect(primaryCta.style.transform).toBe("");
   });
 });

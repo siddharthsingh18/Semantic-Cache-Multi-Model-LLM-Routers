@@ -33,7 +33,36 @@ h4 {
   font-weight: var(--font-weight-light);
   letter-spacing: var(--tracking-heading);
   line-height: var(--leading-heading);
+  line-height: round(up, 1.12em, 4px);
   color: var(--color-text-primary);
+  text-wrap: balance;
+}
+
+h1 {
+  letter-spacing: var(--tracking-display);
+  font-variation-settings: var(--font-settings-display-lg);
+}
+
+h2 {
+  font-variation-settings: var(--font-settings-display-md);
+}
+
+h3,
+h4 {
+  font-variation-settings: var(--font-settings-display-sm);
+}
+
+p {
+  line-height: var(--leading-normal);
+  text-wrap: pretty;
+}
+
+dd,
+td,
+th,
+output,
+time {
+  font-variant-numeric: tabular-nums;
 }
 
 a {

@@ -80,10 +80,8 @@ describe("OverviewPage", () => {
 
     renderOverview();
 
-    expect(
-      await screen.findByRole("heading", { name: "No gateway traffic yet" }),
-    ).toBeInTheDocument();
-    const replayBtn = screen.getByRole("button", { name: "Replay 300 requests" });
+    expect(await screen.findByRole("heading", { name: "No traffic yet" })).toBeInTheDocument();
+    const replayBtn = screen.getByRole("button", { name: "Replay 300" });
     await user.click(replayBtn);
 
     await waitFor(() => {
@@ -113,10 +111,18 @@ describe("OverviewPage", () => {
       () => {
         expect(screen.getByTestId("hero-saved")).toHaveTextContent("$4.70");
         expect(kpis.getByText("300")).toBeInTheDocument();
-        expect(kpis.getByText("87%")).toBeInTheDocument();
+        expect(
+          kpis.getByText((_content, el) => el?.tagName === "SPAN" && el.textContent === "87%"),
+        ).toBeInTheDocument();
         expect(kpis.getByText("14")).toBeInTheDocument();
-        expect(kpis.getByText("4 / 280 ms")).toBeInTheDocument();
-        expect(kpis.getByText("95.1%")).toBeInTheDocument();
+        expect(
+          kpis.getByText(
+            (_content, el) => el?.tagName === "SPAN" && el.textContent === "4 / 280 ms",
+          ),
+        ).toBeInTheDocument();
+        expect(
+          kpis.getByText((_content, el) => el?.tagName === "SPAN" && el.textContent === "95.1%"),
+        ).toBeInTheDocument();
       },
       { timeout: 2500 },
     );
@@ -158,7 +164,7 @@ describe("OverviewPage", () => {
     expect(alert).toHaveTextContent("Gateway unavailable");
 
     shouldFail = false;
-    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Retry" }));
 
     expect(await screen.findByText("90% cheaper")).toBeInTheDocument();
   });

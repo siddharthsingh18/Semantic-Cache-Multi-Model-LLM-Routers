@@ -103,6 +103,54 @@ describe("Unified motion system", () => {
     expect(h1).toHaveAttribute("data-reduced-motion", "true");
   });
 
+  it("HeadlineReveal splits lines by offsetTop, keeps tail pair together to prevent widows, and recalculates on resize", () => {
+    let roCallback: ResizeObserverCallback | null = null;
+    class MockResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        roCallback = cb;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", MockResizeObserver);
+
+    let mockTops = [0, 0, 40, 40];
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const idx = Number(this.dataset.wordIndex ?? "0");
+      return mockTops[idx] ?? 0;
+    });
+
+    render(<HeadlineReveal id="resize-h1" text="Spend less. Answer faster." />);
+    const h1 = screen.getByRole("heading", { level: 1, name: "Spend less. Answer faster." });
+    const outers = Array.from(h1.querySelectorAll<HTMLElement>("[data-word-outer]"));
+    outers.forEach((span, i) => {
+      span.dataset.wordIndex = String(i);
+    });
+
+    // Simulate resize wrapping to 2 lines -> 2 line indices
+    act(() => {
+      mockTops = [0, 0, 48, 48];
+      roCallback?.([], {} as ResizeObserver);
+    });
+    expect(h1).toHaveAttribute("data-line-count", "2");
+    expect(outers[0]).toHaveAttribute("data-line-index", "0");
+    expect(outers[1]).toHaveAttribute("data-line-index", "0");
+    expect(outers[2]).toHaveAttribute("data-line-index", "1");
+    expect(outers[3]).toHaveAttribute("data-line-index", "1");
+
+    // Simulate resize widening back to 1 line -> recalculates to line 0
+    act(() => {
+      mockTops = [0, 0, 0, 0];
+      roCallback?.([], {} as ResizeObserver);
+    });
+    expect(h1).toHaveAttribute("data-line-count", "1");
+    expect(outers[2]).toHaveAttribute("data-line-index", "0");
+    expect(outers[3]).toHaveAttribute("data-line-index", "0");
+  });
+
   it("GlassCard sets stagger custom property and pressable attribute", () => {
     render(
       <GlassCard enterIndex={3} enterRole="hero" onClick={() => {}} pressable>

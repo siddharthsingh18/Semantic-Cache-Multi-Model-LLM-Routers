@@ -24,10 +24,10 @@ test.describe("Real backend simulated-mode E2E flow", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`${baseUrl}/settings`, { waitUntil: "networkidle" });
     await page.getByPlaceholder("GATEWAY_ADMIN_TOKEN").fill(adminToken);
-    await page.getByRole("button", { name: "Save in memory" }).click();
+    await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Credentials updated in memory")).toBeVisible();
 
-    await page.getByRole("button", { name: "Reset gateway" }).click();
+    await page.getByRole("button", { name: "Reset" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Confirm" }).click();
     await expect(page.getByText("Reset done")).toBeVisible();
 
@@ -36,7 +36,7 @@ test.describe("Real backend simulated-mode E2E flow", () => {
     await expect(page.getByRole("heading", { name: "Ask through the gateway" })).toBeVisible();
 
     const promptBox = page.getByRole("textbox", { name: "Prompt" });
-    const submitBtn = page.getByRole("button", { name: /Begin/i });
+    const submitBtn = page.getByRole("button", { name: /Send prompt/i });
 
     // First ask: Pro cost (cache miss)
     await promptBox.fill("How much does Pro cost per month?");
@@ -79,7 +79,7 @@ test.describe("Real backend simulated-mode E2E flow", () => {
 
     // 4. Reset from Overview -> returns to clean EmptyState
     await page.getByRole("button", { name: /Reset Clear cache/i }).click();
-    await expect(page.getByRole("heading", { name: "No gateway traffic yet" })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "No traffic yet" })).toBeVisible({
       timeout: 10_000,
     });
   });

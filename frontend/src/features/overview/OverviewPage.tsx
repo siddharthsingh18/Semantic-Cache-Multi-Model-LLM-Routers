@@ -92,6 +92,10 @@ export function OverviewPage() {
   const animatedP95 = useCountUp(populated?.p95 ?? 0, 700);
   const animatedAccuracy = useCountUp(populated?.accuracy ?? 0, 700);
   const guardEnabled = populated?.guard ?? true;
+  const hitPctText = formatPercent(animatedHitRate);
+  const hitNum = hitPctText.endsWith("%") ? hitPctText.slice(0, -1) : hitPctText;
+  const accPctText = formatPercent(animatedAccuracy, 1);
+  const accNum = accPctText.endsWith("%") ? accPctText.slice(0, -1) : accPctText;
 
   const handleReplay = () => {
     setToast({
@@ -211,7 +215,7 @@ export function OverviewPage() {
             void stats.refetch();
           }}
           retrying={stats.isFetching}
-          title="Could not load gateway stats"
+          title="Stats unavailable"
         />
       )}
 
@@ -219,12 +223,12 @@ export function OverviewPage() {
         <EmptyState
           action={
             <Button loading={replay.isPending} onClick={handleReplay} variant="primary">
-              Replay 300 requests
+              Replay 300
             </Button>
           }
-          description="Send a prompt on Ask or replay 300 simulated requests to watch cache hits, slot guard blocks, and savings build."
+          description="Send a prompt or replay 300 sample requests to see cache hits and savings."
           icon={<BrandMark animated decorative size={28} />}
-          title="No gateway traffic yet"
+          title="No traffic yet"
         />
       )}
 
@@ -260,17 +264,13 @@ export function OverviewPage() {
                   {stats.isFetching ? "Refreshing stats…" : "Live polling · 2s while tab visible"}
                 </span>
                 <Link className={styles.heroCta} to="/ask">
-                  ▶ Ask a prompt
+                  Ask a prompt
                 </Link>
               </div>
             </div>
 
             <div className={styles.heroOrbCol}>
-              <ErrorBoundary
-                compact
-                fallbackTitle="Orb visual unavailable"
-                resetKey={stats.dataUpdatedAt}
-              >
+              <ErrorBoundary compact fallbackTitle="Orb unavailable" resetKey={stats.dataUpdatedAt}>
                 <GatewayOrb
                   cacheHits={cacheCount}
                   guardBlocks={populated.blocked}
@@ -292,7 +292,10 @@ export function OverviewPage() {
 
             <GlassCard className={styles.kpiTile} enterIndex={2}>
               <span className={styles.kpiLabel}>Cache hit rate</span>
-              <span className={styles.kpiValue}>{formatPercent(animatedHitRate)}</span>
+              <span className={styles.kpiValue}>
+                {hitNum}
+                <span className={styles.kpiUnit}>%</span>
+              </span>
               <span className={styles.kpiSub}>
                 {Math.round(animatedCache).toLocaleString()} served from cache
               </span>
@@ -311,7 +314,8 @@ export function OverviewPage() {
             <GlassCard className={styles.kpiTile} enterIndex={4}>
               <span className={styles.kpiLabel}>Latency p50 / p95</span>
               <span className={styles.kpiValue}>
-                {Math.round(animatedP50)} / {Math.round(animatedP95)} ms
+                {Math.round(animatedP50)} / {Math.round(animatedP95)}
+                <span className={styles.kpiUnit}> ms</span>
               </span>
               <span className={styles.kpiSub}>median / 95th percentile</span>
             </GlassCard>
@@ -325,7 +329,10 @@ export function OverviewPage() {
                 </>
               ) : (
                 <>
-                  <span className={styles.kpiValue}>{formatPercent(animatedAccuracy, 1)}</span>
+                  <span className={styles.kpiValue}>
+                    {accNum}
+                    <span className={styles.kpiUnit}>%</span>
+                  </span>
                   <span className={styles.kpiSub}>
                     {populated.wrong_cache_hits
                       ? `${String(populated.wrong_cache_hits)} wrong cache hits`
@@ -358,7 +365,7 @@ export function OverviewPage() {
             </div>
             <ErrorBoundary
               compact
-              fallbackTitle="Tier donut unavailable"
+              fallbackTitle="Tier split unavailable"
               onRetry={() => {
                 void stats.refetch();
               }}
@@ -368,7 +375,7 @@ export function OverviewPage() {
             </ErrorBoundary>
             <ErrorBoundary
               compact
-              fallbackTitle="Latency histogram unavailable"
+              fallbackTitle="Latency chart unavailable"
               onRetry={() => {
                 void stats.refetch();
               }}
@@ -391,7 +398,7 @@ export function OverviewPage() {
             void stats.refetch();
           }}
           retrying={stats.isFetching}
-          title="Background refresh failed"
+          title="Refresh paused"
         />
       )}
 

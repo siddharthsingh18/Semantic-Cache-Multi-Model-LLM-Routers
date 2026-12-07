@@ -77,7 +77,7 @@ describe("SettingsPage", () => {
 
     await user.type(apiKeyInput, "gw-key-123");
     await user.type(adminInput, "adm-secret");
-    await user.click(screen.getByRole("button", { name: "Save in memory" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(getAuthCredentials()).toMatchObject({
       apiKey: "gw-key-123",
@@ -175,7 +175,7 @@ describe("SettingsPage", () => {
     renderSettings();
 
     // Cancel Reset confirmation -> does not call /api/reset
-    await user.click(await screen.findByRole("button", { name: "Reset gateway" }));
+    await user.click(await screen.findByRole("button", { name: "Reset" }));
     const resetDialog = screen.getByRole("alertdialog");
     expect(within(resetDialog).getByText("Reset gateway cache and log?")).toBeInTheDocument();
     await user.click(within(resetDialog).getByRole("button", { name: "Cancel" }));
@@ -183,7 +183,7 @@ describe("SettingsPage", () => {
     expect(fetchSpy).not.toHaveBeenCalledWith("/api/reset", expect.anything());
 
     // Confirm Replay -> 403 error message
-    await user.click(screen.getByRole("button", { name: "Replay 300 requests" }));
+    await user.click(screen.getByRole("button", { name: "Replay 300" }));
     await user.click(
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Confirm" }),
     );
@@ -193,7 +193,7 @@ describe("SettingsPage", () => {
 
     // Purge cache: enter namespace, confirm -> 401 first, then succeed
     await user.type(screen.getByLabelText(/Namespace/i), "team");
-    await user.click(screen.getByRole("button", { name: "Purge cache" }));
+    await user.click(screen.getByRole("button", { name: "Purge" }));
     await user.click(
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Confirm" }),
     );
@@ -203,7 +203,7 @@ describe("SettingsPage", () => {
     });
 
     purgeStatus = 200;
-    await user.click(screen.getByRole("button", { name: "Purge cache" }));
+    await user.click(screen.getByRole("button", { name: "Purge" }));
     await user.click(
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Confirm" }),
     );

@@ -151,7 +151,7 @@ describe("LogPage", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("What is the price of the Pro plan?")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await user.click(screen.getByRole("button", { name: "Clear" }));
     expect(screen.getByText("Showing 4 of 4")).toBeInTheDocument();
   });
 
@@ -264,7 +264,7 @@ describe("LogPage", () => {
     expect(screen.queryByText("Brand new question")).not.toBeInTheDocument();
 
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Show new rows" }));
+    await user.click(screen.getByRole("button", { name: "Show new" }));
     expect(screen.getByText("Brand new question")).toBeInTheDocument();
   });
 });

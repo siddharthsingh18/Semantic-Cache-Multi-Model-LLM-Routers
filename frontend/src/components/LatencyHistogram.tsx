@@ -88,7 +88,7 @@ export function LatencyHistogram({
           headingLevel="h3"
           message={message}
           onRetry={onRetry}
-          title="Latency histogram unavailable"
+          title="Latency chart unavailable"
         />
       </GlassCard>
     );
@@ -101,9 +101,9 @@ export function LatencyHistogram({
           <h3 className={styles.title}>Latency distribution</h3>
         </div>
         <EmptyState
-          description="Log-scale latency buckets (1 ms to 10 s) will populate once requests complete."
+          description="Latency buckets (1 ms–10 s) fill as requests complete."
           headingLevel="h3"
-          title="No latency samples yet"
+          title="No latency data"
         />
       </GlassCard>
     );

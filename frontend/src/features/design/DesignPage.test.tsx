@@ -43,7 +43,7 @@ describe("DesignPage", () => {
     expect(screen.getByRole("heading", { name: "Radii" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Shadows, Blurs & Durations" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Component Kit & States" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Back to home/i })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: /Overview/i })).toHaveAttribute("href", "/");
   });
 
   it("supports keyboard-only navigation and interaction across the component kit", async () => {
@@ -96,7 +96,7 @@ describe("DesignPage", () => {
     });
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("status", { name: /Replay complete/i })).not.toBeInTheDocument();
-    const reopenBtn = screen.getByRole("button", { name: "Show toast again" });
+    const reopenBtn = screen.getByRole("button", { name: "Show toast" });
     act(() => {
       reopenBtn.focus();
     });

@@ -140,8 +140,10 @@
 .wordmark {
   font-family: var(--font-display);
   font-weight: var(--font-weight-light);
+  font-variation-settings: var(--font-settings-display-sm);
   letter-spacing: var(--tracking-heading);
   line-height: var(--leading-heading);
+  line-height: round(up, 1.12em, 4px);
   color: var(--color-text-primary);
   white-space: nowrap;
 }

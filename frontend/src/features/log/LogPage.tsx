@@ -336,7 +336,7 @@ export function LogPage() {
               }}
               variant="ghost"
             >
-              Clear filters
+              Clear
             </Button>
           )}
         </div>
@@ -364,7 +364,7 @@ export function LogPage() {
             while reading.
           </span>
           <Button onClick={revealBuffered} variant="primary">
-            Show new rows
+            Show new
           </Button>
         </GlassCard>
       )}
@@ -384,7 +384,7 @@ export function LogPage() {
             void log.refetch();
           }}
           retrying={log.isFetching}
-          title="Could not load request log"
+          title="Log unavailable"
         />
       )}
 
@@ -395,15 +395,15 @@ export function LogPage() {
             void log.refetch();
           }}
           retrying={log.isFetching}
-          title="Background log refresh failed"
+          title="Refresh paused"
         />
       )}
 
       {log.isSuccess && orderedRows.length === 0 && (
         <EmptyState
-          description="Send a prompt on Ask or replay simulated traffic on Overview to inspect request logs."
+          description="Send a prompt on Ask or replay sample traffic on Overview."
           icon="☰"
-          title="Request log is empty"
+          title="No requests logged"
         />
       )}
 
@@ -417,18 +417,18 @@ export function LogPage() {
               }}
               variant="ghost"
             >
-              Reset filters
+              Clear filters
             </Button>
           }
-          description="No requests match your current filter and search query."
-          title="No matching requests"
+          description="Clear the search or switch tiers to see logged requests."
+          title="No matches"
         />
       )}
 
       {filteredRows.length > 0 && (
         <ErrorBoundary
           compact
-          fallbackTitle="Could not render log rows"
+          fallbackTitle="Log rows unavailable"
           onRetry={() => {
             void log.refetch();
           }}

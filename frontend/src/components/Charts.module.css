@@ -31,6 +31,7 @@
   border-bottom: 1px solid var(--color-border-subtle);
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
 }
 
@@ -90,6 +91,7 @@
 .axisLabel {
   font-family: var(--font-sans);
   font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
   fill: var(--color-text-secondary);
 }
 
@@ -167,6 +169,9 @@
   font-family: var(--font-display);
   font-size: var(--font-size-2xl);
   font-weight: var(--font-weight-light);
+  font-variation-settings: var(--font-settings-numeral);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-display);
   fill: var(--color-text-primary);
 }
 
@@ -218,6 +223,7 @@
 .legendValue {
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
 }
 
@@ -242,6 +248,7 @@
 .barCount {
   font-family: var(--font-sans);
   font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
   fill: var(--color-text-primary);
 }
 
@@ -261,6 +268,7 @@
   font-family: var(--font-sans);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
   fill: var(--color-tier-cache);
 }
 
@@ -268,6 +276,7 @@
   font-family: var(--font-sans);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
   fill: var(--color-status-warning);
 }
 

@@ -181,7 +181,7 @@ test.describe("Accessibility & Responsive Audit", () => {
     // 1. ConfirmDialog focus trap & Esc restore on /settings
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/settings", { waitUntil: "networkidle" });
-    const resetTrigger = page.getByRole("button", { name: "Reset gateway" });
+    const resetTrigger = page.getByRole("button", { name: "Reset" });
     await resetTrigger.click();
 
     const alertDialog = page.getByRole("alertdialog");

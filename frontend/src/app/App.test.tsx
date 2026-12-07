@@ -56,9 +56,7 @@ describe("AppShell & routes", () => {
       await screen.findByRole("heading", { name: /Spend less\. Answer faster\./i }),
     ).toBeInTheDocument();
     expect(await screen.findByTestId("connection-badge")).toHaveTextContent("live");
-    expect(
-      await screen.findByRole("heading", { name: "No gateway traffic yet" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No traffic yet" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /Ask/i }));
     expect(
@@ -66,9 +64,7 @@ describe("AppShell & routes", () => {
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /Log/i }));
-    expect(
-      await screen.findByRole("heading", { name: "Request log is empty" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No requests logged" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /Settings/i }));
     expect(
@@ -90,13 +86,13 @@ describe("AppShell & routes", () => {
 
     renderWithRouter("/");
     expect(await screen.findByTestId("connection-badge")).toHaveTextContent("live");
-    const replayBtn = await screen.findByRole("button", { name: "Replay 300 requests" });
+    const replayBtn = await screen.findByRole("button", { name: "Replay 300" });
     await user.click(replayBtn);
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("HTTP 401");
     expect(alert).toHaveTextContent("Admin credentials required");
-    const settingsLink = screen.getByRole("link", { name: /Go to Settings/i });
+    const settingsLink = screen.getByRole("link", { name: /Open Settings/i });
     expect(settingsLink).toHaveAttribute("href", "/settings");
 
     await user.click(settingsLink);
@@ -118,7 +114,7 @@ describe("AppShell & routes", () => {
     );
 
     expect(screen.getByRole("alert")).toHaveTextContent("Simulated render crash");
-    expect(screen.getByRole("button", { name: "Reload view" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
     errSpy.mockRestore();
   });
 });

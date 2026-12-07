@@ -38,10 +38,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     if (this.state.error) {
       const content = (
         <ErrorState
-          message={this.state.error.message || "An unexpected rendering error occurred."}
+          message={this.state.error.message || "This panel could not render."}
           onRetry={this.handleReset}
-          retryLabel={this.props.compact ? "Try again" : "Reload view"}
-          title={this.props.fallbackTitle ?? "View crashed"}
+          retryLabel={this.props.compact ? "Retry" : "Reload"}
+          title={this.props.fallbackTitle ?? "View unavailable"}
         />
       );
 

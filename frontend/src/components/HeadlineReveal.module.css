@@ -1,5 +1,10 @@
 .heading {
-  /* Inherits exact display typography and max-width from page CSS without layout shifts */
+  text-wrap: balance;
+}
+
+.noWidow {
+  display: inline-block;
+  white-space: nowrap;
 }
 
 .wordOuter {

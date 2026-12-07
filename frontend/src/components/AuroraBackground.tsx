@@ -82,7 +82,7 @@ function syncCanvasResolution(
   container: HTMLElement | null,
   canvas: HTMLCanvasElement,
   gl: WebGLRenderingContext,
-): void {
+): boolean {
   const cssW =
     container && container.clientWidth > 0
       ? container.clientWidth
@@ -99,11 +99,13 @@ function syncCanvasResolution(
   const targetW = Math.max(1, Math.round(cssW * RENDER_SCALE));
   const targetH = Math.max(1, Math.round(cssH * RENDER_SCALE));
 
-  if (canvas.width !== targetW || canvas.height !== targetH) {
+  const resized = canvas.width !== targetW || canvas.height !== targetH;
+  if (resized) {
     canvas.width = targetW;
     canvas.height = targetH;
   }
   gl.viewport(0, 0, targetW, targetH);
+  return resized;
 }
 
 export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackgroundProps) {
@@ -169,6 +171,7 @@ export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackground
   targetPaletteRef.current = targetPalette;
 
   const currentPaletteRef = useRef<MutablePalette>(clonePalette(targetPalette));
+  const lastDrawnPaletteRef = useRef<AuroraPalette | null>(null);
   const simTimeRef = useRef(0);
 
   const fallbackReason: AuroraFallbackReason = reducedMotion
@@ -188,6 +191,8 @@ export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackground
         ? "low-power"
         : "none";
   const isPaused = pauseReason !== "none";
+  const pausedRef = useRef(isPaused);
+  pausedRef.current = isPaused;
 
   const drawFrame = useCallback((dtSec: number, snapColors: boolean) => {
     const canvas = canvasRef.current;
@@ -231,6 +236,7 @@ export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackground
       gl.uniform3f(uniforms.threadColor, cur.thread[0], cur.thread[1], cur.thread[2]);
     }
 
+    lastDrawnPaletteRef.current = targetPaletteRef.current;
     gl.drawArrays(gl.TRIANGLES, 0, 6);
   }, []);
 
@@ -317,8 +323,8 @@ export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackground
 
     const handleResize = () => {
       if (glRef.current && canvasRef.current) {
-        syncCanvasResolution(rootRef.current, canvasRef.current, glRef.current);
-        if (isPaused) {
+        const resized = syncCanvasResolution(rootRef.current, canvasRef.current, glRef.current);
+        if (resized && isPaused) {
           drawFrame(0, true);
         }
       }
@@ -338,9 +344,9 @@ export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackground
     };
   }, [useCssFallback, isPaused, drawFrame]);
 
-  // Redraw a static frame if tier theme changes while paused (e.g. low-power mode)
+  // Redraw a static frame if tier theme changes while paused (or on initial paused mount)
   useEffect(() => {
-    if (!useCssFallback && isPaused && visible) {
+    if (!useCssFallback && isPaused && visible && lastDrawnPaletteRef.current !== targetPalette) {
       drawFrame(0, true);
     }
   }, [targetPalette, useCssFallback, isPaused, visible, drawFrame]);
@@ -358,6 +364,9 @@ export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackground
     drawFrame(0, false);
 
     const tick = (now: number) => {
+      if (pausedRef.current) {
+        return;
+      }
       if (now + FRAME_JITTER_TOLERANCE_MS < nextFrameAt) {
         rafId = window.requestAnimationFrame(tick);
         return;

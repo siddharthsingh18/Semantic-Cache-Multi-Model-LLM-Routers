@@ -235,7 +235,7 @@ describe("Component kit", () => {
     expect(screen.getByRole("heading", { name: "No requests yet" })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Gateway unreachable");
 
-    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });

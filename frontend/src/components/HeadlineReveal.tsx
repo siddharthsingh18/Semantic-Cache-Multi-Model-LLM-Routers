@@ -9,9 +9,11 @@ export interface HeadlineRevealProps {
   className?: string;
 }
 
+const MAX_TAIL_PAIR_CHARS = 18;
+
 /**
  * Reveals a multi-line display heading line by line using transform + opacity only,
- * preserving natural word wrapping and exact accessible heading text.
+ * preserving natural word wrapping, widow-free line endings, and exact accessible text.
  */
 export function HeadlineReveal({ text, as = "h1", id, className }: HeadlineRevealProps) {
   const reducedMotion = useReducedMotion();
@@ -20,7 +22,7 @@ export function HeadlineReveal({ text, as = "h1", id, className }: HeadlineRevea
 
   useLayoutEffect(() => {
     const el = headingRef.current;
-    if (!el || reducedMotion) return;
+    if (!el) return;
 
     const assignLines = () => {
       const outerSpans = el.querySelectorAll<HTMLElement>("[data-word-outer]");
@@ -42,14 +44,27 @@ export function HeadlineReveal({ text, as = "h1", id, className }: HeadlineRevea
           span.setAttribute("data-line-index", String(lineIndex));
         }
       });
+      el.setAttribute("data-line-count", String(outerSpans.length > 0 ? lineIndex + 1 : 0));
     };
 
     assignLines();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(assignLines);
-    ro.observe(el);
+
+    let cancelled = false;
+    const fontSet = typeof document !== "undefined" ? document.fonts : undefined;
+    if (fontSet && typeof fontSet.ready.then === "function") {
+      void fontSet.ready.then(() => {
+        if (!cancelled) assignLines();
+      });
+    }
+
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(assignLines) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", assignLines, { passive: true });
+
     return () => {
-      ro.disconnect();
+      cancelled = true;
+      ro?.disconnect();
+      window.removeEventListener("resize", assignLines);
     };
   }, [text, reducedMotion]);
 
@@ -58,6 +73,21 @@ export function HeadlineReveal({ text, as = "h1", id, className }: HeadlineRevea
     .filter(Boolean)
     .join(" ");
 
+  const bindTailPair =
+    words.length >= 3 &&
+    words[words.length - 2].length + 1 + words[words.length - 1].length <= MAX_TAIL_PAIR_CHARS;
+
+  const headWords = bindTailPair ? words.slice(0, -2) : words;
+  const tailPair = bindTailPair ? words.slice(-2) : null;
+
+  const renderWord = (word: string, index: number) => (
+    <span className={styles.wordOuter} data-word-outer="true" key={`${word}-${String(index)}`}>
+      <span className={styles.wordInner} style={{ "--line-index": "0" } as CSSProperties}>
+        {word}
+      </span>
+    </span>
+  );
+
   return (
     <Tag
       className={classes}
@@ -65,16 +95,20 @@ export function HeadlineReveal({ text, as = "h1", id, className }: HeadlineRevea
       id={id}
       ref={headingRef}
     >
-      {words.map((word, index) => (
+      {headWords.map((word, index) => (
         <Fragment key={`${word}-${String(index)}`}>
           {index > 0 ? " " : null}
-          <span className={styles.wordOuter} data-word-outer="true">
-            <span className={styles.wordInner} style={{ "--line-index": "0" } as CSSProperties}>
-              {word}
-            </span>
-          </span>
+          {renderWord(word, index)}
         </Fragment>
       ))}
+      {tailPair && (
+        <>
+          {headWords.length > 0 ? " " : null}
+          <span className={styles.noWidow}>
+            {renderWord(tailPair[0], words.length - 2)} {renderWord(tailPair[1], words.length - 1)}
+          </span>
+        </>
+      )}
     </Tag>
   );
 }

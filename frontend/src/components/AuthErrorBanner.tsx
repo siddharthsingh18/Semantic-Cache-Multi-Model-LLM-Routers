@@ -28,16 +28,15 @@ export function AuthErrorBanner({
       <GlassCard className={styles.card} role="alert" tint="violet">
         <div className={styles.headerRow}>
           <Badge tone="warning">{statusLabel}</Badge>
-          <Heading className={styles.title}>{title ?? "Authentication required"}</Heading>
+          <Heading className={styles.title}>{title ?? "Credentials required"}</Heading>
         </div>
         <p className={styles.message}>
-          The gateway rejected this request because an API key or admin token is missing or invalid.
-          Add your in-memory credentials in Settings and try again.
+          Missing or invalid API key or admin token. Add credentials in Settings.
         </p>
         <p className={styles.detail}>{error.message}</p>
         <div className={styles.actions}>
           <Link className={styles.settingsLink} to="/settings">
-            Go to Settings →
+            Open Settings →
           </Link>
           {onRetry && (
             <Button loading={retrying} onClick={onRetry} variant="ghost">
@@ -49,7 +48,7 @@ export function AuthErrorBanner({
     );
   }
 
-  const message = error instanceof Error ? error.message : "Unable to load data from the gateway.";
+  const message = error instanceof Error ? error.message : "Gateway did not respond.";
   return (
     <ErrorState
       headingLevel={headingLevel}

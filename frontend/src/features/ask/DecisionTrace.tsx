@@ -247,7 +247,7 @@ export function DecisionTrace({ record }: DecisionTraceProps) {
                   }}
                   variant={voted === "up" ? "primary" : "ghost"}
                 >
-                  👍 Helpful
+                  Helpful
                 </Button>
                 <Button
                   aria-label="Thumbs down"
@@ -258,11 +258,11 @@ export function DecisionTrace({ record }: DecisionTraceProps) {
                   }}
                   variant={voted === "down" ? "primary" : "ghost"}
                 >
-                  👎 Wrong
+                  Incorrect
                 </Button>
               </>
             ) : (
-              <Tooltip content="Feedback is disabled because no response_id was returned.">
+              <Tooltip content="Unavailable without a response ID.">
                 <span>Feedback unavailable</span>
               </Tooltip>
             )}
@@ -282,7 +282,7 @@ export function DecisionTrace({ record }: DecisionTraceProps) {
               submitVote(lastAttemptVote);
             }}
             retrying={feedback.isPending}
-            title="Could not submit feedback"
+            title="Feedback failed"
           />
         )}
 

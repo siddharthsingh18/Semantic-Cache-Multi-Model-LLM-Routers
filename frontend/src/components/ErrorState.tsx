@@ -12,10 +12,10 @@ export interface ErrorStateProps {
 }
 
 export function ErrorState({
-  title = "Something went wrong",
+  title = "View unavailable",
   message,
   onRetry,
-  retryLabel = "Try again",
+  retryLabel = "Retry",
   retrying = false,
   headingLevel = "h2",
   className,

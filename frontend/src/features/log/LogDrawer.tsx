@@ -154,11 +154,7 @@ export function LogDrawer({
           id: {record.response_id} · tenant: {record.tenant_id}
         </span>
 
-        <ErrorBoundary
-          compact
-          fallbackTitle="Could not display decision trace"
-          resetKey={record.response_id}
-        >
+        <ErrorBoundary compact fallbackTitle="Trace unavailable" resetKey={record.response_id}>
           <DecisionTrace key={record.response_id} record={record} />
         </ErrorBoundary>
 

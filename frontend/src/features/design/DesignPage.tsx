@@ -70,15 +70,15 @@ const BORDER_TOKENS: TokenSpec[] = [
 ];
 
 const TYPE_SIZES: Array<{ name: string; label: string; isDisplay?: boolean }> = [
-  { name: "--font-size-4xl", label: "hero display (3rem)", isDisplay: true },
-  { name: "--font-size-3xl", label: "page title (2.25rem)", isDisplay: true },
-  { name: "--font-size-2xl", label: "section heading (1.75rem)", isDisplay: true },
-  { name: "--font-size-xl", label: "card title (1.375rem)", isDisplay: true },
-  { name: "--font-size-lg", label: "lead copy (1.125rem)" },
-  { name: "--font-size-base", label: "body base (1rem)" },
-  { name: "--font-size-sm", label: "UI default (0.875rem)" },
-  { name: "--font-size-xs", label: "label / chip (0.75rem)" },
-  { name: "--font-size-2xs", label: "micro mono (0.6875rem)" },
+  { name: "--font-size-4xl", label: "hero display (clamp 36px → 52px)", isDisplay: true },
+  { name: "--font-size-3xl", label: "page title (clamp 30px → 40px)", isDisplay: true },
+  { name: "--font-size-2xl", label: "section heading (clamp 24px → 30px)", isDisplay: true },
+  { name: "--font-size-xl", label: "card title (clamp 20px → 24px)", isDisplay: true },
+  { name: "--font-size-lg", label: "lead copy (clamp 18px → 20px)" },
+  { name: "--font-size-base", label: "body base (clamp 16px → 17px)" },
+  { name: "--font-size-sm", label: "UI default (clamp 14px → 15px)" },
+  { name: "--font-size-xs", label: "label / chip (clamp 12px → 13px)" },
+  { name: "--font-size-2xs", label: "micro mono (clamp 11px → 12px)" },
 ];
 
 const SPACING_STEPS: TokenSpec[] = [
@@ -212,7 +212,7 @@ export function DesignPage() {
             Landing page
           </Link>
           <Link className={styles.pillLink} to="/">
-            ← Back to home
+            ← Overview
           </Link>
         </nav>
       </header>
@@ -293,7 +293,7 @@ export function DesignPage() {
             Typography
           </h2>
           <span className={styles.sectionMeta}>
-            Fraunces (300/400) + Inter (400/500/600), font-display: swap
+            Fraunces Variable (opsz, SOFT=50, WONK=0) + Inter · fluid clamp() · 4px baseline
           </span>
         </div>
 
@@ -383,7 +383,9 @@ export function DesignPage() {
           <h2 className={styles.sectionTitle} id="tokens-effects">
             Shadows, Blurs &amp; Durations
           </h2>
-          <span className={styles.sectionMeta}>transform-only aurora · reduced-motion aware</span>
+          <span className={styles.sectionMeta}>
+            webgl aurora · 50% scale · 30fps cap · reduced-motion aware
+          </span>
         </div>
 
         <div>
@@ -710,8 +712,8 @@ export function DesignPage() {
               </div>
               <div className={styles.stateRow}>
                 <span className={styles.stateRowLabel}>tooltip</span>
-                <Tooltip content="Focus or hover here; press Escape to close.">
-                  Slot guard info ?
+                <Tooltip content="Blocks near-misses with mismatched plan or numeric slots.">
+                  Slot guard info
                 </Tooltip>
                 <span className={styles.stateRowLabel}>spinners</span>
                 <Spinner label="Small spinner" size="sm" />
@@ -742,7 +744,7 @@ export function DesignPage() {
                     }}
                     variant="ghost"
                   >
-                    Show toast again
+                    Show toast
                   </Button>
                 )}
               </div>
@@ -764,20 +766,20 @@ export function DesignPage() {
                       }}
                       variant="primary"
                     >
-                      Trigger replay
+                      Replay 300
                     </Button>
                   }
-                  description="Send a prompt or replay 300 simulated requests to inspect gateway telemetry."
+                  description="Send a prompt or replay 300 sample requests to inspect telemetry."
                   headingLevel="h4"
                   icon={<BrandMark animated decorative size={26} />}
-                  title="No requests recorded yet"
+                  title="No traffic yet"
                 />
                 <ErrorState
                   headingLevel="h4"
-                  message="Could not reach FastAPI backend at http://127.0.0.1:8000."
+                  message="FastAPI backend unreachable at 127.0.0.1:8000."
                   onRetry={handleRetryPreview}
                   retrying={retrying}
-                  title="Gateway stats unavailable"
+                  title="Stats unavailable"
                 />
               </div>
             </div>

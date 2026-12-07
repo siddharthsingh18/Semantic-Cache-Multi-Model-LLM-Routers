@@ -130,11 +130,11 @@ export function AskPage() {
             <div className={styles.actionsRow}>
               {pending && (
                 <Button onClick={handleCancel} variant="ghost">
-                  Cancel
+                  Stop
                 </Button>
               )}
               <Button disabled={!question.trim()} loading={pending} type="submit" variant="primary">
-                ▶ Begin
+                Send prompt
               </Button>
             </div>
           </div>
@@ -151,7 +151,7 @@ export function AskPage() {
           )}
           {examples.isError && (
             <div className={styles.actionsRow} role="alert">
-              <span className={styles.hint}>Could not load examples from /api/examples.</span>
+              <span className={styles.hint}>Examples unavailable.</span>
               <Button
                 loading={examples.isFetching}
                 onClick={() => {
@@ -159,7 +159,7 @@ export function AskPage() {
                 }}
                 variant="ghost"
               >
-                Try again
+                Retry
               </Button>
             </div>
           )}
@@ -193,7 +193,7 @@ export function AskPage() {
             </div>
           </div>
           <Button onClick={handleCancel} variant="ghost">
-            Cancel request
+            Cancel
           </Button>
         </GlassCard>
       )}
@@ -211,24 +211,20 @@ export function AskPage() {
             void submitQuestion(question);
           }}
           retrying={pending}
-          title="Gateway could not complete this prompt"
+          title="Prompt failed"
         />
       )}
 
       {!pending && !record && error === null && !cancelled && (
         <EmptyState
-          description="Submit a question or click an example chip above to trace cache similarity, slot guard checks, and routing decisions."
+          description="Send a prompt or pick an example to trace cache, guard, and routing."
           icon="✦"
-          title="No prompt traced yet"
+          title="No trace yet"
         />
       )}
 
       {record && (
-        <ErrorBoundary
-          compact
-          fallbackTitle="Could not display decision trace"
-          resetKey={record.response_id}
-        >
+        <ErrorBoundary compact fallbackTitle="Trace unavailable" resetKey={record.response_id}>
           <DecisionTrace key={record.response_id} record={record} />
         </ErrorBoundary>
       )}

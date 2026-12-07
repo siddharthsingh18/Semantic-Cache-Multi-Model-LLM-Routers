@@ -262,7 +262,7 @@ export function WelcomePage() {
                 style={primaryMagnetic.style}
                 to="/"
               >
-                <span>Open live dashboard</span>
+                <span>Open dashboard</span>
                 <span aria-hidden="true">→</span>
               </Link>
               <Link
@@ -272,7 +272,7 @@ export function WelcomePage() {
                 style={secondaryMagnetic.style}
                 to="/ask"
               >
-                <span>▶ Inspect a prompt</span>
+                <span>Inspect a prompt</span>
               </Link>
             </div>
 
@@ -280,19 +280,30 @@ export function WelcomePage() {
               <div className={styles.heroStat}>
                 <dt>Simulated cost cut</dt>
                 <dd>
-                  {SIMULATED_BENCHMARK.baselineLarge.costPer1kUsd} →{" "}
-                  {SIMULATED_BENCHMARK.routerCacheSlotGuard.costPer1kUsd}/1k
+                  <span className={styles.heroStatNum}>
+                    {SIMULATED_BENCHMARK.baselineLarge.costPer1kUsd} →{" "}
+                    {SIMULATED_BENCHMARK.routerCacheSlotGuard.costPer1kUsd}
+                  </span>
+                  <span className={styles.heroStatUnit}> / 1k</span>
                 </dd>
               </div>
               <div className={styles.heroStat}>
                 <dt>Simulated median latency</dt>
-                <dd>{SIMULATED_BENCHMARK.routerCacheSlotGuard.p50Ms}</dd>
+                <dd>
+                  <span className={styles.heroStatNum}>4.1</span>
+                  <span className={styles.heroStatUnit}> ms</span>
+                </dd>
               </div>
               <div className={styles.heroStat}>
                 <dt>Simulated wrong hits</dt>
                 <dd>
-                  {SIMULATED_BENCHMARK.routerCacheSlotGuard.wrongCacheHits} (vs{" "}
-                  {SIMULATED_BENCHMARK.routerCacheNoGuard.wrongCacheHitsMean} unguarded)
+                  <span className={styles.heroStatNum}>
+                    {SIMULATED_BENCHMARK.routerCacheSlotGuard.wrongCacheHits}
+                  </span>
+                  <span className={styles.heroStatUnit}>
+                    {" "}
+                    vs {SIMULATED_BENCHMARK.routerCacheNoGuard.wrongCacheHitsMean} unguarded
+                  </span>
                 </dd>
               </div>
             </dl>
@@ -462,7 +473,7 @@ export function WelcomePage() {
           <div className={styles.sectionHeader}>
             <span className={styles.sectionKicker}>FAQ · Simulated Benchmark Clarity</span>
             <h2 className={styles.sectionTitle} data-masked-reveal="true" id="faq-heading">
-              Common engineering questions
+              Common <span className={styles.noWidow}>engineering questions</span>
             </h2>
           </div>
 

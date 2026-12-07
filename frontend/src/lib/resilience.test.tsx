@@ -145,11 +145,11 @@ describe("Resilience, backoff polling, stale state, partial failure & toasts", (
     expect(screen.getByTestId("overview-stale-badge")).toBeInTheDocument();
     expect(screen.getByTestId("global-stale-badge")).toBeInTheDocument();
     expect(screen.getByText("90% cheaper")).toBeInTheDocument();
-    expect(screen.getByText("Background refresh failed")).toBeInTheDocument();
+    expect(screen.getByText("Refresh paused")).toBeInTheDocument();
 
     // Recovery: manual retry restores live status and clears stale marker
     failServer = false;
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 
     await waitFor(() => {
       expect(screen.getByTestId("connection-badge")).toHaveTextContent("live");
@@ -192,7 +192,7 @@ describe("Resilience, backoff polling, stale state, partial failure & toasts", (
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(/timed out/i);
 
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("90% cheaper")).toBeInTheDocument();
   });
 
@@ -240,7 +240,7 @@ describe("Resilience, backoff polling, stale state, partial failure & toasts", (
 
     expect(await screen.findByText("Feedback store busy")).toBeInTheDocument();
     feedbackFail = false;
-    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Retry" }));
 
     expect(await screen.findByText("Feedback sent")).toBeInTheDocument();
     expect(screen.getByText("Feedback recorded")).toBeInTheDocument();
@@ -331,11 +331,11 @@ describe("Resilience, backoff polling, stale state, partial failure & toasts", (
     );
 
     // Partial failure on Ask: examples error banner with retry, textarea still enabled
-    expect(await screen.findByText(/Could not load examples/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Examples unavailable/i)).toBeInTheDocument();
     expect(screen.getByLabelText("Prompt")).toBeEnabled();
 
     examplesFail = false;
-    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(
       await screen.findByRole("button", { name: "What is the price of the Pro plan?" }),
     ).toBeInTheDocument();
@@ -352,7 +352,7 @@ describe("Resilience, backoff polling, stale state, partial failure & toasts", (
       </QueryClientProvider>,
     );
 
-    await user.click(await screen.findByRole("button", { name: "Replay 300 requests" }));
+    await user.click(await screen.findByRole("button", { name: "Replay 300" }));
     expect(await screen.findByText("Replay complete")).toBeInTheDocument();
     const undoBtn = screen.getByRole("button", { name: "Undo" });
     await user.click(undoBtn);

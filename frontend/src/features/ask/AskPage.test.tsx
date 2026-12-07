@@ -142,11 +142,11 @@ describe("AskPage", () => {
 
     const textarea = screen.getByLabelText("Prompt");
     await user.type(textarea, "Recommend a plan");
-    await user.click(screen.getByRole("button", { name: /Begin/i }));
+    await user.click(screen.getByRole("button", { name: /Send prompt/i }));
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Upstream provider failed");
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
   it("shows breathing loader and supports cancelling an in-flight request", async () => {
@@ -167,10 +167,10 @@ describe("AskPage", () => {
     renderAsk();
 
     await user.type(screen.getByLabelText("Prompt"), "Slow prompt");
-    await user.click(screen.getByRole("button", { name: /Begin/i }));
+    await user.click(screen.getByRole("button", { name: /Send prompt/i }));
 
     expect(await screen.findByText("Routing your prompt…")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Cancel request" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => {
       expect(screen.getByText("Request cancelled.")).toBeInTheDocument();
@@ -201,7 +201,7 @@ describe("AskPage", () => {
     renderAsk();
 
     await user.type(screen.getByLabelText("Prompt"), "Pro price?");
-    await user.click(screen.getByRole("button", { name: /Begin/i }));
+    await user.click(screen.getByRole("button", { name: /Send prompt/i }));
 
     expect(await screen.findByText(/Reused cached answer to:/i)).toBeInTheDocument();
     expect(screen.queryByText(/· Router/)).not.toBeInTheDocument();
@@ -215,8 +215,6 @@ describe("AskPage", () => {
     act(() => {
       disabledTrigger.focus();
     });
-    expect(screen.getByRole("tooltip")).toHaveTextContent(
-      "Feedback is disabled because no response_id was returned.",
-    );
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Unavailable without a response ID.");
   });
 });

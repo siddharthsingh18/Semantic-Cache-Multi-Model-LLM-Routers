@@ -84,9 +84,9 @@ export function TierDonut({ split, loading = false, error, onRetry }: TierDonutP
           <h3 className={styles.title}>Where requests went</h3>
         </div>
         <EmptyState
-          description="Request distribution across cache, small, and large tiers will appear once traffic arrives."
+          description="Cache, small, and large tier counts appear once traffic arrives."
           headingLevel="h3"
-          title="No routed requests yet"
+          title="No tier split"
         />
       </GlassCard>
     );

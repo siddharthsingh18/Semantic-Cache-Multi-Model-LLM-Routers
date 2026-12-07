@@ -20,7 +20,7 @@ describe("SVG Charts", () => {
       expect(screen.getByRole("heading", { name: "Cumulative spend" })).toBeInTheDocument();
 
       rerender(<CostChart cumBase={[]} cumCost={[]} />);
-      expect(screen.getByRole("heading", { name: "No spend data yet" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "No spend data" })).toBeInTheDocument();
 
       rerender(
         <CostChart
@@ -31,7 +31,7 @@ describe("SVG Charts", () => {
         />,
       );
       expect(screen.getByRole("alert")).toHaveTextContent("Stats offline");
-      await user.click(screen.getByRole("button", { name: "Try again" }));
+      await user.click(screen.getByRole("button", { name: "Retry" }));
       expect(onRetry).toHaveBeenCalledTimes(1);
     });
 
@@ -97,10 +97,10 @@ describe("SVG Charts", () => {
       expect(screen.getByRole("heading", { name: "Where requests went" })).toBeInTheDocument();
 
       rerender(<TierDonut split={{ cache: 0, small: 0, large: 0 }} />);
-      expect(screen.getByRole("heading", { name: "No routed requests yet" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "No tier split" })).toBeInTheDocument();
 
       rerender(<TierDonut error={new Error("Split failed")} onRetry={onRetry} split={{}} />);
-      await user.click(screen.getByRole("button", { name: "Try again" }));
+      await user.click(screen.getByRole("button", { name: "Retry" }));
       expect(onRetry).toHaveBeenCalledTimes(1);
 
       rerender(<TierDonut split={{ cache: 261, small: 24, large: 15 }} />);
@@ -123,7 +123,7 @@ describe("SVG Charts", () => {
       expect(screen.getByRole("heading", { name: "Latency distribution" })).toBeInTheDocument();
 
       rerender(<LatencyHistogram latencies={[]} p50={0} p95={0} />);
-      expect(screen.getByRole("heading", { name: "No latency samples yet" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "No latency data" })).toBeInTheDocument();
 
       rerender(
         <LatencyHistogram
@@ -134,7 +134,7 @@ describe("SVG Charts", () => {
           p95={0}
         />,
       );
-      await user.click(screen.getByRole("button", { name: "Try again" }));
+      await user.click(screen.getByRole("button", { name: "Retry" }));
       expect(onRetry).toHaveBeenCalledTimes(1);
 
       rerender(
