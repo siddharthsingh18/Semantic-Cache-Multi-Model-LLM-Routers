@@ -53,7 +53,7 @@ describe("AppShell & routes", () => {
     renderWithRouter("/");
 
     expect(
-      screen.getByRole("heading", { name: /Spend less\. Answer faster\./i }),
+      await screen.findByRole("heading", { name: /Spend less\. Answer faster\./i }),
     ).toBeInTheDocument();
     expect(await screen.findByTestId("connection-badge")).toHaveTextContent("live");
     expect(
@@ -61,7 +61,9 @@ describe("AppShell & routes", () => {
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /Ask/i }));
-    expect(screen.getByRole("heading", { name: "Ask through the gateway" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Ask through the gateway" }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /Log/i }));
     expect(
@@ -69,7 +71,9 @@ describe("AppShell & routes", () => {
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /Settings/i }));
-    expect(screen.getByRole("heading", { name: /Settings & Credentials/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /Settings & Credentials/i }),
+    ).toBeInTheDocument();
   });
 
   it("shows clear 401/403 state pointing to Settings when admin auth is missing", async () => {

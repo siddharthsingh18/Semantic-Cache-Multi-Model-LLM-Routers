@@ -1,29 +1,38 @@
+import fs from "node:fs";
+import os from "node:os";
 import { defineConfig } from "@playwright/test";
 
-const env =
-  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
+const macChrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const defaultExecutablePath =
+  process.env.PLAYWRIGHT_CHROME_PATH ??
+  (os.platform() === "darwin" && fs.existsSync(macChrome) ? macChrome : undefined);
 
 export default defineConfig({
   testDir: "./e2e",
-  timeout: 45_000,
+  snapshotPathTemplate: "{testDir}/snapshots/{arg}{ext}",
+  timeout: 60_000,
   fullyParallel: false,
   workers: 1,
+  expect: {
+    toHaveScreenshot: {
+      maxDiffPixelRatio: 0.06,
+      animations: "disabled",
+    },
+  },
   use: {
-    baseURL: env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4178",
+    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4178",
     headless: true,
     launchOptions: {
-      executablePath:
-        env.PLAYWRIGHT_CHROME_PATH ??
-        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      ...(defaultExecutablePath ? { executablePath: defaultExecutablePath } : {}),
       args: ["--no-sandbox", "--use-gl=angle", "--use-angle=metal"],
     },
   },
-  webServer: env.PLAYWRIGHT_BASE_URL
+  webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined
     : {
         command: "npm run preview -- --host 127.0.0.1 --port 4178 --strictPort",
         port: 4178,
-        reuseExistingServer: !env.CI,
+        reuseExistingServer: !process.env.CI,
         timeout: 30_000,
       },
 });
