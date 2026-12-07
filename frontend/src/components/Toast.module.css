@@ -1,4 +1,6 @@
 .toast {
+  --swipe-x: 0px;
+  --swipe-opacity: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -10,6 +12,29 @@
   box-shadow: var(--shadow-lg), var(--shadow-inset-glass);
   color: var(--color-text-primary);
   z-index: var(--z-toast);
+  touch-action: pan-y;
+  transform: translate3d(var(--swipe-x), 0, 0);
+  opacity: var(--swipe-opacity);
+  animation: toastSpringIn var(--duration-change) var(--ease-spring) both;
+  transition:
+    transform var(--duration-change) var(--ease-spring),
+    opacity var(--duration-tap) var(--ease-standard);
+}
+
+.toast[data-swipeable="true"] {
+  cursor: grab;
+}
+
+.dragging {
+  cursor: grabbing !important;
+  transition: none;
+}
+
+.dismissing {
+  pointer-events: none;
+  transition:
+    transform var(--duration-tap) var(--ease-standard),
+    opacity var(--duration-tap) var(--ease-standard);
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -75,10 +100,46 @@
   flex-shrink: 0;
   transition:
     transform var(--duration-tap) var(--ease-standard),
+    box-shadow var(--duration-change) var(--ease-standard),
+    background-color var(--duration-change) var(--ease-standard),
     opacity var(--duration-tap) var(--ease-standard);
 }
 
-.dismiss:hover {
-  background: var(--color-bg-surface-hover);
-  color: var(--color-text-primary);
+@media (hover: hover) and (pointer: fine) {
+  .dismiss:hover {
+    background: var(--color-bg-surface-hover);
+    color: var(--color-text-primary);
+    border-color: var(--color-border-accent);
+    box-shadow: 0 0 16px rgba(139, 92, 246, 0.25);
+  }
+}
+
+.dismiss:active {
+  transform: scale(0.97);
+}
+
+@keyframes toastSpringIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+    transition: opacity var(--duration-tap) var(--ease-standard);
+  }
+
+  .dismiss {
+    transition: none;
+  }
+
+  .dismiss:active {
+    transform: none;
+  }
 }

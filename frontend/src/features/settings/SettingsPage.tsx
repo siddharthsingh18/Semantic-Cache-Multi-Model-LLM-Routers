@@ -7,6 +7,7 @@ import {
   ErrorBoundary,
   GlassCard,
   HeadlineReveal,
+  Input,
   Skeleton,
   Switch,
   Toast,
@@ -14,6 +15,7 @@ import {
   type ToastTone,
 } from "../../components";
 import { clearAuthCredentials, setAuthCredentials, useAuthCredentials } from "../../lib/authStore";
+import { setHapticsEnabled, useHapticsEnabled } from "../../lib/haptics";
 import { useHealth, usePurgeCache, useReplay, useReset, useStats } from "../../lib/queries";
 import { type GatewayMode, isPopulatedStats } from "../../lib/types";
 import { useStaleFlag } from "../../lib/useConnectionStatus";
@@ -60,6 +62,9 @@ export function SettingsPage() {
   const [adminToken, setAdminToken] = useState(creds.adminToken);
   const [tenantId, setTenantId] = useState(creds.tenantId);
   const [rememberInTab, setRememberInTab] = useState(creds.rememberInTab);
+  const hapticsEnabled = useHapticsEnabled();
+  const [tenantInvalid, setTenantInvalid] = useState(false);
+  const [tenantShakeKey, setTenantShakeKey] = useState(0);
 
   const [purgeEntryId, setPurgeEntryId] = useState("");
   const [purgeNamespace, setPurgeNamespace] = useState("");
@@ -92,6 +97,13 @@ export function SettingsPage() {
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const trimmedTenant = tenantId.trim();
+    if (trimmedTenant && !/^[a-zA-Z0-9._-]+$/.test(trimmedTenant)) {
+      setTenantInvalid(true);
+      setTenantShakeKey((k) => k + 1);
+      return;
+    }
+    setTenantInvalid(false);
     const prev = { ...creds };
     setAuthCredentials({ apiKey, adminToken, tenantId, rememberInTab });
     setToast({
@@ -379,9 +391,8 @@ export function SettingsPage() {
                 <label className={styles.label} htmlFor={apiKeyId}>
                   API Key (X-API-Key)
                 </label>
-                <input
+                <Input
                   autoComplete="off"
-                  className={styles.input}
                   id={apiKeyId}
                   onChange={(e) => {
                     setApiKey(e.target.value);
@@ -396,9 +407,8 @@ export function SettingsPage() {
                 <label className={styles.label} htmlFor={adminTokenId}>
                   Admin Token (X-Admin-Token for /api/replay, /api/reset, /api/admin/purge)
                 </label>
-                <input
+                <Input
                   autoComplete="off"
-                  className={styles.input}
                   id={adminTokenId}
                   onChange={(e) => {
                     setAdminToken(e.target.value);
@@ -414,17 +424,27 @@ export function SettingsPage() {
               <label className={styles.label} htmlFor={tenantIdId}>
                 Tenant ID (X-Tenant-ID when API key auth is disabled)
               </label>
-              <input
+              <Input
                 autoComplete="off"
-                className={styles.input}
                 id={tenantIdId}
+                invalid={tenantInvalid}
                 onChange={(e) => {
-                  setTenantId(e.target.value);
+                  const val = e.target.value;
+                  setTenantId(val);
+                  if (tenantInvalid && (!val.trim() || /^[a-zA-Z0-9._-]+$/.test(val.trim()))) {
+                    setTenantInvalid(false);
+                  }
                 }}
                 placeholder="default"
+                shakeKey={tenantShakeKey}
                 type="text"
                 value={tenantId}
               />
+              {tenantInvalid && (
+                <span className={styles.optionHint} role="alert">
+                  Tenant ID may only contain letters, numbers, dots, underscores, or hyphens.
+                </span>
+              )}
             </div>
 
             <div className={styles.optionRow}>
@@ -436,6 +456,19 @@ export function SettingsPage() {
               <span className={styles.optionHint}>
                 Credentials stay out of localStorage and clear automatically when this browser tab
                 closes.
+              </span>
+            </div>
+
+            <div className={styles.optionRow}>
+              <Switch
+                checked={hapticsEnabled}
+                label="Haptic feedback on mobile"
+                onCheckedChange={(next) => {
+                  setHapticsEnabled(next);
+                }}
+              />
+              <span className={styles.optionHint}>
+                Sends a 10 ms tactile pulse via navigator.vibrate(10) on mobile for key actions.
               </span>
             </div>
 
@@ -542,8 +575,7 @@ export function SettingsPage() {
                 <label className={styles.label} htmlFor={purgeEntryInputId}>
                   Cache Entry ID (optional)
                 </label>
-                <input
-                  className={styles.input}
+                <Input
                   id={purgeEntryInputId}
                   onChange={(e) => {
                     setPurgeEntryId(e.target.value);
@@ -558,8 +590,7 @@ export function SettingsPage() {
                 <label className={styles.label} htmlFor={purgeNsInputId}>
                   Namespace (optional)
                 </label>
-                <input
-                  className={styles.input}
+                <Input
                   id={purgeNsInputId}
                   onChange={(e) => {
                     setPurgeNamespace(e.target.value);

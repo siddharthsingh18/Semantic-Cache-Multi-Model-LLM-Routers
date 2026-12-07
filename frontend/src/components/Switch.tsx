@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { triggerHaptic } from "../lib/haptics";
 import { Spinner } from "./Spinner";
 import styles from "./Switch.module.css";
 
@@ -8,6 +9,7 @@ export interface SwitchProps {
   label: string;
   disabled?: boolean;
   loading?: boolean;
+  haptic?: boolean;
   previewState?: "default" | "hover" | "pressed" | "focus";
   className?: string;
 }
@@ -18,6 +20,7 @@ export function Switch({
   label,
   disabled = false,
   loading = false,
+  haptic = true,
   previewState = "default",
   className,
 }: SwitchProps) {
@@ -28,6 +31,14 @@ export function Switch({
     .filter(Boolean)
     .join(" ");
 
+  const toggle = () => {
+    if (isDisabled) return;
+    if (haptic) {
+      triggerHaptic(10);
+    }
+    onCheckedChange(!checked);
+  };
+
   return (
     <div className={className ? `${styles.wrapper} ${className}` : styles.wrapper}>
       <button
@@ -36,11 +47,7 @@ export function Switch({
         aria-labelledby={labelId}
         className={buttonClasses}
         disabled={isDisabled}
-        onClick={() => {
-          if (!isDisabled) {
-            onCheckedChange(!checked);
-          }
-        }}
+        onClick={toggle}
         role="switch"
         type="button"
       >
@@ -51,11 +58,7 @@ export function Switch({
       <span
         className={isDisabled ? `${styles.label} ${styles.labelDisabled}` : styles.label}
         id={labelId}
-        onClick={() => {
-          if (!isDisabled) {
-            onCheckedChange(!checked);
-          }
-        }}
+        onClick={toggle}
       >
         {label}
       </span>

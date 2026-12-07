@@ -6,14 +6,19 @@ import {
   BrandMark,
   Button,
   Chip,
+  ChipGroup,
   EmptyState,
   ErrorState,
   GlassCard,
   HeadlineReveal,
+  Input,
+  OdometerCounter,
+  SendStopButton,
   Skeleton,
   Spinner,
   Switch,
   Tabs,
+  TextArea,
   Toast,
   Tooltip,
 } from "../../components";
@@ -140,14 +145,16 @@ const BLURS: TokenSpec[] = [
 ];
 
 const DURATIONS: TokenSpec[] = [
-  { name: "--duration-tap", label: "150ms · taps & active feedback" },
-  { name: "--duration-ui", label: "300ms · UI changes & transitions" },
-  { name: "--duration-hero", label: "700ms · hero entrances & count-ups" },
-  { name: "--duration-stagger", label: "60ms · card stagger step" },
+  { name: "--duration-tap", label: "150ms · taps & press scale" },
+  { name: "--duration-change", label: "300ms · state changes, rolls & morphs" },
+  { name: "--duration-ui", label: "240ms · standard UI panels" },
+  { name: "--duration-hero", label: "640ms · hero entrances & count-ups" },
+  { name: "--duration-stagger", label: "45ms · card stagger step" },
   { name: "--duration-aurora-1", label: "64s · violet blob drift" },
   { name: "--duration-aurora-2", label: "76s · magenta blob drift" },
   { name: "--duration-aurora-3", label: "88s · teal blob drift" },
   { name: "--ease-standard", label: "cubic-bezier(0.22, 1, 0.36, 1)" },
+  { name: "--ease-spring", label: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
 ];
 
 function useResolvedTokens(names: string[]): Record<string, string> {
@@ -185,6 +192,11 @@ export function DesignPage() {
   const [guardEnabled, setGuardEnabled] = useState(true);
   const [toastOpen, setToastOpen] = useState(true);
   const [retrying, setRetrying] = useState(false);
+  const [sendRunning, setSendRunning] = useState(false);
+  const [odometerValue, setOdometerValue] = useState(342);
+  const [demoInput, setDemoInput] = useState("");
+  const [demoInvalid, setDemoInvalid] = useState(false);
+  const [demoShakeKey, setDemoShakeKey] = useState(0);
 
   const resolved = useResolvedTokens(ALL_TOKEN_NAMES);
 
@@ -510,6 +522,27 @@ export function DesignPage() {
                 <p className={styles.tokenValue}>Tap or press Enter ({cardTaps} taps)</p>
               </GlassCard>
             </div>
+            <div className={styles.stateRow} style={{ marginTop: "var(--space-3)" }}>
+              <span className={styles.stateRowLabel}>card states</span>
+              <GlassCard onClick={() => {}} pressable>
+                Default
+              </GlassCard>
+              <GlassCard onClick={() => {}} pressable previewState="hover">
+                Hover
+              </GlassCard>
+              <GlassCard onClick={() => {}} pressable previewState="pressed">
+                Pressed
+              </GlassCard>
+              <GlassCard onClick={() => {}} pressable previewState="focus">
+                Focus
+              </GlassCard>
+              <GlassCard disabled onClick={() => {}} pressable>
+                Disabled
+              </GlassCard>
+              <GlassCard loading onClick={() => {}} pressable>
+                Loading
+              </GlassCard>
+            </div>
           </div>
 
           <div>
@@ -576,29 +609,39 @@ export function DesignPage() {
                   <BrandMark animated={false} decorative size={18} />
                 </Button>
               </div>
+              <div className={styles.stateRow}>
+                <span className={styles.stateRowLabel}>send → stop</span>
+                <SendStopButton
+                  onSend={() => {
+                    setSendRunning(true);
+                  }}
+                  onStop={() => {
+                    setSendRunning(false);
+                  }}
+                  running={sendRunning}
+                  submitForm={false}
+                />
+                <SendStopButton progress={0.65} running />
+                <SendStopButton disabled running={false} />
+              </div>
             </div>
           </div>
 
           <div>
-            <h3 className={styles.groupLabel}>Chip (aria-pressed) &amp; States</h3>
+            <h3 className={styles.groupLabel}>ChipGroup (sliding pill), Chip &amp; States</h3>
             <div className={styles.stateMatrix}>
               <div className={styles.stateRow}>
-                <span className={styles.stateRowLabel}>interactive</span>
-                {[
-                  { id: "pro", label: "Pro plan" },
-                  { id: "team", label: "Team plan" },
-                  { id: "sso", label: "SSO + 150 GB" },
-                ].map((c) => (
-                  <Chip
-                    key={c.id}
-                    onClick={() => {
-                      setSelectedChip(c.id);
-                    }}
-                    selected={selectedChip === c.id}
-                  >
-                    {c.label}
-                  </Chip>
-                ))}
+                <span className={styles.stateRowLabel}>sliding pill</span>
+                <ChipGroup
+                  ariaLabel="Design sample chips"
+                  items={[
+                    { id: "pro", label: "Pro plan" },
+                    { id: "team", label: "Team plan" },
+                    { id: "sso", label: "SSO + 150 GB" },
+                  ]}
+                  onChange={setSelectedChip}
+                  value={selectedChip}
+                />
               </div>
               <div className={styles.stateRow}>
                 <span className={styles.stateRowLabel}>states</span>
@@ -610,6 +653,117 @@ export function DesignPage() {
                 <Chip previewState="focus">Focus</Chip>
                 <Chip disabled>Disabled</Chip>
                 <Chip loading>Loading</Chip>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 className={styles.groupLabel}>
+              Inputs &amp; TextArea (default, hover, pressed, focus, disabled, loading, invalid)
+            </h3>
+            <div className={styles.stateMatrix}>
+              <div className={styles.stateRow}>
+                <span className={styles.stateRowLabel}>interactive</span>
+                <Input
+                  aria-label="Interactive validation test input"
+                  invalid={demoInvalid}
+                  onChange={(e) => {
+                    setDemoInput(e.target.value);
+                    if (demoInvalid && e.target.value.trim().length > 0) {
+                      setDemoInvalid(false);
+                    }
+                  }}
+                  placeholder="Leave blank and tap Validate to shake"
+                  shakeKey={demoShakeKey}
+                  value={demoInput}
+                />
+                <Button
+                  onClick={() => {
+                    if (!demoInput.trim()) {
+                      setDemoInvalid(true);
+                      setDemoShakeKey((k) => k + 1);
+                    } else {
+                      setDemoInvalid(false);
+                    }
+                  }}
+                  variant="ghost"
+                >
+                  Validate
+                </Button>
+              </div>
+              <div className={styles.stateRow}>
+                <span className={styles.stateRowLabel}>states</span>
+                <Input aria-label="Input default" placeholder="Default" readOnly value="" />
+                <Input
+                  aria-label="Input hover"
+                  placeholder="Hover"
+                  previewState="hover"
+                  readOnly
+                  value=""
+                />
+                <Input
+                  aria-label="Input pressed"
+                  placeholder="Pressed"
+                  previewState="pressed"
+                  readOnly
+                  value=""
+                />
+                <Input
+                  aria-label="Input focus"
+                  placeholder="Focus"
+                  previewState="focus"
+                  readOnly
+                  value=""
+                />
+                <Input aria-label="Input disabled" disabled placeholder="Disabled" value="" />
+                <Input aria-label="Input loading" loading placeholder="Loading" value="" />
+                <Input
+                  aria-label="Input invalid"
+                  invalid
+                  placeholder="Invalid"
+                  readOnly
+                  value="bad value"
+                />
+              </div>
+              <div className={styles.stateRow}>
+                <span className={styles.stateRowLabel}>textarea</span>
+                <TextArea
+                  aria-label="TextArea focus state"
+                  previewState="focus"
+                  readOnly
+                  rows={2}
+                  value="Growing focus glow on textarea"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 className={styles.groupLabel}>Odometer Counters (rolling digit reels)</h3>
+            <div className={styles.stateMatrix}>
+              <div className={styles.stateRow}>
+                <span className={styles.stateRowLabel}>live roll</span>
+                <OdometerCounter
+                  className={styles.specimenDisplay}
+                  data-testid="design-odometer"
+                  value={String(odometerValue)}
+                />
+                <Button
+                  onClick={() => {
+                    setOdometerValue((v) => v + 17);
+                  }}
+                  variant="ghost"
+                >
+                  +17 requests
+                </Button>
+                <Button
+                  onClick={() => {
+                    setOdometerValue((v) => Math.max(0, v - 9));
+                  }}
+                  variant="ghost"
+                >
+                  -9 requests
+                </Button>
               </div>
             </div>
           </div>

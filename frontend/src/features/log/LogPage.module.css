@@ -47,6 +47,10 @@
   border: 0;
 }
 
+.searchInputWrap {
+  flex: 1 1 16rem;
+}
+
 .searchInput {
   flex: 1 1 16rem;
   min-height: var(--touch-target-min);

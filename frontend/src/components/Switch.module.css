@@ -6,6 +6,8 @@
 }
 
 .button {
+  --knob-x: 0rem;
+  --knob-scale: 1;
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -33,28 +35,44 @@
   border-radius: var(--radius-pill);
   background: var(--color-bg-pill);
   border: 1px solid var(--color-border-strong);
+  transition:
+    background-color var(--duration-change) var(--ease-standard),
+    border-color var(--duration-change) var(--ease-standard),
+    box-shadow var(--duration-change) var(--ease-standard);
 }
 
 .button:hover:not(:disabled) .track,
 .state-hover .track {
   border-color: var(--color-border-accent);
   background: var(--color-bg-surface-hover);
+  box-shadow: 0 0 16px rgba(139, 92, 246, 0.25);
 }
 
-.button:active:not(:disabled) .thumb,
-.state-pressed .thumb {
-  transform: scale(0.92);
+.button:active:not(:disabled),
+.state-pressed {
+  --knob-scale: 0.9;
 }
 
 .state-focus {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
   border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.22);
+}
+
+.checked {
+  --knob-x: 1.25rem;
 }
 
 .checked .track {
   background: var(--color-tier-cache);
   border-color: var(--color-tier-cache);
+  box-shadow: 0 0 18px rgba(45, 212, 191, 0.32);
+}
+
+.checked:hover:not(:disabled) .track,
+.checked.state-hover .track {
+  box-shadow: 0 0 24px rgba(45, 212, 191, 0.48);
 }
 
 .thumb {
@@ -63,12 +81,13 @@
   border-radius: var(--radius-pill);
   background: var(--color-bg-pill-active);
   box-shadow: var(--shadow-sm);
-  transform: translate3d(0, 0, 0);
-  transition: transform var(--duration-tap) var(--ease-standard);
+  transform: translate3d(var(--knob-x), 0, 0) scale(var(--knob-scale));
+  transition:
+    transform var(--duration-change) var(--ease-spring),
+    background-color var(--duration-change) var(--ease-standard);
 }
 
 .checked .thumb {
-  transform: translate3d(1.25rem, 0, 0);
   background: var(--color-text-inverse);
 }
 
@@ -84,7 +103,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .track,
   .thumb {
     transition: none;
+  }
+
+  .button:active:not(:disabled),
+  .state-pressed {
+    --knob-scale: 1;
   }
 }

@@ -1,4 +1,6 @@
 .chip {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -19,16 +21,29 @@
   user-select: none;
   transition:
     transform var(--duration-tap) var(--ease-standard),
+    box-shadow var(--duration-change) var(--ease-standard),
     opacity var(--duration-tap) var(--ease-standard),
-    background-color var(--duration-tap) var(--ease-standard),
-    border-color var(--duration-tap) var(--ease-standard),
-    color var(--duration-tap) var(--ease-standard);
+    background-color var(--duration-change) var(--ease-standard),
+    border-color var(--duration-change) var(--ease-standard),
+    color var(--duration-change) var(--ease-standard);
+}
+
+.inGroup {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.inGroup.selected {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .state-hover {
   background-color: var(--color-bg-surface-hover);
   border-color: var(--color-border-strong);
   color: var(--color-text-primary);
+  box-shadow: 0 0 18px rgba(139, 92, 246, 0.2);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -36,12 +51,23 @@
     background-color: var(--color-bg-surface-hover);
     border-color: var(--color-border-strong);
     color: var(--color-text-primary);
+    box-shadow: 0 0 18px rgba(139, 92, 246, 0.2);
+  }
+
+  .inGroup:hover:not(:disabled) {
+    background-color: rgba(255, 255, 255, 0.04);
+    border-color: var(--color-border-subtle);
   }
 }
 
 .chip:active:not(:disabled),
 .state-pressed {
-  transform: scale(0.98);
+  transform: scale(0.97);
+}
+
+.state-pressed {
+  min-height: 2.875rem;
+  min-width: 2.875rem;
 }
 
 @media (hover: none), (pointer: coarse) {
@@ -60,6 +86,7 @@
 .state-focus {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.2);
 }
 
 .chip:disabled {

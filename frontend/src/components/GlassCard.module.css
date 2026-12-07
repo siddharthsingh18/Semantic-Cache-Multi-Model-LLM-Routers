@@ -153,6 +153,20 @@
   }
 }
 
+.state-hover {
+  background-color: var(--color-bg-surface-hover);
+}
+
+.state-focus {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.22);
+}
+
+.loading {
+  cursor: progress;
+}
+
 .interactive:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -206,8 +220,14 @@
 }
 
 .interactive:active:not(:disabled),
-.pressable:active:not(:disabled) {
-  transform: scale(0.98);
+.pressable:active:not(:disabled),
+.state-pressed {
+  transform: scale(0.97);
+}
+
+.state-pressed {
+  min-height: 2.875rem;
+  min-width: 2.875rem;
 }
 
 /* Touch devices (and explicit touch press): soft glow on press */
@@ -263,7 +283,8 @@
   }
 
   .interactive:active:not(:disabled),
-  .pressable:active:not(:disabled) {
+  .pressable:active:not(:disabled),
+  .state-pressed {
     transform: none;
     opacity: 0.9;
   }

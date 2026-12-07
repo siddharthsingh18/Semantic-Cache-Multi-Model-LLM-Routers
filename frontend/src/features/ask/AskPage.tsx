@@ -2,12 +2,14 @@ import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState 
 import {
   AuthErrorBanner,
   Button,
-  Chip,
+  ChipGroup,
   EmptyState,
   ErrorBoundary,
   GlassCard,
   HeadlineReveal,
+  SendStopButton,
   Skeleton,
+  TextArea,
 } from "../../components";
 import { askGateway } from "../../lib/api";
 import { queryKeys, useExamples } from "../../lib/queries";
@@ -24,6 +26,8 @@ export function AskPage() {
 
   const [question, setQuestion] = useState("");
   const [selectedExample, setSelectedExample] = useState<string | null>(null);
+  const [promptInvalid, setPromptInvalid] = useState(false);
+  const [invalidShakeKey, setInvalidShakeKey] = useState(0);
   const [pending, setPending] = useState(false);
   const [cancelled, setCancelled] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -40,7 +44,12 @@ export function AskPage() {
 
   const submitQuestion = async (rawText: string) => {
     const trimmed = rawText.trim();
-    if (!trimmed) return;
+    if (!trimmed || trimmed.length > 500) {
+      setPromptInvalid(true);
+      setInvalidShakeKey((k) => k + 1);
+      return;
+    }
+    setPromptInvalid(false);
 
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -111,31 +120,37 @@ export function AskPage() {
           <label className={styles.textareaLabel} htmlFor={textareaId}>
             Prompt
           </label>
-          <textarea
-            className={styles.textarea}
+          <TextArea
             id={textareaId}
+            invalid={promptInvalid}
             onChange={(e) => {
-              setQuestion(e.target.value);
-              if (selectedExample && e.target.value !== selectedExample) {
+              const nextVal = e.target.value;
+              setQuestion(nextVal);
+              if (promptInvalid && nextVal.trim().length > 0 && nextVal.trim().length <= 500) {
+                setPromptInvalid(false);
+              }
+              if (selectedExample && nextVal !== selectedExample) {
                 setSelectedExample(null);
               }
             }}
             onKeyDown={handleTextareaKeyDown}
             placeholder="e.g. What is the price of the Pro plan?"
             rows={4}
+            shakeKey={invalidShakeKey}
             value={question}
           />
           <div className={styles.formFooter}>
             <span className={styles.hint}>Cmd/Ctrl + Enter to send · up to 500 characters</span>
             <div className={styles.actionsRow}>
-              {pending && (
-                <Button onClick={handleCancel} variant="ghost">
-                  Stop
-                </Button>
-              )}
-              <Button disabled={!question.trim()} loading={pending} type="submit" variant="primary">
-                Send prompt
-              </Button>
+              <SendStopButton
+                disabled={!pending && !question.trim()}
+                onSend={() => {
+                  void submitQuestion(question);
+                }}
+                onStop={handleCancel}
+                running={pending}
+                submitForm={false}
+              />
             </div>
           </div>
         </form>
@@ -164,19 +179,13 @@ export function AskPage() {
             </div>
           )}
           {examples.isSuccess && exampleList.length > 0 && (
-            <div className={styles.chipsWrap}>
-              {exampleList.map((ex) => (
-                <Chip
-                  key={ex}
-                  onClick={() => {
-                    handleExampleClick(ex);
-                  }}
-                  selected={selectedExample === ex}
-                >
-                  {ex}
-                </Chip>
-              ))}
-            </div>
+            <ChipGroup
+              ariaLabel="Example prompts"
+              className={styles.chipsWrap}
+              items={exampleList.map((ex) => ({ id: ex, label: ex }))}
+              onChange={handleExampleClick}
+              value={selectedExample}
+            />
           )}
         </div>
       </GlassCard>

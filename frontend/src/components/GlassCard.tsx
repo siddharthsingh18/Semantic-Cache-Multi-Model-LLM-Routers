@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useScrollReveal } from "../lib/useScrollEffects";
 import styles from "./GlassCard.module.css";
+import { Spinner } from "./Spinner";
 
 export type GlassCardTint = "violet" | "teal" | "indigo";
 
@@ -15,6 +16,8 @@ interface GlassCardBaseProps {
   children: ReactNode;
   tint?: GlassCardTint;
   pressable?: boolean;
+  loading?: boolean;
+  previewState?: "default" | "hover" | "pressed" | "focus";
   enterIndex?: number;
   enterRole?: "ui" | "hero";
   scrollReveal?: boolean;
@@ -45,6 +48,8 @@ export function GlassCard(props: GlassCardProps) {
     children,
     tint,
     pressable = false,
+    loading = false,
+    previewState = "default",
     enterIndex,
     enterRole = "ui",
     scrollReveal,
@@ -52,6 +57,7 @@ export function GlassCard(props: GlassCardProps) {
     elementRef,
   } = props;
   const interactive = isInteractive(props);
+  const stateClass = previewState !== "default" ? styles[`state-${previewState}`] : "";
   const cardRef = useRef<HTMLElement | null>(null);
   const assignRef = useCallback(
     (node: HTMLElement | null) => {
@@ -68,6 +74,8 @@ export function GlassCard(props: GlassCardProps) {
     tint ? styles[`tint-${tint}`] : "",
     interactive ? styles.interactive : "",
     pressable ? styles.pressable : "",
+    loading ? styles.loading : "",
+    stateClass,
     enterIndex !== undefined ? (enterRole === "hero" ? styles.enterHero : styles.enterUi) : "",
     enableScrollReveal ? styles.scrollReveal : "",
     className ?? "",
@@ -92,6 +100,8 @@ export function GlassCard(props: GlassCardProps) {
     delete buttonProps.children;
     delete buttonProps.tint;
     delete buttonProps.pressable;
+    delete buttonProps.loading;
+    delete buttonProps.previewState;
     delete buttonProps.enterIndex;
     delete buttonProps.enterRole;
     delete buttonProps.scrollReveal;
@@ -99,20 +109,26 @@ export function GlassCard(props: GlassCardProps) {
     delete buttonProps.as;
     delete buttonProps.elementRef;
     delete buttonProps.style;
+    delete buttonProps.disabled;
+
+    const isDisabled = Boolean(props.disabled) || loading;
 
     return (
       <button
+        aria-busy={loading ? "true" : undefined}
         className={classes}
         data-glass-card="true"
         data-pressable={pressable ? "true" : "false"}
         data-revealed={revealed ? "true" : "false"}
         data-scroll-reveal={enableScrollReveal ? "true" : undefined}
         data-tint={tint ?? "neutral"}
+        disabled={isDisabled}
         ref={assignRef}
         style={mergedStyle}
         type="button"
         {...buttonProps}
       >
+        {loading && <Spinner decorative size="sm" />}
         {children}
       </button>
     );
@@ -123,6 +139,8 @@ export function GlassCard(props: GlassCardProps) {
   delete elementProps.children;
   delete elementProps.tint;
   delete elementProps.pressable;
+  delete elementProps.loading;
+  delete elementProps.previewState;
   delete elementProps.enterIndex;
   delete elementProps.enterRole;
   delete elementProps.scrollReveal;

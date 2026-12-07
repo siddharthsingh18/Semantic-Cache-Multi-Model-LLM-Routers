@@ -12,6 +12,7 @@ import {
   GlassCard,
   HeadlineReveal,
   LatencyHistogram,
+  OdometerCounter,
   Skeleton,
   Spinner,
   TierDonut,
@@ -23,7 +24,6 @@ import { formatPercent, formatUsd } from "../../lib/format";
 import { useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
 import { useStaleFlag } from "../../lib/useConnectionStatus";
-import { useCountUp } from "../../lib/useCountUp";
 import { useOrbParallax } from "../../lib/useScrollEffects";
 import { type SharedElementSpec, useTransition } from "../../lib/useTransition";
 import { OverviewDetailModal } from "./OverviewDetailModal";
@@ -89,20 +89,10 @@ export function OverviewPage() {
   const largeCount = splitMap?.get("large") ?? 0;
   const cacheCount = splitMap?.get("cache") ?? 0;
   const savedTarget = populated ? Math.max(0, populated.baseline - populated.cost) : 0;
-  const animatedSaved = useCountUp(savedTarget, 700);
-  const animatedN = useCountUp(populated?.n ?? 0, 700);
-  const animatedSmall = useCountUp(smallCount, 700);
-  const animatedLarge = useCountUp(largeCount, 700);
-  const animatedCache = useCountUp(cacheCount, 700);
-  const animatedHitRate = useCountUp(populated?.hit_rate ?? 0, 700);
-  const animatedBlocked = useCountUp(populated?.blocked ?? 0, 700);
-  const animatedP50 = useCountUp(populated?.p50 ?? 0, 700);
-  const animatedP95 = useCountUp(populated?.p95 ?? 0, 700);
-  const animatedAccuracy = useCountUp(populated?.accuracy ?? 0, 700);
   const guardEnabled = populated?.guard ?? true;
-  const hitPctText = formatPercent(animatedHitRate);
+  const hitPctText = formatPercent(populated?.hit_rate ?? 0);
   const hitNum = hitPctText.endsWith("%") ? hitPctText.slice(0, -1) : hitPctText;
-  const accPctText = formatPercent(animatedAccuracy, 1);
+  const accPctText = formatPercent(populated?.accuracy ?? 0, 1);
   const accNum = accPctText.endsWith("%") ? accPctText.slice(0, -1) : accPctText;
 
   const {
@@ -343,9 +333,11 @@ export function OverviewPage() {
               </div>
 
               <div className={styles.heroMetricRow}>
-                <span className={styles.heroAmount} data-testid="hero-saved">
-                  {formatUsd(animatedSaved)}
-                </span>
+                <OdometerCounter
+                  className={styles.heroAmount}
+                  data-testid="hero-saved"
+                  value={formatUsd(savedTarget)}
+                />
                 <span className={styles.heroUnit}>
                   saved ({formatUsd(populated.cost)} spent vs {formatUsd(populated.baseline)}{" "}
                   baseline
@@ -406,9 +398,12 @@ export function OverviewPage() {
                   }}
                 />
               </div>
-              <span className={styles.kpiValue}>{Math.round(animatedN).toLocaleString()}</span>
+              <OdometerCounter
+                className={styles.kpiValue}
+                value={Math.round(populated.n).toLocaleString()}
+              />
               <span className={styles.kpiSub}>
-                small {Math.round(animatedSmall)} · large {Math.round(animatedLarge)}
+                small {Math.round(smallCount)} · large {Math.round(largeCount)}
               </span>
             </GlassCard>
 
@@ -443,11 +438,11 @@ export function OverviewPage() {
                 />
               </div>
               <span className={styles.kpiValue}>
-                {hitNum}
+                <OdometerCounter value={hitNum} />
                 <span className={styles.kpiUnit}>%</span>
               </span>
               <span className={styles.kpiSub}>
-                {Math.round(animatedCache).toLocaleString()} cache hits
+                {Math.round(cacheCount).toLocaleString()} cache hits
               </span>
             </GlassCard>
 
@@ -481,9 +476,10 @@ export function OverviewPage() {
                   }}
                 />
               </div>
-              <span className={styles.kpiValue}>
-                {Math.round(animatedBlocked).toLocaleString()}
-              </span>
+              <OdometerCounter
+                className={styles.kpiValue}
+                value={Math.round(populated.blocked).toLocaleString()}
+              />
               <span className={styles.kpiSub}>
                 {guardEnabled ? "by slot guard" : "slot guard off"}
               </span>
@@ -520,7 +516,8 @@ export function OverviewPage() {
                 />
               </div>
               <span className={styles.kpiValue}>
-                {Math.round(animatedP50)} / {Math.round(animatedP95)}
+                <OdometerCounter value={String(Math.round(populated.p50))} /> /{" "}
+                <OdometerCounter value={String(Math.round(populated.p95))} />
                 <span className={styles.kpiUnit}> ms</span>
               </span>
               <span className={styles.kpiSub}>median / 95th percentile</span>
@@ -564,7 +561,7 @@ export function OverviewPage() {
               ) : (
                 <>
                   <span className={styles.kpiValue}>
-                    {accNum}
+                    <OdometerCounter value={accNum} />
                     <span className={styles.kpiUnit}>%</span>
                   </span>
                   <span className={styles.kpiSub}>

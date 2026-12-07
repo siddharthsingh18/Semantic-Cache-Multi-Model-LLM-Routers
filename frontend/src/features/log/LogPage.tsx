@@ -5,11 +5,12 @@ import {
   Badge,
   type BadgeTone,
   Button,
-  Chip,
+  ChipGroup,
   EmptyState,
   ErrorBoundary,
   GlassCard,
   HeadlineReveal,
+  Input,
   Skeleton,
 } from "../../components";
 import { formatUsd } from "../../lib/format";
@@ -340,8 +341,7 @@ export function LogPage() {
           <label className={styles.searchLabel} htmlFor={searchId}>
             Search requests
           </label>
-          <input
-            className={styles.searchInput}
+          <Input
             id={searchId}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -350,6 +350,7 @@ export function LogPage() {
             placeholder="Search question, answer, tier, or response ID..."
             type="search"
             value={search}
+            wrapperClassName={styles.searchInputWrap}
           />
           {(filter !== "all" || search.trim() !== "") && (
             <Button
@@ -364,20 +365,16 @@ export function LogPage() {
           )}
         </div>
 
-        <div aria-label="Log filters" className={styles.chipsRow} role="group">
-          {FILTERS.map((f) => (
-            <Chip
-              key={f.id}
-              onClick={() => {
-                setFilter(f.id);
-                setScrollTop(0);
-              }}
-              selected={filter === f.id}
-            >
-              {f.label}
-            </Chip>
-          ))}
-        </div>
+        <ChipGroup
+          ariaLabel="Log filters"
+          className={styles.chipsRow}
+          items={FILTERS}
+          onChange={(nextFilter) => {
+            setFilter(nextFilter);
+            setScrollTop(0);
+          }}
+          value={filter}
+        />
       </GlassCard>
 
       {bufferedNewRows.length > 0 && (

@@ -1,0 +1,78 @@
+.sendStopButton {
+  gap: var(--space-2);
+}
+
+.running {
+  border-color: var(--color-border-accent);
+  box-shadow: 0 0 20px rgba(139, 92, 246, 0.24);
+}
+
+.iconFrame {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+}
+
+.ringSvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.ringTrack {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.14;
+  stroke-width: 2;
+}
+
+.ringDeterminate {
+  fill: none;
+  stroke: var(--color-accent-primary);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--duration-change) var(--ease-standard);
+}
+
+.ringSweep {
+  fill: none;
+  stroke: var(--color-accent-primary);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  transform-origin: center;
+  animation: progressSpin 950ms linear infinite;
+}
+
+.glyphSvg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.glyphPath {
+  fill: currentColor;
+}
+
+@keyframes progressSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ringSweep {
+    animation: none;
+  }
+
+  .ringDeterminate {
+    transition: none;
+  }
+}

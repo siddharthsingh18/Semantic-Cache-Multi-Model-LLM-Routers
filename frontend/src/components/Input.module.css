@@ -1,0 +1,137 @@
+.wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.control {
+  width: 100%;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-bg-surface-subtle);
+  color: var(--color-text-primary);
+  box-shadow: 0 0 0 0 rgba(168, 85, 247, 0);
+  transition:
+    border-color var(--duration-change) var(--ease-standard),
+    background-color var(--duration-change) var(--ease-standard),
+    box-shadow var(--duration-change) var(--ease-standard),
+    transform var(--duration-tap) var(--ease-standard),
+    opacity var(--duration-tap) var(--ease-standard);
+}
+
+.control::placeholder {
+  color: var(--color-text-muted);
+}
+
+.input {
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-sm);
+}
+
+.textarea {
+  min-height: 7.5rem;
+  resize: vertical;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-base);
+  line-height: var(--leading-normal);
+}
+
+.withSpinner {
+  padding-right: 2.75rem;
+}
+
+.spinnerSlot {
+  position: absolute;
+  right: var(--space-3);
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  display: inline-flex;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .control:hover:not(:disabled) {
+    border-color: var(--color-border-accent);
+    background: var(--color-bg-surface-hover);
+  }
+}
+
+.state-hover {
+  border-color: var(--color-border-accent);
+  background: var(--color-bg-surface-hover);
+}
+
+.control:active:not(:disabled),
+.state-pressed {
+  transform: scale(0.995);
+  border-color: var(--color-border-accent);
+}
+
+.control:focus-visible,
+.state-focus {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  border-color: var(--color-focus-ring);
+  box-shadow:
+    0 0 0 3px rgba(168, 85, 247, 0.28),
+    0 0 22px rgba(139, 92, 246, 0.24);
+}
+
+.control:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.invalid {
+  border-color: var(--color-status-danger);
+  box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.2);
+}
+
+.invalid:focus-visible {
+  border-color: var(--color-status-danger);
+  box-shadow:
+    0 0 0 3px rgba(248, 113, 113, 0.28),
+    0 0 18px rgba(248, 113, 113, 0.22);
+}
+
+.shakeOnce {
+  animation: fieldShakeOnce var(--duration-change) var(--ease-standard) 1;
+}
+
+@keyframes fieldShakeOnce {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  40% {
+    transform: translate3d(4px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  80% {
+    transform: translate3d(4px, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .control {
+    transition: none;
+  }
+
+  .shakeOnce {
+    animation: none;
+  }
+
+  .control:active:not(:disabled),
+  .state-pressed {
+    transform: none;
+  }
+}
