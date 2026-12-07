@@ -75,7 +75,7 @@ test.describe("Real backend simulated-mode E2E flow", () => {
     await expect(page.getByTestId("latency-p95-marker")).toContainText("p95");
 
     // Charts rendered live SVG paths / bars
-    await expect(page.locator("svg path").first()).toBeVisible();
+    await expect(page.locator('svg[role="img"] path').first()).toBeVisible();
 
     // 4. Reset from Overview -> returns to clean EmptyState
     await page.getByRole("button", { name: /Reset Clear cache/i }).click();

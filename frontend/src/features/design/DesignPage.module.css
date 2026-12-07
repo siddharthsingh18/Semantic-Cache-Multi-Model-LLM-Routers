@@ -51,6 +51,10 @@
   margin-bottom: var(--space-2);
 }
 
+.brandHeaderLockup {
+  margin-bottom: var(--space-3);
+}
+
 .title {
   font-size: var(--font-size-2xl);
   margin-bottom: var(--space-2);
@@ -390,4 +394,250 @@
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
+}
+
+/* Brand Identity Showcase Sheet */
+.brandConceptsGrid,
+.brandThreeCol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .brandConceptsGrid,
+  .brandThreeCol {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.brandConceptCard {
+  min-width: 0;
+  background: var(--color-bg-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.brandConceptSelected {
+  border-color: var(--color-border-accent);
+  background: var(--gradient-card-violet);
+}
+
+.brandConceptTop {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.brandPreviewStage {
+  min-height: 7.5rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-canvas);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+}
+
+.brandSubheading {
+  font-size: var(--font-size-lg);
+  color: var(--color-text-primary);
+}
+
+.brandCopy {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  line-height: var(--leading-normal);
+}
+
+.brandActionRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.scaleShowcaseGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 900px) {
+  .scaleShowcaseGrid {
+    grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
+  }
+}
+
+.scaleCardCompact,
+.scaleCardHero {
+  min-width: 0;
+  background: var(--color-bg-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.scaleStageSmall {
+  min-height: 5.5rem;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-canvas);
+  border: 1px solid var(--color-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3);
+}
+
+.scaleMeta {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.scaleStage400 {
+  min-height: 16rem;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-canvas);
+  border: 1px solid var(--color-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  overflow: hidden;
+}
+
+.responsive400Mark {
+  width: min(100%, 400px);
+  height: auto;
+  max-width: 400px;
+}
+
+.surfaceSpecimen {
+  min-width: 0;
+  min-height: 9rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border-default);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.surfaceDark {
+  background: #090612;
+}
+
+.surfaceAurora {
+  background:
+    radial-gradient(circle at 20% 20%, rgba(124, 58, 237, 0.45), transparent 60%),
+    radial-gradient(circle at 80% 75%, rgba(45, 212, 191, 0.35), transparent 60%), #140d29;
+}
+
+.surfaceWhite {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+.surfaceWhiteLabel {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: #090612;
+}
+
+.lockupsGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .lockupsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.lockupSpecimen {
+  min-width: 0;
+  min-height: 9.5rem;
+  background: var(--color-bg-surface-subtle);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.lockupSpecimen.surfaceWhite {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+.assetsRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.assetTile {
+  min-width: 0;
+  background: var(--color-bg-surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-2);
+}
+
+.assetImg {
+  display: block;
+  object-fit: contain;
+}
+
+.socialCardFrame {
+  min-width: 0;
+  background: var(--color-bg-surface-subtle);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.socialCardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.socialCardImg {
+  display: block;
+  width: 100%;
+  max-width: 48rem;
+  height: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-subtle);
 }

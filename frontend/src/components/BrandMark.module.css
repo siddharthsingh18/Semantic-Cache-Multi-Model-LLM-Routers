@@ -1,0 +1,187 @@
+.mark {
+  display: inline-block;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.toneColor {
+  --brand-stop-in-start: var(--color-accent-primary);
+  --brand-stop-in-end: var(--color-accent-primary);
+  --brand-stop-cache: var(--color-tier-cache);
+  --brand-stop-small: var(--color-tier-small);
+  --brand-stop-large: var(--color-tier-large);
+  --brand-sweep-color: #ffffff;
+}
+
+.surfaceWhite {
+  --brand-stop-in-start: #4c1d95;
+  --brand-stop-in-end: #5b21b6;
+  --brand-stop-cache: #0d9488;
+  --brand-stop-small: #4338ca;
+  --brand-stop-large: #a21caf;
+  --brand-sweep-color: #ffffff;
+}
+
+.toneMonoLight {
+  color: var(--color-text-primary);
+  --brand-sweep-color: #ffffff;
+}
+
+.toneMonoDark {
+  color: #090612;
+  --brand-sweep-color: #ffffff;
+}
+
+.strokePath {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+}
+
+.static .strokePath {
+  stroke-dashoffset: 0;
+  animation: none;
+}
+
+.animated .strokeInput {
+  stroke-dashoffset: 100;
+  animation: drawMarkStroke 700ms var(--ease-standard) forwards;
+}
+
+.animated .strokeLens {
+  stroke-dashoffset: 100;
+  animation: drawMarkStroke 700ms var(--ease-standard) 90ms forwards;
+}
+
+.animated .strokeOut1 {
+  stroke-dashoffset: 100;
+  animation: drawMarkStroke 700ms var(--ease-standard) 180ms forwards;
+}
+
+.animated .strokeOut2 {
+  stroke-dashoffset: 100;
+  animation: drawMarkStroke 700ms var(--ease-standard) 220ms forwards;
+}
+
+.animated .strokeOut3 {
+  stroke-dashoffset: 100;
+  animation: drawMarkStroke 700ms var(--ease-standard) 260ms forwards;
+}
+
+.animated .lensBody {
+  animation: lensFadeIn 700ms var(--ease-standard) 120ms backwards;
+}
+
+.lightSweep {
+  transform: translateX(-28px) skewX(-18deg);
+  animation: idleLightSweep 4.8s var(--ease-standard) 900ms infinite;
+}
+
+@keyframes drawMarkStroke {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes lensFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes idleLightSweep {
+  0% {
+    transform: translateX(-28px) skewX(-18deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  42% {
+    transform: translateX(88px) skewX(-18deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(88px) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+/* Wordmark & Lockups (Heading Serif) */
+.lockup {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.lockupHorizontal {
+  flex-direction: row;
+  gap: var(--space-2);
+}
+
+.lockupStacked {
+  flex-direction: column;
+  text-align: center;
+  gap: var(--space-3);
+}
+
+.wordmarkGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.wordmark {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-light);
+  letter-spacing: var(--tracking-heading);
+  line-height: var(--leading-heading);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+.lockupSm .wordmark {
+  font-size: var(--font-size-lg);
+}
+
+.lockupMd .wordmark {
+  font-size: var(--font-size-xl);
+}
+
+.lockupLg .wordmark {
+  font-size: var(--font-size-3xl);
+}
+
+.wordmarkSub {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.lockupOnWhite .wordmark {
+  color: #090612;
+}
+
+.lockupOnWhite .wordmarkSub {
+  color: #433c5d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animated .strokePath,
+  .animated .lensBody {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+
+  .lightSweep {
+    animation: none;
+    display: none;
+  }
+}

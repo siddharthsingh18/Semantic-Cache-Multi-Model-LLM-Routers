@@ -22,6 +22,21 @@ describe("DesignPage", () => {
     renderDesign();
 
     expect(screen.getByRole("heading", { name: "LLM Gateway Design Tokens" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Brand Identity & Optical Lens System" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Biconvex Aperture Lens" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Slotted Gate Ring" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Planar Prism Wedge" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "16px brand mark" })).toHaveAttribute("width", "16");
+    expect(screen.getByRole("img", { name: "400px optical lens showcase" })).toHaveAttribute(
+      "width",
+      "400",
+    );
+    expect(screen.getByAltText("LLM Gateway 1200 by 630 Open Graph social card")).toHaveAttribute(
+      "src",
+      "/og-card.png",
+    );
     expect(screen.getByRole("heading", { name: "Colours & Gradients" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Typography" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Spacing Scale" })).toBeInTheDocument();

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { AuroraBackground, GlassCard, Skeleton } from "../components";
+import { AuroraBackground, BrandMark, GlassCard, Skeleton } from "../components";
 import { createQueryClient } from "../lib/queryClient";
 import { AppShell } from "./AppShell";
 
@@ -24,7 +24,17 @@ function RouteLoadingFallback() {
   return (
     <div aria-busy="true" aria-label="Loading view">
       <GlassCard>
-        <Skeleton height="2.25rem" variant="text" width="14rem" />
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--space-3)",
+            marginBottom: "var(--space-3)",
+          }}
+        >
+          <BrandMark animated decorative size={28} />
+          <Skeleton height="1.75rem" variant="text" width="12rem" />
+        </div>
         <Skeleton height="10rem" variant="rect" />
       </GlassCard>
     </div>

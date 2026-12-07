@@ -2,7 +2,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Badge, GlassCard, HeadlineReveal } from "../../components";
+import { Badge, BrandLockup, GlassCard, HeadlineReveal } from "../../components";
 import { useReducedMotion } from "../../lib/useReducedMotion";
 import { LensPrismStage } from "./LensPrismStage";
 import { useCardTilt, useMagneticMotion } from "./useLandingEffects";
@@ -198,8 +198,7 @@ export function WelcomePage() {
       <header className={styles.topBar}>
         <div className={styles.topBarInner}>
           <Link className={styles.brandLink} to="/welcome">
-            <span aria-hidden="true">⚡</span>
-            <span>LLM Gateway</span>
+            <BrandLockup animated size="sm" />
           </Link>
 
           <nav aria-label="Landing navigation" className={styles.navLinks}>
@@ -487,7 +486,7 @@ export function WelcomePage() {
       <footer className={styles.footer}>
         <div className={styles.footerInner}>
           <div className={styles.footerBrand}>
-            <span className={styles.footerTitle}>⚡ LLM Gateway</span>
+            <BrandLockup animated={false} size="sm" />
             <p className={styles.footerNote}>
               Open-source FastAPI semantic cache, Slot Guard &amp; cost-aware router. Performance
               figures shown on this page are simulated results from eval/results.json.

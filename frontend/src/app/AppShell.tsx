@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, matchPath, useLocation } from "react-router-dom";
-import { Badge, ErrorBoundary } from "../components";
+import { Badge, BrandLockup, ErrorBoundary } from "../components";
 import { useAuthCredentials } from "../lib/authStore";
 import { useHealth } from "../lib/queries";
 import { useConnectionStatus } from "../lib/useConnectionStatus";
@@ -49,8 +49,7 @@ export function AppShell() {
       </a>
       <aside aria-label="Primary navigation" className={styles.rail}>
         <div className={styles.brandBlock}>
-          <span className={styles.brandTitle}>⚡ LLM Gateway</span>
-          <span className={styles.brandMeta}>Cache · Guard · Router</span>
+          <BrandLockup animated size="sm" subtitle="Cache · Guard · Router" />
         </div>
 
         <nav

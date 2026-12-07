@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Badge,
+  BrandLockup,
+  BrandMark,
   Button,
   Chip,
   EmptyState,
@@ -15,6 +17,7 @@ import {
   Toast,
   Tooltip,
 } from "../../components";
+import { BrandSheetSection } from "./BrandSheetSection";
 import styles from "./DesignPage.module.css";
 
 interface TokenSpec {
@@ -174,19 +177,25 @@ export function DesignPage() {
     <main className={styles.page}>
       <header className={styles.header}>
         <div>
-          <p className={styles.eyebrow}>Visual Foundation &amp; Design System</p>
+          <p className={styles.eyebrow}>Brand Identity &amp; Design System</p>
+          <BrandLockup animated className={styles.brandHeaderLockup} size="sm" />
           <HeadlineReveal className={styles.title} text="LLM Gateway Design Tokens" />
           <p className={styles.lead}>
-            Dark obsidian canvas with drifting violet, magenta, and teal aurora fields, frosted
-            bento surfaces, editorial Fraunces headings, and Inter UI typography.
+            Optical lens mark, heading serif wordmark, surface checks, favicons, obsidian frosted
+            surfaces, and interactive component kit.
           </p>
         </div>
         <nav aria-label="Design system navigation" className={styles.navActions}>
+          <Link className={styles.pillLink} to="/welcome">
+            Landing page
+          </Link>
           <Link className={styles.pillLink} to="/">
             ← Back to home
           </Link>
         </nav>
       </header>
+
+      <BrandSheetSection />
 
       <section aria-labelledby="tokens-colors" className={styles.section}>
         <div className={styles.sectionHeader}>
@@ -511,22 +520,22 @@ export function DesignPage() {
               <div className={styles.stateRow}>
                 <span className={styles.stateRowLabel}>icon</span>
                 <Button aria-label="Icon default" variant="icon">
-                  ⚡
+                  <BrandMark animated={false} decorative size={18} />
                 </Button>
                 <Button aria-label="Icon hover" previewState="hover" variant="icon">
-                  ⚡
+                  <BrandMark animated={false} decorative size={18} />
                 </Button>
                 <Button aria-label="Icon pressed" previewState="pressed" variant="icon">
-                  ⚡
+                  <BrandMark animated={false} decorative size={18} />
                 </Button>
                 <Button aria-label="Icon focus" previewState="focus" variant="icon">
-                  ⚡
+                  <BrandMark animated={false} decorative size={18} />
                 </Button>
                 <Button aria-label="Icon disabled" disabled variant="icon">
-                  ⚡
+                  <BrandMark animated={false} decorative size={18} />
                 </Button>
                 <Button aria-label="Icon loading" loading variant="icon">
-                  ⚡
+                  <BrandMark animated={false} decorative size={18} />
                 </Button>
               </div>
             </div>
@@ -724,7 +733,7 @@ export function DesignPage() {
                   }
                   description="Send a prompt or replay 300 simulated requests to inspect gateway telemetry."
                   headingLevel="h4"
-                  icon="⚡"
+                  icon={<BrandMark animated decorative size={26} />}
                   title="No requests recorded yet"
                 />
                 <ErrorState

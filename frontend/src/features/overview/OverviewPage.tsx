@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   AuthErrorBanner,
   Badge,
+  BrandMark,
   Button,
   CostChart,
   EmptyState,
@@ -222,7 +223,7 @@ export function OverviewPage() {
             </Button>
           }
           description="Send a prompt on Ask or replay 300 simulated requests to watch cache hits, slot guard blocks, and savings build."
-          icon="⚡"
+          icon={<BrandMark animated decorative size={28} />}
           title="No gateway traffic yet"
         />
       )}

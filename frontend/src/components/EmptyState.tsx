@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BrandMark } from "./BrandMark";
 import styles from "./EmptyState.module.css";
 
 export interface EmptyStateProps {
@@ -11,7 +12,7 @@ export interface EmptyStateProps {
 }
 
 export function EmptyState({
-  icon,
+  icon = <BrandMark animated decorative size={26} />,
   title,
   description,
   action,
