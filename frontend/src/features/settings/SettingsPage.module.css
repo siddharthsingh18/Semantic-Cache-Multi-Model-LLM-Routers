@@ -216,3 +216,63 @@
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-border-subtle);
 }
+
+.moodSwatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-3);
+}
+
+.moodSwatchCard {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-surface-subtle);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-tap) var(--ease-standard),
+    background-color var(--duration-tap) var(--ease-standard),
+    transform var(--duration-tap) var(--ease-standard);
+}
+
+.moodSwatchCard:hover,
+.moodSwatchCard:focus-visible,
+.moodSwatchActive {
+  border-color: var(--color-border-accent);
+  background: var(--color-bg-surface-hover);
+}
+
+.moodSwatchCard:active {
+  transform: scale(0.97);
+}
+
+.moodSwatchDot {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+  border: 1px solid var(--color-border-strong);
+}
+
+.moodSwatchBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.moodSwatchName {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.moodSwatchDesc {
+  font-size: var(--font-size-2xs);
+  color: var(--color-text-muted);
+}

@@ -108,8 +108,8 @@
 }
 
 .dotBase {
-  background: #c4b5fd;
-  box-shadow: 0 0 8px rgba(196, 181, 253, 0.45);
+  background: var(--color-accent-primary);
+  box-shadow: 0 0 8px var(--color-glow-violet);
 }
 
 .chartWrap {
@@ -209,19 +209,19 @@
 }
 
 .pointBase {
-  fill: #c4b5fd;
+  fill: var(--color-accent-primary);
   stroke: var(--color-bg-canvas);
   stroke-width: 2;
 }
 
 .headDotCore {
   fill: var(--color-tier-cache);
-  stroke: #ffffff;
+  stroke: var(--color-bg-canvas);
   stroke-width: 1.75;
 }
 
 .headDotHalo {
-  fill: rgba(94, 234, 212, 0.28);
+  fill: var(--color-tier-cache-soft);
   transform-box: fill-box;
   transform-origin: center;
   animation: headAmbientPulse 2.4s var(--ease-standard) infinite;
@@ -249,13 +249,11 @@
   max-width: min(16.5rem, calc(100% - 1rem));
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(15, 11, 28, 0.78);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-bg-tooltip-glass);
   -webkit-backdrop-filter: blur(var(--blur-glass-sm)) saturate(1.3);
   backdrop-filter: blur(var(--blur-glass-sm)) saturate(1.3);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    var(--shadow-md);
+  box-shadow: var(--shadow-inset-glass), var(--shadow-md);
   color: var(--color-text-primary);
   font-size: var(--font-size-xs);
   line-height: var(--leading-snug);
@@ -510,14 +508,14 @@
 }
 
 .flowLensRing {
-  fill: rgba(124, 58, 237, 0.16);
-  stroke: rgba(221, 214, 254, 0.45);
+  fill: var(--color-glow-violet);
+  stroke: var(--color-border-accent);
   stroke-width: 1.5;
 }
 
 .flowGuardArc {
   fill: none;
-  stroke: rgba(253, 230, 138, 0.78);
+  stroke: var(--color-status-warning);
   stroke-width: 2;
   stroke-dasharray: 4 3;
 }
@@ -582,23 +580,23 @@
 }
 
 .heatCold {
-  background: linear-gradient(180deg, rgba(148, 163, 184, 0.2) 0%, rgba(71, 85, 105, 0.28) 100%);
-  box-shadow: 0 0 8px rgba(148, 163, 184, 0.12);
+  background: var(--color-heat-cold-fill);
+  box-shadow: 0 0 8px var(--color-heat-cold-glow);
 }
 
 .heatWarming {
-  background: linear-gradient(180deg, rgba(167, 139, 250, 0.42) 0%, rgba(124, 58, 237, 0.45) 100%);
-  box-shadow: 0 0 12px rgba(167, 139, 250, 0.28);
+  background: var(--color-heat-warming-fill);
+  box-shadow: 0 0 12px var(--color-heat-warming-glow);
 }
 
 .heatWarm {
-  background: linear-gradient(180deg, rgba(45, 212, 191, 0.48) 0%, rgba(13, 148, 136, 0.5) 100%);
-  box-shadow: 0 0 14px rgba(45, 212, 191, 0.36);
+  background: var(--color-heat-warm-fill);
+  box-shadow: 0 0 14px var(--color-heat-warm-glow);
 }
 
 .heatHot {
-  background: linear-gradient(180deg, rgba(110, 231, 183, 0.72) 0%, rgba(45, 212, 191, 0.66) 100%);
-  box-shadow: 0 0 18px rgba(94, 234, 212, 0.56);
+  background: var(--color-heat-hot-fill);
+  box-shadow: 0 0 18px var(--color-heat-hot-glow);
 }
 
 .heatAxis {

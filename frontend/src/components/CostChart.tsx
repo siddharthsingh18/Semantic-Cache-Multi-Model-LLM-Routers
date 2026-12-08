@@ -277,20 +277,20 @@ export function CostChart({
         >
           <defs>
             <linearGradient id={areaGradId} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#2dd4bf" stopOpacity={0.3} />
-              <stop offset="55%" stopColor="#8b5cf6" stopOpacity={0.1} />
-              <stop offset="100%" stopColor="#090612" stopOpacity={0} />
+              <stop offset="0%" stopColor="var(--color-tier-cache)" stopOpacity={0.28} />
+              <stop offset="55%" stopColor="var(--color-accent-primary)" stopOpacity={0.12} />
+              <stop offset="100%" stopColor="var(--color-bg-canvas)" stopOpacity={0} />
             </linearGradient>
 
             <linearGradient id={gatewayStrokeId} x1="0%" x2="100%" y1="0%" y2="0%">
-              <stop offset="0%" stopColor="#a78bfa" />
-              <stop offset="50%" stopColor="#2dd4bf" />
-              <stop offset="100%" stopColor="#5eead4" />
+              <stop offset="0%" stopColor="var(--color-accent-primary)" />
+              <stop offset="50%" stopColor="var(--color-accent-teal)" />
+              <stop offset="100%" stopColor="var(--color-tier-cache)" />
             </linearGradient>
 
             <linearGradient id={baseStrokeId} x1="0%" x2="100%" y1="0%" y2="0%">
-              <stop offset="0%" stopColor="rgba(196, 181, 253, 0.56)" />
-              <stop offset="100%" stopColor="rgba(245, 208, 254, 0.84)" />
+              <stop offset="0%" stopColor="var(--color-tier-small)" stopOpacity={0.72} />
+              <stop offset="100%" stopColor="var(--color-tier-large)" stopOpacity={0.9} />
             </linearGradient>
 
             <filter height="160%" id={glowFilterId} width="120%" x="-10%" y="-30%">

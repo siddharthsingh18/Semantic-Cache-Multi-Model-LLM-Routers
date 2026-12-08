@@ -36,32 +36,32 @@ const BAND_META: Array<{
     label: "Cold",
     range: "< 25%",
     colorClass: styles.heatCold,
-    fill: "rgba(148, 163, 184, 0.3)",
-    glow: "rgba(148, 163, 184, 0.14)",
+    fill: "var(--color-heat-cold-fill)",
+    glow: "var(--color-heat-cold-glow)",
   },
   {
     key: "warming",
     label: "Warming",
     range: "25–54%",
     colorClass: styles.heatWarming,
-    fill: "rgba(167, 139, 250, 0.56)",
-    glow: "rgba(167, 139, 250, 0.38)",
+    fill: "var(--color-heat-warming-fill)",
+    glow: "var(--color-heat-warming-glow)",
   },
   {
     key: "warm",
     label: "Warm",
     range: "55–79%",
     colorClass: styles.heatWarm,
-    fill: "rgba(45, 212, 191, 0.62)",
-    glow: "rgba(45, 212, 191, 0.44)",
+    fill: "var(--color-heat-warm-fill)",
+    glow: "var(--color-heat-warm-glow)",
   },
   {
     key: "hot",
     label: "Hot",
     range: "≥ 80%",
     colorClass: styles.heatHot,
-    fill: "rgba(94, 234, 212, 0.85)",
-    glow: "rgba(94, 234, 212, 0.68)",
+    fill: "var(--color-heat-hot-fill)",
+    glow: "var(--color-heat-hot-glow)",
   },
 ];
 
@@ -286,7 +286,7 @@ export function CacheHeatStrip({
                   fill={meta.fill}
                   height={cellH}
                   rx={6}
-                  stroke={isActive ? "#ffffff" : "rgba(255, 255, 255, 0.22)"}
+                  stroke={isActive ? "var(--color-text-primary)" : "var(--color-border-subtle)"}
                   strokeWidth={isActive ? 1.75 : 1}
                   width={cellW}
                   x={x}

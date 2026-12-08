@@ -1,5 +1,381 @@
+/* Register animatable <color> custom properties so mood shifts interpolate smoothly over 700 ms */
+@property --color-bg-canvas {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #090612;
+}
+@property --color-bg-elevated {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #120d22;
+}
+@property --color-bg-drawer {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #110c1f;
+}
+@property --color-bg-backdrop {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(5, 3, 10, 0.78);
+}
+@property --color-bg-glass-fallback {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #16102b;
+}
+@property --color-bg-surface {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(15, 11, 28, 0.72);
+}
+@property --color-bg-surface-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(24, 18, 44, 0.82);
+}
+@property --color-bg-surface-active {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(34, 26, 60, 0.88);
+}
+@property --color-bg-surface-subtle {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(12, 9, 24, 0.64);
+}
+@property --color-bg-surface-contrast {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #05030a;
+}
+@property --color-bg-tooltip {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #1b1433;
+}
+@property --color-bg-tooltip-glass {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(18, 13, 34, 0.8);
+}
+@property --color-bg-pill {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(20, 15, 36, 0.74);
+}
+@property --color-bg-dock {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(13, 9, 26, 0.9);
+}
+@property --color-bg-pill-active {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --color-bg-pill-active-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #e2e8f0;
+}
+@property --color-bg-pill-active-pressed {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #cbd5e1;
+}
+@property --color-pill-gradient-top {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --color-pill-gradient-bottom {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ede9fe;
+}
+@property --color-pill-gradient-bottom-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ddd6fe;
+}
+
+@property --color-aurora-violet {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(124, 58, 237, 0.34);
+}
+@property --color-aurora-magenta {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(217, 70, 239, 0.24);
+}
+@property --color-aurora-teal {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(45, 212, 191, 0.2);
+}
+@property --aurora-uniform-base {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #090612;
+}
+@property --aurora-uniform-primary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #7c3aed;
+}
+@property --aurora-uniform-secondary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #d946ef;
+}
+@property --aurora-uniform-thread {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2dd4bf;
+}
+
+@property --color-glow-neutral {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(226, 232, 240, 0.14);
+}
+@property --color-glow-violet {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(167, 139, 250, 0.28);
+}
+@property --color-glow-teal {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(45, 212, 191, 0.24);
+}
+@property --color-glow-indigo {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(129, 140, 248, 0.28);
+}
+@property --color-glow-primary-pill {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(196, 181, 253, 0.42);
+}
+@property --color-glow-touch {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(196, 181, 253, 0.22);
+}
+@property --color-glow-brand {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(167, 139, 250, 0.52);
+}
+@property --light-ambient-rim {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(255, 255, 255, 0.24);
+}
+@property --light-accent-color {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(248, 250, 252, 0.13);
+}
+@property --light-accent-border {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(255, 255, 255, 0.62);
+}
+
+@property --color-card-tint-violet-start {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(88, 28, 135, 0.42);
+}
+@property --color-card-tint-teal-start {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(17, 94, 89, 0.38);
+}
+@property --color-card-tint-indigo-start {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(55, 48, 163, 0.42);
+}
+@property --color-card-tint-end {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(17, 12, 34, 0.78);
+}
+
+@property --color-border-subtle {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(255, 255, 255, 0.15);
+}
+@property --color-border-default {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(255, 255, 255, 0.2);
+}
+@property --color-border-strong {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(255, 255, 255, 0.3);
+}
+@property --color-border-accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(196, 181, 253, 0.54);
+}
+
+@property --color-text-primary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f8fafc;
+}
+@property --color-text-secondary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #e6e1f8;
+}
+@property --color-text-muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #d6d1ee;
+}
+@property --color-text-inverse {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #090612;
+}
+
+@property --color-accent-primary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #c4b5fd;
+}
+@property --color-accent-secondary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f0abfc;
+}
+@property --color-accent-teal {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #5eead4;
+}
+
+@property --color-tier-cache {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #5eead4;
+}
+@property --color-tier-cache-soft {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(20, 184, 166, 0.22);
+}
+@property --color-tier-small {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #c7d2fe;
+}
+@property --color-tier-small-soft {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(99, 102, 241, 0.24);
+}
+@property --color-tier-large {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f5d0fe;
+}
+@property --color-tier-large-soft {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(192, 38, 211, 0.22);
+}
+
+@property --color-status-success {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #6ee7b7;
+}
+@property --color-status-success-soft {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(16, 185, 129, 0.2);
+}
+@property --color-status-warning {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fde68a;
+}
+@property --color-status-warning-soft {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(217, 119, 6, 0.22);
+}
+@property --color-status-danger {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fecdd3;
+}
+@property --color-status-danger-soft {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(225, 29, 72, 0.22);
+}
+@property --color-focus-ring {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2dd4bf;
+}
+
+@property --color-heat-cold-fill {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(148, 163, 184, 0.3);
+}
+@property --color-heat-cold-glow {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(148, 163, 184, 0.14);
+}
+@property --color-heat-warming-fill {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(167, 139, 250, 0.56);
+}
+@property --color-heat-warming-glow {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(167, 139, 250, 0.38);
+}
+@property --color-heat-warm-fill {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(45, 212, 191, 0.62);
+}
+@property --color-heat-warm-glow {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(45, 212, 191, 0.44);
+}
+@property --color-heat-hot-fill {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(94, 234, 212, 0.85);
+}
+@property --color-heat-hot-glow {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(94, 234, 212, 0.68);
+}
+
 :root {
-  /* Palette — Dark Obsidian Canvas & Frosted Glass Surfaces */
+  /* Palette — Calm (Default Violet) Obsidian & Frosted Glass */
   --color-bg-canvas: #090612;
   --color-bg-elevated: #120d22;
   --color-bg-drawer: #110c1f;
@@ -11,15 +387,29 @@
   --color-bg-surface-subtle: rgba(12, 9, 24, 0.64);
   --color-bg-surface-contrast: #05030a;
   --color-bg-tooltip: #1b1433;
+  --color-bg-tooltip-glass: rgba(18, 13, 34, 0.8);
   --color-bg-pill: rgba(20, 15, 36, 0.74);
   --color-bg-dock: rgba(13, 9, 26, 0.9);
   --color-bg-pill-active: #ffffff;
   --color-bg-pill-active-hover: #e2e8f0;
   --color-bg-pill-active-pressed: #cbd5e1;
+  --color-pill-gradient-top: #ffffff;
+  --color-pill-gradient-bottom: #ede9fe;
+  --color-pill-gradient-bottom-hover: #ddd6fe;
+  --gradient-pill-active: linear-gradient(
+    180deg,
+    var(--color-pill-gradient-top) 0%,
+    var(--color-pill-gradient-bottom) 100%
+  );
+  --gradient-pill-active-hover: linear-gradient(
+    180deg,
+    var(--color-pill-gradient-top) 0%,
+    var(--color-pill-gradient-bottom-hover) 100%
+  );
   --color-shimmer-base: rgba(255, 255, 255, 0.08);
   --color-shimmer-highlight: rgba(255, 255, 255, 0.16);
 
-  /* Aurora Radial Blobs (Violet, Magenta, Teal) & WebGL Uniform Palette */
+  /* Aurora Radial Blobs & WebGL Uniform Palette */
   --color-aurora-violet: rgba(124, 58, 237, 0.34);
   --color-aurora-magenta: rgba(217, 70, 239, 0.24);
   --color-aurora-teal: rgba(45, 212, 191, 0.2);
@@ -35,6 +425,7 @@
   --color-glow-indigo: rgba(129, 140, 248, 0.28);
   --color-glow-primary-pill: rgba(196, 181, 253, 0.42);
   --color-glow-touch: rgba(196, 181, 253, 0.22);
+  --color-glow-brand: rgba(167, 139, 250, 0.52);
 
   /* Light Direction 1: Ambient Key Light from Top */
   --light-ambient-angle: 180deg;
@@ -80,20 +471,24 @@
   --texture-glass-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
 
   /* Card Gradients */
+  --color-card-tint-violet-start: rgba(88, 28, 135, 0.42);
+  --color-card-tint-teal-start: rgba(17, 94, 89, 0.38);
+  --color-card-tint-indigo-start: rgba(55, 48, 163, 0.42);
+  --color-card-tint-end: rgba(17, 12, 34, 0.78);
   --gradient-card-violet: linear-gradient(
     135deg,
-    rgba(88, 28, 135, 0.42) 0%,
-    rgba(17, 12, 34, 0.78) 100%
+    var(--color-card-tint-violet-start) 0%,
+    var(--color-card-tint-end) 100%
   );
   --gradient-card-teal: linear-gradient(
     135deg,
-    rgba(17, 94, 89, 0.38) 0%,
-    rgba(17, 12, 34, 0.78) 100%
+    var(--color-card-tint-teal-start) 0%,
+    var(--color-card-tint-end) 100%
   );
   --gradient-card-indigo: linear-gradient(
     135deg,
-    rgba(55, 48, 163, 0.42) 0%,
-    rgba(17, 12, 34, 0.78) 100%
+    var(--color-card-tint-indigo-start) 0%,
+    var(--color-card-tint-end) 100%
   );
 
   /* Borders */
@@ -128,6 +523,16 @@
   --color-status-danger-soft: rgba(225, 29, 72, 0.22);
 
   --color-focus-ring: #2dd4bf;
+
+  /* Heat strip cell glow stops */
+  --color-heat-cold-fill: rgba(148, 163, 184, 0.3);
+  --color-heat-cold-glow: rgba(148, 163, 184, 0.14);
+  --color-heat-warming-fill: rgba(167, 139, 250, 0.56);
+  --color-heat-warming-glow: rgba(167, 139, 250, 0.38);
+  --color-heat-warm-fill: rgba(45, 212, 191, 0.62);
+  --color-heat-warm-glow: rgba(45, 212, 191, 0.44);
+  --color-heat-hot-fill: rgba(94, 234, 212, 0.85);
+  --color-heat-hot-glow: rgba(94, 234, 212, 0.68);
 
   /* Typography — Variable Fraunces (opsz + SOFT 50 + WONK 0) & Inter */
   --font-display:
@@ -221,6 +626,7 @@
   /* Durations, Easing & Z-index */
   --duration-tap: 150ms;
   --duration-change: 300ms;
+  --duration-mood: 700ms;
   --duration-ui: 240ms;
   --duration-hero: 640ms;
   --duration-stagger: 45ms;
@@ -240,6 +646,290 @@
   --z-toast: 40;
   --z-drawer: 45;
   --z-tooltip: 50;
+
+  /* Smooth 700 ms colour transitions across registered @property tokens */
+  transition:
+    --color-bg-canvas var(--duration-mood) var(--ease-standard),
+    --color-bg-elevated var(--duration-mood) var(--ease-standard),
+    --color-bg-drawer var(--duration-mood) var(--ease-standard),
+    --color-bg-backdrop var(--duration-mood) var(--ease-standard),
+    --color-bg-glass-fallback var(--duration-mood) var(--ease-standard),
+    --color-bg-surface var(--duration-mood) var(--ease-standard),
+    --color-bg-surface-hover var(--duration-mood) var(--ease-standard),
+    --color-bg-surface-active var(--duration-mood) var(--ease-standard),
+    --color-bg-surface-subtle var(--duration-mood) var(--ease-standard),
+    --color-bg-surface-contrast var(--duration-mood) var(--ease-standard),
+    --color-bg-tooltip var(--duration-mood) var(--ease-standard),
+    --color-bg-tooltip-glass var(--duration-mood) var(--ease-standard),
+    --color-bg-pill var(--duration-mood) var(--ease-standard),
+    --color-bg-dock var(--duration-mood) var(--ease-standard),
+    --color-bg-pill-active var(--duration-mood) var(--ease-standard),
+    --color-bg-pill-active-hover var(--duration-mood) var(--ease-standard),
+    --color-bg-pill-active-pressed var(--duration-mood) var(--ease-standard),
+    --color-pill-gradient-top var(--duration-mood) var(--ease-standard),
+    --color-pill-gradient-bottom var(--duration-mood) var(--ease-standard),
+    --color-pill-gradient-bottom-hover var(--duration-mood) var(--ease-standard),
+    --color-aurora-violet var(--duration-mood) var(--ease-standard),
+    --color-aurora-magenta var(--duration-mood) var(--ease-standard),
+    --color-aurora-teal var(--duration-mood) var(--ease-standard),
+    --aurora-uniform-base var(--duration-mood) var(--ease-standard),
+    --aurora-uniform-primary var(--duration-mood) var(--ease-standard),
+    --aurora-uniform-secondary var(--duration-mood) var(--ease-standard),
+    --aurora-uniform-thread var(--duration-mood) var(--ease-standard),
+    --color-glow-neutral var(--duration-mood) var(--ease-standard),
+    --color-glow-violet var(--duration-mood) var(--ease-standard),
+    --color-glow-teal var(--duration-mood) var(--ease-standard),
+    --color-glow-indigo var(--duration-mood) var(--ease-standard),
+    --color-glow-primary-pill var(--duration-mood) var(--ease-standard),
+    --color-glow-touch var(--duration-mood) var(--ease-standard),
+    --color-glow-brand var(--duration-mood) var(--ease-standard),
+    --light-ambient-rim var(--duration-mood) var(--ease-standard),
+    --light-accent-color var(--duration-mood) var(--ease-standard),
+    --light-accent-border var(--duration-mood) var(--ease-standard),
+    --color-card-tint-violet-start var(--duration-mood) var(--ease-standard),
+    --color-card-tint-teal-start var(--duration-mood) var(--ease-standard),
+    --color-card-tint-indigo-start var(--duration-mood) var(--ease-standard),
+    --color-card-tint-end var(--duration-mood) var(--ease-standard),
+    --color-border-subtle var(--duration-mood) var(--ease-standard),
+    --color-border-default var(--duration-mood) var(--ease-standard),
+    --color-border-strong var(--duration-mood) var(--ease-standard),
+    --color-border-accent var(--duration-mood) var(--ease-standard),
+    --color-text-primary var(--duration-mood) var(--ease-standard),
+    --color-text-secondary var(--duration-mood) var(--ease-standard),
+    --color-text-muted var(--duration-mood) var(--ease-standard),
+    --color-text-inverse var(--duration-mood) var(--ease-standard),
+    --color-accent-primary var(--duration-mood) var(--ease-standard),
+    --color-accent-secondary var(--duration-mood) var(--ease-standard),
+    --color-accent-teal var(--duration-mood) var(--ease-standard),
+    --color-tier-cache var(--duration-mood) var(--ease-standard),
+    --color-tier-cache-soft var(--duration-mood) var(--ease-standard),
+    --color-tier-small var(--duration-mood) var(--ease-standard),
+    --color-tier-small-soft var(--duration-mood) var(--ease-standard),
+    --color-tier-large var(--duration-mood) var(--ease-standard),
+    --color-tier-large-soft var(--duration-mood) var(--ease-standard),
+    --color-status-success var(--duration-mood) var(--ease-standard),
+    --color-status-success-soft var(--duration-mood) var(--ease-standard),
+    --color-status-warning var(--duration-mood) var(--ease-standard),
+    --color-status-warning-soft var(--duration-mood) var(--ease-standard),
+    --color-status-danger var(--duration-mood) var(--ease-standard),
+    --color-status-danger-soft var(--duration-mood) var(--ease-standard),
+    --color-focus-ring var(--duration-mood) var(--ease-standard),
+    --color-heat-cold-fill var(--duration-mood) var(--ease-standard),
+    --color-heat-cold-glow var(--duration-mood) var(--ease-standard),
+    --color-heat-warming-fill var(--duration-mood) var(--ease-standard),
+    --color-heat-warming-glow var(--duration-mood) var(--ease-standard),
+    --color-heat-warm-fill var(--duration-mood) var(--ease-standard),
+    --color-heat-warm-glow var(--duration-mood) var(--ease-standard),
+    --color-heat-hot-fill var(--duration-mood) var(--ease-standard),
+    --color-heat-hot-glow var(--duration-mood) var(--ease-standard);
+}
+
+/* Mood Theme: Hit streak (teal-leaning when cache hit rate is high) */
+:root[data-mood-theme="hit-streak"] {
+  --color-bg-canvas: #051116;
+  --color-bg-elevated: #0a1b23;
+  --color-bg-drawer: #081820;
+  --color-bg-glass-fallback: #0d212b;
+  --color-bg-surface: rgba(9, 24, 32, 0.74);
+  --color-bg-surface-hover: rgba(15, 36, 46, 0.84);
+  --color-bg-surface-active: rgba(20, 48, 60, 0.9);
+  --color-bg-surface-subtle: rgba(7, 20, 27, 0.66);
+  --color-bg-surface-contrast: #030b0f;
+  --color-bg-tooltip: #0f2934;
+  --color-bg-tooltip-glass: rgba(11, 30, 39, 0.84);
+  --color-bg-pill: rgba(12, 30, 39, 0.76);
+  --color-bg-dock: rgba(7, 21, 28, 0.9);
+  --color-pill-gradient-top: #ffffff;
+  --color-pill-gradient-bottom: #ccfbf1;
+  --color-pill-gradient-bottom-hover: #99f6e4;
+
+  --color-aurora-violet: rgba(20, 184, 166, 0.34);
+  --color-aurora-magenta: rgba(56, 189, 248, 0.24);
+  --color-aurora-teal: rgba(94, 234, 212, 0.26);
+  --aurora-uniform-base: #051116;
+  --aurora-uniform-primary: #14b8a6;
+  --aurora-uniform-secondary: #38bdf8;
+  --aurora-uniform-thread: #6ee7b7;
+
+  --color-glow-violet: rgba(45, 212, 191, 0.3);
+  --color-glow-teal: rgba(94, 234, 212, 0.34);
+  --color-glow-indigo: rgba(56, 189, 248, 0.28);
+  --color-glow-primary-pill: rgba(94, 234, 212, 0.44);
+  --color-glow-touch: rgba(94, 234, 212, 0.24);
+  --color-glow-brand: rgba(45, 212, 191, 0.58);
+
+  --color-card-tint-violet-start: rgba(17, 94, 89, 0.44);
+  --color-card-tint-teal-start: rgba(15, 118, 110, 0.44);
+  --color-card-tint-indigo-start: rgba(14, 116, 144, 0.4);
+  --color-card-tint-end: rgba(7, 22, 29, 0.8);
+
+  --color-border-accent: rgba(94, 234, 212, 0.56);
+
+  --color-text-primary: #f0fdfa;
+  --color-text-secondary: #ccfbf1;
+  --color-text-muted: #99f6e4;
+  --color-text-inverse: #04151b;
+
+  --color-accent-primary: #5eead4;
+  --color-accent-secondary: #38bdf8;
+  --color-accent-teal: #2dd4bf;
+
+  --color-tier-cache: #5eead4;
+  --color-tier-small: #bae6fd;
+  --color-tier-large: #ddd6fe;
+  --color-focus-ring: #5eead4;
+}
+
+/* Mood Theme: Alert (warm amber-magenta when errors or guard blocks spike) */
+:root[data-mood-theme="alert"] {
+  --color-bg-canvas: #140711;
+  --color-bg-elevated: #210d1b;
+  --color-bg-drawer: #1d0a18;
+  --color-bg-glass-fallback: #26101f;
+  --color-bg-surface: rgba(34, 14, 27, 0.76);
+  --color-bg-surface-hover: rgba(48, 20, 38, 0.86);
+  --color-bg-surface-active: rgba(62, 26, 48, 0.92);
+  --color-bg-surface-subtle: rgba(28, 11, 22, 0.68);
+  --color-bg-surface-contrast: #0f040b;
+  --color-bg-tooltip: #2e1324;
+  --color-bg-tooltip-glass: rgba(38, 15, 30, 0.86);
+  --color-bg-pill: rgba(38, 16, 30, 0.78);
+  --color-bg-dock: rgba(24, 9, 19, 0.92);
+  --color-pill-gradient-top: #fffbeb;
+  --color-pill-gradient-bottom: #fde68a;
+  --color-pill-gradient-bottom-hover: #fcd34d;
+
+  --color-aurora-violet: rgba(217, 119, 6, 0.34);
+  --color-aurora-magenta: rgba(219, 39, 119, 0.3);
+  --color-aurora-teal: rgba(251, 191, 36, 0.22);
+  --aurora-uniform-base: #140711;
+  --aurora-uniform-primary: #d97706;
+  --aurora-uniform-secondary: #db2777;
+  --aurora-uniform-thread: #fbbf24;
+
+  --color-glow-violet: rgba(244, 114, 182, 0.32);
+  --color-glow-teal: rgba(251, 191, 36, 0.26);
+  --color-glow-indigo: rgba(236, 72, 153, 0.28);
+  --color-glow-primary-pill: rgba(251, 191, 36, 0.44);
+  --color-glow-touch: rgba(251, 191, 36, 0.24);
+  --color-glow-brand: rgba(251, 191, 36, 0.56);
+
+  --color-card-tint-violet-start: rgba(157, 23, 77, 0.44);
+  --color-card-tint-teal-start: rgba(146, 64, 14, 0.42);
+  --color-card-tint-indigo-start: rgba(131, 24, 67, 0.42);
+  --color-card-tint-end: rgba(28, 10, 22, 0.82);
+
+  --color-border-accent: rgba(251, 191, 36, 0.58);
+
+  --color-text-primary: #fffbeb;
+  --color-text-secondary: #fde68a;
+  --color-text-muted: #fed7aa;
+  --color-text-inverse: #1c0814;
+
+  --color-accent-primary: #fbbf24;
+  --color-accent-secondary: #f472b6;
+  --color-accent-teal: #5eead4;
+
+  --color-tier-cache: #5eead4;
+  --color-tier-small: #fde68a;
+  --color-tier-large: #f9a8d4;
+  --color-focus-ring: #fbbf24;
+}
+
+/* Mood Theme: Dawn (light variant with a soft peach and lavender aurora) */
+:root[data-mood-theme="dawn"] {
+  --color-bg-canvas: #fdf6f2;
+  --color-bg-elevated: #fff9f6;
+  --color-bg-drawer: #fef6f2;
+  --color-bg-backdrop: rgba(45, 26, 71, 0.32);
+  --color-bg-glass-fallback: #fff8f4;
+  --color-bg-surface: rgba(255, 250, 247, 0.78);
+  --color-bg-surface-hover: rgba(255, 252, 250, 0.92);
+  --color-bg-surface-active: rgba(246, 235, 255, 0.94);
+  --color-bg-surface-subtle: rgba(252, 242, 236, 0.76);
+  --color-bg-surface-contrast: #fffcfa;
+  --color-bg-tooltip: #fffaf7;
+  --color-bg-tooltip-glass: rgba(255, 250, 247, 0.9);
+  --color-bg-pill: rgba(255, 251, 248, 0.8);
+  --color-bg-dock: rgba(255, 248, 244, 0.92);
+  --color-bg-pill-active: #3b2063;
+  --color-bg-pill-active-hover: #4c2a80;
+  --color-bg-pill-active-pressed: #2e1750;
+  --color-pill-gradient-top: #4c2a80;
+  --color-pill-gradient-bottom: #3b2063;
+  --color-pill-gradient-bottom-hover: #2e1750;
+  --color-shimmer-base: rgba(45, 26, 71, 0.08);
+  --color-shimmer-highlight: rgba(45, 26, 71, 0.14);
+
+  --color-aurora-violet: rgba(196, 181, 253, 0.45);
+  --color-aurora-magenta: rgba(253, 186, 140, 0.42);
+  --color-aurora-teal: rgba(249, 168, 212, 0.34);
+  --aurora-uniform-base: #fdf4ee;
+  --aurora-uniform-primary: #fdba8c;
+  --aurora-uniform-secondary: #c4b5fd;
+  --aurora-uniform-thread: #f5c2e7;
+
+  --color-glow-neutral: rgba(109, 40, 217, 0.12);
+  --color-glow-violet: rgba(139, 92, 246, 0.22);
+  --color-glow-teal: rgba(13, 148, 136, 0.18);
+  --color-glow-indigo: rgba(79, 70, 229, 0.18);
+  --color-glow-primary-pill: rgba(76, 42, 128, 0.28);
+  --color-glow-touch: rgba(109, 40, 217, 0.16);
+  --color-glow-brand: rgba(109, 40, 217, 0.26);
+
+  --light-ambient-rim: rgba(255, 255, 255, 0.85);
+  --light-accent-color: rgba(139, 92, 246, 0.09);
+  --light-accent-border: rgba(109, 40, 217, 0.45);
+
+  --color-card-tint-violet-start: rgba(237, 233, 254, 0.72);
+  --color-card-tint-teal-start: rgba(204, 251, 241, 0.68);
+  --color-card-tint-indigo-start: rgba(224, 231, 255, 0.7);
+  --color-card-tint-end: rgba(255, 250, 247, 0.86);
+
+  --color-border-subtle: rgba(45, 26, 71, 0.14);
+  --color-border-default: rgba(45, 26, 71, 0.2);
+  --color-border-strong: rgba(45, 26, 71, 0.34);
+  --color-border-accent: rgba(109, 40, 217, 0.45);
+
+  --color-text-primary: #1a1026;
+  --color-text-secondary: #3b2a4d;
+  --color-text-muted: #523e68;
+  --color-text-inverse: #ffffff;
+
+  --color-accent-primary: #6d28d9;
+  --color-accent-secondary: #a21caf;
+  --color-accent-teal: #0f766e;
+
+  --color-tier-cache: #0f766e;
+  --color-tier-cache-soft: rgba(15, 118, 110, 0.12);
+  --color-tier-small: #3730a3;
+  --color-tier-small-soft: rgba(55, 48, 163, 0.12);
+  --color-tier-large: #86198f;
+  --color-tier-large-soft: rgba(134, 25, 143, 0.12);
+
+  --color-status-success: #047857;
+  --color-status-success-soft: rgba(4, 120, 87, 0.12);
+  --color-status-warning: #92400e;
+  --color-status-warning-soft: rgba(146, 64, 14, 0.12);
+  --color-status-danger: #be123c;
+  --color-status-danger-soft: rgba(190, 18, 60, 0.12);
+
+  --color-focus-ring: #6d28d9;
+
+  --color-heat-cold-fill: rgba(100, 116, 139, 0.35);
+  --color-heat-cold-glow: rgba(100, 116, 139, 0.16);
+  --color-heat-warming-fill: rgba(124, 58, 237, 0.48);
+  --color-heat-warming-glow: rgba(124, 58, 237, 0.24);
+  --color-heat-warm-fill: rgba(13, 148, 136, 0.56);
+  --color-heat-warm-glow: rgba(13, 148, 136, 0.28);
+  --color-heat-hot-fill: rgba(15, 118, 110, 0.82);
+  --color-heat-hot-glow: rgba(15, 118, 110, 0.36);
+
+  --shadow-sm: 0 4px 14px rgba(59, 32, 99, 0.08);
+  --shadow-md: 0 12px 32px rgba(59, 32, 99, 0.12);
+  --shadow-lg: 0 24px 56px rgba(59, 32, 99, 0.16);
+  --shadow-inset-glass:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(45, 26, 71, 0.06);
 }
 
 @media (max-width: 767px) {
@@ -251,6 +941,7 @@
 @media (prefers-reduced-motion: reduce) {
   :root {
     --duration-stagger: 0ms;
+    --duration-mood: 0ms;
   }
 }
 

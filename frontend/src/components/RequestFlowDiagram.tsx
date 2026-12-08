@@ -91,10 +91,10 @@ function evalCubic(seg: CubicSegment, t: number): Point2D {
 }
 
 const LANE_COLORS: Record<FlowLaneKey, string> = {
-  cache: "#5eead4",
-  blocked: "#fde68a",
-  small: "#c7d2fe",
-  large: "#f5d0fe",
+  cache: "var(--color-tier-cache)",
+  blocked: "var(--color-status-warning)",
+  small: "var(--color-tier-small)",
+  large: "var(--color-tier-large)",
 };
 
 const LANE_LABELS: Record<FlowLaneKey, { title: string; behavior: string; dotClass: string }> = {
@@ -206,7 +206,7 @@ function sampleParticlePosition(
     return {
       x: pt.x,
       y: pt.y + spec.jitterY * (1 - localT * 0.6),
-      fill: "#e9d5ff",
+      fill: "var(--color-accent-primary)",
       r: 2.7,
       opacity: Math.min(1, 0.3 + localT * 0.7),
       isAtLensHit: false,
@@ -223,7 +223,7 @@ function sampleParticlePosition(
     return {
       x: pt.x,
       y: pt.y + spec.jitterY * 0.65,
-      fill: nearLens ? "#99f6e4" : LANE_COLORS.cache,
+      fill: nearLens ? "var(--color-accent-teal)" : LANE_COLORS.cache,
       r: nearLens ? spec.baseRadius + 1.1 : spec.baseRadius,
       opacity: fadeOut,
       isAtLensHit: outT < 0.14,
@@ -236,7 +236,7 @@ function sampleParticlePosition(
     return {
       x: pt.x,
       y: pt.y,
-      fill: isDeflecting ? LANE_COLORS.blocked : "#c7d2fe",
+      fill: isDeflecting ? LANE_COLORS.blocked : LANE_COLORS.small,
       r: isDeflecting ? spec.baseRadius + 0.9 : 3.0,
       opacity: fadeOut,
       isAtLensHit: false,
@@ -556,29 +556,29 @@ export function RequestFlowDiagram({
         >
           <defs>
             <linearGradient id={inLaneGradId} x1="0%" x2="100%" y1="0%" y2="0%">
-              <stop offset="0%" stopColor="rgba(233, 213, 255, 0.25)" />
-              <stop offset="100%" stopColor="rgba(196, 181, 253, 0.9)" />
+              <stop offset="0%" stopColor="var(--color-accent-primary)" stopOpacity={0.28} />
+              <stop offset="100%" stopColor="var(--color-accent-primary)" stopOpacity={0.92} />
             </linearGradient>
 
             <linearGradient id={cacheLaneGradId} x1="0%" x2="100%" y1="0%" y2="0%">
-              <stop offset="0%" stopColor="#99f6e4" />
-              <stop offset="100%" stopColor="#2dd4bf" />
+              <stop offset="0%" stopColor="var(--color-accent-teal)" />
+              <stop offset="100%" stopColor="var(--color-tier-cache)" />
             </linearGradient>
 
             <linearGradient id={smallLaneGradId} x1="0%" x2="100%" y1="0%" y2="0%">
-              <stop offset="0%" stopColor="#c7d2fe" />
-              <stop offset="100%" stopColor="#818cf8" />
+              <stop offset="0%" stopColor="var(--color-tier-small)" />
+              <stop offset="100%" stopColor="var(--color-accent-primary)" />
             </linearGradient>
 
             <linearGradient id={largeLaneGradId} x1="0%" x2="100%" y1="0%" y2="0%">
-              <stop offset="0%" stopColor="#f5d0fe" />
-              <stop offset="100%" stopColor="#d946ef" />
+              <stop offset="0%" stopColor="var(--color-tier-large)" />
+              <stop offset="100%" stopColor="var(--color-accent-secondary)" />
             </linearGradient>
 
             <radialGradient cx="50%" cy="50%" id={lensGradId} r="50%">
-              <stop offset="0%" stopColor="rgba(167, 139, 250, 0.55)" />
-              <stop offset="65%" stopColor="rgba(45, 212, 191, 0.22)" />
-              <stop offset="100%" stopColor="rgba(17, 12, 34, 0.05)" />
+              <stop offset="0%" stopColor="var(--color-accent-primary)" stopOpacity={0.5} />
+              <stop offset="65%" stopColor="var(--color-accent-teal)" stopOpacity={0.22} />
+              <stop offset="100%" stopColor="var(--color-bg-canvas)" stopOpacity={0.04} />
             </radialGradient>
 
             <filter height="160%" id={glowFilterId} width="120%" x="-10%" y="-30%">
@@ -591,7 +591,7 @@ export function RequestFlowDiagram({
             className={styles.flowLaneGlow}
             d={segToPathD(CURVE_INCOMING)}
             filter={`url(#${glowFilterId})`}
-            stroke="#c4b5fd"
+            stroke="var(--color-accent-primary)"
             strokeWidth={7}
           />
           <path
@@ -604,17 +604,22 @@ export function RequestFlowDiagram({
           {/* Three primary split SVG lanes + blocked deflection curve */}
           {(
             [
-              { key: "cache" as const, stroke: `url(#${cacheLaneGradId})`, glow: "#5eead4", w: 3 },
+              {
+                key: "cache" as const,
+                stroke: `url(#${cacheLaneGradId})`,
+                glow: "var(--color-tier-cache)",
+                w: 3,
+              },
               {
                 key: "small" as const,
                 stroke: `url(#${smallLaneGradId})`,
-                glow: "#818cf8",
+                glow: "var(--color-tier-small)",
                 w: 2.25,
               },
               {
                 key: "large" as const,
                 stroke: `url(#${largeLaneGradId})`,
-                glow: "#d946ef",
+                glow: "var(--color-tier-large)",
                 w: 2.25,
               },
             ] as const
@@ -657,7 +662,7 @@ export function RequestFlowDiagram({
             d={segToPathD(CURVES_OUT.blocked)}
             data-lane="blocked"
             opacity={blockedCount > 0 || activeLane === "blocked" ? 0.65 : 0.22}
-            stroke="#fde68a"
+            stroke="var(--color-status-warning)"
             strokeDasharray="4 4"
             strokeWidth={1.5}
           />
@@ -669,15 +674,22 @@ export function RequestFlowDiagram({
             {guardEnabled && (
               <path className={styles.flowGuardArc} d="M254,84 A28,50 0 0,1 275,126" />
             )}
-            <circle cx={274} cy={118} fill="#5eead4" opacity="0.22" r={12} ref={hitPulseRef} />
+            <circle
+              cx={274}
+              cy={118}
+              fill="var(--color-tier-cache)"
+              opacity="0.22"
+              r={12}
+              ref={hitPulseRef}
+            />
             <circle
               cx={274}
               cy={120}
-              fill="rgba(253, 230, 138, 0.35)"
+              fill="var(--color-status-warning-soft)"
               opacity={reducedMotion && blockedCount > 0 ? "0.65" : "0"}
               r={9}
               ref={blockSparkRef}
-              stroke="#fde68a"
+              stroke="var(--color-status-warning)"
               strokeWidth={1.25}
             />
             <text className={styles.flowNodeMeta} textAnchor="middle" x={LENS_CX} y={LENS_CY + 70}>

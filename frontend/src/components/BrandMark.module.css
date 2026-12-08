@@ -11,6 +11,8 @@
   --brand-stop-small: var(--color-tier-small);
   --brand-stop-large: var(--color-tier-large);
   --brand-sweep-color: #ffffff;
+  filter: drop-shadow(0 0 10px var(--color-glow-brand));
+  transition: filter var(--duration-mood) var(--ease-standard);
 }
 
 .surfaceWhite {
@@ -175,6 +177,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .toneColor {
+    transition: none;
+  }
+
   .animated .strokePath,
   .animated .lensBody {
     animation: none;

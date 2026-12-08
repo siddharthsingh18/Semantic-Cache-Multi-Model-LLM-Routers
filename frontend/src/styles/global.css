@@ -11,6 +11,10 @@ html {
   overflow-x: clip;
 }
 
+html[data-mood-theme="dawn"] {
+  color-scheme: light;
+}
+
 body {
   position: relative;
   min-height: 100vh;
@@ -20,6 +24,9 @@ body {
   line-height: var(--leading-normal);
   background-color: var(--color-bg-canvas);
   color: var(--color-text-primary);
+  transition:
+    background-color var(--duration-mood) var(--ease-standard),
+    color var(--duration-mood) var(--ease-standard);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;

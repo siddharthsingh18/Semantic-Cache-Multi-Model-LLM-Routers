@@ -37,16 +37,14 @@
   max-width: 16rem;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(18, 13, 34, 0.8);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-bg-tooltip-glass);
   -webkit-backdrop-filter: blur(var(--blur-glass-sm)) saturate(1.25);
   backdrop-filter: blur(var(--blur-glass-sm)) saturate(1.25);
   color: var(--color-text-primary);
   font-size: var(--font-size-xs);
   line-height: var(--leading-snug);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    var(--shadow-lg);
+  box-shadow: var(--shadow-inset-glass), var(--shadow-lg);
   z-index: var(--z-tooltip);
   pointer-events: none;
   animation: tooltipFadeIn var(--duration-tap) var(--ease-standard) both;

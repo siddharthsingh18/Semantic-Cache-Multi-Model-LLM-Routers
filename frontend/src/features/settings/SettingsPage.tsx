@@ -1,8 +1,10 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 import {
   AuthErrorBanner,
   Badge,
   Button,
+  ChipGroup,
   ConfirmDialog,
   ErrorBoundary,
   GlassCard,
@@ -16,6 +18,13 @@ import {
 } from "../../components";
 import { clearAuthCredentials, setAuthCredentials, useAuthCredentials } from "../../lib/authStore";
 import { setHapticsEnabled, useHapticsEnabled } from "../../lib/haptics";
+import {
+  describeMoodReason,
+  MOOD_PREFERENCE_OPTIONS,
+  MOOD_THEMES,
+  setMoodPreference,
+  useMoodController,
+} from "../../lib/moodStore";
 import { useHealth, usePurgeCache, useReplay, useReset, useStats } from "../../lib/queries";
 import { type GatewayMode, isPopulatedStats } from "../../lib/types";
 import { useStaleFlag } from "../../lib/useConnectionStatus";
@@ -49,6 +58,8 @@ function detectGatewayMode(
 }
 
 export function SettingsPage() {
+  const qc = useQueryClient();
+  const { preference: moodPreference, activeMood } = useMoodController(qc);
   const creds = useAuthCredentials();
   const health = useHealth();
   const stats = useStats({ pollMs: false });
@@ -533,6 +544,72 @@ export function SettingsPage() {
               type="range"
               value={exposedThreshold ?? 0.8}
             />
+          </div>
+        </GlassCard>
+      </ErrorBoundary>
+
+      <ErrorBoundary compact fallbackTitle="Mood settings unavailable">
+        <GlassCard className={styles.cardStack} data-testid="mood-settings-card" enterIndex={3}>
+          <div className={styles.sectionHeader}>
+            <h2 className={styles.sectionTitle}>Mood &amp; Appearance</h2>
+            <Badge
+              data-testid="active-mood-badge"
+              tone={
+                activeMood === "alert"
+                  ? "warning"
+                  : activeMood === "hit-streak"
+                    ? "cache"
+                    : "neutral"
+              }
+            >
+              {describeMoodReason(moodPreference, activeMood)}
+            </Badge>
+          </div>
+
+          <p className={styles.optionHint}>
+            Shifts background aurora, 3D orb, chart palettes, and logo glow in 700 ms based on live
+            stats, system light/dark, time of day, or your pinned choice.
+          </p>
+
+          <ChipGroup
+            ariaLabel="Mood mode selector"
+            items={MOOD_PREFERENCE_OPTIONS}
+            onChange={(nextVal) => {
+              setMoodPreference(nextVal);
+            }}
+            value={moodPreference}
+          />
+
+          <div aria-label="Theme mood presets" className={styles.moodSwatches} role="group">
+            {MOOD_THEMES.map((themeInfo) => {
+              const isSelected = activeMood === themeInfo.id;
+              return (
+                <button
+                  aria-pressed={isSelected}
+                  className={
+                    isSelected
+                      ? `${styles.moodSwatchCard} ${styles.moodSwatchActive}`
+                      : styles.moodSwatchCard
+                  }
+                  data-testid={`mood-swatch-${themeInfo.id}`}
+                  key={themeInfo.id}
+                  onClick={() => {
+                    setMoodPreference(themeInfo.id);
+                  }}
+                  type="button"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={styles.moodSwatchDot}
+                    style={{ background: themeInfo.swatch }}
+                  />
+                  <span className={styles.moodSwatchBody}>
+                    <span className={styles.moodSwatchName}>{themeInfo.label}</span>
+                    <span className={styles.moodSwatchDesc}>{themeInfo.description}</span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </GlassCard>
       </ErrorBoundary>

@@ -1,8 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Route, Routes } from "react-router-dom";
 import { AuroraBackground, BrandMark, GlassCard, Skeleton } from "../components";
 import { useSharedLightModel } from "../lib/lightModel";
+import { useMoodController } from "../lib/moodStore";
 import { createQueryClient } from "../lib/queryClient";
 import { AppShell } from "./AppShell";
 import { TransitionBrowserRouter, TransitionProvider } from "./TransitionRouter";
@@ -48,6 +49,9 @@ interface AppProps {
 }
 
 export function AppRoutes() {
+  const qc = useQueryClient();
+  useMoodController(qc);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const warm = () => {

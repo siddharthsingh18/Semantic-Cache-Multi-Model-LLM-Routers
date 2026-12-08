@@ -1,4 +1,5 @@
 import { Camera, Geometry, Mesh, Program, Renderer, Transform, Vec3 } from "ogl";
+import { parseCssColorToRgb01 } from "./auroraShader";
 
 export type OrbQualityTier = "high" | "medium" | "low";
 
@@ -13,6 +14,7 @@ export interface Orb3DController {
   setSize: (cssSize: number) => void;
   setPointerTarget: (nx: number, ny: number) => void;
   setSignals: (signals: OrbReactionSignals) => void;
+  refreshThemeColors: () => void;
   setPaused: (paused: boolean) => void;
   dispose: () => void;
 }
@@ -102,42 +104,54 @@ export function detectInitialQualityTier(): OrbQualityTier {
   return "high";
 }
 
-function readThemeColors(): {
+interface OrbThemePalette {
   violet: [number, number, number];
   magenta: [number, number, number];
   teal: [number, number, number];
   amber: [number, number, number];
-} {
-  const defaults = {
-    violet: [0.655, 0.545, 0.98] as [number, number, number], // #a78bfa
-    magenta: [0.941, 0.671, 0.988] as [number, number, number], // #f0abfc
-    teal: [0.369, 0.918, 0.831] as [number, number, number], // #5eead4
-    amber: [0.992, 0.902, 0.541] as [number, number, number], // #fde68a
+  isLight: boolean;
+}
+
+function readThemeColors(): OrbThemePalette {
+  const defaults: OrbThemePalette = {
+    violet: [0.655, 0.545, 0.98], // #a78bfa
+    magenta: [0.941, 0.671, 0.988], // #f0abfc
+    teal: [0.369, 0.918, 0.831], // #5eead4
+    amber: [0.992, 0.902, 0.541], // #fde68a
+    isLight: false,
   };
 
   if (typeof window === "undefined" || typeof getComputedStyle !== "function") {
     return defaults;
   }
 
-  const parseHex = (raw: string, fallback: [number, number, number]): [number, number, number] => {
-    const trimmed = raw.trim();
-    if (trimmed.startsWith("#") && trimmed.length === 7) {
-      const r = Number.parseInt(trimmed.slice(1, 3), 16) / 255;
-      const g = Number.parseInt(trimmed.slice(3, 5), 16) / 255;
-      const b = Number.parseInt(trimmed.slice(5, 7), 16) / 255;
-      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
-        return [r, g, b];
-      }
-    }
-    return fallback;
-  };
-
   const style = getComputedStyle(document.documentElement);
+  const canvasRgb = parseCssColorToRgb01(
+    style.getPropertyValue("--color-bg-canvas"),
+    [0.035, 0.024, 0.071],
+  );
+  const canvasLuma = 0.2126 * canvasRgb[0] + 0.7152 * canvasRgb[1] + 0.0722 * canvasRgb[2];
+
+  const violet = parseCssColorToRgb01(
+    style.getPropertyValue("--color-accent-primary"),
+    defaults.violet,
+  );
+  const magenta = parseCssColorToRgb01(
+    style.getPropertyValue("--color-accent-secondary"),
+    defaults.magenta,
+  );
+  const teal = parseCssColorToRgb01(style.getPropertyValue("--color-accent-teal"), defaults.teal);
+  const amber = parseCssColorToRgb01(
+    style.getPropertyValue("--color-status-warning"),
+    defaults.amber,
+  );
+
   return {
-    violet: parseHex(style.getPropertyValue("--color-accent-primary"), defaults.violet),
-    magenta: parseHex(style.getPropertyValue("--color-accent-secondary"), defaults.magenta),
-    teal: parseHex(style.getPropertyValue("--color-accent-teal"), defaults.teal),
-    amber: parseHex(style.getPropertyValue("--color-status-warning"), defaults.amber),
+    violet: [violet[0], violet[1], violet[2]],
+    magenta: [magenta[0], magenta[1], magenta[2]],
+    teal: [teal[0], teal[1], teal[2]],
+    amber: [amber[0], amber[1], amber[2]],
+    isLight: canvasLuma > 0.4,
   };
 }
 
@@ -613,7 +627,8 @@ export function createGatewayOrb3D({
   const orbGroup = new Transform();
   orbGroup.setParent(scene);
 
-  const colors = readThemeColors();
+  let targetTheme = readThemeColors();
+  let colorSyncUntil = 0;
 
   // Shared reactive uniform values
   const uTime = { value: 0 };
@@ -626,10 +641,10 @@ export function createGatewayOrb3D({
   const uViewportHeight = { value: initialCssSize * renderer.dpr };
   const uPointSizeMul = { value: QUALITY_TIER_SPECS[activeTier].pointSizeMul };
   const uPointAlphaMul = { value: QUALITY_TIER_SPECS[activeTier].pointAlphaMul };
-  const uViolet = { value: new Vec3(...colors.violet) };
-  const uMagenta = { value: new Vec3(...colors.magenta) };
-  const uTeal = { value: new Vec3(...colors.teal) };
-  const uAmber = { value: new Vec3(...colors.amber) };
+  const uViolet = { value: new Vec3(...targetTheme.violet) };
+  const uMagenta = { value: new Vec3(...targetTheme.magenta) };
+  const uTeal = { value: new Vec3(...targetTheme.teal) };
+  const uAmber = { value: new Vec3(...targetTheme.amber) };
 
   const bloomGeometry = buildBloomQuadGeometry(gl);
   const bloomProgram = new Program(gl, {
@@ -650,7 +665,7 @@ export function createGatewayOrb3D({
       uAmber,
     },
   });
-  bloomProgram.setBlendFunc(gl.SRC_ALPHA, gl.ONE);
+  bloomProgram.setBlendFunc(gl.SRC_ALPHA, targetTheme.isLight ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
   const bloomMesh = new Mesh(gl, { geometry: bloomGeometry, program: bloomProgram });
   bloomMesh.renderOrder = -1;
   bloomMesh.visible = QUALITY_TIER_SPECS[activeTier].showBloom;
@@ -709,7 +724,7 @@ export function createGatewayOrb3D({
       uAmber,
     },
   });
-  pointsProgram.setBlendFunc(gl.SRC_ALPHA, gl.ONE);
+  pointsProgram.setBlendFunc(gl.SRC_ALPHA, targetTheme.isLight ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
   const pointsMesh = new Mesh(gl, {
     geometry: pointsGeometry,
     program: pointsProgram,
@@ -832,6 +847,24 @@ export function createGatewayOrb3D({
     uPointSizeMul.value = sizeMul;
     uPointAlphaMul.value = alphaMul;
 
+    if (colorSyncUntil > now) {
+      targetTheme = readThemeColors();
+      const dstBlend = targetTheme.isLight ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE;
+      bloomProgram.setBlendFunc(gl.SRC_ALPHA, dstBlend);
+      pointsProgram.setBlendFunc(gl.SRC_ALPHA, dstBlend);
+    }
+
+    const colorLerp = Math.min(1, 1 - Math.exp(-dt * 7.5));
+    const lerpVec3 = (vec: Vec3, target: [number, number, number]) => {
+      vec.x += (target[0] - vec.x) * colorLerp;
+      vec.y += (target[1] - vec.y) * colorLerp;
+      vec.z += (target[2] - vec.z) * colorLerp;
+    };
+    lerpVec3(uViolet.value, targetTheme.violet);
+    lerpVec3(uMagenta.value, targetTheme.magenta);
+    lerpVec3(uTeal.value, targetTheme.teal);
+    lerpVec3(uAmber.value, targetTheme.amber);
+
     renderer.render({ scene, camera });
 
     // Measure frame cadence & render work for quality tier adaptation
@@ -889,6 +922,17 @@ export function createGatewayOrb3D({
     setPointerTarget(nx: number, ny: number) {
       pointerTiltX.target = Math.max(-1, Math.min(1, nx));
       pointerTiltY.target = Math.max(-1, Math.min(1, ny));
+    },
+    refreshThemeColors() {
+      if (disposed) return;
+      colorSyncUntil = performance.now() + 820;
+      targetTheme = readThemeColors();
+      const dstBlend = targetTheme.isLight ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE;
+      bloomProgram.setBlendFunc(gl.SRC_ALPHA, dstBlend);
+      pointsProgram.setBlendFunc(gl.SRC_ALPHA, dstBlend);
+      if (paused) {
+        renderFrame(performance.now());
+      }
     },
     setSignals(signals: OrbReactionSignals) {
       rateSpring.target = Math.max(0, signals.requestRateRpm);

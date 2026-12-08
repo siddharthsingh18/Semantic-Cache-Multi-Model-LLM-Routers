@@ -42,6 +42,7 @@ export function isAuroraTierTheme(value: string | undefined | null): value is Au
 
 export function parseCssColorToRgb01(value: string, fallback: RgbVec3): RgbVec3 {
   const trimmed = value.trim();
+  if (!trimmed) return fallback;
   if (trimmed.startsWith("#")) {
     const hex = trimmed.slice(1);
     if (hex.length === 3) {
@@ -61,11 +62,24 @@ export function parseCssColorToRgb01(value: string, fallback: RgbVec3): RgbVec3 
       }
     }
   }
-  const rgbMatch = /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(trimmed);
+  const rgbMatch = /rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)/i.exec(trimmed);
   if (rgbMatch) {
     const r = Number(rgbMatch[1]) / 255;
     const g = Number(rgbMatch[2]) / 255;
     const b = Number(rgbMatch[3]) / 255;
+    if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+      return [
+        Math.min(1, Math.max(0, r)),
+        Math.min(1, Math.max(0, g)),
+        Math.min(1, Math.max(0, b)),
+      ];
+    }
+  }
+  const srgbMatch = /color\(\s*srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/i.exec(trimmed);
+  if (srgbMatch) {
+    const r = Number(srgbMatch[1]);
+    const g = Number(srgbMatch[2]);
+    const b = Number(srgbMatch[3]);
     if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
       return [
         Math.min(1, Math.max(0, r)),
@@ -95,7 +109,11 @@ export function resolveAuroraPalette(
   let cssThread = preset.thread;
 
   if (typeof window !== "undefined" && typeof getComputedStyle === "function") {
-    if (tierTheme === "default") {
+    const hasExplicitTierAttr =
+      document.documentElement.hasAttribute("data-tier-theme") ||
+      document.documentElement.hasAttribute("data-tier");
+
+    if (tierTheme === "default" && !hasExplicitTierAttr) {
       const style = getComputedStyle(document.documentElement);
       const rawBase = style.getPropertyValue("--aurora-uniform-base");
       const rawPrimary = style.getPropertyValue("--aurora-uniform-primary");
@@ -223,12 +241,22 @@ void main() {
   // Overhead ambient falloff (brighter near top edge, grounded at bottom)
   float topBias = smoothstep(-0.6, 0.55, centered.y);
 
-  vec3 color = u_baseColor;
-  color += u_primaryColor * violetRibbon * (0.20 + 0.07 * topBias);
-  color += u_secondaryColor * magentaRibbon * (0.16 + 0.05 * topBias);
-  color += u_threadColor * tealThread * 0.16;
+  // Light-mode vs dark-mode ribbon synthesis driven smoothly from u_baseColor luminance
+  float baseLuma = dot(u_baseColor, vec3(0.2126, 0.7152, 0.0722));
+  float lightMix = smoothstep(0.32, 0.56, baseLuma);
 
-  // Gentle vignette toward midnight base
+  vec3 darkColor = u_baseColor;
+  darkColor += u_primaryColor * violetRibbon * (0.20 + 0.07 * topBias);
+  darkColor += u_secondaryColor * magentaRibbon * (0.16 + 0.05 * topBias);
+  darkColor += u_threadColor * tealThread * 0.16;
+
+  vec3 lightColor = mix(u_baseColor, u_primaryColor, violetRibbon * (0.30 + 0.08 * topBias));
+  lightColor = mix(lightColor, u_secondaryColor, magentaRibbon * (0.26 + 0.06 * topBias));
+  lightColor = mix(lightColor, u_threadColor, tealThread * 0.22);
+
+  vec3 color = mix(darkColor, lightColor, lightMix);
+
+  // Gentle vignette toward canvas base
   float dist = length((v_uv - 0.5) * vec2(1.08, 1.12));
   float vignette = 1.0 - smoothstep(0.22, 0.95, dist);
   color = mix(u_baseColor, color, mix(0.45, 1.0, vignette));
@@ -237,11 +265,13 @@ void main() {
   float grain = (hash12(gl_FragCoord.xy + fract(u_time * 13.0) * 97.0) - 0.5) * 0.016;
   color = max(color + grain, 0.0);
 
-  // Keep peak background brightness safe for >= 4.5:1 WCAG contrast over the brightest frame
+  // Keep peak background luminance safe for >= 4.5:1 WCAG contrast in both dark and Dawn modes
   vec3 lin = color * (color * (color * 0.305306011 + 0.682171111) + 0.012522878);
   float linLuma = dot(lin, vec3(0.2126, 0.7152, 0.0722));
-  if (linLuma > 0.055) {
+  if (lightMix < 0.5 && linLuma > 0.055) {
     color *= pow(0.055 / linLuma, 1.0 / 2.2);
+  } else if (lightMix >= 0.5 && linLuma < 0.74) {
+    color = mix(color, vec3(0.99, 0.96, 0.94), 0.35);
   }
   color = clamp(color, 0.0, 1.0);
 

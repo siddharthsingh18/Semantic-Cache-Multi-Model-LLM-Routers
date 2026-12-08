@@ -30,11 +30,11 @@
 .primary {
   padding: 0 var(--space-5);
   background-color: var(--color-bg-pill-active);
-  background-image: linear-gradient(180deg, #ffffff 0%, #ede9fe 100%);
+  background-image: var(--gradient-pill-active);
   color: var(--color-text-inverse);
   box-shadow:
     var(--shadow-pill-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    inset 0 1px 0 var(--light-ambient-rim);
 }
 
 .primary::after {
@@ -62,11 +62,11 @@
 
 .primary.state-hover {
   background-color: var(--color-bg-pill-active-hover);
-  background-image: linear-gradient(180deg, #ffffff 0%, #ddd6fe 100%);
+  background-image: var(--gradient-pill-active-hover);
   box-shadow:
-    0 0 28px rgba(168, 85, 247, 0.56),
+    0 0 28px var(--color-glow-primary-pill),
     var(--shadow-pill-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    inset 0 1px 0 var(--light-ambient-rim);
 }
 
 .primary.state-hover::after {

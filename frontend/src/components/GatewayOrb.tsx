@@ -24,6 +24,7 @@ interface OrbPalette {
   magenta: string;
   teal: string;
   amber: string;
+  isLight: boolean;
 }
 
 const POINT_COUNT = 1800;
@@ -49,7 +50,7 @@ const SPHERE_POINTS = buildSpherePoints(POINT_COUNT);
 
 function readTokenPalette(): OrbPalette {
   if (typeof window === "undefined" || typeof getComputedStyle !== "function") {
-    return { violet: "", magenta: "", teal: "", amber: "" };
+    return { violet: "", magenta: "", teal: "", amber: "", isLight: false };
   }
   const style = getComputedStyle(document.documentElement);
   return {
@@ -57,6 +58,7 @@ function readTokenPalette(): OrbPalette {
     magenta: style.getPropertyValue("--color-accent-secondary").trim(),
     teal: style.getPropertyValue("--color-accent-teal").trim(),
     amber: style.getPropertyValue("--color-status-warning").trim(),
+    isLight: document.documentElement.dataset.moodTheme === "dawn",
   };
 }
 
@@ -96,8 +98,32 @@ export function GatewayOrb({
   const [webglReady, setWebglReady] = useState(false);
   const [webglFailed, setWebglFailed] = useState(false);
   const [qualityTier, setQualityTier] = useState<OrbQualityTier>("medium");
+  const [themeRevision, setThemeRevision] = useState(0);
 
   const reducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (typeof document === "undefined" || typeof window === "undefined") {
+      return;
+    }
+    const syncTheme = () => {
+      orb3dRef.current?.refreshThemeColors();
+      setThemeRevision((rev) => rev + 1);
+    };
+    window.addEventListener("llm-gateway:mood-theme", syncTheme);
+    window.addEventListener("llm-gateway:tier-theme", syncTheme);
+    const observer =
+      typeof MutationObserver !== "undefined" ? new MutationObserver(syncTheme) : null;
+    observer?.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-mood-theme", "data-tier-theme", "data-tier"],
+    });
+    return () => {
+      window.removeEventListener("llm-gateway:mood-theme", syncTheme);
+      window.removeEventListener("llm-gateway:tier-theme", syncTheme);
+      observer?.disconnect();
+    };
+  }, []);
 
   const rateRef = useRef(requestRateRpm);
   rateRef.current = requestRateRpm;
@@ -371,7 +397,7 @@ export function GatewayOrb({
       const cosX = Math.cos(rotX);
       const sinX = Math.sin(rotX);
 
-      ctx.globalCompositeOperation = "lighter";
+      ctx.globalCompositeOperation = palette.isLight ? "source-over" : "lighter";
       const rippleFront = (1 - fx.tealRipple) * 2 - 1;
 
       for (let i = 0; i < SPHERE_POINTS.length; i += 1) {
@@ -443,7 +469,7 @@ export function GatewayOrb({
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [shouldAnimate, webglReady]);
+  }, [shouldAnimate, webglReady, themeRevision]);
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();

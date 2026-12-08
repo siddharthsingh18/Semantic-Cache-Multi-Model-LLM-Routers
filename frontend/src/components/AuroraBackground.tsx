@@ -123,14 +123,19 @@ export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackground
   const [contextLost, setContextLost] = useState(false);
   const [domTierTheme, setDomTierTheme] = useState<AuroraTierTheme>(readDomTierTheme);
   const [themeRevision, setThemeRevision] = useState(0);
+  const colorSyncUntilRef = useRef(0);
+  const activeTierRef = useRef<AuroraTierTheme>("default");
+  const customPaletteRef = useRef<Partial<AuroraPalette> | undefined>(palette);
+  customPaletteRef.current = palette;
 
-  // Watch `:root` attributes/styles & custom events so Prompt 26 tier themes shift uniforms live
+  // Watch `:root` attributes/styles & custom events so Prompt 26 tier themes & mood themes shift uniforms live
   useEffect(() => {
     if (typeof document === "undefined" || typeof window === "undefined") {
       return;
     }
 
     const syncDomTheme = () => {
+      colorSyncUntilRef.current = performance.now() + 820;
       setDomTierTheme(readDomTierTheme());
       setThemeRevision((rev) => rev + 1);
     };
@@ -144,21 +149,24 @@ export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackground
     };
 
     window.addEventListener("llm-gateway:tier-theme", onTierThemeEvent);
+    window.addEventListener("llm-gateway:mood-theme", syncDomTheme);
 
     const observer =
       typeof MutationObserver !== "undefined" ? new MutationObserver(syncDomTheme) : null;
     observer?.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-tier-theme", "data-tier", "style", "class"],
+      attributeFilter: ["data-mood-theme", "data-tier-theme", "data-tier", "style", "class"],
     });
 
     return () => {
       window.removeEventListener("llm-gateway:tier-theme", onTierThemeEvent);
+      window.removeEventListener("llm-gateway:mood-theme", syncDomTheme);
       observer?.disconnect();
     };
   }, []);
 
   const activeTierTheme: AuroraTierTheme = theme ?? tierTheme ?? domTierTheme;
+  activeTierRef.current = activeTierTheme;
 
   const targetPalette = useMemo(
     () => resolveAuroraPalette(activeTierTheme, palette),
@@ -206,10 +214,18 @@ export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackground
       simTimeRef.current += dtSec;
     }
 
+    // Track 700ms @property CSS transitions live across frames so WebGL uniforms stay locked to CSS
+    if (!snapColors && colorSyncUntilRef.current > performance.now()) {
+      targetPaletteRef.current = resolveAuroraPalette(
+        activeTierRef.current,
+        customPaletteRef.current,
+      );
+    }
+
     if (snapColors) {
       currentPaletteRef.current = clonePalette(targetPaletteRef.current);
     } else {
-      const blendAlpha = Math.min(1, 1 - Math.exp(-Math.max(0.016, dtSec) * 8));
+      const blendAlpha = Math.min(1, 1 - Math.exp(-Math.max(0.016, dtSec) * 6));
       lerpPalette(currentPaletteRef.current, targetPaletteRef.current, blendAlpha);
     }
 
