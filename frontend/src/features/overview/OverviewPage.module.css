@@ -60,7 +60,6 @@
   max-width: 10.5rem;
   width: 100%;
   margin: 0 auto;
-  will-change: transform;
 }
 
 @supports not (animation-timeline: view()) {
@@ -214,6 +213,10 @@
   opacity: 0.62;
   transform: scale(0.98);
   animation: heroHaloBreathe var(--duration-breathe) ease-in-out infinite alternate;
+}
+
+.heroCta:hover::after,
+.heroCta:active::after {
   will-change: transform, opacity;
 }
 

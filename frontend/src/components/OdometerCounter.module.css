@@ -37,7 +37,6 @@
   pointer-events: none;
   transform: translate3d(0, calc(var(--digit, 0) * -1.15em), 0);
   transition: transform var(--duration-change) var(--ease-standard);
-  will-change: transform;
 }
 
 .digitTrack::before {

@@ -3,6 +3,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge, BrandLockup, GlassCard, HeadlineReveal } from "../../components";
+import { useFrameBudget, useRegisterAnimation } from "../../lib/frameBudget";
 import { useReducedMotion } from "../../lib/useReducedMotion";
 import { LensPrismStage } from "./LensPrismStage";
 import { useCardTilt, useMagneticMotion } from "./useLandingEffects";
@@ -55,8 +56,12 @@ function TiltFeatureCard({ feature, reducedMotion, index }: TiltFeatureCardProps
 
 export function WelcomePage() {
   const reducedMotion = useReducedMotion();
+  const budget = useFrameBudget();
+  const parallaxEnabled = !reducedMotion && budget.parallaxEnabled;
   const pageRef = useRef<HTMLDivElement>(null);
   const storySectionRef = useRef<HTMLElement>(null);
+
+  useRegisterAnimation("welcome-scroll-story", !reducedMotion);
 
   const [activeStageIndex, setActiveStageIndex] = useState(0);
   const [heroOrbOffset, setHeroOrbOffset] = useState({ x: 0, y: 0 });
@@ -72,7 +77,7 @@ export function WelcomePage() {
   }, []);
 
   const handleHeroPointerMove = (event: PointerEvent<HTMLElement>) => {
-    if (reducedMotion) return;
+    if (!parallaxEnabled) return;
     if (
       typeof window !== "undefined" &&
       typeof window.matchMedia === "function" &&
@@ -110,19 +115,21 @@ export function WelcomePage() {
 
     const ctx = gsap.context(() => {
       // Parallax atmospheric layers (composited transforms only)
-      for (const layer of root.querySelectorAll<HTMLElement>("[data-parallax-speed]")) {
-        const speed = Number(layer.dataset.parallaxSpeed ?? "0");
-        if (!Number.isFinite(speed) || speed === 0) continue;
-        gsap.to(layer, {
-          y: speed,
-          ease: "none",
-          scrollTrigger: {
-            trigger: root,
-            start: "top top",
-            end: "bottom bottom",
-            scrub: true,
-          },
-        });
+      if (parallaxEnabled) {
+        for (const layer of root.querySelectorAll<HTMLElement>("[data-parallax-speed]")) {
+          const speed = Number(layer.dataset.parallaxSpeed ?? "0");
+          if (!Number.isFinite(speed) || speed === 0) continue;
+          gsap.to(layer, {
+            y: speed,
+            ease: "none",
+            scrollTrigger: {
+              trigger: root,
+              start: "top top",
+              end: "bottom bottom",
+              scrub: true,
+            },
+          });
+        }
       }
 
       // Masked display reveals on section titles
@@ -165,7 +172,7 @@ export function WelcomePage() {
     return () => {
       ctx.revert();
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, parallaxEnabled]);
 
   const activeStage = STORY_STAGES[activeStageIndex] ?? STORY_STAGES[0];
   const storyStreamCounts =

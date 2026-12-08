@@ -279,7 +279,13 @@ export function OverviewPage() {
 
       {stats.isPending && (
         <div aria-busy="true" className={styles.page} data-testid="overview-skeleton">
-          <GlassCard className={styles.heroCard} enterIndex={0} enterRole="hero" tint="violet">
+          <GlassCard
+            backdropBlur
+            className={styles.heroCard}
+            enterIndex={0}
+            enterRole="hero"
+            tint="violet"
+          >
             <Skeleton variant="text" width="10rem" />
             <Skeleton height="3.25rem" variant="rect" width="12rem" />
             <Skeleton variant="text" width="60%" />
@@ -323,7 +329,13 @@ export function OverviewPage() {
 
       {populated && (
         <>
-          <GlassCard className={styles.heroCard} enterIndex={0} enterRole="hero" tint="violet">
+          <GlassCard
+            backdropBlur
+            className={styles.heroCard}
+            enterIndex={0}
+            enterRole="hero"
+            tint="violet"
+          >
             <div className={styles.heroBody}>
               <div className={styles.heroTopRow}>
                 <span className={styles.heroEyebrow}>Money saved vs always-large</span>

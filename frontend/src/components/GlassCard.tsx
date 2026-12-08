@@ -21,6 +21,7 @@ interface GlassCardBaseProps {
   enterIndex?: number;
   enterRole?: "ui" | "hero";
   scrollReveal?: boolean;
+  backdropBlur?: boolean;
   className?: string;
   elementRef?: (el: HTMLElement | null) => void;
 }
@@ -53,6 +54,7 @@ export function GlassCard(props: GlassCardProps) {
     enterIndex,
     enterRole = "ui",
     scrollReveal,
+    backdropBlur = false,
     className,
     elementRef,
   } = props;
@@ -78,6 +80,7 @@ export function GlassCard(props: GlassCardProps) {
     stateClass,
     enterIndex !== undefined ? (enterRole === "hero" ? styles.enterHero : styles.enterUi) : "",
     enableScrollReveal ? styles.scrollReveal : "",
+    backdropBlur ? styles.backdropBlur : "",
     className ?? "",
   ]
     .filter(Boolean)
@@ -105,6 +108,7 @@ export function GlassCard(props: GlassCardProps) {
     delete buttonProps.enterIndex;
     delete buttonProps.enterRole;
     delete buttonProps.scrollReveal;
+    delete buttonProps.backdropBlur;
     delete buttonProps.className;
     delete buttonProps.as;
     delete buttonProps.elementRef;
@@ -144,6 +148,7 @@ export function GlassCard(props: GlassCardProps) {
   delete elementProps.enterIndex;
   delete elementProps.enterRole;
   delete elementProps.scrollReveal;
+  delete elementProps.backdropBlur;
   delete elementProps.className;
   delete elementProps.as;
   delete elementProps.onClick;

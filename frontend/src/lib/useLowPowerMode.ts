@@ -23,17 +23,28 @@ function readLowPowerOverride(): boolean {
   return document.documentElement.dataset.powerSaver === "true";
 }
 
+function readReducedData(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  try {
+    return window.matchMedia("(prefers-reduced-data: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Detects browser battery-saver / low-power signals (`saveData`, low discharging
- * battery via Battery Status API, or explicit `data-power-saver="true"` on `:root`).
+ * Detects browser battery-saver / reduced-data / low-power signals (`saveData`,
+ * `prefers-reduced-data`, low discharging battery, or explicit `data-power-saver="true"`).
  */
 export function useLowPowerMode(): boolean {
   const [lowPower, setLowPower] = useState<boolean>(() => {
     if (typeof navigator === "undefined") {
-      return false;
+      return readReducedData() || readLowPowerOverride();
     }
     const nav = navigator as NavigatorWithPowerApis;
-    return Boolean(nav.connection?.saveData) || readLowPowerOverride();
+    return Boolean(nav.connection?.saveData) || readReducedData() || readLowPowerOverride();
   });
 
   useEffect(() => {
@@ -48,14 +59,25 @@ export function useLowPowerMode(): boolean {
     const recompute = () => {
       if (disposed) return;
       const saveData = Boolean(nav.connection?.saveData);
+      const reducedData = readReducedData();
       const batteryLow =
         batteryRef !== null && !batteryRef.charging && batteryRef.level <= LOW_BATTERY_THRESHOLD;
       const override = readLowPowerOverride();
-      setLowPower(saveData || batteryLow || override);
+      setLowPower(saveData || reducedData || batteryLow || override);
     };
 
     const connection = nav.connection;
     connection?.addEventListener("change", recompute);
+    const rdMedia =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-data: reduce)")
+        : null;
+    if (
+      rdMedia &&
+      typeof (rdMedia as { addEventListener?: unknown }).addEventListener === "function"
+    ) {
+      rdMedia.addEventListener("change", recompute);
+    }
 
     const onCustomPowerEvent = () => {
       recompute();
@@ -91,6 +113,12 @@ export function useLowPowerMode(): boolean {
     return () => {
       disposed = true;
       connection?.removeEventListener("change", recompute);
+      if (
+        rdMedia &&
+        typeof (rdMedia as { removeEventListener?: unknown }).removeEventListener === "function"
+      ) {
+        rdMedia.removeEventListener("change", recompute);
+      }
       window.removeEventListener("llm-gateway:power-mode", onCustomPowerEvent);
       observer?.disconnect();
       if (batteryRef) {

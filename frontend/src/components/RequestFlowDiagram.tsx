@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useFrameBudget, useRegisterAnimation } from "../lib/frameBudget";
 import { useDocumentVisible } from "../lib/useDocumentVisible";
 import { useInViewport } from "../lib/useInViewport";
 import { useReducedMotion } from "../lib/useReducedMotion";
@@ -270,6 +271,8 @@ export function RequestFlowDiagram({
   const isInViewport = useInViewport(wrapRef);
   const isDocVisible = useDocumentVisible();
   const reducedMotion = useReducedMotion();
+  const budget = useFrameBudget();
+  const dataConstrained = budget.reducedData || budget.saveData;
 
   const [activeLane, setActiveLane] = useState<FlowLaneKey | null>(null);
 
@@ -291,7 +294,17 @@ export function RequestFlowDiagram({
   const largeCount = splitMap.get("large") ?? 0;
   const blockedCount = Math.max(0, blocked);
 
-  const targetParticleCount = computeTargetParticleCount(requestRateRpm, total);
+  const rawTargetParticleCount = computeTargetParticleCount(requestRateRpm, total);
+  const targetParticleCount =
+    rawTargetParticleCount > 0
+      ? Math.max(
+          1,
+          Math.min(
+            MAX_FLOW_PARTICLES,
+            Math.round(rawTargetParticleCount * budget.particleMultiplier),
+          ),
+        )
+      : 0;
 
   const particles = useMemo(
     () =>
@@ -304,8 +317,10 @@ export function RequestFlowDiagram({
     [targetParticleCount, cacheCount, blockedCount, smallCount, largeCount],
   );
 
-  const isPaused = !reducedMotion && (!isInViewport || !isDocVisible);
-  const shouldAnimate = !reducedMotion && isInViewport && isDocVisible && particles.length > 0;
+  const isPaused = !reducedMotion && (!isInViewport || !isDocVisible || dataConstrained);
+  const shouldAnimate =
+    !reducedMotion && isInViewport && isDocVisible && !dataConstrained && particles.length > 0;
+  useRegisterAnimation("request-flow-particles", shouldAnimate);
 
   useEffect(() => {
     if (!shouldAnimate || typeof window === "undefined") {
@@ -590,7 +605,7 @@ export function RequestFlowDiagram({
           <path
             className={styles.flowLaneGlow}
             d={segToPathD(CURVE_INCOMING)}
-            filter={`url(#${glowFilterId})`}
+            filter={budget.glowBlurEnabled ? `url(#${glowFilterId})` : undefined}
             stroke="var(--color-accent-primary)"
             strokeWidth={7}
           />
@@ -638,7 +653,7 @@ export function RequestFlowDiagram({
                 <path
                   className={styles.flowLaneGlow}
                   d={pathD}
-                  filter={`url(#${glowFilterId})`}
+                  filter={budget.glowBlurEnabled ? `url(#${glowFilterId})` : undefined}
                   stroke={lane.glow}
                   strokeWidth={7}
                 />

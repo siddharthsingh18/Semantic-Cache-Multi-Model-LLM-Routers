@@ -57,6 +57,10 @@
   transition:
     opacity var(--duration-change) var(--ease-standard),
     filter var(--duration-change) var(--ease-standard);
+}
+
+.primary:hover::after,
+.primary:active::after {
   will-change: transform, opacity;
 }
 

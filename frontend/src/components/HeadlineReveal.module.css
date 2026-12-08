@@ -48,7 +48,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .wordInner {
-    will-change: opacity;
     animation: lineFade var(--duration-ui) var(--ease-standard) backwards;
     animation-delay: 0ms;
   }

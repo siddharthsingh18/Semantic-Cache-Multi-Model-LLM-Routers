@@ -90,13 +90,6 @@
   transition: opacity var(--duration-ui) var(--ease-standard);
 }
 
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .navIndicator {
-    -webkit-backdrop-filter: blur(var(--blur-glass-sm));
-    backdrop-filter: blur(var(--blur-glass-sm));
-  }
-}
-
 .navItem {
   position: relative;
   z-index: 1;
@@ -201,6 +194,9 @@
   );
   box-shadow: 0 0 18px var(--color-glow-brand);
   transform-origin: center top;
+}
+
+.pullIndicator:not([data-state="idle"]) .pullOrb {
   will-change: transform, opacity;
 }
 
@@ -226,7 +222,6 @@
 .swipeStage {
   min-width: 0;
   touch-action: pan-y pinch-zoom;
-  will-change: transform;
 }
 
 .topBar {
@@ -266,7 +261,7 @@
   from {
     padding: var(--space-1) 0;
     background-color: transparent;
-    backdrop-filter: blur(0px);
+    backdrop-filter: none;
     box-shadow: none;
     transform: scale(1);
   }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useFrameBudget, useHeavyCanvasSlot, useRegisterAnimation } from "../lib/frameBudget";
 import { useReducedMotion } from "../lib/useReducedMotion";
 import styles from "./GatewayOrb.module.css";
 import type { Orb3DController, OrbQualityTier } from "./gatewayOrb3d";
@@ -101,6 +102,12 @@ export function GatewayOrb({
   const [themeRevision, setThemeRevision] = useState(0);
 
   const reducedMotion = useReducedMotion();
+  const budget = useFrameBudget();
+  const dataConstrained = budget.reducedData || budget.saveData;
+  const particleMulRef = useRef(budget.particleMultiplier);
+  particleMulRef.current = budget.particleMultiplier;
+  const glowBlurRef = useRef(budget.glowBlurEnabled);
+  glowBlurRef.current = budget.glowBlurEnabled;
 
   useEffect(() => {
     if (typeof document === "undefined" || typeof window === "undefined") {
@@ -199,8 +206,15 @@ export function GatewayOrb({
     };
   }, []);
 
-  const shouldAnimate = isVisibleOnScreen && isTabVisible && !reducedMotion;
+  const wantsAnimate = isVisibleOnScreen && isTabVisible && !reducedMotion && !dataConstrained;
+  const canvasPermitted = useHeavyCanvasSlot("gateway-orb", {
+    priority: 20,
+    enabled: wantsAnimate,
+  });
+  const shouldAnimate = wantsAnimate && canvasPermitted;
   const shouldUseWebGL = !reducedMotion && !webglFailed;
+
+  useRegisterAnimation(webglReady ? "gateway-orb-3d" : "gateway-orb-2d", shouldAnimate);
 
   // Size fallback canvas cleanly with DPR capped at 2, and notify 3D renderer on resize
   const sizeRef = useRef({ cssSize: 220, dpr: 1 });
@@ -283,6 +297,11 @@ export function GatewayOrb({
         }
 
         orb3dRef.current = controller;
+        controller.setBudgetConstraints?.({
+          particleMultiplier: particleMulRef.current,
+          shaderResolutionScale: budget.shaderResolutionScale,
+          glowBlurEnabled: glowBlurRef.current,
+        });
         controller.setPaused(!shouldAnimate);
         setWebglReady(true);
       })
@@ -305,10 +324,18 @@ export function GatewayOrb({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shouldUseWebGL]);
 
-  // Sync pause state to active 3D controller without re-initializing WebGL
+  // Sync pause & FrameBudget quality constraints to active 3D controller
   useEffect(() => {
     orb3dRef.current?.setPaused(!shouldAnimate);
   }, [shouldAnimate]);
+
+  useEffect(() => {
+    orb3dRef.current?.setBudgetConstraints?.({
+      particleMultiplier: budget.particleMultiplier,
+      shaderResolutionScale: budget.shaderResolutionScale,
+      glowBlurEnabled: budget.glowBlurEnabled,
+    });
+  }, [budget.particleMultiplier, budget.shaderResolutionScale, budget.glowBlurEnabled]);
 
   // Static reduced-motion / 2D fallback canvas renderer
   useEffect(() => {
@@ -370,7 +397,7 @@ export function GatewayOrb({
       const swellScale = fx.violetSwell * 0.09;
       const baseRadius = cssSize * (0.34 + breathe + swellScale);
 
-      if (palette.violet && palette.magenta && palette.teal) {
+      if (glowBlurRef.current && palette.violet && palette.magenta && palette.teal) {
         const halo = ctx.createRadialGradient(
           cx + spring.x * 12,
           cy + spring.y * 12,
@@ -400,7 +427,8 @@ export function GatewayOrb({
       ctx.globalCompositeOperation = palette.isLight ? "source-over" : "lighter";
       const rippleFront = (1 - fx.tealRipple) * 2 - 1;
 
-      for (let i = 0; i < SPHERE_POINTS.length; i += 1) {
+      const stride = particleMulRef.current < 0.4 ? 4 : particleMulRef.current < 0.75 ? 2 : 1;
+      for (let i = 0; i < SPHERE_POINTS.length; i += stride) {
         const pt = SPHERE_POINTS[i];
         const wave = 1 + 0.055 * Math.sin(pt.phase * 3 + breathPhase * 1.3 + pt.y * 4);
         const sx = pt.x * wave;

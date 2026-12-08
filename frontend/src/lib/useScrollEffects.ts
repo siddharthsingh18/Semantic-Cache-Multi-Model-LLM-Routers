@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from "react";
+import { useFrameBudget, useRegisterAnimation } from "./frameBudget";
 import { useReducedMotion } from "./useReducedMotion";
 
 /**
@@ -76,12 +77,16 @@ export function useHeaderScrollEffect(
 export function useOrbParallax(ref: RefObject<HTMLElement | null>, maxOffsetPx = 22): void {
   const reducedMotion = useReducedMotion();
   const nativeTimeline = supportsScrollTimeline();
+  const budget = useFrameBudget();
+  const parallaxActive = !reducedMotion && budget.parallaxEnabled;
+
+  useRegisterAnimation("orb-parallax", parallaxActive);
 
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof window === "undefined") return;
 
-    if (reducedMotion || nativeTimeline) {
+    if (!parallaxActive || nativeTimeline) {
       el.style.removeProperty("--orb-parallax-y");
       return;
     }
@@ -133,7 +138,7 @@ export function useOrbParallax(ref: RefObject<HTMLElement | null>, maxOffsetPx =
         window.cancelAnimationFrame(rafId);
       }
     };
-  }, [maxOffsetPx, nativeTimeline, reducedMotion, ref]);
+  }, [maxOffsetPx, nativeTimeline, parallaxActive, ref]);
 }
 
 /**

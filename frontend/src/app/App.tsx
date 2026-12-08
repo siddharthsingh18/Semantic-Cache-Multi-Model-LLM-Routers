@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Route, Routes } from "react-router-dom";
-import { AuroraBackground, BrandMark, GlassCard, Skeleton } from "../components";
+import { AuroraBackground, BrandMark, GlassCard, PerfDebugOverlay, Skeleton } from "../components";
 import { useSharedLightModel } from "../lib/lightModel";
 import { useMoodController } from "../lib/moodStore";
 import { createQueryClient } from "../lib/queryClient";
@@ -103,6 +103,7 @@ export function App({ queryClient }: AppProps) {
       <TransitionBrowserRouter>
         <AppRoutes />
       </TransitionBrowserRouter>
+      <PerfDebugOverlay />
     </QueryClientProvider>
   );
 }

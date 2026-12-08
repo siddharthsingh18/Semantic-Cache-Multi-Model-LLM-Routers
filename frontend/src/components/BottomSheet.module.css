@@ -36,7 +36,6 @@
   flex-direction: column;
   overflow: hidden;
   outline: none;
-  will-change: transform;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 

@@ -10,10 +10,17 @@ export interface OrbReactionSignals {
   largeCalls: number;
 }
 
+export interface OrbBudgetConstraints {
+  particleMultiplier: number;
+  shaderResolutionScale: number;
+  glowBlurEnabled: boolean;
+}
+
 export interface Orb3DController {
   setSize: (cssSize: number) => void;
   setPointerTarget: (nx: number, ny: number) => void;
   setSignals: (signals: OrbReactionSignals) => void;
+  setBudgetConstraints?: (constraints: OrbBudgetConstraints) => void;
   refreshThemeColors: () => void;
   setPaused: (paused: boolean) => void;
   dispose: () => void;
@@ -778,22 +785,36 @@ export function createGatewayOrb3D({
   let emaWorkMs = 1.0;
   let slowStreak = 0;
   let fastStreak = 0;
+  let extParticleMul = 1;
+  let extShaderScale = 1;
+  let extGlowBlur = true;
 
-  const applyTier = (nextTier: OrbQualityTier) => {
-    if (nextTier === activeTier) return;
-    activeTier = nextTier;
-    const spec = QUALITY_TIER_SPECS[nextTier];
-    pointsGeometry.setDrawRange(0, spec.pointCount);
-    sizeMulSpring.target = spec.pointSizeMul;
-    alphaMulSpring.target = spec.pointAlphaMul;
-    bloomMesh.visible = spec.showBloom;
+  const syncBudgetRendering = () => {
+    const spec = QUALITY_TIER_SPECS[activeTier];
+    const targetPts = Math.max(
+      900,
+      Math.min(MAX_POINTS, Math.round(spec.pointCount * extParticleMul)),
+    );
+    pointsGeometry.setDrawRange(0, targetPts);
+    sizeMulSpring.target = spec.pointSizeMul * (extParticleMul < 0.6 ? 1.2 : 1);
+    alphaMulSpring.target = spec.pointAlphaMul * (extParticleMul < 0.6 ? 1.25 : 1);
+    bloomMesh.visible = spec.showBloom && extGlowBlur;
 
-    const nextDpr = Math.min(spec.maxDpr, window.devicePixelRatio || 1);
-    if (renderer.dpr !== nextDpr) {
+    const nextDpr = Math.max(
+      0.5,
+      Math.min(spec.maxDpr * extShaderScale, (window.devicePixelRatio || 1) * extShaderScale),
+    );
+    if (Math.abs(renderer.dpr - nextDpr) > 0.01) {
       renderer.dpr = nextDpr;
       renderer.setSize(cssSize, cssSize);
       uViewportHeight.value = cssSize * nextDpr;
     }
+  };
+
+  const applyTier = (nextTier: OrbQualityTier) => {
+    if (nextTier === activeTier) return;
+    activeTier = nextTier;
+    syncBudgetRendering();
     onTierChange?.(nextTier);
   };
 
@@ -922,6 +943,13 @@ export function createGatewayOrb3D({
     setPointerTarget(nx: number, ny: number) {
       pointerTiltX.target = Math.max(-1, Math.min(1, nx));
       pointerTiltY.target = Math.max(-1, Math.min(1, ny));
+    },
+    setBudgetConstraints(constraints: OrbBudgetConstraints) {
+      if (disposed) return;
+      extParticleMul = Math.max(0.1, Math.min(1, constraints.particleMultiplier));
+      extShaderScale = Math.max(0.5, Math.min(1, constraints.shaderResolutionScale));
+      extGlowBlur = constraints.glowBlurEnabled;
+      syncBudgetRendering();
     },
     refreshThemeColors() {
       if (disposed) return;

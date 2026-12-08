@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { setAnimationActive, setPageBusySource } from "../lib/frameBudget";
 import { triggerHaptic } from "../lib/haptics";
 import { useFocusTrap } from "../lib/useFocusTrap";
 import { useReducedMotion } from "../lib/useReducedMotion";
@@ -98,6 +99,12 @@ export function BottomSheet({
     [],
   );
 
+  const setSheetWillChange = useCallback((active: boolean) => {
+    if (sheetRef.current) {
+      sheetRef.current.style.willChange = active ? "transform" : "auto";
+    }
+  }, []);
+
   const animateToSnap = useCallback(
     (targetSnap: SheetSnapPoint, flingVelocity = 0) => {
       const offsets = computeSnapOffsets(getViewportHeight());
@@ -105,29 +112,35 @@ export function BottomSheet({
       setSnap(targetSnap);
 
       if (reducedMotion) {
+        setSheetWillChange(false);
         y.set(targetY);
         return;
       }
 
+      setSheetWillChange(true);
       void animate(y, targetY, {
         type: "spring",
         stiffness: 380,
         damping: 34,
         mass: 0.9,
         velocity: flingVelocity,
+      }).then(() => {
+        setSheetWillChange(false);
       });
     },
-    [getViewportHeight, reducedMotion, y],
+    [getViewportHeight, reducedMotion, setSheetWillChange, y],
   );
 
   const dismissWithSpring = useCallback(
     (flingVelocity = 0) => {
       const offsets = computeSnapOffsets(getViewportHeight());
       if (reducedMotion) {
+        setSheetWillChange(false);
         onClose();
         return;
       }
 
+      setSheetWillChange(true);
       const controls = animate(y, offsets.close, {
         type: "spring",
         stiffness: 420,
@@ -135,30 +148,46 @@ export function BottomSheet({
         velocity: flingVelocity,
       });
       void controls.then(() => {
+        setSheetWillChange(false);
         onClose();
       });
     },
-    [getViewportHeight, onClose, reducedMotion, y],
+    [getViewportHeight, onClose, reducedMotion, setSheetWillChange, y],
   );
 
   useEffect(() => {
-    if (!open) return;
+    setAnimationActive("bottom-sheet", open);
+    if (!open) {
+      setPageBusySource("bottom-sheet-drag", false);
+      return;
+    }
     const offsets = computeSnapOffsets(getViewportHeight());
     setSnap(initialSnap);
 
     if (reducedMotion) {
+      setSheetWillChange(false);
       y.set(offsets[initialSnap]);
-      return;
+      return () => {
+        setAnimationActive("bottom-sheet", false);
+        setPageBusySource("bottom-sheet-drag", false);
+      };
     }
 
+    setSheetWillChange(true);
     y.set(offsets.close);
     void animate(y, offsets[initialSnap], {
       type: "spring",
       stiffness: 360,
       damping: 32,
       mass: 0.9,
+    }).then(() => {
+      setSheetWillChange(false);
     });
-  }, [getViewportHeight, initialSnap, open, reducedMotion, y]);
+    return () => {
+      setAnimationActive("bottom-sheet", false);
+      setPageBusySource("bottom-sheet-drag", false);
+    };
+  }, [getViewportHeight, initialSnap, open, reducedMotion, setSheetWillChange, y]);
 
   const windowCleanupRef = useRef<(() => void) | null>(null);
 
@@ -214,6 +243,7 @@ export function BottomSheet({
     const d = dragRef.current;
     if (!d.active) return;
     d.active = false;
+    setPageBusySource("bottom-sheet-drag", false);
     windowCleanupRef.current?.();
     windowCleanupRef.current = null;
 
@@ -259,6 +289,8 @@ export function BottomSheet({
 
   const startDrag = (clientY: number, pointerId: number) => {
     const now = performance.now();
+    setSheetWillChange(true);
+    setPageBusySource("bottom-sheet-drag", true);
     dragRef.current = {
       active: true,
       pointerId,

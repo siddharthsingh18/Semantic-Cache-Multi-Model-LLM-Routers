@@ -12,6 +12,7 @@ import { Link, NavLink, Outlet, matchPath, useLocation } from "react-router-dom"
 import { Badge, BrandLockup, ErrorBoundary } from "../components";
 import { applyRubberBand } from "../components/bottomSheetPhysics";
 import { useAuthCredentials } from "../lib/authStore";
+import { setAnimationActive, setPageBusySource } from "../lib/frameBudget";
 import { triggerHaptic } from "../lib/haptics";
 import { queryKeys, useHealth } from "../lib/queries";
 import { useConnectionStatus } from "../lib/useConnectionStatus";
@@ -187,6 +188,11 @@ export function AppShell() {
       if (Math.abs(dx) > Math.abs(dy) * 1.35) {
         g.axis = "x";
         lastGestureCommitTsRef.current = performance.now();
+        setPageBusySource("tab-swipe", true);
+        setAnimationActive("tab-swipe-pull", true);
+        if (swipeStageRef.current) {
+          swipeStageRef.current.style.willChange = "transform";
+        }
       } else if (
         pullState !== "refreshing" &&
         dy > 10 &&
@@ -195,6 +201,8 @@ export function AppShell() {
       ) {
         g.axis = "y";
         lastGestureCommitTsRef.current = performance.now();
+        setPageBusySource("pull-refresh", true);
+        setAnimationActive("tab-swipe-pull", true);
       } else {
         // Normal vertical scrolling: disengage immediately so we never fight scrolling
         g.active = false;
@@ -236,11 +244,22 @@ export function AppShell() {
       lastGestureCommitTsRef.current = performance.now();
       if (reducedMotion) {
         swipeX.set(0);
+        if (swipeStageRef.current) {
+          swipeStageRef.current.style.willChange = "auto";
+        }
+        setPageBusySource("tab-swipe", false);
+        setAnimationActive("tab-swipe-pull", false);
       } else {
         void animate(swipeX, 0, {
           type: "spring",
           stiffness: 420,
           damping: 36,
+        }).then(() => {
+          if (swipeStageRef.current) {
+            swipeStageRef.current.style.willChange = "auto";
+          }
+          setPageBusySource("tab-swipe", false);
+          setAnimationActive("tab-swipe-pull", false);
         });
       }
 
@@ -274,6 +293,8 @@ export function AppShell() {
           qc.refetchQueries({ queryKey: queryKeys.health }),
         ]).finally(() => {
           setPullState("idle");
+          setPageBusySource("pull-refresh", false);
+          setAnimationActive("tab-swipe-pull", false);
           if (reducedMotion) {
             pullY.set(0);
           } else {
@@ -282,6 +303,8 @@ export function AppShell() {
         });
       } else {
         setPullState("idle");
+        setPageBusySource("pull-refresh", false);
+        setAnimationActive("tab-swipe-pull", false);
         if (reducedMotion) {
           pullY.set(0);
         } else {

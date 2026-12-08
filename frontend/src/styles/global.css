@@ -196,3 +196,22 @@ html[data-vt-kind="shared"]::view-transition-new(route-content) {
     animation-delay: 0ms !important;
   }
 }
+
+:root[data-quality-blur="reduced"] {
+  --blur-glass-sm: 0px;
+  --blur-glass-md: 0px;
+  --blur-glass-lg: 0px;
+  --blur-glow-sm: 0px;
+  --blur-glow-md: 0px;
+  --blur-glow-lg: 0px;
+}
+
+:root[data-quality-blur="reduced"] * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+:root[data-quality-parallax="off"] [data-parallax-speed] {
+  transform: none !important;
+  will-change: auto !important;
+}

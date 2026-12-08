@@ -31,13 +31,6 @@
   transition: opacity var(--duration-ui) var(--ease-standard);
 }
 
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .tabIndicator {
-    -webkit-backdrop-filter: blur(var(--blur-glass-sm));
-    backdrop-filter: blur(var(--blur-glass-sm));
-  }
-}
-
 .tab {
   position: relative;
   z-index: 1;

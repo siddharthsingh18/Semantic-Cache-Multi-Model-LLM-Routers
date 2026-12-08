@@ -25,6 +25,9 @@
   position: absolute;
   border-radius: var(--radius-pill);
   filter: blur(var(--blur-aurora));
+}
+
+.root:not(.paused) .blob {
   will-change: transform;
 }
 

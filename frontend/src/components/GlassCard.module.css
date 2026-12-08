@@ -10,7 +10,7 @@
   position: relative;
   border-radius: var(--radius-card);
   border: 1px solid var(--color-border-default);
-  background-color: var(--color-bg-glass-fallback);
+  background-color: var(--color-bg-surface);
   background-image: var(--light-ambient-top-sheen), var(--texture-glass-noise);
   background-size:
     100% 100%,
@@ -27,9 +27,10 @@
     border-color var(--duration-tap) var(--ease-standard);
 }
 
+/* Frosted translucency relies on surface alpha & specular rims rather than per-card backdrop blur
+   so dense grids/lists stay within the <= 3 blurred-layers budget on mobile GPUs. */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .card {
-    background-color: var(--color-bg-surface);
+  .backdropBlur {
     -webkit-backdrop-filter: blur(var(--blur-glass-md));
     backdrop-filter: blur(var(--blur-glass-md));
   }

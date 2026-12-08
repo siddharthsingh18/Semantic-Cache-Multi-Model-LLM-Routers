@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useFrameBudget, useHeavyCanvasSlot, useRegisterAnimation } from "../lib/frameBudget";
 import { useDocumentVisible } from "../lib/useDocumentVisible";
 import { useLowPowerMode } from "../lib/useLowPowerMode";
 import { useReducedMotion } from "../lib/useReducedMotion";
@@ -19,7 +20,7 @@ const FRAME_JITTER_TOLERANCE_MS = 2.0;
 
 export type AuroraFallbackReason = "none" | "webgl-unavailable" | "context-lost" | "reduced-motion";
 
-export type AuroraPauseReason = "none" | "hidden" | "low-power" | "reduced-motion";
+export type AuroraPauseReason = "none" | "hidden" | "low-power" | "reduced-motion" | "busy-yield";
 
 export interface AuroraBackgroundProps {
   /**
@@ -56,6 +57,21 @@ function lerpChannel(cur: number, target: number, alpha: number): number {
   return cur + (target - cur) * alpha;
 }
 
+function paletteChannelsEqual(a: AuroraPalette | null, b: AuroraPalette): boolean {
+  if (!a) return false;
+  for (let i = 0; i < 3; i += 1) {
+    if (
+      Math.abs(a.base[i] - b.base[i]) > 0.002 ||
+      Math.abs(a.primary[i] - b.primary[i]) > 0.002 ||
+      Math.abs(a.secondary[i] - b.secondary[i]) > 0.002 ||
+      Math.abs(a.thread[i] - b.thread[i]) > 0.002
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function lerpPalette(cur: MutablePalette, target: AuroraPalette, alpha: number): void {
   for (let i = 0; i < 3; i += 1) {
     cur.base[i] = lerpChannel(cur.base[i], target.base[i], alpha);
@@ -82,6 +98,7 @@ function syncCanvasResolution(
   container: HTMLElement | null,
   canvas: HTMLCanvasElement,
   gl: WebGLRenderingContext,
+  renderScale: number,
 ): boolean {
   const cssW =
     container && container.clientWidth > 0
@@ -96,8 +113,8 @@ function syncCanvasResolution(
         ? window.innerHeight
         : 720;
 
-  const targetW = Math.max(1, Math.round(cssW * RENDER_SCALE));
-  const targetH = Math.max(1, Math.round(cssH * RENDER_SCALE));
+  const targetW = Math.max(1, Math.round(cssW * renderScale));
+  const targetH = Math.max(1, Math.round(cssH * renderScale));
 
   const resized = canvas.width !== targetW || canvas.height !== targetH;
   if (resized) {
@@ -118,6 +135,7 @@ export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackground
   const visible = useDocumentVisible();
   const lowPower = useLowPowerMode();
   const reducedMotion = useReducedMotion();
+  const budget = useFrameBudget();
 
   const [webglAvailable, setWebglAvailable] = useState(true);
   const [contextLost, setContextLost] = useState(false);
@@ -191,16 +209,34 @@ export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackground
         : "none";
 
   const useCssFallback = fallbackReason !== "none";
+  const effectiveRenderScale = RENDER_SCALE * budget.shaderResolutionScale;
+  const renderScaleRef = useRef(effectiveRenderScale);
+  renderScaleRef.current = effectiveRenderScale;
+
+  const baseCanAnimate = visible && !lowPower && !reducedMotion;
+  const canvasPermitted = useHeavyCanvasSlot("aurora-bg", {
+    priority: 10,
+    enabled: !useCssFallback && baseCanAnimate,
+  });
+
   const pauseReason: AuroraPauseReason = reducedMotion
     ? "reduced-motion"
     : !visible
       ? "hidden"
       : lowPower
         ? "low-power"
-        : "none";
+        : !useCssFallback && !canvasPermitted
+          ? "busy-yield"
+          : "none";
   const isPaused = pauseReason !== "none";
   const pausedRef = useRef(isPaused);
   pausedRef.current = isPaused;
+  const lowPowerRef = useRef(lowPower);
+  lowPowerRef.current = lowPower;
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+
+  useRegisterAnimation("aurora-webgl", !useCssFallback && !isPaused);
 
   const drawFrame = useCallback((dtSec: number, snapColors: boolean) => {
     const canvas = canvasRef.current;
@@ -229,7 +265,7 @@ export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackground
       lerpPalette(currentPaletteRef.current, targetPaletteRef.current, blendAlpha);
     }
 
-    syncCanvasResolution(rootRef.current, canvas, gl);
+    syncCanvasResolution(rootRef.current, canvas, gl, renderScaleRef.current);
 
     const { uniforms, program, buffer, positionLocation } = handles;
     const cur = currentPaletteRef.current;
@@ -339,12 +375,19 @@ export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackground
 
     const handleResize = () => {
       if (glRef.current && canvasRef.current) {
-        const resized = syncCanvasResolution(rootRef.current, canvasRef.current, glRef.current);
-        if (resized && isPaused) {
+        const resized = syncCanvasResolution(
+          rootRef.current,
+          canvasRef.current,
+          glRef.current,
+          renderScaleRef.current,
+        );
+        if (resized && isPaused && !lowPowerRef.current && visibleRef.current) {
           drawFrame(0, true);
         }
       }
     };
+
+    handleResize();
 
     const root = rootRef.current;
     let resizeObs: ResizeObserver | null = null;
@@ -358,11 +401,16 @@ export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackground
       resizeObs?.disconnect();
       window.removeEventListener("resize", handleResize);
     };
-  }, [useCssFallback, isPaused, drawFrame]);
+  }, [useCssFallback, isPaused, drawFrame, effectiveRenderScale]);
 
   // Redraw a static frame if tier theme changes while paused (or on initial paused mount)
   useEffect(() => {
-    if (!useCssFallback && isPaused && visible && lastDrawnPaletteRef.current !== targetPalette) {
+    if (
+      !useCssFallback &&
+      isPaused &&
+      visible &&
+      !paletteChannelsEqual(lastDrawnPaletteRef.current, targetPalette)
+    ) {
       drawFrame(0, true);
     }
   }, [targetPalette, useCssFallback, isPaused, visible, drawFrame]);
@@ -415,7 +463,7 @@ export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackground
       data-pause-reason={pauseReason}
       data-paused={isPaused ? "true" : "false"}
       data-power-saver={lowPower ? "true" : "false"}
-      data-resolution-scale={String(RENDER_SCALE)}
+      data-resolution-scale={String(effectiveRenderScale)}
       data-testid="aurora-background"
       data-tier-theme={activeTierTheme}
       ref={rootRef}
