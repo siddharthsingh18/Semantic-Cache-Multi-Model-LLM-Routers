@@ -1,6 +1,17 @@
 # LLM Gateway: Semantic Caching, Per-Domain Slot Guards & Cost-Aware Routing
 
-A cost-aware, multi-tenant LLM gateway in Python (`FastAPI`) sitting in front of **Ollama**, **OpenAI-compatible** endpoints, or a deterministic **simulated mode**.
+A cost-aware, multi-tenant LLM gateway in Python (`FastAPI`) and frosted obsidian-glass web console (`React` + `TypeScript` + `WebGL`) sitting in front of **Ollama**, **OpenAI-compatible** endpoints, or a deterministic **simulated mode**.
+
+![Overview console](screenshots/dashboard_overview.png)
+
+<p align="center">
+  <img src="screenshots/orb-loop.gif" alt="Gateway Orb reacting to cache hits and pointer drift" width="220" />
+</p>
+
+- **Interactive Showcase:** [Landing page hero](/welcome) · [Dashboard Screenshots](#dashboard-screenshots) · [Frontend Design Decisions](#design-decisions) · [Measured Performance](#performance) · [20s Screen Recording Script](docs/demo-recording-script.md) · [Case Study Outline](docs/case-study-outline.md)
+
+> [!NOTE]
+> **Simulated vs. Measured Data:** Dollar savings (`$5.23 -> $0.53/1k`), `87%` hit rate, `95.1%` SaaS accuracy, and `4 ms` cached p50 figures shown in screenshots and **Table 1** come strictly from **Simulated mode** (`SimulatedEvaluator` + `eval/results.json`). Hardware throughput (`Table 2`), near-miss pair precision (`eval/pairs.jsonl`), bundle gzip weights, throttled Chrome trace timings, and Lighthouse CI scores in **[Performance](#performance)** are **directly measured**.
 
 ---
 
@@ -72,13 +83,46 @@ Set `"mode": "live"` in [config.json](config.json) (and `OLLAMA_BASE_URL` / `OPE
 
 ## Dashboard Screenshots
 
-| Overview (Savings, Hit Rate & Spend/Latency Charts) | Ask (5-Stage Cache -> Slot Guard -> Router Trace) |
+### Primary Routes (`1440×900`, Calm Theme — Simulated Mode Telemetry)
+
+| Overview (`/` — Savings, Flow & Telemetry) | Ask (`/ask` — Slot-Guard Near-Miss Block) |
 |---|---|
 | ![Overview dashboard](screenshots/dashboard_overview.png) | ![Ask decision trace](screenshots/dashboard_ask.png) |
 
-| Request Log (Filters, Tiers & Guard Blocks) | Settings (Session Credentials & Policy Controls) |
+| Request Log (`/log` — Virtualized Log & Filters) | Settings (`/settings` — Credentials, Mood & Motion) |
 |---|---|
 | ![Request log](screenshots/dashboard_log.png) | ![Settings screen](screenshots/dashboard_settings.png) |
+
+### Theme Showcase (`Calm`, `Hit streak`, `Alert`, `Dawn` across `390×844` & `1440×900`)
+
+All **48 route × theme × viewport** captures (`/`, `/ask`, `/log`, `/settings`, `/design`, `/welcome` at `390×844` mobile and `1440×900` desktop) live under [screenshots/themes/](screenshots/themes):
+
+| Hit streak (`/` Desktop `1440×900`) | Dawn Daylight (`/` Desktop `1440×900`) | Alert (`/` Mobile `390×844`) | Dawn Welcome (`/welcome` `1440×900`) |
+|---|---|---|---|
+| ![Hit streak overview](screenshots/themes/hit-streak/overview-desktop.png) | ![Dawn overview](screenshots/themes/dawn/overview-desktop.png) | ![Alert mobile overview](screenshots/themes/alert/overview-mobile.png) | ![Dawn welcome](screenshots/themes/dawn/welcome-desktop.png) |
+
+---
+
+## Design Decisions
+
+Architecture-level backend decisions live in [Design Decisions & Trade-offs](#design-decisions--trade-offs); UI and motion system choices focus on four constraints:
+
+- **Typography:** `Fraunces Variable` (`opsz`, `SOFT`, `WONK`) sets display headlines and hero savings metrics with `tabular-nums`, paired with `Inter` UI copy and `JetBrains Mono` telemetry values; line heights snap to a `4 px` grid (`round(up, ..., 4px)`) with `text-wrap: balance` and orphan-prevention helpers.
+- **Light & Surfaces:** Obsidian glass (`Calm`, `Hit streak`, `Alert`) and daylight frosted parchment (`Dawn`) use single-pass top specular sheen gradients without tiling noise seams, pointer-tracked hairline edge rims (`@media (hover: hover)` only), and `700 ms` `@property` CSS + WebGL shader transitions across mood states.
+- **Motion Budget:** A central `FrameBudget` monitor tracks real `requestAnimationFrame` deltas—stepping down particle counts, shader scale, glow blur, and parallax when 95th-percentile frame time exceeds `20 ms` for `2 s` and restoring quality after `10 s` calm. Visible `backdrop-filter` surfaces stay capped at `<= 3`, `AuroraBackground` runs at `0.5×` render scale / `30 fps` cap, lower-priority canvases yield when the page is busy, and resting UI runs zero decorative infinite loops.
+- **Accessibility:** Automated contrast verification (`npm run verify:contrast`) checks `72` token pairs across all `4` themes (`6.15:1` minimum on `Dawn`), paired with luminance scrims, `>= 44 px` touch targets, explicit status icons/labels alongside color for hit/block/error states, `<= 3 Hz` pulse limits, and a persisted **Motion: Full / Reduced / Off** control overriding OS settings for CSS, Canvas, WebGL shaders, and View Transitions.
+
+---
+
+## Performance
+
+All figures below were measured directly in this workspace (non-simulated hardware / browser runs):
+
+- **Frontend Bundle (`vite build`):** `183.88 kB` gzipped initial route JS (`< 200 kB` budget); `274.29 kB` total gzipped JS across split chunks (`index` `168.71 kB`, `gsap` `45.72 kB`, `react` `31.88 kB`, lazy `gatewayOrb3d` `19.58 kB`, lazy `DesignPage` `9.41 kB`) and `29.00 kB` total gzipped CSS.
+- **Throttled Mobile Chrome Load (`1.6 Mbps / 150 ms` Slow 4G + `4×` CPU throttle):** Overview Largest Contentful Paint `1,428 ms` (`capture_showcase.mjs`) / `1,432 ms` (`e2e/perf.spec.ts`) against a `< 2,500 ms` budget.
+- **Throttled Scroll Frame Budget (`4×` CPU throttle on `/log`):** `e2e/frameBudget.spec.ts` (`40` rows, `80` wheel events) measured `0` long tasks `> 50 ms` (`<= 2` blurred layers visible); extended `120`-row stress trace under simultaneous `4×` CPU + Slow 4G network throttle measured `1` `RunTask` `> 50 ms` (`51.5 ms` peak, `2` blurred backdrop layers).
+- **Lighthouse CI (`npm run lhci` across 5 URLs):** `/` (`100` Perf, `100` A11y, `0.9 s` LCP, `20 ms` TBT, `0` CLS), `/ask` (`100` Perf, `100` A11y, `0.9 s` LCP, `10 ms` TBT), `/log` (`100` Perf, `100` A11y, `0.9 s` LCP, `10 ms` TBT, `0` CLS), `/settings` (`100` Perf, `100` A11y, `0.9 s` LCP, `10 ms` TBT, `0` CLS), `/welcome` (`100` Perf, `97` A11y, `0.9 s` LCP, `50 ms` TBT, `0.001` CLS).
+- **Backend & Lookup Throughput (Apple M5 · 10 cores · 16 GB RAM, `Table 2`):** `1,120.6 req/s` HTTP loopback on `/api/ask` (`c=16`, `41.16 ms` p95, `0` errors), `0.0185 ms`–`3.7297 ms` in-memory `384-dim` cosine scan (`1k`–`100k` entries), and `0` wrong hits (`1.000` precision) on `162` held-out pairs using offline `tfidf` + Slot Guard (`0.003 ms` mean embed latency).
 
 ---
 
@@ -207,4 +251,4 @@ Simulated evaluations and hardware/live-model runs are kept strictly separate. A
 - Domain configs & benchmarks: [domains/](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/domains), [eval/](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/eval), [train_router.py](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/train_router.py)
 - Web UI & E2E suite: [frontend/](frontend) (React + Vite dashboard served from `frontend/dist` by [server.py](server.py))
 - Deployment & CI: [Dockerfile](Dockerfile), [docker-compose.yml](docker-compose.yml), [deploy/](deploy), [.github/workflows/ci.yml](.github/workflows/ci.yml)
-- Hard engineering Q&A (20 questions): [docs/interview.md](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/docs/interview.md)
+- Showcase & Engineering Docs: [docs/demo-recording-script.md](docs/demo-recording-script.md) (20s recording script), [docs/case-study-outline.md](docs/case-study-outline.md) (case study outline), [docs/interview.md](file:///Users/shidharthkushwaha/Desktop/projects/Semantic-Cache-Multi-Model-LLM-Routers/docs/interview.md) (20 hard engineering Q&As)

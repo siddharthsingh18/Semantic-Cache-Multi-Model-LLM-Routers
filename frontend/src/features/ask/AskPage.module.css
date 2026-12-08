@@ -195,7 +195,11 @@
 
 .guardWarning {
   border-color: var(--color-status-warning);
-  background: linear-gradient(135deg, rgba(217, 119, 6, 0.22) 0%, rgba(17, 12, 34, 0.88) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--color-status-warning-soft) 0%,
+    var(--color-bg-surface) 100%
+  );
 }
 
 .probTrack {

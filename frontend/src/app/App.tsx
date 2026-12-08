@@ -8,7 +8,7 @@ import { OverviewPage } from "../features/overview/OverviewPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { WelcomePage } from "../features/welcome/WelcomePage";
 import { useSharedLightModel } from "../lib/lightModel";
-import { useMoodController } from "../lib/moodStore";
+import { syncMoodController, useMoodController } from "../lib/moodStore";
 import { useMotionSettings } from "../lib/motionStore";
 import { createQueryClient } from "../lib/queryClient";
 import { useStartupSequence } from "../lib/startupSequence";
@@ -69,12 +69,14 @@ export function AppRoutes() {
 
 export function App({ queryClient }: AppProps) {
   const [defaultClient] = useState(createQueryClient);
+  const resolvedClient = queryClient ?? defaultClient;
+  useState(() => syncMoodController(resolvedClient));
   useMotionSettings();
   const { phase, skip } = useStartupSequence();
   useSharedLightModel();
 
   return (
-    <QueryClientProvider client={queryClient ?? defaultClient}>
+    <QueryClientProvider client={resolvedClient}>
       <AuroraBackground />
       {phase === "running" && (
         <button

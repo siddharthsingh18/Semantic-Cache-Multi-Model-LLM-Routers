@@ -153,7 +153,7 @@ export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackground
     }
 
     const syncDomTheme = () => {
-      colorSyncUntilRef.current = performance.now() + 820;
+      colorSyncUntilRef.current = performance.now() + 1400;
       setDomTierTheme(readDomTierTheme());
       setThemeRevision((rev) => rev + 1);
     };
@@ -175,6 +175,9 @@ export function AuroraBackground({ theme, tierTheme, palette }: AuroraBackground
       attributes: true,
       attributeFilter: ["data-mood-theme", "data-tier-theme", "data-tier", "style", "class"],
     });
+
+    // Re-sync after child route controllers (useMoodController) apply initial data-mood-theme
+    syncDomTheme();
 
     return () => {
       window.removeEventListener("llm-gateway:tier-theme", onTierThemeEvent);
