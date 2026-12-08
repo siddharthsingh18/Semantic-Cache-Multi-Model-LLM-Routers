@@ -176,6 +176,57 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  touch-action: pan-y pinch-zoom;
+}
+
+.pullIndicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  overflow: hidden;
+  pointer-events: none;
+  margin-bottom: calc(var(--space-4) * -1);
+}
+
+.pullOrb {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-pill);
+  background: radial-gradient(
+    circle at 35% 30%,
+    var(--color-accent-teal) 0%,
+    var(--color-accent-primary) 55%,
+    var(--color-accent-secondary) 100%
+  );
+  box-shadow: 0 0 18px var(--color-glow-brand);
+  transform-origin: center top;
+  will-change: transform, opacity;
+}
+
+.pullOrbRefreshing {
+  animation: pullOrbSpin var(--duration-spin) linear infinite;
+}
+
+@keyframes pullOrbSpin {
+  from {
+    transform: rotate(0deg) scale(1.05);
+  }
+  to {
+    transform: rotate(360deg) scale(1.05);
+  }
+}
+
+.pullLabel {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-2xs);
+  color: var(--color-text-secondary);
+}
+
+.swipeStage {
+  min-width: 0;
+  touch-action: pan-y pinch-zoom;
+  will-change: transform;
 }
 
 .topBar {
@@ -400,5 +451,9 @@
 
   .navItem:active {
     transform: none;
+  }
+
+  .pullOrbRefreshing {
+    animation: none;
   }
 }

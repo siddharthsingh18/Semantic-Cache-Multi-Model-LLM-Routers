@@ -9,6 +9,7 @@
 html {
   color-scheme: dark;
   overflow-x: clip;
+  overscroll-behavior-y: contain;
 }
 
 html[data-mood-theme="dawn"] {
@@ -24,6 +25,7 @@ body {
   line-height: var(--leading-normal);
   background-color: var(--color-bg-canvas);
   color: var(--color-text-primary);
+  overscroll-behavior-y: contain;
   transition:
     background-color var(--duration-mood) var(--ease-standard),
     color var(--duration-mood) var(--ease-standard);

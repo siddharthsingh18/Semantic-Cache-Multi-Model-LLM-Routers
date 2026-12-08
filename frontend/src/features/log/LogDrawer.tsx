@@ -1,8 +1,9 @@
 import { type KeyboardEvent, useId, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Badge, type BadgeTone, Button, ErrorBoundary } from "../../components";
+import { Badge, type BadgeTone, BottomSheet, Button, ErrorBoundary } from "../../components";
 import type { GatewayRecord } from "../../lib/types";
 import { useFocusTrap } from "../../lib/useFocusTrap";
+import { useMediaQuery } from "../../lib/useMediaQuery";
 import { useTransition } from "../../lib/useTransition";
 import { DecisionTrace } from "../ask/DecisionTrace";
 import styles from "./LogPage.module.css";
@@ -44,15 +45,16 @@ export function LogDrawer({
   const closeRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const { getSharedStyles, reducedMotion } = useTransition();
+  const isMobileSheet = useMediaQuery("(max-width: 899px)", false);
 
-  useFocusTrap(drawerRef, Boolean(record), {
+  useFocusTrap(drawerRef, Boolean(record) && !isMobileSheet, {
     initialFocusRef: closeRef,
     onClose,
     restoreFocus: false,
   });
 
   useLayoutEffect(() => {
-    if (!record) return;
+    if (!record || isMobileSheet) return;
     const panel = drawerRef.current;
     if (!panel || typeof panel.animate !== "function") return;
     if (usedViewTransition && !reducedMotion) return;
@@ -112,7 +114,7 @@ export function LogDrawer({
     return () => {
       anim.cancel();
     };
-  }, [record, originRect, reducedMotion, usedViewTransition]);
+  }, [record, originRect, reducedMotion, usedViewTransition, isMobileSheet]);
 
   if (!record) {
     return null;
@@ -127,6 +129,62 @@ export function LogDrawer({
 
   const shared = getSharedStyles("request-detail", true);
   const tint = logRecordTint(record);
+
+  const innerContent = (
+    <>
+      <div className={styles.drawerHeader}>
+        <div className={styles.drawerHeaderMeta}>
+          <h2 className={styles.drawerTitle} id={titleId}>
+            Request detail
+          </h2>
+          <span style={{ display: "inline-flex", ...shared?.glow }}>
+            <Badge tone={drawerBadgeTone(record)}>
+              {record.cache_reason === "blocked by slot guard"
+                ? "Blocked"
+                : record.cache_hit || record.model === "cache"
+                  ? "Cache hit"
+                  : record.model}
+            </Badge>
+          </span>
+        </div>
+        <Button aria-label="Close detail drawer" onClick={onClose} ref={closeRef} variant="icon">
+          ✕
+        </Button>
+      </div>
+
+      <p className={styles.drawerQuestion} style={shared?.title}>
+        &ldquo;{record.question}&rdquo;
+      </p>
+      <span className={styles.mono}>
+        id: {record.response_id} · tenant: {record.tenant_id}
+      </span>
+
+      <ErrorBoundary compact fallbackTitle="Trace unavailable" resetKey={record.response_id}>
+        <DecisionTrace key={record.response_id} record={record} />
+      </ErrorBoundary>
+
+      <details className={styles.jsonDetails}>
+        <summary className={styles.jsonSummary}>Raw JSON payload</summary>
+        <pre className={styles.jsonPre}>{JSON.stringify(record, null, 2)}</pre>
+      </details>
+    </>
+  );
+
+  if (isMobileSheet) {
+    return (
+      <BottomSheet
+        ariaLabelledBy={titleId}
+        cardStyle={shared?.card}
+        dataTestId="log-bottom-sheet"
+        initialFocusRef={closeRef}
+        onClose={onClose}
+        open
+        tint={tint}
+      >
+        {innerContent}
+      </BottomSheet>
+    );
+  }
 
   const drawerTree = (
     <div
@@ -148,41 +206,7 @@ export function LogDrawer({
         style={shared?.card}
         tabIndex={-1}
       >
-        <div className={styles.drawerHeader}>
-          <div className={styles.drawerHeaderMeta}>
-            <h2 className={styles.drawerTitle} id={titleId}>
-              Request detail
-            </h2>
-            <span style={{ display: "inline-flex", ...shared?.glow }}>
-              <Badge tone={drawerBadgeTone(record)}>
-                {record.cache_reason === "blocked by slot guard"
-                  ? "Blocked"
-                  : record.cache_hit || record.model === "cache"
-                    ? "Cache hit"
-                    : record.model}
-              </Badge>
-            </span>
-          </div>
-          <Button aria-label="Close detail drawer" onClick={onClose} ref={closeRef} variant="icon">
-            ✕
-          </Button>
-        </div>
-
-        <p className={styles.drawerQuestion} style={shared?.title}>
-          &ldquo;{record.question}&rdquo;
-        </p>
-        <span className={styles.mono}>
-          id: {record.response_id} · tenant: {record.tenant_id}
-        </span>
-
-        <ErrorBoundary compact fallbackTitle="Trace unavailable" resetKey={record.response_id}>
-          <DecisionTrace key={record.response_id} record={record} />
-        </ErrorBoundary>
-
-        <details className={styles.jsonDetails}>
-          <summary className={styles.jsonSummary}>Raw JSON payload</summary>
-          <pre className={styles.jsonPre}>{JSON.stringify(record, null, 2)}</pre>
-        </details>
+        {innerContent}
       </div>
     </div>
   );

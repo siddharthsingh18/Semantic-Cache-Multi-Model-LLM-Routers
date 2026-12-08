@@ -191,6 +191,17 @@ export function resolveMoodTheme({
   return deriveMoodFromStats(stats, maxFailureStreak);
 }
 
+const MOOD_THEME_COLORS: Record<MoodTheme, string> = {
+  calm: "#090612",
+  "hit-streak": "#051116",
+  alert: "#140711",
+  dawn: "#fdf6f2",
+};
+
+export function getThemeColorForMood(theme: MoodTheme): string {
+  return MOOD_THEME_COLORS[theme];
+}
+
 export function applyMoodThemeToDom(theme: MoodTheme): void {
   currentActiveMood = theme;
   if (typeof document !== "undefined") {
@@ -199,6 +210,10 @@ export function applyMoodThemeToDom(theme: MoodTheme): void {
       root.dataset.moodTheme = theme;
     }
     root.style.colorScheme = theme === "dawn" ? "light" : "dark";
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute("content", MOOD_THEME_COLORS[theme]);
+    }
   }
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("llm-gateway:mood-theme", { detail: { theme } }));

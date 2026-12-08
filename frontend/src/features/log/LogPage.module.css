@@ -276,6 +276,7 @@
   background: var(--color-bg-backdrop);
   display: flex;
   justify-content: flex-end;
+  overscroll-behavior: contain;
   animation: backdropFade var(--duration-ui) var(--ease-standard) backwards;
 }
 
@@ -294,7 +295,12 @@
   border-left: 1px solid var(--color-border-default);
   box-shadow: var(--shadow-lg);
   overflow-y: auto;
-  padding: var(--space-5) var(--space-5) var(--space-8);
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: max(var(--space-5), env(safe-area-inset-top, 0px))
+    max(var(--space-5), env(safe-area-inset-right, 0px))
+    calc(var(--space-8) + env(safe-area-inset-bottom, 0px))
+    max(var(--space-5), env(safe-area-inset-left, 0px));
   display: flex;
   flex-direction: column;
   gap: var(--space-4);

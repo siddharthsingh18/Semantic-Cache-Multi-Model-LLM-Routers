@@ -1,8 +1,10 @@
 {
+  "id": "/",
   "name": "LLM Gateway",
   "short_name": "LLM Gateway",
   "description": "Semantic cache, structural Slot Guard, and cost-aware LLM router dashboard.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#090612",
   "theme_color": "#090612",

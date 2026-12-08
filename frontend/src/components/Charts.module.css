@@ -129,6 +129,7 @@
 
 .svgInteractive {
   cursor: crosshair;
+  touch-action: pan-y pinch-zoom;
 }
 
 .svgInteractive:focus-visible {

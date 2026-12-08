@@ -1,9 +1,10 @@
 import { type KeyboardEvent, useId, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Badge, Button, GlassCard } from "../../components";
+import { Badge, BottomSheet, Button, GlassCard } from "../../components";
 import { formatPercent, formatUsd } from "../../lib/format";
 import type { StatsPopulatedResponse } from "../../lib/types";
 import { useFocusTrap } from "../../lib/useFocusTrap";
+import { useMediaQuery } from "../../lib/useMediaQuery";
 import { useTransition } from "../../lib/useTransition";
 import { OVERVIEW_DETAIL_META, type OverviewDetailKey } from "./overviewDetailMeta";
 import styles from "./OverviewPage.module.css";
@@ -25,15 +26,16 @@ export function OverviewDetailModal({
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const { getSharedStyles, reducedMotion } = useTransition();
+  const isMobileSheet = useMediaQuery("(max-width: 899px)", false);
 
-  useFocusTrap(panelRef, Boolean(detailKey), {
+  useFocusTrap(panelRef, Boolean(detailKey) && !isMobileSheet, {
     initialFocusRef: closeRef,
     onClose,
     restoreFocus: false,
   });
 
   useLayoutEffect(() => {
-    if (!detailKey) return;
+    if (!detailKey || isMobileSheet) return;
     const panel = panelRef.current;
     if (!panel || typeof panel.animate !== "function") return;
     if (usedViewTransition && !reducedMotion) return;
@@ -53,7 +55,7 @@ export function OverviewDetailModal({
     return () => {
       anim.cancel();
     };
-  }, [detailKey, reducedMotion, usedViewTransition]);
+  }, [detailKey, isMobileSheet, reducedMotion, usedViewTransition]);
 
   if (!detailKey) {
     return null;
@@ -74,6 +76,189 @@ export function OverviewDetailModal({
   const largeCount = stats?.split.large ?? 0;
   const totalSavedUsd = stats ? Math.max(0, stats.baseline - stats.cost) : 0;
 
+  const contentNode = (
+    <GlassCard className={styles.detailCard} style={shared?.card} tint={meta.tint}>
+      <div className={styles.detailHeader}>
+        <div className={styles.detailTitleCluster}>
+          <span className={styles.detailGlow} data-tint={meta.tint} style={shared?.glow}>
+            <Badge tone={meta.badgeTone}>{meta.badgeLabel}</Badge>
+          </span>
+          <h2 className={styles.detailTitle} id={titleId} style={shared?.title}>
+            {meta.title}
+          </h2>
+        </div>
+        <Button aria-label="Close metric detail" onClick={onClose} ref={closeRef} variant="icon">
+          ✕
+        </Button>
+      </div>
+
+      {!stats ? (
+        <p className={styles.detailLead}>
+          Loading live gateway telemetry or replay traffic to inspect this metric.
+        </p>
+      ) : (
+        <div className={styles.detailBody}>
+          {detailKey === "requests" && (
+            <>
+              <p className={styles.detailLead}>
+                {stats.n.toLocaleString()} total routed prompts across cache, small, and large
+                tiers.
+              </p>
+              <dl className={styles.detailMetrics}>
+                <div>
+                  <dt>Served from cache</dt>
+                  <dd>{cacheCount.toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt>Small model calls</dt>
+                  <dd>{smallCount.toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt>Large model calls</dt>
+                  <dd>{largeCount.toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt>Total gateway spend</dt>
+                  <dd>{formatUsd(stats.cost)}</dd>
+                </div>
+              </dl>
+            </>
+          )}
+
+          {detailKey === "cache" && (
+            <>
+              <p className={styles.detailLead}>
+                {formatPercent(stats.hit_rate, 1)} of queries matched the semantic cache without
+                calling an upstream model.
+              </p>
+              <dl className={styles.detailMetrics}>
+                <div>
+                  <dt>Cache hits</dt>
+                  <dd>{cacheCount.toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt>Baseline spend</dt>
+                  <dd>{formatUsd(stats.baseline)}</dd>
+                </div>
+                <div>
+                  <dt>Estimated savings</dt>
+                  <dd>{formatUsd(totalSavedUsd)}</dd>
+                </div>
+                <div>
+                  <dt>Similarity threshold</dt>
+                  <dd>
+                    {stats.similarity_threshold !== null && stats.similarity_threshold !== undefined
+                      ? stats.similarity_threshold.toFixed(2)
+                      : "default"}
+                  </dd>
+                </div>
+              </dl>
+            </>
+          )}
+
+          {detailKey === "guard" && (
+            <>
+              <p className={styles.detailLead}>
+                The semantic slot guard prevented {stats.blocked.toLocaleString()} parameter or
+                entity mismatches from serving stale answers.
+              </p>
+              <dl className={styles.detailMetrics}>
+                <div>
+                  <dt>Guard status</dt>
+                  <dd>{stats.guard === false ? "Off" : "Active"}</dd>
+                </div>
+                <div>
+                  <dt>Near-misses blocked</dt>
+                  <dd>{stats.blocked.toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt>Cache errors</dt>
+                  <dd>{stats.cache_errors.toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt>Wrong cache hits</dt>
+                  <dd>{stats.wrong_cache_hits ?? "n/a"}</dd>
+                </div>
+              </dl>
+            </>
+          )}
+
+          {detailKey === "latency" && (
+            <>
+              <p className={styles.detailLead}>
+                Median response time is {Math.round(stats.p50)} ms; 95th percentile tail is{" "}
+                {Math.round(stats.p95)} ms.
+              </p>
+              <dl className={styles.detailMetrics}>
+                <div>
+                  <dt>Median (p50)</dt>
+                  <dd>{Math.round(stats.p50)} ms</dd>
+                </div>
+                <div>
+                  <dt>Tail (p95)</dt>
+                  <dd>{Math.round(stats.p95)} ms</dd>
+                </div>
+                <div>
+                  <dt>Samples recorded</dt>
+                  <dd>{stats.latencies.length.toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt>Runtime mode</dt>
+                  <dd>{stats.mode ?? "simulated"}</dd>
+                </div>
+              </dl>
+            </>
+          )}
+
+          {detailKey === "accuracy" && (
+            <>
+              <p className={styles.detailLead}>
+                {stats.accuracy === null
+                  ? "Live mode runs without ground-truth labels; enable simulated replay to benchmark accuracy."
+                  : `${formatPercent(stats.accuracy, 1)} of evaluated answers matched benchmark ground truth.`}
+              </p>
+              <dl className={styles.detailMetrics}>
+                <div>
+                  <dt>Measured accuracy</dt>
+                  <dd>
+                    {stats.accuracy === null ? "not measured" : formatPercent(stats.accuracy, 1)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Wrong cache hits</dt>
+                  <dd>{stats.wrong_cache_hits ?? 0}</dd>
+                </div>
+                <div>
+                  <dt>Near-misses blocked</dt>
+                  <dd>{stats.blocked.toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt>Mode</dt>
+                  <dd>{stats.mode ?? "simulated"}</dd>
+                </div>
+              </dl>
+            </>
+          )}
+        </div>
+      )}
+    </GlassCard>
+  );
+
+  if (isMobileSheet) {
+    return (
+      <BottomSheet
+        ariaLabelledBy={titleId}
+        dataTestId="overview-bottom-sheet"
+        initialFocusRef={closeRef}
+        onClose={onClose}
+        open
+        tint={meta.tint}
+      >
+        {contentNode}
+      </BottomSheet>
+    );
+  }
+
   const dialogTree = (
     <div
       className={styles.detailBackdrop}
@@ -92,179 +277,7 @@ export function OverviewDetailModal({
         role="dialog"
         tabIndex={-1}
       >
-        <GlassCard className={styles.detailCard} style={shared?.card} tint={meta.tint}>
-          <div className={styles.detailHeader}>
-            <div className={styles.detailTitleCluster}>
-              <span className={styles.detailGlow} data-tint={meta.tint} style={shared?.glow}>
-                <Badge tone={meta.badgeTone}>{meta.badgeLabel}</Badge>
-              </span>
-              <h2 className={styles.detailTitle} id={titleId} style={shared?.title}>
-                {meta.title}
-              </h2>
-            </div>
-            <Button
-              aria-label="Close metric detail"
-              onClick={onClose}
-              ref={closeRef}
-              variant="icon"
-            >
-              ✕
-            </Button>
-          </div>
-
-          {!stats ? (
-            <p className={styles.detailLead}>
-              Loading live gateway telemetry or replay traffic to inspect this metric.
-            </p>
-          ) : (
-            <div className={styles.detailBody}>
-              {detailKey === "requests" && (
-                <>
-                  <p className={styles.detailLead}>
-                    {stats.n.toLocaleString()} total routed prompts across cache, small, and large
-                    tiers.
-                  </p>
-                  <dl className={styles.detailMetrics}>
-                    <div>
-                      <dt>Served from cache</dt>
-                      <dd>{cacheCount.toLocaleString()}</dd>
-                    </div>
-                    <div>
-                      <dt>Small model calls</dt>
-                      <dd>{smallCount.toLocaleString()}</dd>
-                    </div>
-                    <div>
-                      <dt>Large model calls</dt>
-                      <dd>{largeCount.toLocaleString()}</dd>
-                    </div>
-                    <div>
-                      <dt>Total gateway spend</dt>
-                      <dd>{formatUsd(stats.cost)}</dd>
-                    </div>
-                  </dl>
-                </>
-              )}
-
-              {detailKey === "cache" && (
-                <>
-                  <p className={styles.detailLead}>
-                    {formatPercent(stats.hit_rate, 1)} of queries matched the semantic cache without
-                    calling an upstream model.
-                  </p>
-                  <dl className={styles.detailMetrics}>
-                    <div>
-                      <dt>Cache hits</dt>
-                      <dd>{cacheCount.toLocaleString()}</dd>
-                    </div>
-                    <div>
-                      <dt>Baseline spend</dt>
-                      <dd>{formatUsd(stats.baseline)}</dd>
-                    </div>
-                    <div>
-                      <dt>Estimated savings</dt>
-                      <dd>{formatUsd(totalSavedUsd)}</dd>
-                    </div>
-                    <div>
-                      <dt>Similarity threshold</dt>
-                      <dd>
-                        {stats.similarity_threshold !== null &&
-                        stats.similarity_threshold !== undefined
-                          ? stats.similarity_threshold.toFixed(2)
-                          : "default"}
-                      </dd>
-                    </div>
-                  </dl>
-                </>
-              )}
-
-              {detailKey === "guard" && (
-                <>
-                  <p className={styles.detailLead}>
-                    The semantic slot guard prevented {stats.blocked.toLocaleString()} parameter or
-                    entity mismatches from serving stale answers.
-                  </p>
-                  <dl className={styles.detailMetrics}>
-                    <div>
-                      <dt>Guard status</dt>
-                      <dd>{stats.guard === false ? "Off" : "Active"}</dd>
-                    </div>
-                    <div>
-                      <dt>Near-misses blocked</dt>
-                      <dd>{stats.blocked.toLocaleString()}</dd>
-                    </div>
-                    <div>
-                      <dt>Cache errors</dt>
-                      <dd>{stats.cache_errors.toLocaleString()}</dd>
-                    </div>
-                    <div>
-                      <dt>Wrong cache hits</dt>
-                      <dd>{stats.wrong_cache_hits ?? "n/a"}</dd>
-                    </div>
-                  </dl>
-                </>
-              )}
-
-              {detailKey === "latency" && (
-                <>
-                  <p className={styles.detailLead}>
-                    Median response time is {Math.round(stats.p50)} ms; 95th percentile tail is{" "}
-                    {Math.round(stats.p95)} ms.
-                  </p>
-                  <dl className={styles.detailMetrics}>
-                    <div>
-                      <dt>Median (p50)</dt>
-                      <dd>{Math.round(stats.p50)} ms</dd>
-                    </div>
-                    <div>
-                      <dt>Tail (p95)</dt>
-                      <dd>{Math.round(stats.p95)} ms</dd>
-                    </div>
-                    <div>
-                      <dt>Samples recorded</dt>
-                      <dd>{stats.latencies.length.toLocaleString()}</dd>
-                    </div>
-                    <div>
-                      <dt>Runtime mode</dt>
-                      <dd>{stats.mode ?? "simulated"}</dd>
-                    </div>
-                  </dl>
-                </>
-              )}
-
-              {detailKey === "accuracy" && (
-                <>
-                  <p className={styles.detailLead}>
-                    {stats.accuracy === null
-                      ? "Live mode runs without ground-truth labels; enable simulated replay to benchmark accuracy."
-                      : `${formatPercent(stats.accuracy, 1)} of evaluated answers matched benchmark ground truth.`}
-                  </p>
-                  <dl className={styles.detailMetrics}>
-                    <div>
-                      <dt>Measured accuracy</dt>
-                      <dd>
-                        {stats.accuracy === null
-                          ? "not measured"
-                          : formatPercent(stats.accuracy, 1)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Wrong cache hits</dt>
-                      <dd>{stats.wrong_cache_hits ?? 0}</dd>
-                    </div>
-                    <div>
-                      <dt>Near-misses blocked</dt>
-                      <dd>{stats.blocked.toLocaleString()}</dd>
-                    </div>
-                    <div>
-                      <dt>Mode</dt>
-                      <dd>{stats.mode ?? "simulated"}</dd>
-                    </div>
-                  </dl>
-                </>
-              )}
-            </div>
-          )}
-        </GlassCard>
+        {contentNode}
       </div>
     </div>
   );

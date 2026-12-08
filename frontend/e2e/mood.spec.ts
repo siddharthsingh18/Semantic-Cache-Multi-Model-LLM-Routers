@@ -111,6 +111,8 @@ test.describe("Reactive Mood System", () => {
 
     // Navigate back to Overview while Dawn is pinned: Dawn remains active + readable
     await page.getByRole("link", { name: "Overview" }).click();
+    await expect(page.getByTestId("hero-saved")).toBeVisible();
+    await expect(page.locator("html")).not.toHaveAttribute("data-vt-kind");
     await expect(page.locator("html")).toHaveAttribute("data-mood-theme", "dawn");
     const overviewDawnAxe = await new AxeBuilder({ page }).analyze();
     expect(overviewDawnAxe.violations).toEqual([]);

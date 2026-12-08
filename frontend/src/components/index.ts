@@ -7,6 +7,8 @@ export {
 } from "./auroraShader";
 export { AuthErrorBanner, type AuthErrorBannerProps } from "./AuthErrorBanner";
 export { Badge, type BadgeProps, type BadgeTone } from "./Badge";
+export { BottomSheet, type BottomSheetProps } from "./BottomSheet";
+export { type SheetSnapPoint } from "./bottomSheetPhysics";
 export {
   BrandLockup,
   type BrandLockupProps,

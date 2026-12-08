@@ -54,26 +54,23 @@ export function AppRoutes() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    let warmed = false;
     const warm = () => {
+      if (warmed) return;
+      warmed = true;
       void import("../features/overview/OverviewPage");
       void import("../features/ask/AskPage");
       void import("../features/log/LogPage");
       void import("../features/settings/SettingsPage");
     };
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === "function") {
-      const id = w.requestIdleCallback(warm, { timeout: 1200 });
-      return () => {
-        if (typeof w.cancelIdleCallback === "function") {
-          w.cancelIdleCallback(id);
-        }
-      };
-    }
-    const timer = window.setTimeout(warm, 200);
+    window.addEventListener("pointerdown", warm, { once: true, passive: true });
+    window.addEventListener("touchstart", warm, { once: true, passive: true });
+    window.addEventListener("keydown", warm, { once: true, passive: true });
+    const timer = window.setTimeout(warm, 3500);
     return () => {
+      window.removeEventListener("pointerdown", warm);
+      window.removeEventListener("touchstart", warm);
+      window.removeEventListener("keydown", warm);
       window.clearTimeout(timer);
     };
   }, []);
