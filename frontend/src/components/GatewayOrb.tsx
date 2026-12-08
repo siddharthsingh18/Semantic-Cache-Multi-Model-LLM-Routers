@@ -9,6 +9,7 @@ export interface GatewayOrbProps {
   cacheHits?: number;
   guardBlocks?: number;
   largeCalls?: number;
+  prefer2d?: boolean;
   className?: string;
 }
 
@@ -85,6 +86,7 @@ export function GatewayOrb({
   cacheHits = 0,
   guardBlocks = 0,
   largeCalls = 0,
+  prefer2d = false,
   className,
 }: GatewayOrbProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -212,7 +214,7 @@ export function GatewayOrb({
     enabled: wantsAnimate,
   });
   const shouldAnimate = wantsAnimate && canvasPermitted;
-  const shouldUseWebGL = !reducedMotion && !webglFailed;
+  const shouldUseWebGL = !reducedMotion && !webglFailed && !prefer2d;
 
   useRegisterAnimation(webglReady ? "gateway-orb-3d" : "gateway-orb-2d", shouldAnimate);
 
@@ -418,7 +420,7 @@ export function GatewayOrb({
         halo.addColorStop(0.55, palette.violet);
         halo.addColorStop(1, "transparent");
         ctx.globalCompositeOperation = "source-over";
-        ctx.globalAlpha = 0.24 + fx.violetSwell * 0.16;
+        ctx.globalAlpha = 0.08 + fx.violetSwell * 0.1;
         ctx.fillStyle = halo;
         ctx.beginPath();
         ctx.arc(cx, cy, baseRadius * 1.45, 0, Math.PI * 2);
@@ -461,8 +463,8 @@ export function GatewayOrb({
 
         let sprite =
           pt.band === 0 ? sprites.violet : pt.band === 1 ? sprites.magenta : sprites.teal;
-        let alpha = 0.14 + depth * 0.62;
-        let dotSize = (1.35 + depth * 2.05) * (cssSize / 220);
+        let alpha = 0.12 + depth * 0.44;
+        let dotSize = (1.1 + depth * 1.45) * (cssSize / 220);
 
         if (fx.violetSwell > 0.05 && pt.band !== 2) {
           sprite = sprites.violet;

@@ -590,6 +590,7 @@ export function SettingsPage() {
 
           <ChipGroup
             ariaLabel="Mood mode selector"
+            bare
             items={MOOD_PREFERENCE_OPTIONS}
             onChange={(nextVal) => {
               setMoodPreference(nextVal);

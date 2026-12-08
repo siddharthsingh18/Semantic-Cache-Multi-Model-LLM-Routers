@@ -16,6 +16,7 @@ export interface ChipGroupProps<T extends string = string> {
   onChange: (nextId: T) => void;
   ariaLabel?: string;
   className?: string;
+  bare?: boolean;
 }
 
 /**
@@ -27,15 +28,20 @@ export function ChipGroup<T extends string = string>({
   onChange,
   ariaLabel,
   className,
+  bare = false,
 }: ChipGroupProps<T>) {
   const activeIndex = value !== null ? items.findIndex((item) => item.id === value) : -1;
   const { containerRef, indicatorRef, setItemRef, hasIndicator, indicatorStyle } =
     useGlidingIndicator(activeIndex);
 
+  const rootClassName = [styles.group, bare ? styles.groupBare : "", className ?? ""]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <div
       aria-label={ariaLabel}
-      className={className ? `${styles.group} ${className}` : styles.group}
+      className={rootClassName}
       data-has-indicator={hasIndicator ? "true" : "false"}
       ref={containerRef}
       role={ariaLabel ? "group" : undefined}

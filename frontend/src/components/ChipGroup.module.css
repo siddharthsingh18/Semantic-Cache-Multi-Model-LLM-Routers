@@ -11,6 +11,13 @@
   max-width: 100%;
 }
 
+.groupBare {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 .selectionPill {
   position: absolute;
   top: 0;

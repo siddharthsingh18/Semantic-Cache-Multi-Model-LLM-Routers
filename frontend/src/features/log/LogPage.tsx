@@ -383,7 +383,7 @@ export function LogPage() {
               setSearch(e.target.value);
               setScrollTop(0);
             }}
-            placeholder="Search question, answer, tier, or response ID..."
+            placeholder="Search prompts, answers, tier, or ID..."
             type="search"
             value={search}
             wrapperClassName={styles.searchInputWrap}
@@ -403,6 +403,7 @@ export function LogPage() {
 
         <ChipGroup
           ariaLabel="Log filters"
+          bare
           className={styles.chipsRow}
           items={FILTERS}
           onChange={(nextFilter) => {
@@ -693,32 +694,38 @@ export function LogPage() {
                         </span>
                       </div>
                       <div className={styles.rowCardMeta}>
-                        <span
-                          ref={(el) => {
-                            registerMapRef(rowGlowRefs.current, row.response_id, el);
-                          }}
-                          style={{ display: "inline-flex" }}
-                        >
-                          <Badge tone={tierTone(row.model)}>{row.model}</Badge>
-                        </span>
-                        <span>
-                          P(hard){" "}
-                          {row.p_hard !== null && row.p_hard !== undefined
-                            ? row.p_hard.toFixed(2)
-                            : "–"}
-                        </span>
-                        {cacheInfo.iconKind ? (
-                          <Badge
-                            icon={<StatusIcon kind={cacheInfo.iconKind} size={12} />}
-                            tone={cacheInfo.tone}
+                        <div className={styles.rowMetaBadges}>
+                          <span
+                            ref={(el) => {
+                              registerMapRef(rowGlowRefs.current, row.response_id, el);
+                            }}
+                            style={{ display: "inline-flex" }}
                           >
-                            {cacheInfo.text}
-                          </Badge>
-                        ) : (
-                          <span>{cacheInfo.text}</span>
-                        )}
-                        <span>{formatUsd(row.cost_usd)}</span>
-                        <span>{Math.round(row.latency_ms)} ms</span>
+                            <Badge tone={tierTone(row.model)}>{row.model}</Badge>
+                          </span>
+                          {cacheInfo.iconKind ? (
+                            <Badge
+                              icon={<StatusIcon kind={cacheInfo.iconKind} size={12} />}
+                              tone={cacheInfo.tone}
+                            >
+                              {cacheInfo.text}
+                            </Badge>
+                          ) : (
+                            <span className={styles.rowMetaNote}>{cacheInfo.text}</span>
+                          )}
+                        </div>
+                        <div className={styles.rowMetaNums}>
+                          <span>
+                            P(hard){" "}
+                            {row.p_hard !== null && row.p_hard !== undefined
+                              ? row.p_hard.toFixed(2)
+                              : "–"}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>{formatUsd(row.cost_usd)}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{Math.round(row.latency_ms)} ms</span>
+                        </div>
                       </div>
                     </GlassCard>
                   );

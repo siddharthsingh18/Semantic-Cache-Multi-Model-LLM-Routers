@@ -182,6 +182,7 @@ export function AskPage() {
           {examples.isSuccess && exampleList.length > 0 && (
             <ChipGroup
               ariaLabel="Example prompts"
+              bare
               className={styles.chipsWrap}
               items={exampleList.map((ex) => ({ id: ex, label: ex }))}
               onChange={handleExampleClick}

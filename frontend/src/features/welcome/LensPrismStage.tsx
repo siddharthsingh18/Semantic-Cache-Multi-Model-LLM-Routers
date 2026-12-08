@@ -13,6 +13,7 @@ export interface LensPrismStageProps {
   largeCalls?: number;
   requestRateRpm?: number;
   orbTestId?: string;
+  interactiveOrb?: boolean;
 }
 
 /**
@@ -28,6 +29,7 @@ export function LensPrismStage({
   largeCalls = 15,
   requestRateRpm = 90,
   orbTestId = "welcome-cursor-orb",
+  interactiveOrb = true,
 }: LensPrismStageProps) {
   const orbMotionStyle: CSSProperties = {
     transform: `translate3d(${String(orbOffset.x)}px, ${String(orbOffset.y)}px, 0)`,
@@ -60,7 +62,7 @@ export function LensPrismStage({
               ? `${styles.beamCache} ${styles.beamActive}`
               : `${styles.beamCache} ${styles.beamDim}`
           }
-          d="M 390,136 C 468,128 518,46 630,42"
+          d="M 378,136 C 446,128 492,46 544,42"
         />
         <path
           className={
@@ -68,7 +70,7 @@ export function LensPrismStage({
               ? `${styles.beamSmall} ${styles.beamActive}`
               : `${styles.beamSmall} ${styles.beamDim}`
           }
-          d="M 395,140 C 485,140 530,140 630,140"
+          d="M 382,140 C 454,140 500,140 544,140"
         />
         <path
           className={
@@ -76,7 +78,7 @@ export function LensPrismStage({
               ? `${styles.beamLarge} ${styles.beamActive}`
               : `${styles.beamLarge} ${styles.beamDim}`
           }
-          d="M 390,144 C 468,152 518,234 630,238"
+          d="M 378,144 C 446,152 492,234 544,238"
         />
       </svg>
 
@@ -93,6 +95,7 @@ export function LensPrismStage({
           className={styles.lensOrbSize}
           guardBlocks={guardBlocks}
           largeCalls={largeCalls}
+          prefer2d={!interactiveOrb}
           requestRateRpm={requestRateRpm}
         />
       </div>

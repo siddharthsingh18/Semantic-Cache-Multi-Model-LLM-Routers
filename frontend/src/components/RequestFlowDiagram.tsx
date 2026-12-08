@@ -268,7 +268,6 @@ export function RequestFlowDiagram({
   blocked,
   requestRateRpm,
   guardEnabled = true,
-  hitRate,
   loading = false,
   error,
   onRetry,
@@ -482,8 +481,6 @@ export function RequestFlowDiagram({
     }
   };
 
-  const effectiveHitRate =
-    typeof hitRate === "number" ? Math.round(hitRate * 100) : pctFor(cacheCount);
   const summaryLabel = `Request flow diagram: incoming stream enters the semantic cache lens at ${String(requestRateRpm)} req/min and splits into cache hits (${String(cacheCount)}), slot-guard deflections (${String(blockedCount)}), small model (${String(smallCount)}), and large model (${String(largeCount)}). Use arrow keys to inspect lanes.`;
 
   const isLaneDimmed = (lane: FlowLaneKey) => {
@@ -515,6 +512,7 @@ export function RequestFlowDiagram({
           const isDimmed = activeLane !== null && activeLane !== key;
           return (
             <button
+              aria-label={`${meta.title} ${countForLane[key].toLocaleString()}`}
               aria-pressed={isSelected}
               className={[
                 styles.legendPill,
@@ -547,9 +545,7 @@ export function RequestFlowDiagram({
               ) : (
                 <span aria-hidden="true" className={`${styles.dot} ${meta.dotClass}`} />
               )}
-              <span>
-                {meta.title} {countForLane[key].toLocaleString()}
-              </span>
+              <span>{meta.title}</span>
             </button>
           );
         })}
@@ -845,9 +841,7 @@ export function RequestFlowDiagram({
               ? "Flow animation paused off-screen"
               : "Teal hits flash straight through; amber blocks deflect off the cache rim"}
         </span>
-        <span className={styles.flowMetaBadge}>
-          hit rate {effectiveHitRate}% · guard {guardEnabled ? "on" : "off"}
-        </span>
+        <span className={styles.flowMetaBadge}>guard {guardEnabled ? "on" : "off"}</span>
       </div>
     </GlassCard>
   );

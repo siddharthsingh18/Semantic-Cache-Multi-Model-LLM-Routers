@@ -33,7 +33,7 @@
   background-image: var(--gradient-pill-active);
   color: var(--color-text-inverse);
   box-shadow:
-    var(--shadow-pill-glow),
+    var(--shadow-sm),
     inset 0 1px 0 var(--light-ambient-rim);
 }
 
@@ -47,13 +47,12 @@
   background: radial-gradient(
     85% 115% at 50% 45%,
     var(--color-glow-primary-pill) 0%,
-    rgba(139, 92, 246, 0.18) 55%,
+    rgba(139, 92, 246, 0.14) 55%,
     transparent 80%
   );
   filter: blur(var(--blur-glow-sm));
-  opacity: 0.62;
+  opacity: 0;
   transform: scale(0.98);
-  animation: primaryHaloBreathe var(--duration-breathe) ease-in-out infinite alternate;
   transition:
     opacity var(--duration-change) var(--ease-standard),
     filter var(--duration-change) var(--ease-standard);
@@ -179,8 +178,17 @@
 }
 
 .button:disabled {
-  opacity: 0.45;
+  opacity: 0.55;
   cursor: not-allowed;
+}
+
+.primary:disabled {
+  background-color: var(--color-bg-surface-subtle);
+  background-image: none;
+  border-color: var(--color-border-subtle);
+  color: var(--color-text-muted);
+  box-shadow: none;
+  opacity: 1;
 }
 
 .primary:disabled::after {

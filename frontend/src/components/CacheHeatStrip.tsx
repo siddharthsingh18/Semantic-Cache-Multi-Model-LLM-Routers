@@ -20,8 +20,8 @@ export interface CacheHeatStripProps {
   onRetry?: () => void;
 }
 
-const STRIP_HEIGHT = 96;
-const PAD = { top: 14, right: 10, bottom: 26, left: 10 };
+const STRIP_HEIGHT = 76;
+const PAD = { top: 10, right: 10, bottom: 24, left: 10 };
 
 const BAND_META: Array<{
   key: HeatBand;
@@ -261,9 +261,8 @@ export function CacheHeatStrip({
               (highlightBand !== null && highlightBand !== band) ||
               (activeIndex !== null && activeIndex !== idx);
             const isActive = activeIndex === idx;
-            const heightFactor =
-              band === "cold" ? 0.48 : band === "warming" ? 0.66 : band === "warm" ? 0.84 : 1;
-            const barH = Math.max(14, Math.round(cellH * heightFactor));
+            const heightFactor = Math.max(0.24, Math.min(1, (rate - 0.3) / 0.7));
+            const barH = Math.max(10, Math.round(cellH * heightFactor));
             const x = PAD.left + idx * stepW + gap / 2;
             const y = PAD.top + (cellH - barH);
 

@@ -73,9 +73,9 @@
   animation: lensFadeIn 700ms var(--ease-standard) 120ms backwards;
 }
 
-.lightSweep {
+.animated .lightSweep {
   transform: translateX(-28px) skewX(-18deg);
-  animation: idleLightSweep 4.8s var(--ease-standard) 900ms infinite;
+  animation: idleLightSweep 2.2s var(--ease-standard) 450ms 1 forwards;
 }
 
 .loading .lensBody {

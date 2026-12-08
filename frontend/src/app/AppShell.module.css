@@ -4,9 +4,6 @@
   min-width: 0;
   margin: 0 auto;
   padding: var(--space-4);
-  padding-bottom: calc(
-    var(--touch-target-min) + var(--space-12) + env(safe-area-inset-bottom, 0px)
-  );
   padding-left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
   padding-right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
   display: flex;
@@ -59,7 +56,7 @@
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .rail {
-    background: var(--color-bg-dock);
+    background: color-mix(in srgb, var(--color-bg-glass-fallback) 86%, transparent);
     -webkit-backdrop-filter: blur(var(--blur-glass-lg));
     backdrop-filter: blur(var(--blur-glass-lg));
   }
@@ -221,6 +218,9 @@
 
 .swipeStage {
   min-width: 0;
+  padding-bottom: calc(
+    var(--touch-target-min) + var(--space-10) + env(safe-area-inset-bottom, 0px)
+  );
   touch-action: pan-y pinch-zoom;
 }
 
@@ -425,6 +425,10 @@
     display: flex;
     padding-top: var(--space-3);
     border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .swipeStage {
+    padding-bottom: 0;
   }
 
   .designLink {

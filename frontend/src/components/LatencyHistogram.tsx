@@ -18,18 +18,15 @@ export interface LatencyHistogramProps {
 type LatencyTier = "cache" | "small" | "large";
 
 const EDGES = [1, 3, 10, 30, 100, 300, 1000, 3000, 10000] as const;
-const COMPACT_LABELS = [
-  "1–3",
-  "3–10",
-  "10–30",
-  "30–100",
-  ".1–.3s",
-  ".3–1s",
-  "1–3s",
-  "3–10s",
+const AXIS_BOUNDARY_TICKS = [
+  { boundaryIndex: 0, label: "1ms" },
+  { boundaryIndex: 2, label: "10ms" },
+  { boundaryIndex: 4, label: "100ms" },
+  { boundaryIndex: 6, label: "1s" },
+  { boundaryIndex: 8, label: "10s" },
 ] as const;
-const CHART_HEIGHT = 238;
-const PAD = { top: 46, right: 16, bottom: 30, left: 20 };
+const CHART_HEIGHT = 248;
+const PAD = { top: 56, right: 16, bottom: 32, left: 20 };
 
 const TIER_FILTERS: Array<{ key: LatencyTier; label: string; dotClass: string }> = [
   { key: "cache", label: "Cache (≤30ms)", dotClass: styles.dotCache },
@@ -147,8 +144,11 @@ export function LatencyHistogram({
 
   const p50X = msToBucketX(p50, PAD.left, bucketW);
   const p95X = msToBucketX(p95, PAD.left, bucketW);
-  const p95Anchor = p95X > width - 85 ? "end" : Math.abs(p95X - p50X) < 64 ? "start" : "middle";
-  const p50Anchor = p50X < PAD.left + 32 ? "start" : Math.abs(p95X - p50X) < 64 ? "end" : "middle";
+  const pClose = Math.abs(p95X - p50X) < 88;
+  const p95Anchor = p95X > width - 85 ? "end" : pClose ? "start" : "middle";
+  const p50Anchor = p50X < PAD.left + 36 ? "start" : pClose ? "end" : "middle";
+  const p50LabelY = pClose ? 27 : 13;
+  const p95LabelY = 13;
 
   const firstPopulated = counts.findIndex((c) => c > 0);
 
@@ -266,8 +266,6 @@ export function LatencyHistogram({
             const y = PAD.top + plotH - barH;
             const w = Math.max(4, bucketW - barGap);
             const label = `${formatEdge(EDGES[i])}–${formatEdge(EDGES[i + 1])}`;
-            const axisText =
-              width < 380 && i % 2 === 1 ? "" : width < 560 ? COMPACT_LABELS[i] : label;
             const bucketTier = tierForBucket(i);
             const isDimmed =
               (highlightTier !== null && highlightTier !== bucketTier) ||
@@ -316,28 +314,61 @@ export function LatencyHistogram({
                     </text>
                   </>
                 )}
+              </g>
+            );
+          })}
+
+          {AXIS_BOUNDARY_TICKS.map((tick) => {
+            const tickX = PAD.left + tick.boundaryIndex * bucketW;
+            const anchor =
+              tick.boundaryIndex === 0
+                ? "start"
+                : tick.boundaryIndex === bucketCount
+                  ? "end"
+                  : "middle";
+            return (
+              <g key={tick.label}>
+                <line
+                  className={styles.gridLine}
+                  x1={tickX}
+                  x2={tickX}
+                  y1={PAD.top + plotH}
+                  y2={PAD.top + plotH + 4}
+                />
                 <text
                   className={styles.axisLabel}
-                  textAnchor="middle"
-                  x={PAD.left + (i + 0.5) * bucketW}
+                  textAnchor={anchor}
+                  x={tickX}
                   y={CHART_HEIGHT - 8}
                 >
-                  {axisText}
+                  {tick.label}
                 </text>
               </g>
             );
           })}
 
           <g data-testid="latency-p50-marker">
-            <line className={styles.markerP50} x1={p50X} x2={p50X} y1={22} y2={PAD.top + plotH} />
-            <text className={styles.markerLabelP50} textAnchor={p50Anchor} x={p50X} y={14}>
+            <line
+              className={styles.markerP50}
+              x1={p50X}
+              x2={p50X}
+              y1={p50LabelY + 5}
+              y2={PAD.top + plotH}
+            />
+            <text className={styles.markerLabelP50} textAnchor={p50Anchor} x={p50X} y={p50LabelY}>
               p50 {Math.round(p50)}ms
             </text>
           </g>
 
           <g data-testid="latency-p95-marker">
-            <line className={styles.markerP95} x1={p95X} x2={p95X} y1={22} y2={PAD.top + plotH} />
-            <text className={styles.markerLabelP95} textAnchor={p95Anchor} x={p95X} y={14}>
+            <line
+              className={styles.markerP95}
+              x1={p95X}
+              x2={p95X}
+              y1={p95LabelY + 5}
+              y2={PAD.top + plotH}
+            />
+            <text className={styles.markerLabelP95} textAnchor={p95Anchor} x={p95X} y={p95LabelY}>
               p95 {Math.round(p95)}ms
             </text>
           </g>

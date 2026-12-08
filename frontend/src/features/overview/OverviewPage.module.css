@@ -58,8 +58,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  min-height: 30rem;
-  gap: var(--space-4);
+  min-height: 23.5rem;
+  gap: var(--space-3);
   padding: var(--space-4);
 }
 
@@ -176,9 +176,9 @@
 .heroTopRow {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .heroBadges {
@@ -242,11 +242,10 @@
 .heroFooter {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
-  gap: var(--space-3);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border-subtle);
+  gap: var(--space-3) var(--space-4);
+  padding-top: var(--space-1);
 }
 
 .heroMeta {
@@ -271,8 +270,8 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   box-shadow:
-    var(--shadow-pill-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    var(--shadow-sm),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
   transition:
     transform var(--duration-tap) var(--ease-standard),
     opacity var(--duration-tap) var(--ease-standard);
@@ -288,13 +287,13 @@
   background: radial-gradient(
     85% 115% at 50% 45%,
     var(--color-glow-primary-pill) 0%,
-    rgba(139, 92, 246, 0.16) 55%,
+    rgba(139, 92, 246, 0.14) 55%,
     transparent 80%
   );
   filter: blur(var(--blur-glow-sm));
-  opacity: 0.62;
+  opacity: 0;
   transform: scale(0.98);
-  animation: heroHaloBreathe var(--duration-breathe) ease-in-out infinite alternate;
+  transition: opacity var(--duration-change) var(--ease-standard);
 }
 
 .heroCta:hover::after,
@@ -383,6 +382,10 @@
 
 .kpiTile:last-child {
   grid-column: 1 / -1;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
 }
 
 @media (min-width: 640px) {
@@ -392,6 +395,9 @@
 
   .kpiTile:last-child {
     grid-column: auto;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
   }
 }
 

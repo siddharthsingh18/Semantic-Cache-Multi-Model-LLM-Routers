@@ -333,13 +333,7 @@ export function OverviewPage() {
 
       {stats.isPending && (
         <div aria-busy="true" className={styles.page} data-testid="overview-skeleton">
-          <GlassCard
-            backdropBlur
-            className={styles.heroCard}
-            enterIndex={0}
-            enterRole="hero"
-            tint="violet"
-          >
+          <GlassCard className={styles.heroCard} enterIndex={0} enterRole="hero" tint="violet">
             <div className={styles.heroBody}>
               <div className={styles.skeletonLogoRow}>
                 <BrandMark animated decorative loading size={34} />
@@ -393,7 +387,6 @@ export function OverviewPage() {
       {populated && (
         <>
           <GlassCard
-            backdropBlur
             className={
               milestoneBurstActive && !reducedMotion
                 ? `${styles.heroCard} ${styles.heroCardBurst}`
@@ -463,12 +456,12 @@ export function OverviewPage() {
               </div>
 
               <div className={styles.heroFooter}>
-                <span className={styles.heroMeta}>
-                  {stats.isFetching ? "Refreshing stats…" : "Live polling · 2s while tab visible"}
-                </span>
                 <Link className={styles.heroCta} to="/ask">
                   Ask a prompt
                 </Link>
+                <span className={styles.heroMeta}>
+                  {stats.isFetching ? "Refreshing stats…" : "Live polling · 2s while tab visible"}
+                </span>
               </div>
             </div>
 

@@ -14,8 +14,8 @@
   background-image: var(--light-ambient-top-sheen), var(--texture-glass-noise);
   background-size:
     100% 100%,
-    160px 160px;
-  background-repeat: no-repeat, repeat;
+    100% 100%;
+  background-repeat: no-repeat, no-repeat;
   box-shadow: var(--card-shadow), var(--shadow-inset-glass);
   padding: var(--space-5);
   color: var(--color-text-primary);
@@ -87,9 +87,9 @@
     var(--light-ambient-top-sheen), var(--texture-glass-noise), var(--gradient-card-violet);
   background-size:
     100% 100%,
-    160px 160px,
+    100% 100%,
     100% 100%;
-  background-repeat: no-repeat, repeat, no-repeat;
+  background-repeat: no-repeat, no-repeat, no-repeat;
   border-color: var(--color-border-accent);
 }
 
@@ -102,9 +102,9 @@
     var(--light-ambient-top-sheen), var(--texture-glass-noise), var(--gradient-card-teal);
   background-size:
     100% 100%,
-    160px 160px,
+    100% 100%,
     100% 100%;
-  background-repeat: no-repeat, repeat, no-repeat;
+  background-repeat: no-repeat, no-repeat, no-repeat;
 }
 
 .tint-indigo {
@@ -116,9 +116,9 @@
     var(--light-ambient-top-sheen), var(--texture-glass-noise), var(--gradient-card-indigo);
   background-size:
     100% 100%,
-    160px 160px,
+    100% 100%,
     100% 100%;
-  background-repeat: no-repeat, repeat, no-repeat;
+  background-repeat: no-repeat, no-repeat, no-repeat;
 }
 
 @supports ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
@@ -194,8 +194,8 @@
 
 @keyframes cardScrollEnter {
   from {
-    opacity: 0.15;
-    transform: translate3d(0, 14px, 0);
+    opacity: 0.94;
+    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
@@ -207,7 +207,7 @@
   .scrollReveal {
     animation: cardScrollEnter linear both;
     animation-timeline: view();
-    animation-range: entry 0% entry 55%;
+    animation-range: entry 0% entry 35%;
   }
 }
 
@@ -219,8 +219,8 @@
   }
 
   .scrollReveal[data-revealed="false"] {
-    opacity: 0;
-    transform: translate3d(0, 14px, 0);
+    opacity: 0.94;
+    transform: translate3d(0, 8px, 0);
   }
 
   .scrollReveal[data-revealed="true"] {

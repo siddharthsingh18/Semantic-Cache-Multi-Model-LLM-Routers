@@ -136,17 +136,17 @@ export function WelcomePage() {
             }
           }
 
-          // Masked display reveals on section titles
+          // Masked display reveals on section titles (keep high legibility before trigger)
           for (const maskTarget of root.querySelectorAll<HTMLElement>("[data-masked-reveal]")) {
             gsap.from(maskTarget, {
-              yPercent: 28,
-              opacity: 0,
-              duration: 0.65,
+              yPercent: 10,
+              opacity: 0.92,
+              duration: 0.55,
               ease: "power3.out",
               clearProps: "transform,opacity",
               scrollTrigger: {
                 trigger: maskTarget,
-                start: "top 88%",
+                start: "top 92%",
                 once: true,
               },
             });
@@ -431,6 +431,7 @@ export function WelcomePage() {
                   cacheHits={storyStreamCounts.cacheHits}
                   compact
                   guardBlocks={storyStreamCounts.guardBlocks}
+                  interactiveOrb={false}
                   largeCalls={storyStreamCounts.largeCalls}
                   orbTestId="story-lens-orb"
                   requestRateRpm={storyStreamCounts.requestRateRpm}
