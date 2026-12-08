@@ -16,6 +16,7 @@ import {
   SendStopButton,
   Skeleton,
   Spinner,
+  StateIllustration,
   Switch,
   Tabs,
   TextArea,
@@ -149,7 +150,7 @@ const DURATIONS: TokenSpec[] = [
   { name: "--duration-change", label: "300ms · state changes, rolls & morphs" },
   { name: "--duration-ui", label: "240ms · standard UI panels" },
   { name: "--duration-hero", label: "640ms · hero entrances & count-ups" },
-  { name: "--duration-stagger", label: "45ms · card stagger step" },
+  { name: "--duration-stagger", label: "60ms · card stagger step" },
   { name: "--duration-aurora-1", label: "64s · violet blob drift" },
   { name: "--duration-aurora-2", label: "76s · magenta blob drift" },
   { name: "--duration-aurora-3", label: "88s · teal blob drift" },
@@ -877,7 +878,7 @@ export function DesignPage() {
               <div className={styles.stateRow}>
                 <span className={styles.stateRowLabel}>skeleton</span>
                 <div className={styles.skeletonGroup}>
-                  <Skeleton height="2.75rem" variant="circle" width="2.75rem" />
+                  <BrandMark animated decorative loading size={36} />
                   <div className={styles.skeletonLines}>
                     <Skeleton variant="text" width="75%" />
                     <Skeleton variant="text" width="45%" />
@@ -911,6 +912,28 @@ export function DesignPage() {
                 title="Replay complete"
                 tone="success"
               />
+              <div className={styles.illustrationShowcase}>
+                <div className={styles.swatchCard}>
+                  <StateIllustration kind="empty-dashboard" size={112} />
+                  <span className={styles.tokenName}>empty-dashboard</span>
+                </div>
+                <div className={styles.swatchCard}>
+                  <StateIllustration kind="empty-log" size={112} />
+                  <span className={styles.tokenName}>empty-log</span>
+                </div>
+                <div className={styles.swatchCard}>
+                  <StateIllustration kind="offline" size={112} />
+                  <span className={styles.tokenName}>offline</span>
+                </div>
+                <div className={styles.swatchCard}>
+                  <StateIllustration kind="server-error" size={112} />
+                  <span className={styles.tokenName}>server-error</span>
+                </div>
+                <div className={styles.swatchCard}>
+                  <StateIllustration kind="unauthorised" size={112} />
+                  <span className={styles.tokenName}>unauthorised</span>
+                </div>
+              </div>
               <div className={styles.twoCol}>
                 <EmptyState
                   action={
@@ -925,7 +948,7 @@ export function DesignPage() {
                   }
                   description="Send a prompt or replay 300 sample requests to inspect telemetry."
                   headingLevel="h4"
-                  icon={<BrandMark animated decorative size={26} />}
+                  illustration="empty-dashboard"
                   title="No traffic yet"
                 />
                 <ErrorState

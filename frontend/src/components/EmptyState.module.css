@@ -11,6 +11,12 @@
   background: var(--color-bg-surface-subtle);
 }
 
+.illustration {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .icon {
   display: inline-flex;
   align-items: center;

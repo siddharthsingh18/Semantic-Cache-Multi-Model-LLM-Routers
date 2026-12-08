@@ -78,6 +78,32 @@
   animation: idleLightSweep 4.8s var(--ease-standard) 900ms infinite;
 }
 
+.loading .lensBody {
+  animation: lensLoadingBreathe 1.4s var(--ease-standard) infinite alternate;
+}
+
+.loading .strokeOut1 {
+  animation:
+    drawMarkStroke 700ms var(--ease-standard) 140ms forwards,
+    rayPulse 1.4s var(--ease-standard) 0ms infinite alternate;
+}
+
+.loading .strokeOut2 {
+  animation:
+    drawMarkStroke 700ms var(--ease-standard) 180ms forwards,
+    rayPulse 1.4s var(--ease-standard) 220ms infinite alternate;
+}
+
+.loading .strokeOut3 {
+  animation:
+    drawMarkStroke 700ms var(--ease-standard) 220ms forwards,
+    rayPulse 1.4s var(--ease-standard) 440ms infinite alternate;
+}
+
+.loading .lightSweep {
+  animation: idleLightSweep 1.9s var(--ease-standard) 0ms infinite;
+}
+
 @keyframes drawMarkStroke {
   from {
     stroke-dashoffset: 100;
@@ -176,19 +202,47 @@
   color: #433c5d;
 }
 
+@keyframes lensLoadingBreathe {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.97);
+    transform-origin: center;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.03);
+    transform-origin: center;
+  }
+}
+
+@keyframes rayPulse {
+  0% {
+    opacity: 0.48;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .toneColor {
     transition: none;
   }
 
   .animated .strokePath,
-  .animated .lensBody {
+  .animated .lensBody,
+  .loading .lensBody,
+  .loading .strokeOut1,
+  .loading .strokeOut2,
+  .loading .strokeOut3 {
     animation: none;
     stroke-dashoffset: 0;
     opacity: 1;
+    transform: none;
   }
 
-  .lightSweep {
+  .lightSweep,
+  .loading .lightSweep {
     animation: none;
     display: none;
   }

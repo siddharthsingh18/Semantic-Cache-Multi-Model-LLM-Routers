@@ -17,5 +17,5 @@ export function Skeleton({ variant = "rect", width = "100%", height, className }
   };
   const classes = [styles.skeleton, styles[variant], className ?? ""].filter(Boolean).join(" ");
 
-  return <span aria-hidden="true" className={classes} style={style} />;
+  return <span aria-hidden="true" className={classes} data-shimmer="aurora" style={style} />;
 }

@@ -43,8 +43,8 @@ const LENS_CY = 132;
 
 const CURVE_INCOMING: CubicSegment = {
   p0: { x: 28, y: 132 },
-  p1: { x: 96, y: 132 },
-  p2: { x: 160, y: 132 },
+  p1: { x: 96, y: 131.2 },
+  p2: { x: 160, y: 132.8 },
   p3: { x: 220, y: 132 },
 };
 
@@ -596,7 +596,14 @@ export function RequestFlowDiagram({
               <stop offset="100%" stopColor="var(--color-bg-canvas)" stopOpacity={0.04} />
             </radialGradient>
 
-            <filter height="160%" id={glowFilterId} width="120%" x="-10%" y="-30%">
+            <filter
+              filterUnits="userSpaceOnUse"
+              height={VIEW_H}
+              id={glowFilterId}
+              width={VIEW_W}
+              x={0}
+              y={0}
+            >
               <feGaussianBlur stdDeviation="3" />
             </filter>
           </defs>

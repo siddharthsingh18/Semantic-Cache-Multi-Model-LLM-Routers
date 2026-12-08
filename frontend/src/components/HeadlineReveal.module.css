@@ -18,7 +18,15 @@
 .wordInner {
   display: inline-block;
   animation: lineReveal var(--duration-hero) var(--ease-standard) backwards;
-  animation-delay: calc(var(--line-index, 0) * var(--duration-stagger));
+  animation-delay: calc(
+    var(--startup-headline-delay, 0ms) + var(--line-index, 0) * var(--duration-stagger)
+  );
+}
+
+:global(:root[data-startup="skipped"]) .wordInner {
+  animation: none;
+  opacity: 1;
+  transform: none;
 }
 
 .reduced .wordInner {

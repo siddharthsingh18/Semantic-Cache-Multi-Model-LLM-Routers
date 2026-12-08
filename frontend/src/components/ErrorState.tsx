@@ -1,7 +1,10 @@
 import { Button } from "./Button";
 import styles from "./ErrorState.module.css";
+import { StateIllustration } from "./StateIllustration";
+import type { StateIllustrationKind } from "./errorIllustration";
 
 export interface ErrorStateProps {
+  illustration?: StateIllustrationKind | "none";
   title?: string;
   message: string;
   onRetry?: () => void;
@@ -12,6 +15,7 @@ export interface ErrorStateProps {
 }
 
 export function ErrorState({
+  illustration = "server-error",
   title = "View unavailable",
   message,
   onRetry,
@@ -25,6 +29,11 @@ export function ErrorState({
 
   return (
     <div className={classes} role="alert">
+      {illustration !== "none" && (
+        <div aria-hidden="true" className={styles.illustration}>
+          <StateIllustration decorative kind={illustration} />
+        </div>
+      )}
       <Heading className={styles.title}>{title}</Heading>
       <p className={styles.message}>{message}</p>
       {onRetry && (

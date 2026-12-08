@@ -30,12 +30,64 @@
   max-width: 38rem;
 }
 
+.skeletonLogoRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .heroCard {
+  position: relative;
+  overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: var(--space-4);
   padding: var(--space-4);
+}
+
+.heroMilestoneBurst {
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 3;
+  background: radial-gradient(
+    80% 90% at 50% 50%,
+    var(--color-glow-teal) 0%,
+    var(--color-glow-brand) 48%,
+    transparent 78%
+  );
+  box-shadow:
+    inset 0 0 28px var(--color-tier-cache),
+    0 0 36px var(--color-glow-brand);
+  animation: milestoneGlowBurst 960ms var(--ease-standard) forwards;
+}
+
+@keyframes milestoneGlowBurst {
+  0% {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  28% {
+    opacity: 0.85;
+    transform: scale(1.015);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+
+.milestoneToastWrap {
+  position: relative;
+  z-index: var(--z-toast);
+}
+
+.milestoneToast {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: var(--color-bg-elevated);
 }
 
 @media (min-width: 768px) {
@@ -587,6 +639,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .heroMilestoneBurst {
+    display: none;
+    animation: none;
+  }
+
   .heroOrbCol {
     animation: none;
     transform: none;

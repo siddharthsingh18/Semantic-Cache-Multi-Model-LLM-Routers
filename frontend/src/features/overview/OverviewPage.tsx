@@ -24,6 +24,12 @@ import {
   type ToastTone,
 } from "../../components";
 import { formatPercent, formatUsd } from "../../lib/format";
+import { useRegisterAnimation } from "../../lib/frameBudget";
+import {
+  type TelemetrySample,
+  evaluateMilestones,
+  saveCelebratedMilestones,
+} from "../../lib/milestones";
 import { queryKeys, useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
 import { useStaleFlag } from "../../lib/useConnectionStatus";
@@ -51,6 +57,10 @@ export function OverviewPage() {
   const reset = useReset();
   const stale = useStaleFlag(stats.dataUpdatedAt, Boolean(stats.data));
   const [toast, setToast] = useState<OverviewToastState | null>(null);
+  const [milestoneToast, setMilestoneToast] = useState<OverviewToastState | null>(null);
+  const [milestoneBurstActive, setMilestoneBurstActive] = useState(false);
+  const milestoneBurstTimerRef = useRef<number | null>(null);
+  const prevMilestoneSampleRef = useRef<TelemetrySample | null>(null);
   const [requestRateRpm, setRequestRateRpm] = useState(0);
   const rateSampleRef = useRef<{ n: number | null; ts: number }>({ n: null, ts: 0 });
 
@@ -105,6 +115,55 @@ export function OverviewPage() {
     reducedMotion,
     registerSharedHandler,
   } = useTransition();
+
+  useRegisterAnimation("hero-milestone-burst", milestoneBurstActive && !reducedMotion);
+
+  useEffect(() => {
+    if (!stats.isSuccess) return;
+    if (!populated) {
+      prevMilestoneSampleRef.current = { savedUsd: 0, hitRate: 0 };
+      return;
+    }
+
+    const nextSample: TelemetrySample = {
+      savedUsd: savedTarget,
+      hitRate: populated.hit_rate,
+    };
+    const prevSample = prevMilestoneSampleRef.current;
+    prevMilestoneSampleRef.current = nextSample;
+
+    const trigger = evaluateMilestones({
+      prev: prevSample,
+      next: nextSample,
+      reducedMotion,
+    });
+    if (!trigger) return;
+
+    saveCelebratedMilestones(trigger.keys);
+    setMilestoneBurstActive(true);
+    if (milestoneBurstTimerRef.current !== null && typeof window !== "undefined") {
+      window.clearTimeout(milestoneBurstTimerRef.current);
+    }
+    if (typeof window !== "undefined") {
+      milestoneBurstTimerRef.current = window.setTimeout(() => {
+        milestoneBurstTimerRef.current = null;
+        setMilestoneBurstActive(false);
+      }, 980);
+    }
+    setMilestoneToast({
+      title: trigger.title,
+      description: trigger.description,
+      tone: "success",
+    });
+  }, [stats.isSuccess, populated, savedTarget, reducedMotion]);
+
+  useEffect(() => {
+    return () => {
+      if (milestoneBurstTimerRef.current !== null && typeof window !== "undefined") {
+        window.clearTimeout(milestoneBurstTimerRef.current);
+      }
+    };
+  }, []);
   const [searchParams] = useSearchParams();
   const activeDetailKey = parseOverviewDetailKey(searchParams.get("detail"));
   const [usedDetailVt, setUsedDetailVt] = useState(false);
@@ -286,7 +345,10 @@ export function OverviewPage() {
             enterRole="hero"
             tint="violet"
           >
-            <Skeleton variant="text" width="10rem" />
+            <div className={styles.skeletonLogoRow}>
+              <BrandMark animated decorative loading size={34} />
+              <Skeleton variant="text" width="10rem" />
+            </div>
             <Skeleton height="3.25rem" variant="rect" width="12rem" />
             <Skeleton variant="text" width="60%" />
           </GlassCard>
@@ -322,7 +384,7 @@ export function OverviewPage() {
             </Button>
           }
           description="Send a prompt or replay 300 sample requests to see cache hits and savings."
-          icon={<BrandMark animated decorative size={28} />}
+          illustration="empty-dashboard"
           title="No traffic yet"
         />
       )}
@@ -331,11 +393,23 @@ export function OverviewPage() {
         <>
           <GlassCard
             backdropBlur
-            className={styles.heroCard}
+            className={
+              milestoneBurstActive && !reducedMotion
+                ? `${styles.heroCard} ${styles.heroCardBurst}`
+                : styles.heroCard
+            }
+            data-milestone-burst={milestoneBurstActive && !reducedMotion ? "true" : "false"}
             enterIndex={0}
             enterRole="hero"
             tint="violet"
           >
+            {milestoneBurstActive && !reducedMotion && (
+              <span
+                aria-hidden="true"
+                className={styles.heroMilestoneBurst}
+                data-testid="hero-milestone-burst"
+              />
+            )}
             <div className={styles.heroBody}>
               <div className={styles.heroTopRow}>
                 <span className={styles.heroEyebrow}>Money saved vs always-large</span>
@@ -787,6 +861,22 @@ export function OverviewPage() {
         title={toast?.title ?? ""}
         tone={toast?.tone ?? "success"}
       />
+
+      {milestoneToast !== null && !reducedMotion && (
+        <div className={styles.milestoneToastWrap} data-testid="milestone-toast">
+          <Toast
+            autoHideMs={5500}
+            className={styles.milestoneToast}
+            description={milestoneToast.description}
+            onDismiss={() => {
+              setMilestoneToast(null);
+            }}
+            open
+            title={milestoneToast.title}
+            tone={milestoneToast.tone}
+          />
+        </div>
+      )}
     </div>
   );
 }

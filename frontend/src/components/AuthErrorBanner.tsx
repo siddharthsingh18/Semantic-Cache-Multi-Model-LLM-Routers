@@ -5,6 +5,8 @@ import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { ErrorState } from "./ErrorState";
 import { GlassCard } from "./GlassCard";
+import { StateIllustration } from "./StateIllustration";
+import { classifyErrorIllustration } from "./errorIllustration";
 
 export interface AuthErrorBannerProps {
   error: unknown;
@@ -26,36 +28,45 @@ export function AuthErrorBanner({
     const Heading = headingLevel;
     return (
       <GlassCard className={styles.card} role="alert" tint="violet">
-        <div className={styles.headerRow}>
-          <Badge tone="warning">{statusLabel}</Badge>
-          <Heading className={styles.title}>{title ?? "Credentials required"}</Heading>
-        </div>
-        <p className={styles.message}>
-          Missing or invalid API key or admin token. Add credentials in Settings.
-        </p>
-        <p className={styles.detail}>{error.message}</p>
-        <div className={styles.actions}>
-          <Link className={styles.settingsLink} to="/settings">
-            Open Settings →
-          </Link>
-          {onRetry && (
-            <Button loading={retrying} onClick={onRetry} variant="ghost">
-              Retry
-            </Button>
-          )}
+        <div className={styles.authLayout}>
+          <div className={styles.authContent}>
+            <div className={styles.headerRow}>
+              <Badge tone="warning">{statusLabel}</Badge>
+              <Heading className={styles.title}>{title ?? "Credentials required"}</Heading>
+            </div>
+            <p className={styles.message}>
+              Missing or invalid API key or admin token. Add credentials in Settings.
+            </p>
+            <p className={styles.detail}>{error.message}</p>
+            <div className={styles.actions}>
+              <Link className={styles.settingsLink} to="/settings">
+                Open Settings →
+              </Link>
+              {onRetry && (
+                <Button loading={retrying} onClick={onRetry} variant="ghost">
+                  Retry
+                </Button>
+              )}
+            </div>
+          </div>
+          <div aria-hidden="true" className={styles.illustration}>
+            <StateIllustration decorative kind="unauthorised" size={98} />
+          </div>
         </div>
       </GlassCard>
     );
   }
 
   const message = error instanceof Error ? error.message : "Gateway did not respond.";
+  const illustrationKind = classifyErrorIllustration(error);
   return (
     <ErrorState
       headingLevel={headingLevel}
+      illustration={illustrationKind}
       message={message}
       onRetry={onRetry}
       retrying={retrying}
-      title={title ?? "Request failed"}
+      title={title ?? (illustrationKind === "offline" ? "Gateway offline" : "Request failed")}
     />
   );
 }

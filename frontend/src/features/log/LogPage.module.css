@@ -394,6 +394,14 @@
   word-break: break-word;
 }
 
+.loadingBanner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
 .skeletonList {
   display: flex;
   flex-direction: column;

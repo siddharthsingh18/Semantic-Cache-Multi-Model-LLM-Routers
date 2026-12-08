@@ -17,6 +17,29 @@
   pointer-events: none;
 }
 
+:global(:root[data-startup="running"]) .canvas,
+:global(:root[data-startup="running"]) .blob {
+  animation-fill-mode: backwards;
+}
+
+:global(:root[data-startup="running"]) .canvas {
+  animation: auroraFadeUp 480ms var(--ease-standard) 100ms backwards;
+}
+
+:global(:root[data-startup="skipped"]) .canvas,
+:global(:root[data-startup="done"]) .canvas {
+  opacity: 1;
+}
+
+@keyframes auroraFadeUp {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .canvasHidden {
   display: none;
 }

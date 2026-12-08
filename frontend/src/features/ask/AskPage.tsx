@@ -1,6 +1,7 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import {
   AuthErrorBanner,
+  BrandMark,
   Button,
   ChipGroup,
   EmptyState,
@@ -193,7 +194,7 @@ export function AskPage() {
       {pending && (
         <GlassCard aria-live="polite" className={styles.loaderCard} role="status" tint="violet">
           <div className={styles.loaderLeft}>
-            <div aria-hidden="true" className={styles.breatheOrb} />
+            <BrandMark animated decorative loading size={30} />
             <div>
               <div className={styles.loaderTitle}>Routing your prompt…</div>
               <div className={styles.loaderSub}>

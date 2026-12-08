@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
 import { BrandMark } from "./BrandMark";
 import styles from "./EmptyState.module.css";
+import { StateIllustration } from "./StateIllustration";
+import type { StateIllustrationKind } from "./errorIllustration";
 
 export interface EmptyStateProps {
+  illustration?: StateIllustrationKind;
   icon?: ReactNode;
   title: string;
   description?: string;
@@ -12,6 +15,7 @@ export interface EmptyStateProps {
 }
 
 export function EmptyState({
+  illustration,
   icon = <BrandMark animated decorative size={26} />,
   title,
   description,
@@ -24,10 +28,16 @@ export function EmptyState({
 
   return (
     <section aria-label={title} className={classes}>
-      {icon && (
-        <div aria-hidden="true" className={styles.icon}>
-          {icon}
+      {illustration ? (
+        <div aria-hidden="true" className={styles.illustration}>
+          <StateIllustration decorative kind={illustration} />
         </div>
+      ) : (
+        icon && (
+          <div aria-hidden="true" className={styles.icon}>
+            {icon}
+          </div>
+        )
       )}
       <Heading className={styles.title}>{title}</Heading>
       {description && <p className={styles.description}>{description}</p>}

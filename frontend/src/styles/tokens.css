@@ -406,8 +406,11 @@
     var(--color-pill-gradient-top) 0%,
     var(--color-pill-gradient-bottom-hover) 100%
   );
-  --color-shimmer-base: rgba(255, 255, 255, 0.08);
-  --color-shimmer-highlight: rgba(255, 255, 255, 0.16);
+  --color-shimmer-base: rgba(25, 19, 44, 0.56);
+  --color-shimmer-highlight: rgba(196, 181, 253, 0.16);
+  --color-shimmer-aurora-1: rgba(167, 139, 250, 0.14);
+  --color-shimmer-aurora-2: rgba(94, 234, 212, 0.12);
+  --color-shimmer-aurora-3: rgba(240, 171, 252, 0.11);
 
   /* Aurora Radial Blobs & WebGL Uniform Palette */
   --color-aurora-violet: rgba(124, 58, 237, 0.34);
@@ -629,7 +632,9 @@
   --duration-mood: 700ms;
   --duration-ui: 240ms;
   --duration-hero: 640ms;
-  --duration-stagger: 45ms;
+  --duration-stagger: 60ms;
+  --startup-headline-delay: 0ms;
+  --startup-cards-delay: 0ms;
   --duration-fast: var(--duration-tap);
   --duration-normal: var(--duration-change);
   --duration-slow: var(--duration-hero);
@@ -743,6 +748,11 @@
   --color-pill-gradient-bottom: #ccfbf1;
   --color-pill-gradient-bottom-hover: #99f6e4;
 
+  --color-shimmer-base: rgba(10, 29, 38, 0.62);
+  --color-shimmer-highlight: rgba(94, 234, 212, 0.16);
+  --color-shimmer-aurora-1: rgba(94, 234, 212, 0.14);
+  --color-shimmer-aurora-2: rgba(56, 189, 248, 0.12);
+  --color-shimmer-aurora-3: rgba(110, 231, 183, 0.1);
   --color-aurora-violet: rgba(20, 184, 166, 0.34);
   --color-aurora-magenta: rgba(56, 189, 248, 0.24);
   --color-aurora-teal: rgba(94, 234, 212, 0.26);
@@ -799,6 +809,11 @@
   --color-pill-gradient-bottom: #fde68a;
   --color-pill-gradient-bottom-hover: #fcd34d;
 
+  --color-shimmer-base: rgba(42, 17, 34, 0.62);
+  --color-shimmer-highlight: rgba(251, 191, 36, 0.16);
+  --color-shimmer-aurora-1: rgba(251, 191, 36, 0.13);
+  --color-shimmer-aurora-2: rgba(244, 114, 182, 0.12);
+  --color-shimmer-aurora-3: rgba(196, 181, 253, 0.09);
   --color-aurora-violet: rgba(217, 119, 6, 0.34);
   --color-aurora-magenta: rgba(219, 39, 119, 0.3);
   --color-aurora-teal: rgba(251, 191, 36, 0.22);
@@ -858,8 +873,11 @@
   --color-pill-gradient-top: #4c2a80;
   --color-pill-gradient-bottom: #3b2063;
   --color-pill-gradient-bottom-hover: #2e1750;
-  --color-shimmer-base: rgba(45, 26, 71, 0.08);
-  --color-shimmer-highlight: rgba(45, 26, 71, 0.14);
+  --color-shimmer-base: rgba(242, 229, 246, 0.72);
+  --color-shimmer-highlight: rgba(139, 92, 246, 0.14);
+  --color-shimmer-aurora-1: rgba(196, 181, 253, 0.24);
+  --color-shimmer-aurora-2: rgba(253, 186, 140, 0.2);
+  --color-shimmer-aurora-3: rgba(249, 168, 212, 0.18);
 
   --color-aurora-violet: rgba(196, 181, 253, 0.45);
   --color-aurora-magenta: rgba(253, 186, 140, 0.42);
@@ -942,6 +960,26 @@
   :root {
     --duration-stagger: 0ms;
     --duration-mood: 0ms;
+    --startup-headline-delay: 0ms;
+    --startup-cards-delay: 0ms;
+  }
+}
+
+:root[data-startup="running"] {
+  --startup-headline-delay: 220ms;
+  --startup-cards-delay: 320ms;
+}
+
+:root[data-startup="skipped"],
+:root[data-startup="done"] {
+  --startup-headline-delay: 0ms;
+  --startup-cards-delay: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-startup="running"] {
+    --startup-headline-delay: 0ms;
+    --startup-cards-delay: 0ms;
   }
 }
 

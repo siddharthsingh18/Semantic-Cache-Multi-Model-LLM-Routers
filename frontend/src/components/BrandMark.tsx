@@ -15,6 +15,8 @@ export interface BrandMarkProps {
   size?: number | string;
   /** Draws strokes over 700ms on mount and runs subtle idle light sweep unless reduced motion. */
   animated?: boolean;
+  /** Runs continuous optical pulse/stream animation when indicating active loading. */
+  loading?: boolean;
   decorative?: boolean;
   label?: string;
   className?: string;
@@ -26,6 +28,7 @@ export function BrandMark({
   surface = "dark",
   size = 32,
   animated = true,
+  loading = false,
   decorative = false,
   label = "LLM Gateway optical lens mark",
   className,
@@ -47,6 +50,7 @@ export function BrandMark({
     styles.mark,
     toneClass,
     runMotion ? styles.animated : styles.static,
+    loading && !reducedMotion ? styles.loading : "",
     className ?? "",
   ]
     .filter(Boolean)
@@ -68,6 +72,7 @@ export function BrandMark({
       aria-label={decorative ? undefined : label}
       className={classes}
       data-animated={runMotion ? "true" : "false"}
+      data-loading={loading ? "true" : "false"}
       data-tone={tone}
       data-variant={variant}
       height={size}

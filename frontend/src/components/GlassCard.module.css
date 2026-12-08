@@ -175,12 +175,23 @@
 
 .enterUi {
   animation: cardEnter var(--duration-ui) var(--ease-standard) backwards;
-  animation-delay: calc(var(--enter-index, 0) * var(--duration-stagger));
+  animation-delay: calc(
+    var(--startup-cards-delay, 0ms) + var(--enter-index, 0) * var(--duration-stagger)
+  );
 }
 
 .enterHero {
   animation: cardEnter var(--duration-hero) var(--ease-standard) backwards;
-  animation-delay: calc(var(--enter-index, 0) * var(--duration-stagger));
+  animation-delay: calc(
+    var(--startup-cards-delay, 0ms) + var(--enter-index, 0) * var(--duration-stagger)
+  );
+}
+
+:global(:root[data-startup="skipped"]) .enterUi,
+:global(:root[data-startup="skipped"]) .enterHero {
+  animation: none;
+  opacity: 1;
+  transform: none;
 }
 
 @keyframes cardScrollEnter {

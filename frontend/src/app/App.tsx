@@ -5,6 +5,8 @@ import { AuroraBackground, BrandMark, GlassCard, PerfDebugOverlay, Skeleton } fr
 import { useSharedLightModel } from "../lib/lightModel";
 import { useMoodController } from "../lib/moodStore";
 import { createQueryClient } from "../lib/queryClient";
+import { useStartupSequence } from "../lib/startupSequence";
+import styles from "./App.module.css";
 import { AppShell } from "./AppShell";
 import { TransitionBrowserRouter, TransitionProvider } from "./TransitionRouter";
 
@@ -35,7 +37,7 @@ function RouteLoadingFallback() {
             marginBottom: "var(--space-3)",
           }}
         >
-          <BrandMark animated decorative size={28} />
+          <BrandMark animated decorative loading size={28} />
           <Skeleton height="1.75rem" variant="text" width="12rem" />
         </div>
         <Skeleton height="10rem" variant="rect" />
@@ -95,11 +97,22 @@ export function AppRoutes() {
 
 export function App({ queryClient }: AppProps) {
   const [defaultClient] = useState(createQueryClient);
+  const { phase, skip } = useStartupSequence();
   useSharedLightModel();
 
   return (
     <QueryClientProvider client={queryClient ?? defaultClient}>
       <AuroraBackground />
+      {phase === "running" && (
+        <button
+          className={styles.skipStartupBtn}
+          data-testid="skip-startup"
+          onClick={skip}
+          type="button"
+        >
+          Skip intro
+        </button>
+      )}
       <TransitionBrowserRouter>
         <AppRoutes />
       </TransitionBrowserRouter>

@@ -49,6 +49,8 @@ export { MAX_FLOW_PARTICLES } from "./chartHelpers";
 export { SendStopButton, type SendStopButtonProps } from "./SendStopButton";
 export { Skeleton, type SkeletonProps, type SkeletonVariant } from "./Skeleton";
 export { Spinner, type SpinnerProps, type SpinnerSize } from "./Spinner";
+export { StateIllustration, type StateIllustrationProps } from "./StateIllustration";
+export { classifyErrorIllustration, type StateIllustrationKind } from "./errorIllustration";
 export { Switch, type SwitchProps } from "./Switch";
 export { Tabs, type TabItem, type TabsProps } from "./Tabs";
 export { TierDonut, type TierDonutProps, type TierKey } from "./TierDonut";

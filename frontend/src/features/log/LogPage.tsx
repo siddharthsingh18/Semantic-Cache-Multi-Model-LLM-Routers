@@ -4,6 +4,7 @@ import {
   AuthErrorBanner,
   Badge,
   type BadgeTone,
+  BrandMark,
   Button,
   ChipGroup,
   EmptyState,
@@ -391,6 +392,10 @@ export function LogPage() {
 
       {log.isPending && orderedRows.length === 0 && (
         <div aria-busy="true" className={styles.skeletonList} data-testid="log-skeleton">
+          <div className={styles.loadingBanner}>
+            <BrandMark animated decorative loading size={24} />
+            <span>Loading gateway log…</span>
+          </div>
           <Skeleton height="3.5rem" variant="rect" />
           <Skeleton height="3.5rem" variant="rect" />
           <Skeleton height="3.5rem" variant="rect" />
@@ -422,7 +427,7 @@ export function LogPage() {
       {log.isSuccess && orderedRows.length === 0 && (
         <EmptyState
           description="Send a prompt on Ask or replay sample traffic on Overview."
-          icon="☰"
+          illustration="empty-log"
           title="No requests logged"
         />
       )}
@@ -441,6 +446,7 @@ export function LogPage() {
             </Button>
           }
           description="Clear the search or switch tiers to see logged requests."
+          illustration="empty-log"
           title="No matches"
         />
       )}
