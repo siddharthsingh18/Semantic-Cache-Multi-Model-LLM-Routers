@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { isMotionReducedOrOff } from "./motionStore";
 
 const HAPTICS_STORAGE_KEY = "gateway.haptics.v1";
 const listeners = new Set<() => void>();
@@ -72,10 +73,7 @@ export function isMobileCoarsePointer(): boolean {
 }
 
 export function isReducedMotionActive(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false;
-  }
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return isMotionReducedOrOff();
 }
 
 /**

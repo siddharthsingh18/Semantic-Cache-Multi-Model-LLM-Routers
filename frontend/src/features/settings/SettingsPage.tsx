@@ -25,6 +25,12 @@ import {
   setMoodPreference,
   useMoodController,
 } from "../../lib/moodStore";
+import {
+  describeMotionReason,
+  MOTION_MODE_OPTIONS,
+  setMotionPreference,
+  useMotionSettings,
+} from "../../lib/motionStore";
 import { useHealth, usePurgeCache, useReplay, useReset, useStats } from "../../lib/queries";
 import { type GatewayMode, isPopulatedStats } from "../../lib/types";
 import { useStaleFlag } from "../../lib/useConnectionStatus";
@@ -60,6 +66,12 @@ function detectGatewayMode(
 export function SettingsPage() {
   const qc = useQueryClient();
   const { preference: moodPreference, activeMood } = useMoodController(qc);
+  const {
+    preference: motionPreference,
+    mode: motionMode,
+    osReduced,
+    isOverridingOs,
+  } = useMotionSettings();
   const creds = useAuthCredentials();
   const health = useHealth();
   const stats = useStats({ pollMs: false });
@@ -304,8 +316,12 @@ export function SettingsPage() {
       </header>
 
       {health.isPending && stats.isPending && (
-        <div aria-busy="true" data-testid="settings-health-skeleton">
-          <Skeleton height="3rem" variant="rect" />
+        <div
+          aria-busy="true"
+          className={styles.healthSkeleton}
+          data-testid="settings-health-skeleton"
+        >
+          <Skeleton height="100%" variant="rect" />
         </div>
       )}
 
@@ -337,6 +353,7 @@ export function SettingsPage() {
           data-mode="simulated"
           data-testid="mode-banner"
           enterIndex={0}
+          enterRole="hero"
           role="note"
           tint="violet"
         >
@@ -610,6 +627,47 @@ export function SettingsPage() {
                 </button>
               );
             })}
+          </div>
+        </GlassCard>
+      </ErrorBoundary>
+
+      <ErrorBoundary compact fallbackTitle="Motion settings unavailable">
+        <GlassCard className={styles.cardStack} data-testid="motion-settings-card" enterIndex={3}>
+          <div className={styles.sectionHeader}>
+            <h2 className={styles.sectionTitle}>Motion</h2>
+            <Badge data-testid="active-motion-badge" tone={isOverridingOs ? "cache" : "neutral"}>
+              {describeMotionReason(motionPreference, motionMode, osReduced)}
+            </Badge>
+          </div>
+
+          <p className={styles.optionHint}>
+            Choose Full, Reduced, or Off to control CSS animations, 2D/3D canvases, WebGL shaders,
+            and View Transitions. Selecting an option overrides the OS setting.
+          </p>
+
+          <ChipGroup
+            ariaLabel="Motion setting"
+            items={MOTION_MODE_OPTIONS.map((opt) => ({ id: opt.id, label: opt.label }))}
+            onChange={(nextVal) => {
+              setMotionPreference(nextVal);
+            }}
+            value={motionMode}
+          />
+
+          <div className={styles.actionsRow}>
+            <span className={styles.optionHint}>
+              {MOTION_MODE_OPTIONS.find((opt) => opt.id === motionMode)?.description}
+            </span>
+            {isOverridingOs && (
+              <Button
+                onClick={() => {
+                  setMotionPreference("system");
+                }}
+                variant="ghost"
+              >
+                Follow OS default
+              </Button>
+            )}
           </div>
         </GlassCard>
       </ErrorBoundary>

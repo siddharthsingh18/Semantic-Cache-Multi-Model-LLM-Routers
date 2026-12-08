@@ -51,10 +51,9 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .skeleton::after {
-    animation: none;
-    transform: none;
-    opacity: 0.45;
-  }
+:global(:root[data-motion="reduced"]) .skeleton::after,
+:global(:root[data-motion="off"]) .skeleton::after {
+  animation: none;
+  transform: none;
+  opacity: 0.45;
 }

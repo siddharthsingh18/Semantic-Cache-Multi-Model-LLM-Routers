@@ -271,49 +271,57 @@ export function GatewayOrb({
     }
 
     let cancelled = false;
+    let disposeTimer = 0;
 
-    void import("./gatewayOrb3d")
-      .then(({ createGatewayOrb3D }) => {
-        if (cancelled) return;
-        const controller = createGatewayOrb3D({
-          canvas,
-          initialCssSize: sizeRef.current.cssSize,
-          initialSignals: signalsRef.current,
-          onTierChange: (tier) => {
-            if (!cancelled) setQualityTier(tier);
-          },
-          onContextLost: () => {
-            if (!cancelled) {
-              setWebglReady(false);
-              setWebglFailed(true);
-            }
-          },
+    const loadController = () => {
+      if (cancelled) return;
+      void import("./gatewayOrb3d")
+        .then(({ createGatewayOrb3D }) => {
+          if (cancelled) return;
+          const controller = createGatewayOrb3D({
+            canvas,
+            initialCssSize: sizeRef.current.cssSize,
+            initialSignals: signalsRef.current,
+            onTierChange: (tier) => {
+              if (!cancelled) setQualityTier(tier);
+            },
+            onContextLost: () => {
+              if (!cancelled) {
+                setWebglReady(false);
+                setWebglFailed(true);
+              }
+            },
+          });
+
+          if (!controller) {
+            setWebglFailed(true);
+            setWebglReady(false);
+            return;
+          }
+
+          orb3dRef.current = controller;
+          controller.setBudgetConstraints?.({
+            particleMultiplier: particleMulRef.current,
+            shaderResolutionScale: budget.shaderResolutionScale,
+            glowBlurEnabled: glowBlurRef.current,
+          });
+          controller.setPaused(!shouldAnimate);
+          setWebglReady(true);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setWebglFailed(true);
+            setWebglReady(false);
+          }
         });
+    };
 
-        if (!controller) {
-          setWebglFailed(true);
-          setWebglReady(false);
-          return;
-        }
-
-        orb3dRef.current = controller;
-        controller.setBudgetConstraints?.({
-          particleMultiplier: particleMulRef.current,
-          shaderResolutionScale: budget.shaderResolutionScale,
-          glowBlurEnabled: glowBlurRef.current,
-        });
-        controller.setPaused(!shouldAnimate);
-        setWebglReady(true);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setWebglFailed(true);
-          setWebglReady(false);
-        }
-      });
+    // Let 2D fallback canvas & LCP content paint before compiling 3D WebGL programs
+    disposeTimer = window.setTimeout(loadController, 120);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(disposeTimer);
       if (orb3dRef.current) {
         orb3dRef.current.dispose();
         orb3dRef.current = null;
@@ -386,7 +394,7 @@ export function GatewayOrb({
         spinAngle += dt * (0.18 + rateBoost * 0.14);
 
         fx.tealRipple = Math.max(0, fx.tealRipple - dt * 1.1);
-        fx.amberFlicker = Math.max(0, fx.amberFlicker - dt * 2.4);
+        fx.amberFlicker = Math.max(0, fx.amberFlicker - dt * 1.5);
         fx.violetSwell = Math.max(0, fx.violetSwell - dt * 1.0);
       }
 
@@ -447,8 +455,9 @@ export function GatewayOrb({
         const py = cy + y2 * baseRadius + spring.y * depth * 10;
 
         const isRippleBand = fx.tealRipple > 0.02 && Math.abs(pt.y - rippleFront) < 0.26;
-        const isFlicker =
-          fx.amberFlicker > 0.04 && (i % 5 === 0 || Math.sin(i * 1.7 + breathPhase * 8) > 0.4);
+        // Keep amber warning pulse smooth and strictly <= 1.2 Hz (< 3 Hz flash limit)
+        const amberWave = 0.5 + 0.5 * Math.sin(i * 1.7 + breathPhase * 1.5);
+        const isAmberAccent = fx.amberFlicker > 0.04 && (i % 5 === 0 || amberWave > 0.65);
 
         let sprite =
           pt.band === 0 ? sprites.violet : pt.band === 1 ? sprites.magenta : sprites.teal;
@@ -465,9 +474,9 @@ export function GatewayOrb({
           alpha = Math.min(1, alpha + fx.tealRipple * 0.45);
           dotSize *= 1 + fx.tealRipple * 0.35;
         }
-        if (isFlicker) {
+        if (isAmberAccent) {
           sprite = sprites.amber;
-          alpha = Math.min(1, alpha + fx.amberFlicker * 0.55);
+          alpha = Math.min(1, alpha + fx.amberFlicker * (0.35 + amberWave * 0.25));
         }
 
         ctx.globalAlpha = alpha;

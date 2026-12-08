@@ -261,8 +261,11 @@ export function CacheHeatStrip({
               (highlightBand !== null && highlightBand !== band) ||
               (activeIndex !== null && activeIndex !== idx);
             const isActive = activeIndex === idx;
+            const heightFactor =
+              band === "cold" ? 0.48 : band === "warming" ? 0.66 : band === "warm" ? 0.84 : 1;
+            const barH = Math.max(14, Math.round(cellH * heightFactor));
             const x = PAD.left + idx * stepW + gap / 2;
-            const y = PAD.top;
+            const y = PAD.top + (cellH - barH);
 
             return (
               <g
@@ -275,7 +278,7 @@ export function CacheHeatStrip({
                 <rect
                   fill={meta.glow}
                   filter={`url(#${glowFilterId})`}
-                  height={cellH + 4}
+                  height={barH + 4}
                   opacity={0.45 + rate * 0.55}
                   rx={8}
                   width={cellW}
@@ -284,7 +287,7 @@ export function CacheHeatStrip({
                 />
                 <rect
                   fill={meta.fill}
-                  height={cellH}
+                  height={barH}
                   rx={6}
                   stroke={isActive ? "var(--color-text-primary)" : "var(--color-border-subtle)"}
                   strokeWidth={isActive ? 1.75 : 1}

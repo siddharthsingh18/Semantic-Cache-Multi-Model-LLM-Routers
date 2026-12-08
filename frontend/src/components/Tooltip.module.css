@@ -67,8 +67,7 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .bubble {
-    animation: none;
-  }
+:global(:root[data-motion="reduced"]) .bubble,
+:global(:root[data-motion="off"]) .bubble {
+  animation: none;
 }

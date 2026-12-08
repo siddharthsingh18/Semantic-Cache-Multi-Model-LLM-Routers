@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   AuthErrorBanner,
@@ -13,6 +13,8 @@ import {
   HeadlineReveal,
   Input,
   Skeleton,
+  StatusIcon,
+  type StatusIconKind,
 } from "../../components";
 import { formatUsd } from "../../lib/format";
 import { useLog } from "../../lib/queries";
@@ -20,7 +22,8 @@ import type { GatewayRecord } from "../../lib/types";
 import { useStaleFlag } from "../../lib/useConnectionStatus";
 import { useMediaQuery } from "../../lib/useMediaQuery";
 import { type SharedElementSpec, useTransition } from "../../lib/useTransition";
-import { type CardOriginRect, LogDrawer } from "./LogDrawer";
+const LogDrawer = lazy(() => import("./LogDrawer").then((m) => ({ default: m.LogDrawer })));
+import type { CardOriginRect } from "./LogDrawer";
 import styles from "./LogPage.module.css";
 import { logRecordTint } from "./logTint";
 
@@ -79,31 +82,63 @@ function tierTone(model: string): BadgeTone {
   return "neutral";
 }
 
-function cacheStatusDisplay(r: GatewayRecord): { text: string; warn: boolean } {
+function cacheStatusDisplay(r: GatewayRecord): {
+  text: string;
+  tone: BadgeTone;
+  iconKind: "hit" | "block" | null;
+} {
   if (r.cache_hit) {
     const sim =
       r.cache_similarity !== null && r.cache_similarity !== undefined
         ? ` ${r.cache_similarity.toFixed(2)}`
         : "";
-    return { text: `hit${sim}`, warn: false };
+    return { text: `hit${sim}`, tone: "cache", iconKind: "hit" };
   }
   if (r.cache_reason === "blocked by slot guard") {
-    return { text: "guard blocked", warn: true };
+    return { text: "guard blocked", tone: "warning", iconKind: "block" };
   }
-  return { text: r.cache_reason ?? "miss", warn: false };
+  return { text: r.cache_reason ?? "miss", tone: "neutral", iconKind: null };
 }
 
-function resultDisplay(r: GatewayRecord): { symbol: string; label: string; toneClass: string } {
+function resultDisplay(r: GatewayRecord): {
+  shortLabel: string;
+  label: string;
+  iconKind: StatusIconKind | null;
+  toneClass: string;
+} {
   if (r.wrong_cache_hit) {
-    return { symbol: "🚨", label: "wrong cache hit", toneClass: styles.resultWarn };
+    return {
+      shortLabel: "wrong hit",
+      label: "wrong cache hit",
+      iconKind: "error",
+      toneClass: styles.resultWarn,
+    };
   }
-  if (r.error || r.finish_reason === "error" || r.correct === false) {
-    return { symbol: "✗", label: "wrong or error", toneClass: styles.resultBad };
+  if (r.error || r.finish_reason === "error") {
+    return {
+      shortLabel: "error",
+      label: "error",
+      iconKind: "error",
+      toneClass: styles.resultBad,
+    };
+  }
+  if (r.correct === false) {
+    return {
+      shortLabel: "wrong",
+      label: "wrong answer",
+      iconKind: "error",
+      toneClass: styles.resultBad,
+    };
   }
   if (r.correct === true) {
-    return { symbol: "✓", label: "correct", toneClass: styles.resultOk };
+    return {
+      shortLabel: "correct",
+      label: "correct",
+      iconKind: "success",
+      toneClass: styles.resultOk,
+    };
   }
-  return { symbol: "–", label: "not measured", toneClass: "" };
+  return { shortLabel: "–", label: "not measured", iconKind: null, toneClass: "" };
 }
 
 export function LogPage() {
@@ -337,7 +372,7 @@ export function LogPage() {
             : ""}
       </div>
 
-      <GlassCard className={styles.controlsCard} enterIndex={0}>
+      <GlassCard className={styles.controlsCard} enterIndex={0} enterRole="hero">
         <div className={styles.searchRow}>
           <label className={styles.searchLabel} htmlFor={searchId}>
             Search requests
@@ -559,8 +594,13 @@ export function LogPage() {
                                 : "–"}
                             </td>
                             <td>
-                              {cacheInfo.warn ? (
-                                <Badge tone="warning">{cacheInfo.text}</Badge>
+                              {cacheInfo.iconKind ? (
+                                <Badge
+                                  icon={<StatusIcon kind={cacheInfo.iconKind} size={12} />}
+                                  tone={cacheInfo.tone}
+                                >
+                                  {cacheInfo.text}
+                                </Badge>
                               ) : (
                                 <span className={styles.mono}>{cacheInfo.text}</span>
                               )}
@@ -571,7 +611,21 @@ export function LogPage() {
                               aria-label={resInfo.label}
                               className={`${styles.resultCell} ${resInfo.toneClass}`}
                             >
-                              {resInfo.symbol}
+                              <span
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  gap: "0.25rem",
+                                  fontSize: "var(--font-size-xs)",
+                                  fontWeight: "var(--font-weight-medium)",
+                                }}
+                              >
+                                {resInfo.iconKind && (
+                                  <StatusIcon kind={resInfo.iconKind} size={13} />
+                                )}
+                                <span>{resInfo.shortLabel}</span>
+                              </span>
                             </td>
                           </tr>
                         );
@@ -622,8 +676,20 @@ export function LogPage() {
                         >
                           {row.question}
                         </span>
-                        <span aria-label={resInfo.label} className={resInfo.toneClass}>
-                          {resInfo.symbol}
+                        <span
+                          aria-label={resInfo.label}
+                          className={resInfo.toneClass}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "0.25rem",
+                            flexShrink: 0,
+                            fontSize: "var(--font-size-xs)",
+                            fontWeight: "var(--font-weight-medium)",
+                          }}
+                        >
+                          {resInfo.iconKind && <StatusIcon kind={resInfo.iconKind} size={13} />}
+                          <span>{resInfo.shortLabel}</span>
                         </span>
                       </div>
                       <div className={styles.rowCardMeta}>
@@ -641,8 +707,13 @@ export function LogPage() {
                             ? row.p_hard.toFixed(2)
                             : "–"}
                         </span>
-                        {cacheInfo.warn ? (
-                          <Badge tone="warning">{cacheInfo.text}</Badge>
+                        {cacheInfo.iconKind ? (
+                          <Badge
+                            icon={<StatusIcon kind={cacheInfo.iconKind} size={12} />}
+                            tone={cacheInfo.tone}
+                          >
+                            {cacheInfo.text}
+                          </Badge>
                         ) : (
                           <span>{cacheInfo.text}</span>
                         )}
@@ -661,12 +732,16 @@ export function LogPage() {
         </ErrorBoundary>
       )}
 
-      <LogDrawer
-        onClose={closeDrawer}
-        originRect={originRect}
-        record={selectedRecord}
-        usedViewTransition={usedViewTransition}
-      />
+      {selectedRecord !== null && (
+        <Suspense fallback={null}>
+          <LogDrawer
+            onClose={closeDrawer}
+            originRect={originRect}
+            record={selectedRecord}
+            usedViewTransition={usedViewTransition}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

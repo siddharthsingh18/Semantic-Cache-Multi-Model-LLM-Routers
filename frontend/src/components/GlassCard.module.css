@@ -181,10 +181,8 @@
 }
 
 .enterHero {
-  animation: cardEnter var(--duration-hero) var(--ease-standard) backwards;
-  animation-delay: calc(
-    var(--startup-cards-delay, 0ms) + var(--enter-index, 0) * var(--duration-stagger)
-  );
+  animation: cardHeroEnter var(--duration-hero) var(--ease-standard) backwards;
+  animation-delay: calc(var(--enter-index, 0) * var(--duration-stagger));
 }
 
 :global(:root[data-startup="skipped"]) .enterUi,
@@ -256,6 +254,17 @@
   }
 }
 
+@keyframes cardHeroEnter {
+  from {
+    opacity: 0.94;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @keyframes cardEnter {
   from {
     opacity: 0;
@@ -276,28 +285,34 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .card {
-    transition: opacity var(--duration-tap) var(--ease-standard);
-  }
+:global(:root[data-motion="reduced"]) .card,
+:global(:root[data-motion="off"]) .card {
+  transition: opacity var(--duration-tap) var(--ease-standard);
+}
 
-  .card::after {
-    transition: none;
-  }
+:global(:root[data-motion="reduced"]) .card::after,
+:global(:root[data-motion="off"]) .card::after {
+  transition: none;
+}
 
-  .enterUi,
-  .enterHero,
-  .scrollReveal {
-    animation: cardFade var(--duration-ui) var(--ease-standard) backwards;
-    animation-delay: 0ms;
-    opacity: 1;
-    transform: none;
-  }
+:global(:root[data-motion="reduced"]) .enterUi,
+:global(:root[data-motion="reduced"]) .enterHero,
+:global(:root[data-motion="reduced"]) .scrollReveal,
+:global(:root[data-motion="off"]) .enterUi,
+:global(:root[data-motion="off"]) .enterHero,
+:global(:root[data-motion="off"]) .scrollReveal {
+  animation: cardFade var(--duration-ui) var(--ease-standard) backwards;
+  animation-delay: 0ms;
+  opacity: 1;
+  transform: none;
+}
 
-  .interactive:active:not(:disabled),
-  .pressable:active:not(:disabled),
-  .state-pressed {
-    transform: none;
-    opacity: 0.9;
-  }
+:global(:root[data-motion="reduced"]) .interactive:active:not(:disabled),
+:global(:root[data-motion="reduced"]) .pressable:active:not(:disabled),
+:global(:root[data-motion="reduced"]) .state-pressed,
+:global(:root[data-motion="off"]) .interactive:active:not(:disabled),
+:global(:root[data-motion="off"]) .pressable:active:not(:disabled),
+:global(:root[data-motion="off"]) .state-pressed {
+  transform: none;
+  opacity: 0.9;
 }

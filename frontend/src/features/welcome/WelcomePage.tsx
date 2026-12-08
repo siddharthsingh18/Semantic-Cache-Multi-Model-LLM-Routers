@@ -1,5 +1,3 @@
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge, BrandLockup, GlassCard, HeadlineReveal } from "../../components";
@@ -111,66 +109,73 @@ export function WelcomePage() {
       return;
     }
 
-    gsap.registerPlugin(ScrollTrigger);
+    let cancelled = false;
+    let ctx: { revert: () => void } | undefined;
 
-    const ctx = gsap.context(() => {
-      // Parallax atmospheric layers (composited transforms only)
-      if (parallaxEnabled) {
-        for (const layer of root.querySelectorAll<HTMLElement>("[data-parallax-speed]")) {
-          const speed = Number(layer.dataset.parallaxSpeed ?? "0");
-          if (!Number.isFinite(speed) || speed === 0) continue;
-          gsap.to(layer, {
-            y: speed,
-            ease: "none",
-            scrollTrigger: {
-              trigger: root,
-              start: "top top",
-              end: "bottom bottom",
-              scrub: true,
+    void Promise.all([import("gsap"), import("gsap/ScrollTrigger")]).then(
+      ([{ default: gsap }, { ScrollTrigger }]) => {
+        if (cancelled) return;
+        gsap.registerPlugin(ScrollTrigger);
+
+        ctx = gsap.context(() => {
+          // Parallax atmospheric layers (composited transforms only)
+          if (parallaxEnabled) {
+            for (const layer of root.querySelectorAll<HTMLElement>("[data-parallax-speed]")) {
+              const speed = Number(layer.dataset.parallaxSpeed ?? "0");
+              if (!Number.isFinite(speed) || speed === 0) continue;
+              gsap.to(layer, {
+                y: speed,
+                ease: "none",
+                scrollTrigger: {
+                  trigger: root,
+                  start: "top top",
+                  end: "bottom bottom",
+                  scrub: true,
+                },
+              });
+            }
+          }
+
+          // Masked display reveals on section titles
+          for (const maskTarget of root.querySelectorAll<HTMLElement>("[data-masked-reveal]")) {
+            gsap.from(maskTarget, {
+              yPercent: 28,
+              opacity: 0,
+              duration: 0.65,
+              ease: "power3.out",
+              clearProps: "transform,opacity",
+              scrollTrigger: {
+                trigger: maskTarget,
+                start: "top 88%",
+                once: true,
+              },
+            });
+          }
+
+          // One pinned ScrollTrigger storytelling sequence: Cache -> Guard -> Router -> Model
+          // (already gated above on !reducedMotion so Settings Motion: Full overrides OS reduce)
+          ScrollTrigger.create({
+            trigger: storySection,
+            start: "top 72px",
+            end: "+=1200",
+            pin: true,
+            scrub: 0.4,
+            anticipatePin: 1,
+            onUpdate: (self) => {
+              const idx = Math.min(
+                STORY_STAGES.length - 1,
+                Math.floor(self.progress * STORY_STAGES.length),
+              );
+              setActiveStageIndex(idx);
             },
           });
-        }
-      }
-
-      // Masked display reveals on section titles
-      for (const maskTarget of root.querySelectorAll<HTMLElement>("[data-masked-reveal]")) {
-        gsap.from(maskTarget, {
-          yPercent: 28,
-          opacity: 0,
-          duration: 0.65,
-          ease: "power3.out",
-          clearProps: "transform,opacity",
-          scrollTrigger: {
-            trigger: maskTarget,
-            start: "top 88%",
-            once: true,
-          },
-        });
-      }
-
-      // One pinned ScrollTrigger storytelling sequence: Cache -> Guard -> Router -> Model
-      const mm = gsap.matchMedia();
-      mm.add("(prefers-reduced-motion: no-preference)", () => {
-        ScrollTrigger.create({
-          trigger: storySection,
-          start: "top 72px",
-          end: "+=1200",
-          pin: true,
-          scrub: 0.4,
-          anticipatePin: 1,
-          onUpdate: (self) => {
-            const idx = Math.min(
-              STORY_STAGES.length - 1,
-              Math.floor(self.progress * STORY_STAGES.length),
-            );
-            setActiveStageIndex(idx);
-          },
-        });
-      });
-    }, root);
+        }, root);
+      },
+    );
 
     return () => {
-      ctx.revert();
+      cancelled = true;
+      ctx?.revert();
     };
   }, [reducedMotion, parallaxEnabled]);
 

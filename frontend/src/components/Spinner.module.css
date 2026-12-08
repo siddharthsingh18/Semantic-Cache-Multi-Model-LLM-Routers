@@ -51,8 +51,7 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .svg {
-    animation: none;
-  }
+:global(:root[data-motion="reduced"]) .svg,
+:global(:root[data-motion="off"]) .svg {
+  animation: none;
 }

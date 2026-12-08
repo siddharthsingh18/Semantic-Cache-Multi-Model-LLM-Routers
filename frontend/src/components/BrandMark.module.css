@@ -224,26 +224,33 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .toneColor {
-    transition: none;
-  }
+:global(:root[data-motion="reduced"]) .toneColor,
+:global(:root[data-motion="off"]) .toneColor {
+  transition: none;
+}
 
-  .animated .strokePath,
-  .animated .lensBody,
-  .loading .lensBody,
-  .loading .strokeOut1,
-  .loading .strokeOut2,
-  .loading .strokeOut3 {
-    animation: none;
-    stroke-dashoffset: 0;
-    opacity: 1;
-    transform: none;
-  }
+:global(:root[data-motion="reduced"]) .animated .strokePath,
+:global(:root[data-motion="reduced"]) .animated .lensBody,
+:global(:root[data-motion="reduced"]) .loading .lensBody,
+:global(:root[data-motion="reduced"]) .loading .strokeOut1,
+:global(:root[data-motion="reduced"]) .loading .strokeOut2,
+:global(:root[data-motion="reduced"]) .loading .strokeOut3,
+:global(:root[data-motion="off"]) .animated .strokePath,
+:global(:root[data-motion="off"]) .animated .lensBody,
+:global(:root[data-motion="off"]) .loading .lensBody,
+:global(:root[data-motion="off"]) .loading .strokeOut1,
+:global(:root[data-motion="off"]) .loading .strokeOut2,
+:global(:root[data-motion="off"]) .loading .strokeOut3 {
+  animation: none;
+  stroke-dashoffset: 0;
+  opacity: 1;
+  transform: none;
+}
 
-  .lightSweep,
-  .loading .lightSweep {
-    animation: none;
-    display: none;
-  }
+:global(:root[data-motion="reduced"]) .lightSweep,
+:global(:root[data-motion="reduced"]) .loading .lightSweep,
+:global(:root[data-motion="off"]) .lightSweep,
+:global(:root[data-motion="off"]) .loading .lightSweep {
+  animation: none;
+  display: none;
 }

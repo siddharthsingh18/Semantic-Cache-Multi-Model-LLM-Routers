@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   AuthErrorBanner,
@@ -18,6 +18,7 @@ import {
   RequestFlowDiagram,
   Skeleton,
   Spinner,
+  StatusIcon,
   TierDonut,
   Toast,
   type ToastAction,
@@ -35,7 +36,9 @@ import { isPopulatedStats } from "../../lib/types";
 import { useStaleFlag } from "../../lib/useConnectionStatus";
 import { useOrbParallax } from "../../lib/useScrollEffects";
 import { type SharedElementSpec, useTransition } from "../../lib/useTransition";
-import { OverviewDetailModal } from "./OverviewDetailModal";
+const OverviewDetailModal = lazy(() =>
+  import("./OverviewDetailModal").then((m) => ({ default: m.OverviewDetailModal })),
+);
 import {
   OVERVIEW_DETAIL_META,
   type OverviewDetailKey,
@@ -321,19 +324,11 @@ export function OverviewPage() {
           id="home-headline"
           text="Spend less. Answer faster."
         />
-        {stats.isPending ? (
-          <Skeleton variant="text" width="18rem" />
-        ) : populated ? (
-          <p className={styles.subhead}>
-            Saving {formatPercent(populated.savings)} ({formatUsd(savedTarget)}) against the
-            always-large baseline across {populated.n.toLocaleString()} requests
-            {populated.baseline_cost_estimated ? " (baseline estimated)" : ""}.
-          </p>
-        ) : (
-          <p className={styles.subhead}>
-            Semantic cache with YAML slot protection and calibrated model routing.
-          </p>
-        )}
+        <p className={styles.subhead}>
+          {populated
+            ? `Saving ${formatPercent(populated.savings)} (${formatUsd(savedTarget)}) against the always-large baseline across ${populated.n.toLocaleString()} requests${populated.baseline_cost_estimated ? " (baseline estimated)" : ""}.`
+            : "Semantic cache with YAML slot protection and calibrated model routing."}
+        </p>
       </section>
 
       {stats.isPending && (
@@ -345,12 +340,18 @@ export function OverviewPage() {
             enterRole="hero"
             tint="violet"
           >
-            <div className={styles.skeletonLogoRow}>
-              <BrandMark animated decorative loading size={34} />
-              <Skeleton variant="text" width="10rem" />
+            <div className={styles.heroBody}>
+              <div className={styles.skeletonLogoRow}>
+                <BrandMark animated decorative loading size={34} />
+                <Skeleton height="1.5rem" variant="text" width="11rem" />
+              </div>
+              <Skeleton height="4.25rem" variant="rect" width="14rem" />
+              <Skeleton height="1.75rem" variant="rect" width="15rem" />
+              <Skeleton height="2.75rem" variant="rect" width="100%" />
             </div>
-            <Skeleton height="3.25rem" variant="rect" width="12rem" />
-            <Skeleton variant="text" width="60%" />
+            <div className={styles.heroOrbCol}>
+              <Skeleton height="10.5rem" variant="circle" width="10.5rem" />
+            </div>
           </GlassCard>
           <div className={styles.kpiGrid}>
             {Array.from({ length: 5 }, (_, idx) => (
@@ -434,6 +435,31 @@ export function OverviewPage() {
                   baseline
                   {populated.baseline_cost_estimated ? " est." : ""})
                 </span>
+              </div>
+
+              <div aria-label="Gateway signal counts" className={styles.heroSignalsRow}>
+                <Badge icon={<StatusIcon kind="hit" size={12} />} tone="cache">
+                  {Math.round(cacheCount).toLocaleString()} hits
+                </Badge>
+                <Badge
+                  icon={<StatusIcon kind="block" size={12} />}
+                  tone={populated.blocked > 0 ? "warning" : "neutral"}
+                >
+                  {Math.round(populated.blocked).toLocaleString()} blocked
+                </Badge>
+                <Badge
+                  icon={<StatusIcon kind="error" size={12} />}
+                  tone={
+                    populated.cache_errors + (populated.wrong_cache_hits ?? 0) > 0
+                      ? "danger"
+                      : "neutral"
+                  }
+                >
+                  {Math.round(
+                    populated.cache_errors + (populated.wrong_cache_hits ?? 0),
+                  ).toLocaleString()}{" "}
+                  errors
+                </Badge>
               </div>
 
               <div className={styles.heroFooter}>
@@ -844,12 +870,16 @@ export function OverviewPage() {
       )}
       {reset.isError && <AuthErrorBanner error={reset.error} title="Reset requires admin token" />}
 
-      <OverviewDetailModal
-        detailKey={activeDetailKey}
-        onClose={closeDetail}
-        stats={populated}
-        usedViewTransition={usedDetailVt}
-      />
+      {activeDetailKey !== null && (
+        <Suspense fallback={null}>
+          <OverviewDetailModal
+            detailKey={activeDetailKey}
+            onClose={closeDetail}
+            stats={populated}
+            usedViewTransition={usedDetailVt}
+          />
+        </Suspense>
+      )}
 
       <Toast
         action={toast?.action}

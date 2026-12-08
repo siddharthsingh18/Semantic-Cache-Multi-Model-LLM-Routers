@@ -9,6 +9,7 @@ import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
 import { GlassCard } from "./GlassCard";
 import { Skeleton } from "./Skeleton";
+import { StatusIcon, type StatusIconKind } from "./StatusIcon";
 
 export type FlowLaneKey = "cache" | "blocked" | "small" | "large";
 
@@ -98,16 +99,21 @@ const LANE_COLORS: Record<FlowLaneKey, string> = {
   large: "var(--color-tier-large)",
 };
 
-const LANE_LABELS: Record<FlowLaneKey, { title: string; behavior: string; dotClass: string }> = {
+const LANE_LABELS: Record<
+  FlowLaneKey,
+  { title: string; behavior: string; dotClass: string; iconKind?: StatusIconKind }
+> = {
   cache: {
     title: "Cache hits",
     behavior: "Teal pulse at lens, fast upper stream",
     dotClass: styles.dotCache,
+    iconKind: "hit",
   },
   blocked: {
     title: "Guard blocks",
     behavior: "Amber deflection off cache rim to fallback",
     dotClass: styles.dotBlocked,
+    iconKind: "block",
   },
   small: {
     title: "Small model",
@@ -536,7 +542,11 @@ export function RequestFlowDiagram({
               }}
               type="button"
             >
-              <span aria-hidden="true" className={`${styles.dot} ${meta.dotClass}`} />
+              {meta.iconKind ? (
+                <StatusIcon kind={meta.iconKind} size={12} />
+              ) : (
+                <span aria-hidden="true" className={`${styles.dot} ${meta.dotClass}`} />
+              )}
               <span>
                 {meta.title} {countForLane[key].toLocaleString()}
               </span>
@@ -688,6 +698,11 @@ export function RequestFlowDiagram({
             strokeDasharray="4 4"
             strokeWidth={1.5}
           />
+          {blockedCount > 0 && (
+            <text className={styles.flowNodeMeta} textAnchor="middle" x={392} y={168}>
+              Blocked {blockedCount.toLocaleString()}
+            </text>
+          )}
 
           {/* Optical lens prism splitting the incoming stream */}
           <g data-testid="flow-lens">

@@ -682,45 +682,61 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .drawPath,
-  .drawArc {
-    animation: none;
-    stroke-dashoffset: 0;
-  }
+:global(:root[data-motion="reduced"]) .drawPath,
+:global(:root[data-motion="reduced"]) .drawArc,
+:global(:root[data-motion="off"]) .drawPath,
+:global(:root[data-motion="off"]) .drawArc {
+  animation: none;
+  stroke-dashoffset: 0;
+}
 
-  .growBar {
-    animation: none;
-    transform: scaleY(1);
-  }
+:global(:root[data-motion="reduced"]) .growBar,
+:global(:root[data-motion="off"]) .growBar {
+  animation: none;
+  transform: scaleY(1);
+}
 
-  .headDotHalo,
-  .headArrivalRing {
-    animation: none;
-  }
+:global(:root[data-motion="reduced"]) .headDotHalo,
+:global(:root[data-motion="reduced"]) .headArrivalRing,
+:global(:root[data-motion="off"]) .headDotHalo,
+:global(:root[data-motion="off"]) .headArrivalRing {
+  animation: none;
+}
 
-  .headArrivalRing {
-    display: none;
-  }
+:global(:root[data-motion="reduced"]) .headArrivalRing,
+:global(:root[data-motion="off"]) .headArrivalRing {
+  display: none;
+}
 
-  .glassTooltip {
-    animation: none;
-  }
+:global(:root[data-motion="reduced"]) .glassTooltip,
+:global(:root[data-motion="off"]) .glassTooltip {
+  animation: none;
+}
 
-  .legendButton,
-  .legendPill,
-  .donutArc,
-  .seriesGroup,
-  .barGroup,
-  .heatCell,
-  .flowLaneGlow,
-  .flowLanePath {
-    transition: none;
-  }
+:global(:root[data-motion="reduced"]) .legendButton,
+:global(:root[data-motion="reduced"]) .legendPill,
+:global(:root[data-motion="reduced"]) .donutArc,
+:global(:root[data-motion="reduced"]) .seriesGroup,
+:global(:root[data-motion="reduced"]) .barGroup,
+:global(:root[data-motion="reduced"]) .heatCell,
+:global(:root[data-motion="reduced"]) .flowLaneGlow,
+:global(:root[data-motion="reduced"]) .flowLanePath,
+:global(:root[data-motion="off"]) .legendButton,
+:global(:root[data-motion="off"]) .legendPill,
+:global(:root[data-motion="off"]) .donutArc,
+:global(:root[data-motion="off"]) .seriesGroup,
+:global(:root[data-motion="off"]) .barGroup,
+:global(:root[data-motion="off"]) .heatCell,
+:global(:root[data-motion="off"]) .flowLaneGlow,
+:global(:root[data-motion="off"]) .flowLanePath {
+  transition: none;
+}
 
-  .heatCell:hover,
-  .heatCell:focus-visible,
-  .heatCellActive {
-    transform: none;
-  }
+:global(:root[data-motion="reduced"]) .heatCell:hover,
+:global(:root[data-motion="reduced"]) .heatCell:focus-visible,
+:global(:root[data-motion="reduced"]) .heatCellActive,
+:global(:root[data-motion="off"]) .heatCell:hover,
+:global(:root[data-motion="off"]) .heatCell:focus-visible,
+:global(:root[data-motion="off"]) .heatCellActive {
+  transform: none;
 }

@@ -7,6 +7,7 @@ import {
   Button,
   GlassCard,
   type GlassCardTint,
+  StatusIcon,
   Toast,
   type ToastAction,
   Tooltip,
@@ -115,7 +116,16 @@ export function DecisionTrace({ record }: DecisionTraceProps) {
       >
         <div className={styles.stepHeader}>
           <span className={styles.stepTitle}>{cacheStep} · Cache</span>
-          <Badge tone={record.cache_hit ? "cache" : blockedByGuard ? "warning" : "neutral"}>
+          <Badge
+            icon={
+              record.cache_hit ? (
+                <StatusIcon kind="hit" />
+              ) : blockedByGuard ? (
+                <StatusIcon kind="block" />
+              ) : undefined
+            }
+            tone={record.cache_hit ? "cache" : blockedByGuard ? "warning" : "neutral"}
+          >
             {record.cache_hit ? "HIT" : (record.cache_reason ?? "miss")}
           </Badge>
         </div>
@@ -144,7 +154,9 @@ export function DecisionTrace({ record }: DecisionTraceProps) {
         >
           <div className={styles.stepHeader}>
             <span className={styles.stepTitle}>{guardStep} · Slot guard</span>
-            <Badge tone="warning">blocked near-miss</Badge>
+            <Badge icon={<StatusIcon kind="block" />} tone="warning">
+              blocked near-miss
+            </Badge>
           </div>
           <p className={styles.stepBody}>
             A semantically similar question was cached, but its plan, number, or intent slots
@@ -206,12 +218,20 @@ export function DecisionTrace({ record }: DecisionTraceProps) {
       <GlassCard className={styles.stepCard} style={stepStyle(answerStep - 1)} tint={answerTint}>
         <div className={styles.stepHeader}>
           <span className={styles.stepTitle}>{answerStep} · Answer</span>
-          {record.correct === null ? (
+          {record.error || record.finish_reason === "error" ? (
+            <Badge icon={<StatusIcon kind="error" />} tone="danger">
+              error
+            </Badge>
+          ) : record.correct === null ? (
             <Badge tone="neutral">not measured</Badge>
           ) : record.correct ? (
-            <Badge tone="success">✓ correct</Badge>
+            <Badge icon={<StatusIcon kind="success" />} tone="success">
+              correct
+            </Badge>
           ) : (
-            <Badge tone="danger">✗ wrong</Badge>
+            <Badge icon={<StatusIcon kind="error" />} tone="danger">
+              wrong
+            </Badge>
           )}
         </div>
 

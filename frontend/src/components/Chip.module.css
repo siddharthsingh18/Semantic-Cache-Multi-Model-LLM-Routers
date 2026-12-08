@@ -94,13 +94,14 @@
   cursor: not-allowed;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .chip {
-    transition: none;
-  }
+:global(:root[data-motion="reduced"]) .chip,
+:global(:root[data-motion="off"]) .chip {
+  transition: none;
+}
 
-  .chip:active:not(:disabled),
-  .state-pressed {
-    transform: none;
-  }
+:global(:root[data-motion="reduced"]) .chip:active:not(:disabled),
+:global(:root[data-motion="reduced"]) .state-pressed,
+:global(:root[data-motion="off"]) .chip:active:not(:disabled),
+:global(:root[data-motion="off"]) .state-pressed {
+  transform: none;
 }

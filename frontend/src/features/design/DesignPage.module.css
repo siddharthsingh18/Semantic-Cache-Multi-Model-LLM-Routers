@@ -546,12 +546,19 @@
 
 .surfaceDark {
   background: #090612;
+  color: #f4effa;
 }
 
 .surfaceAurora {
   background:
     radial-gradient(circle at 20% 20%, rgba(124, 58, 237, 0.45), transparent 60%),
     radial-gradient(circle at 80% 75%, rgba(45, 212, 191, 0.35), transparent 60%), #140d29;
+  color: #f4effa;
+}
+
+.surfaceDark .tokenName,
+.surfaceAurora .tokenName {
+  color: #e9d5ff;
 }
 
 .surfaceWhite {

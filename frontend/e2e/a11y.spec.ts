@@ -93,31 +93,38 @@ async function installApiMocks(page: Page) {
 }
 
 const ROUTES = ["/", "/ask", "/log", "/settings", "/design", "/welcome"] as const;
+const THEMES = ["calm", "hit-streak", "alert", "dawn"] as const;
 const VIEWPORTS = [320, 360, 390, 768, 1024, 1440] as const;
 
 test.describe("Accessibility & Responsive Audit", () => {
-  test("passes axe-core on every route with zero serious or critical issues", async ({ page }) => {
-    await installApiMocks(page);
+  for (const theme of THEMES) {
+    test(`passes axe-core on every route in ${theme} theme`, async ({ page }) => {
+      await page.addInitScript((pinnedTheme) => {
+        window.localStorage.setItem("gateway.moodPref.v1", pinnedTheme);
+      }, theme);
+      await installApiMocks(page);
 
-    for (const route of ROUTES) {
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(route, { waitUntil: "networkidle" });
-      await page.waitForTimeout(300);
+      for (const route of ROUTES) {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(route, { waitUntil: "networkidle" });
+        await page.waitForTimeout(250);
+        await expect(page.locator("html")).toHaveAttribute("data-mood-theme", theme);
 
-      const results = await new AxeBuilder({ page }).analyze();
-      const serious = results.violations.filter(
-        (v) => v.impact === "serious" || v.impact === "critical",
-      );
-      expect(
-        serious,
-        `Serious/critical axe violations on ${route}: ${JSON.stringify(serious, null, 2)}`,
-      ).toEqual([]);
-      expect(
-        results.violations,
-        `Axe violations on ${route}: ${JSON.stringify(results.violations, null, 2)}`,
-      ).toEqual([]);
-    }
-  });
+        const results = await new AxeBuilder({ page }).analyze();
+        const serious = results.violations.filter(
+          (v) => v.impact === "serious" || v.impact === "critical",
+        );
+        expect(
+          serious,
+          `Serious/critical axe violations on ${route} (${theme}): ${JSON.stringify(serious, null, 2)}`,
+        ).toEqual([]);
+        expect(
+          results.violations,
+          `Axe violations on ${route} (${theme}): ${JSON.stringify(results.violations, null, 2)}`,
+        ).toEqual([]);
+      }
+    });
+  }
 
   test("has no horizontal overflow and enforces >= 44px touch targets across 320–1440px", async ({
     page,

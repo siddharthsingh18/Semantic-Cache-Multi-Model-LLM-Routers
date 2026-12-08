@@ -247,7 +247,7 @@
 @supports not (animation-timeline: scroll()) {
   .topBar[data-scrolled="true"] {
     padding: var(--space-1) var(--space-3);
-    background: rgba(11, 14, 24, 0.72);
+    background: var(--color-bg-dock);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     box-shadow:
@@ -267,7 +267,7 @@
   }
   to {
     padding: var(--space-1) var(--space-3);
-    background-color: rgba(11, 14, 24, 0.74);
+    background-color: var(--color-bg-dock);
     backdrop-filter: blur(16px);
     box-shadow:
       inset 0 0 0 1px var(--color-border-subtle),
@@ -284,22 +284,25 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .topBar {
-    animation: none;
-    transition: none;
-  }
+:global(:root[data-motion="reduced"]) .topBar,
+:global(:root[data-motion="off"]) .topBar {
+  animation: none;
+  transition: none;
+}
 
-  .topBar[data-scrolled="true"] {
-    transform: none;
-    padding: var(--space-1) var(--space-3);
-    background: rgba(11, 14, 24, 0.8);
-    box-shadow: inset 0 0 0 1px var(--color-border-subtle);
-    backdrop-filter: blur(12px);
-  }
+:global(:root[data-motion="reduced"]) .topBar[data-scrolled="true"],
+:global(:root[data-motion="off"]) .topBar[data-scrolled="true"] {
+  transform: none;
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-bg-dock);
+  box-shadow: inset 0 0 0 1px var(--color-border-subtle);
+  backdrop-filter: blur(12px);
 }
 
 .routeKicker {
+  padding: 0.25rem var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-text-scrim);
   font-family: var(--font-mono);
   font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-medium);
@@ -318,7 +321,10 @@
 .healthPill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
+  min-width: 7.5rem;
+  white-space: nowrap;
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
   border: 1px solid var(--color-border-subtle);
@@ -437,18 +443,21 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .navItem,
-  .navIndicator,
-  .designLink {
-    transition: opacity var(--duration-tap) var(--ease-standard);
-  }
+:global(:root[data-motion="reduced"]) .navItem,
+:global(:root[data-motion="reduced"]) .navIndicator,
+:global(:root[data-motion="reduced"]) .designLink,
+:global(:root[data-motion="off"]) .navItem,
+:global(:root[data-motion="off"]) .navIndicator,
+:global(:root[data-motion="off"]) .designLink {
+  transition: opacity var(--duration-tap) var(--ease-standard);
+}
 
-  .navItem:active {
-    transform: none;
-  }
+:global(:root[data-motion="reduced"]) .navItem:active,
+:global(:root[data-motion="off"]) .navItem:active {
+  transform: none;
+}
 
-  .pullOrbRefreshing {
-    animation: none;
-  }
+:global(:root[data-motion="reduced"]) .pullOrbRefreshing,
+:global(:root[data-motion="off"]) .pullOrbRefreshing {
+  animation: none;
 }

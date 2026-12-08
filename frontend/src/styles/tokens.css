@@ -49,6 +49,11 @@
   inherits: true;
   initial-value: #05030a;
 }
+@property --color-text-scrim {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(9, 6, 18, 0.56);
+}
 @property --color-bg-tooltip {
   syntax: "<color>";
   inherits: true;
@@ -386,6 +391,7 @@
   --color-bg-surface-active: rgba(34, 26, 60, 0.88);
   --color-bg-surface-subtle: rgba(12, 9, 24, 0.64);
   --color-bg-surface-contrast: #05030a;
+  --color-text-scrim: rgba(9, 6, 18, 0.56);
   --color-bg-tooltip: #1b1433;
   --color-bg-tooltip-glass: rgba(18, 13, 34, 0.8);
   --color-bg-pill: rgba(20, 15, 36, 0.74);
@@ -470,8 +476,13 @@
   --light-pointer-x: 50vw;
   --light-pointer-y: 25vh;
 
-  /* Fine Fractal Grain Texture (prevents gradient banding on frosted cards) */
-  --texture-glass-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  /* Fine Micro-Sheen Gradient (avoids SVG feTurbulence image decode & raster cost) */
+  --texture-glass-noise: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.02) 0%,
+    transparent 50%,
+    rgba(255, 255, 255, 0.015) 100%
+  );
 
   /* Card Gradients */
   --color-card-tint-violet-start: rgba(88, 28, 135, 0.42);
@@ -740,6 +751,7 @@
   --color-bg-surface-active: rgba(20, 48, 60, 0.9);
   --color-bg-surface-subtle: rgba(7, 20, 27, 0.66);
   --color-bg-surface-contrast: #030b0f;
+  --color-text-scrim: rgba(5, 17, 22, 0.58);
   --color-bg-tooltip: #0f2934;
   --color-bg-tooltip-glass: rgba(11, 30, 39, 0.84);
   --color-bg-pill: rgba(12, 30, 39, 0.76);
@@ -801,6 +813,7 @@
   --color-bg-surface-active: rgba(62, 26, 48, 0.92);
   --color-bg-surface-subtle: rgba(28, 11, 22, 0.68);
   --color-bg-surface-contrast: #0f040b;
+  --color-text-scrim: rgba(20, 7, 17, 0.62);
   --color-bg-tooltip: #2e1324;
   --color-bg-tooltip-glass: rgba(38, 15, 30, 0.86);
   --color-bg-pill: rgba(38, 16, 30, 0.78);
@@ -863,6 +876,7 @@
   --color-bg-surface-active: rgba(246, 235, 255, 0.94);
   --color-bg-surface-subtle: rgba(252, 242, 236, 0.76);
   --color-bg-surface-contrast: #fffcfa;
+  --color-text-scrim: rgba(253, 246, 242, 0.78);
   --color-bg-tooltip: #fffaf7;
   --color-bg-tooltip-glass: rgba(255, 250, 247, 0.9);
   --color-bg-pill: rgba(255, 251, 248, 0.8);
@@ -916,21 +930,21 @@
 
   --color-accent-primary: #6d28d9;
   --color-accent-secondary: #a21caf;
-  --color-accent-teal: #0f766e;
+  --color-accent-teal: #0b5d56;
 
-  --color-tier-cache: #0f766e;
-  --color-tier-cache-soft: rgba(15, 118, 110, 0.12);
+  --color-tier-cache: #0b5d56;
+  --color-tier-cache-soft: rgba(11, 93, 86, 0.1);
   --color-tier-small: #3730a3;
-  --color-tier-small-soft: rgba(55, 48, 163, 0.12);
+  --color-tier-small-soft: rgba(55, 48, 163, 0.1);
   --color-tier-large: #86198f;
-  --color-tier-large-soft: rgba(134, 25, 143, 0.12);
+  --color-tier-large-soft: rgba(134, 25, 143, 0.1);
 
-  --color-status-success: #047857;
-  --color-status-success-soft: rgba(4, 120, 87, 0.12);
-  --color-status-warning: #92400e;
-  --color-status-warning-soft: rgba(146, 64, 14, 0.12);
-  --color-status-danger: #be123c;
-  --color-status-danger-soft: rgba(190, 18, 60, 0.12);
+  --color-status-success: #065f46;
+  --color-status-success-soft: rgba(6, 95, 70, 0.1);
+  --color-status-warning: #7c2d12;
+  --color-status-warning-soft: rgba(124, 45, 18, 0.1);
+  --color-status-danger: #9f1239;
+  --color-status-danger-soft: rgba(159, 18, 57, 0.08);
 
   --color-focus-ring: #6d28d9;
 
@@ -956,15 +970,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --duration-stagger: 0ms;
-    --duration-mood: 0ms;
-    --startup-headline-delay: 0ms;
-    --startup-cards-delay: 0ms;
-  }
-}
-
 :root[data-startup="running"] {
   --startup-headline-delay: 220ms;
   --startup-cards-delay: 320ms;
@@ -976,8 +981,35 @@
   --startup-cards-delay: 0ms;
 }
 
+:root[data-motion="reduced"],
+:root[data-motion="off"],
+:root[data-motion="reduced"][data-startup="running"],
+:root[data-motion="off"][data-startup="running"] {
+  --duration-stagger: 0ms;
+  --duration-mood: 0ms;
+  --startup-headline-delay: 0ms;
+  --startup-cards-delay: 0ms;
+}
+
+:root[data-motion="off"] {
+  --duration-tap: 0ms;
+  --duration-change: 0ms;
+  --duration-ui: 0ms;
+  --duration-hero: 0ms;
+  --duration-fast: 0ms;
+  --duration-normal: 0ms;
+  --duration-slow: 0ms;
+  --duration-chart-draw: 0ms;
+  --duration-spin: 0ms;
+  --duration-shimmer: 0ms;
+  --duration-breathe: 0ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  :root[data-startup="running"] {
+  :root:not([data-motion="full"]),
+  :root:not([data-motion="full"])[data-startup="running"] {
+    --duration-stagger: 0ms;
+    --duration-mood: 0ms;
     --startup-headline-delay: 0ms;
     --startup-cards-delay: 0ms;
   }

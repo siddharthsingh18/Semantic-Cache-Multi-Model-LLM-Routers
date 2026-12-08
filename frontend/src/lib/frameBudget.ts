@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
+import { isMotionReducedOrOff } from "./motionStore";
 
 export type FrameBudgetStep = 0 | 1 | 2 | 3 | 4;
 
@@ -304,7 +305,7 @@ function stepLoop(): void {
 }
 
 function readEnvironmentSignals(): void {
-  envReducedMotion = matchMediaSafe("(prefers-reduced-motion: reduce)");
+  envReducedMotion = isMotionReducedOrOff();
   envReducedData = matchMediaSafe("(prefers-reduced-data: reduce)");
   envSaveData = readSaveData();
   envTabHidden = typeof document !== "undefined" ? document.hidden : false;
@@ -352,6 +353,7 @@ function ensureInitialized(): void {
     nav.connection.addEventListener("change", onEnvChange);
   }
   document.addEventListener("visibilitychange", onEnvChange);
+  window.addEventListener("llm-gateway:motion", onEnvChange);
 
   const onScrollActivity = () => {
     markPageBusy(260);

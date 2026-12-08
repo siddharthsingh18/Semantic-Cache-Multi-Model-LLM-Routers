@@ -79,13 +79,17 @@
   outline: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tab,
-  .tabIndicator {
-    transition: opacity var(--duration-tap) var(--ease-standard);
-  }
+:global(:root[data-motion="reduced"]) .tab,
+:global(:root[data-motion="reduced"]) .tabIndicator {
+  transition: opacity var(--duration-tap) var(--ease-standard);
+}
 
-  .tab:active:not(:disabled) {
-    transform: none;
-  }
+:global(:root[data-motion="off"]) .tab,
+:global(:root[data-motion="off"]) .tabIndicator {
+  transition: none;
+}
+
+:global(:root[data-motion="reduced"]) .tab:active:not(:disabled),
+:global(:root[data-motion="off"]) .tab:active:not(:disabled) {
+  transform: none;
 }

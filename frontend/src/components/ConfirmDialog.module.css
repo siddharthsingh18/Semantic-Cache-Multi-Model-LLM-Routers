@@ -57,9 +57,9 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .backdrop,
-  .dialog {
-    animation: backdropIn var(--duration-tap) var(--ease-standard) backwards;
-  }
+:global(:root[data-motion="reduced"]) .backdrop,
+:global(:root[data-motion="reduced"]) .dialog,
+:global(:root[data-motion="off"]) .backdrop,
+:global(:root[data-motion="off"]) .dialog {
+  animation: backdropIn var(--duration-tap) var(--ease-standard) backwards;
 }

@@ -203,27 +203,33 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .button {
-    --mag-x: 0px;
-    --mag-y: 0px;
-    --btn-scale: 1;
-    transition: opacity var(--duration-tap) var(--ease-standard);
-  }
+:global(:root[data-motion="reduced"]) .button,
+:global(:root[data-motion="off"]) .button {
+  --mag-x: 0px;
+  --mag-y: 0px;
+  --btn-scale: 1;
+  transition: opacity var(--duration-tap) var(--ease-standard);
+}
 
-  .primary::after {
-    animation: none;
-    opacity: 0.65;
-    transform: none;
-    will-change: auto;
-  }
+:global(:root[data-motion="reduced"]) .primary::after,
+:global(:root[data-motion="off"]) .primary::after {
+  animation: none;
+  opacity: 0.65;
+  transform: none;
+  will-change: auto;
+}
 
-  .primary:active:not(:disabled),
-  .primary.state-pressed,
-  .ghost:active:not(:disabled),
-  .ghost.state-pressed,
-  .icon:active:not(:disabled),
-  .icon.state-pressed {
-    --btn-scale: 1;
-  }
+:global(:root[data-motion="reduced"]) .primary:active:not(:disabled),
+:global(:root[data-motion="reduced"]) .primary.state-pressed,
+:global(:root[data-motion="reduced"]) .ghost:active:not(:disabled),
+:global(:root[data-motion="reduced"]) .ghost.state-pressed,
+:global(:root[data-motion="reduced"]) .icon:active:not(:disabled),
+:global(:root[data-motion="reduced"]) .icon.state-pressed,
+:global(:root[data-motion="off"]) .primary:active:not(:disabled),
+:global(:root[data-motion="off"]) .primary.state-pressed,
+:global(:root[data-motion="off"]) .ghost:active:not(:disabled),
+:global(:root[data-motion="off"]) .ghost.state-pressed,
+:global(:root[data-motion="off"]) .icon:active:not(:disabled),
+:global(:root[data-motion="off"]) .icon.state-pressed {
+  --btn-scale: 1;
 }

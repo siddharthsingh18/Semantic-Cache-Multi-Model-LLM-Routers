@@ -11,6 +11,14 @@
   justify-content: space-between;
   align-items: flex-end;
   gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  margin: calc(var(--space-2) * -1) calc(var(--space-3) * -1) 0;
+  border-radius: var(--radius-lg);
+  background: radial-gradient(
+    ellipse 95% 95% at 24% 48%,
+    var(--color-text-scrim) 0%,
+    transparent 100%
+  );
 }
 
 .title {
@@ -168,7 +176,7 @@
 }
 
 .colQuestion {
-  width: 38%;
+  width: 31%;
 }
 
 .colTier {
@@ -176,24 +184,24 @@
 }
 
 .colPhard {
-  width: 9%;
+  width: 8%;
 }
 
 .colCache {
-  width: 16%;
+  width: 17%;
 }
 
 .colCost {
-  width: 10%;
+  width: 9%;
 }
 
 .colLatency {
-  width: 10%;
+  width: 9%;
 }
 
 .colResult {
-  width: 6%;
-  text-align: center;
+  width: 15%;
+  text-align: left;
 }
 
 .table td {
@@ -428,16 +436,17 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .rowNew {
-    animation: backdropFade var(--duration-tap) var(--ease-standard) backwards;
-  }
+:global(:root[data-motion="reduced"]) .rowNew,
+:global(:root[data-motion="off"]) .rowNew {
+  animation: backdropFade var(--duration-tap) var(--ease-standard) backwards;
+}
 
-  .backdrop {
-    animation-duration: var(--duration-tap);
-  }
+:global(:root[data-motion="reduced"]) .backdrop,
+:global(:root[data-motion="off"]) .backdrop {
+  animation-duration: var(--duration-tap);
+}
 
-  .tableRow {
-    transition: opacity var(--duration-tap) var(--ease-standard);
-  }
+:global(:root[data-motion="reduced"]) .tableRow,
+:global(:root[data-motion="off"]) .tableRow {
+  transition: opacity var(--duration-tap) var(--ease-standard);
 }

@@ -36,8 +36,8 @@
 
 @keyframes lineReveal {
   from {
-    opacity: 0;
-    transform: translate3d(0, 105%, 0);
+    opacity: 0.12;
+    transform: translate3d(0, 85%, 0);
   }
   to {
     opacity: 1;
@@ -54,9 +54,8 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .wordInner {
-    animation: lineFade var(--duration-ui) var(--ease-standard) backwards;
-    animation-delay: 0ms;
-  }
+:global(:root[data-motion="reduced"]) .wordInner,
+:global(:root[data-motion="off"]) .wordInner {
+  animation: lineFade var(--duration-ui) var(--ease-standard) backwards;
+  animation-delay: 0ms;
 }

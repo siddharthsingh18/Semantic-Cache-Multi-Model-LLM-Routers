@@ -1,0 +1,31 @@
+{
+  "ci": {
+    "collect": {
+      "startServerCommand": "node scripts/lhciServer.mjs",
+      "startServerReadyPattern": "Listening on http://127\\.0\\.0\\.1:4179",
+      "startServerReadyTimeout": 15000,
+      "url": [
+        "http://127.0.0.1:4179/",
+        "http://127.0.0.1:4179/ask",
+        "http://127.0.0.1:4179/log",
+        "http://127.0.0.1:4179/settings",
+        "http://127.0.0.1:4179/welcome"
+      ],
+      "numberOfRuns": 1,
+      "settings": {
+        "chromeFlags": "--no-sandbox --headless=new --use-gl=angle --use-angle=metal",
+        "onlyCategories": ["performance", "accessibility"]
+      }
+    },
+    "assert": {
+      "assertions": {
+        "categories:performance": ["error", { "minScore": 0.95 }],
+        "categories:accessibility": ["error", { "minScore": 0.95 }]
+      }
+    },
+    "upload": {
+      "target": "filesystem",
+      "outputDir": ".lighthouseci"
+    }
+  }
+}

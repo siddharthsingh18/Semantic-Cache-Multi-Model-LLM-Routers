@@ -6,6 +6,7 @@ import { Button } from "./Button";
 import { ErrorState } from "./ErrorState";
 import { GlassCard } from "./GlassCard";
 import { StateIllustration } from "./StateIllustration";
+import { StatusIcon } from "./StatusIcon";
 import { classifyErrorIllustration } from "./errorIllustration";
 
 export interface AuthErrorBannerProps {
@@ -31,7 +32,9 @@ export function AuthErrorBanner({
         <div className={styles.authLayout}>
           <div className={styles.authContent}>
             <div className={styles.headerRow}>
-              <Badge tone="warning">{statusLabel}</Badge>
+              <Badge icon={<StatusIcon kind="block" />} tone="warning">
+                {statusLabel}
+              </Badge>
               <Heading className={styles.title}>{title ?? "Credentials required"}</Heading>
             </div>
             <p className={styles.message}>

@@ -67,12 +67,12 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ringSweep {
-    animation: none;
-  }
+:global(:root[data-motion="reduced"]) .ringSweep,
+:global(:root[data-motion="off"]) .ringSweep {
+  animation: none;
+}
 
-  .ringDeterminate {
-    transition: none;
-  }
+:global(:root[data-motion="reduced"]) .ringDeterminate,
+:global(:root[data-motion="off"]) .ringDeterminate {
+  transition: none;
 }

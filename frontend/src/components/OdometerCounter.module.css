@@ -59,9 +59,8 @@
   border: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .digitTrack {
-    transition: none;
-    will-change: auto;
-  }
+:global(:root[data-motion="reduced"]) .digitTrack,
+:global(:root[data-motion="off"]) .digitTrack {
+  transition: none;
+  will-change: auto;
 }

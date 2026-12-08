@@ -49,7 +49,7 @@ export const QUALITY_TIER_SPECS: Record<OrbQualityTier, TierSpec> = {
     pointCount: 24_000,
     maxDpr: 2,
     pointSizeMul: 1.0,
-    pointAlphaMul: 1.0,
+    pointAlphaMul: 1.18,
     showBloom: true,
   },
   medium: {
@@ -621,6 +621,26 @@ export function createGatewayOrb3D({
     return null;
   }
 
+  // Detect software/throttled WebGL renderers (e.g. SwiftShader) so initial draw avoids blocking main thread
+  let softwareGl = false;
+  try {
+    const rendererStr = String(gl.getParameter(gl.RENDERER) ?? "");
+    const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+    const unmasked = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) ?? "") : "";
+    const probe = `${rendererStr} ${unmasked}`.toLowerCase();
+    softwareGl =
+      probe.includes("swiftshader") || probe.includes("llvmpipe") || probe.includes("software");
+  } catch {
+    softwareGl = false;
+  }
+
+  if (softwareGl && activeTier !== "low") {
+    activeTier = "low";
+    onTierChange?.(activeTier);
+  }
+  const effectiveInitialTier: OrbQualityTier = softwareGl ? "low" : initialTier;
+  const allocatedPointCount = QUALITY_TIER_SPECS[effectiveInitialTier].pointCount;
+
   const handleContextLost = (event: Event) => {
     event.preventDefault();
     onContextLost?.();
@@ -678,7 +698,7 @@ export function createGatewayOrb3D({
   bloomMesh.visible = QUALITY_TIER_SPECS[activeTier].showBloom;
   bloomMesh.setParent(scene);
 
-  const coreGeometry = buildIcosphereGeometry(gl, 3);
+  const coreGeometry = buildIcosphereGeometry(gl, activeTier === "low" ? 2 : 3);
   const coreProgram = new Program(gl, {
     vertex: CORE_VERTEX,
     fragment: CORE_FRAGMENT,
@@ -705,8 +725,11 @@ export function createGatewayOrb3D({
   coreMesh.renderOrder = 0;
   coreMesh.setParent(orbGroup);
 
-  const pointsGeometry = buildOrbitalPointsGeometry(gl, MAX_POINTS);
-  pointsGeometry.setDrawRange(0, QUALITY_TIER_SPECS[activeTier].pointCount);
+  const pointsGeometry = buildOrbitalPointsGeometry(gl, allocatedPointCount);
+  pointsGeometry.setDrawRange(
+    0,
+    Math.min(allocatedPointCount, QUALITY_TIER_SPECS[activeTier].pointCount),
+  );
   const pointsProgram = new Program(gl, {
     vertex: POINTS_VERTEX,
     fragment: POINTS_FRAGMENT,
@@ -917,11 +940,18 @@ export function createGatewayOrb3D({
     }
   };
 
+  let lastRafDrawNow = 0;
   const loop = (now: number) => {
     if (disposed || paused) {
       rafId = 0;
       return;
     }
+    const minIntervalMs = softwareGl ? 66 : activeTier === "low" || emaWorkMs > 8 ? 33 : 0;
+    if (minIntervalMs > 0 && now - lastRafDrawNow + 2 < minIntervalMs) {
+      rafId = window.requestAnimationFrame(loop);
+      return;
+    }
+    lastRafDrawNow = now;
     renderFrame(now);
     rafId = window.requestAnimationFrame(loop);
   };

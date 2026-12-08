@@ -11,6 +11,13 @@
   white-space: nowrap;
 }
 
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
 .neutral {
   background: var(--color-bg-pill);
   border-color: var(--color-border-default);

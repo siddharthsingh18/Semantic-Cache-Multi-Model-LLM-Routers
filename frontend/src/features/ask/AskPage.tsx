@@ -116,7 +116,7 @@ export function AskPage() {
         </p>
       </header>
 
-      <GlassCard className={styles.promptCard} enterIndex={0}>
+      <GlassCard className={styles.promptCard} enterIndex={0} enterRole="hero">
         <form className={styles.form} onSubmit={handleSubmit}>
           <label className={styles.textareaLabel} htmlFor={textareaId}>
             Prompt

@@ -161,6 +161,14 @@
   flex-direction: column;
   gap: var(--space-5);
   min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  margin: calc(var(--space-3) * -1) calc(var(--space-4) * -1) 0;
+  border-radius: var(--radius-xl);
+  background: radial-gradient(
+    ellipse 98% 92% at 32% 46%,
+    var(--color-text-scrim) 0%,
+    transparent 100%
+  );
 }
 
 .eyebrowRow {
@@ -178,7 +186,7 @@
 
 .heroHeadline {
   font-size: clamp(2.25rem, 6.5vw, 3.625rem);
-  max-width: 15ch;
+  max-width: 34rem;
   text-wrap: balance;
 }
 
@@ -290,13 +298,12 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ctaPrimary::after {
-    animation: none;
-    opacity: 0.65;
-    transform: none;
-    will-change: auto;
-  }
+:global(:root[data-motion="reduced"]) .ctaPrimary::after,
+:global(:root[data-motion="off"]) .ctaPrimary::after {
+  animation: none;
+  opacity: 0.65;
+  transform: none;
+  will-change: auto;
 }
 
 .heroMetrics {
@@ -919,14 +926,17 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ctaPrimary,
-  .ctaSecondary,
-  .featureCard,
-  .lensOrbAnchor,
-  .faqChevron {
-    transition: none;
-    transform: none !important;
-    will-change: auto;
-  }
+:global(:root[data-motion="reduced"]) .ctaPrimary,
+:global(:root[data-motion="reduced"]) .ctaSecondary,
+:global(:root[data-motion="reduced"]) .featureCard,
+:global(:root[data-motion="reduced"]) .lensOrbAnchor,
+:global(:root[data-motion="reduced"]) .faqChevron,
+:global(:root[data-motion="off"]) .ctaPrimary,
+:global(:root[data-motion="off"]) .ctaSecondary,
+:global(:root[data-motion="off"]) .featureCard,
+:global(:root[data-motion="off"]) .lensOrbAnchor,
+:global(:root[data-motion="off"]) .faqChevron {
+  transition: none;
+  transform: none !important;
+  will-change: auto;
 }

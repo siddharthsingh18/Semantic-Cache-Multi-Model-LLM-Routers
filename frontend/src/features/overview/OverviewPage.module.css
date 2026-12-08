@@ -6,15 +6,24 @@
 }
 
 .heroHeader {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin: calc(var(--space-3) * -1) calc(var(--space-4) * -1) 0;
+  border-radius: var(--radius-lg);
+  background: radial-gradient(
+    ellipse 95% 95% at 24% 48%,
+    var(--color-text-scrim) 0%,
+    transparent 100%
+  );
 }
 
 .headline {
   font-size: var(--font-size-3xl);
   color: var(--color-text-primary);
-  max-width: 16ch;
+  max-width: 28rem;
   text-wrap: balance;
 }
 
@@ -28,6 +37,13 @@
   font-size: var(--font-size-base);
   color: var(--color-text-secondary);
   max-width: 38rem;
+  min-height: 3rem;
+}
+
+@media (min-width: 768px) {
+  .subhead {
+    min-height: 1.5rem;
+  }
 }
 
 .skeletonLogoRow {
@@ -41,7 +57,8 @@
   overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
+  min-height: 30rem;
   gap: var(--space-4);
   padding: var(--space-4);
 }
@@ -53,13 +70,13 @@
   pointer-events: none;
   z-index: 3;
   background: radial-gradient(
-    80% 90% at 50% 50%,
-    var(--color-glow-teal) 0%,
-    var(--color-glow-brand) 48%,
-    transparent 78%
+    90% 90% at 50% 50%,
+    transparent 58%,
+    var(--color-glow-brand) 88%,
+    var(--color-glow-teal) 100%
   );
   box-shadow:
-    inset 0 0 28px var(--color-tier-cache),
+    inset 0 0 24px var(--color-tier-cache-soft),
     0 0 36px var(--color-glow-brand);
   animation: milestoneGlowBurst 960ms var(--ease-standard) forwards;
 }
@@ -93,19 +110,32 @@
 @media (min-width: 768px) {
   .heroCard {
     grid-template-columns: minmax(0, 1.5fr) minmax(11rem, 13.5rem);
+    min-height: 0;
+    align-items: center;
     gap: var(--space-6);
     padding: var(--space-6);
   }
 }
 
 .heroBody {
+  position: relative;
+  z-index: 4;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
 }
 
+.heroSignalsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .heroOrbCol {
+  position: relative;
+  z-index: 4;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -298,13 +328,12 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .heroCta::after {
-    animation: none;
-    opacity: 0.65;
-    transform: none;
-    will-change: auto;
-  }
+:global(:root[data-motion="reduced"]) .heroCta::after,
+:global(:root[data-motion="off"]) .heroCta::after {
+  animation: none;
+  opacity: 0.65;
+  transform: none;
+  will-change: auto;
 }
 
 .kpiGrid {
@@ -638,22 +667,24 @@
   color: var(--color-text-primary);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .heroMilestoneBurst {
-    display: none;
-    animation: none;
-  }
+:global(:root[data-motion="reduced"]) .heroMilestoneBurst,
+:global(:root[data-motion="off"]) .heroMilestoneBurst {
+  display: none;
+  animation: none;
+}
 
-  .heroOrbCol {
-    animation: none;
-    transform: none;
-  }
+:global(:root[data-motion="reduced"]) .heroOrbCol,
+:global(:root[data-motion="off"]) .heroOrbCol {
+  animation: none;
+  transform: none;
+}
 
-  .heroCta {
-    transition: opacity var(--duration-tap) var(--ease-standard);
-  }
+:global(:root[data-motion="reduced"]) .heroCta,
+:global(:root[data-motion="off"]) .heroCta {
+  transition: opacity var(--duration-tap) var(--ease-standard);
+}
 
-  .heroCta:active {
-    transform: none;
-  }
+:global(:root[data-motion="reduced"]) .heroCta:active,
+:global(:root[data-motion="off"]) .heroCta:active {
+  transform: none;
 }

@@ -133,10 +133,9 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .blob {
-    animation: none;
-    transform: none;
-    will-change: auto;
-  }
+:global(:root[data-motion="reduced"]) .blob,
+:global(:root[data-motion="off"]) .blob {
+  animation: none;
+  transform: none;
+  will-change: auto;
 }

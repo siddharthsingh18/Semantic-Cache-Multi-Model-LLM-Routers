@@ -102,14 +102,16 @@
   cursor: not-allowed;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .track,
-  .thumb {
-    transition: none;
-  }
+:global(:root[data-motion="reduced"]) .track,
+:global(:root[data-motion="reduced"]) .thumb,
+:global(:root[data-motion="off"]) .track,
+:global(:root[data-motion="off"]) .thumb {
+  transition: none;
+}
 
-  .button:active:not(:disabled),
-  .state-pressed {
-    --knob-scale: 1;
-  }
+:global(:root[data-motion="reduced"]) .button:active:not(:disabled),
+:global(:root[data-motion="reduced"]) .state-pressed,
+:global(:root[data-motion="off"]) .button:active:not(:disabled),
+:global(:root[data-motion="off"]) .state-pressed {
+  --knob-scale: 1;
 }

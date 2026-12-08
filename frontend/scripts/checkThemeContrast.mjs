@@ -115,6 +115,12 @@ const REQUIRED_PAIRS = [
   { label: "primary on tooltip", fg: "--color-text-primary", bg: "--color-bg-tooltip" },
   { label: "inverse on active pill", fg: "--color-text-inverse", bg: "--color-bg-pill-active" },
   { label: "primary on drawer", fg: "--color-text-primary", bg: "--color-bg-drawer" },
+  { label: "cache badge", fg: "--color-tier-cache", bg: "--color-tier-cache-soft" },
+  { label: "small badge", fg: "--color-tier-small", bg: "--color-tier-small-soft" },
+  { label: "large badge", fg: "--color-tier-large", bg: "--color-tier-large-soft" },
+  { label: "success badge", fg: "--color-status-success", bg: "--color-status-success-soft" },
+  { label: "warning badge", fg: "--color-status-warning", bg: "--color-status-warning-soft" },
+  { label: "danger badge", fg: "--color-status-danger", bg: "--color-status-danger-soft" },
 ];
 
 export function verifyThemesContrast(

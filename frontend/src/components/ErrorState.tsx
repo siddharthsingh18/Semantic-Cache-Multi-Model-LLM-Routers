@@ -1,6 +1,8 @@
+import { Badge } from "./Badge";
 import { Button } from "./Button";
 import styles from "./ErrorState.module.css";
 import { StateIllustration } from "./StateIllustration";
+import { StatusIcon } from "./StatusIcon";
 import type { StateIllustrationKind } from "./errorIllustration";
 
 export interface ErrorStateProps {
@@ -34,6 +36,12 @@ export function ErrorState({
           <StateIllustration decorative kind={illustration} />
         </div>
       )}
+      <Badge
+        icon={<StatusIcon kind={illustration === "offline" ? "block" : "error"} />}
+        tone={illustration === "offline" ? "warning" : "danger"}
+      >
+        {illustration === "offline" ? "Offline" : "Error"}
+      </Badge>
       <Heading className={styles.title}>{title}</Heading>
       <p className={styles.message}>{message}</p>
       {onRetry && (

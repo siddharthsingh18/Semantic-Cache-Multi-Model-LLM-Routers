@@ -121,17 +121,19 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .control {
-    transition: none;
-  }
+:global(:root[data-motion="reduced"]) .control,
+:global(:root[data-motion="off"]) .control {
+  transition: none;
+}
 
-  .shakeOnce {
-    animation: none;
-  }
+:global(:root[data-motion="reduced"]) .shakeOnce,
+:global(:root[data-motion="off"]) .shakeOnce {
+  animation: none;
+}
 
-  .control:active:not(:disabled),
-  .state-pressed {
-    transform: none;
-  }
+:global(:root[data-motion="reduced"]) .control:active:not(:disabled),
+:global(:root[data-motion="reduced"]) .state-pressed,
+:global(:root[data-motion="off"]) .control:active:not(:disabled),
+:global(:root[data-motion="off"]) .state-pressed {
+  transform: none;
 }

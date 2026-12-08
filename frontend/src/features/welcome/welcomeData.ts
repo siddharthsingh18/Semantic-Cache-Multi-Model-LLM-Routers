@@ -124,7 +124,7 @@ export const STORY_STAGES: StoryStageSpec[] = [
   {
     id: "cache",
     step: "Stage 01 · Cache",
-    title: "Vector lookup finds a near-neighbor candidate",
+    title: "Semantic search finds a candidate match",
     streamTarget: "cache",
     badge: "sim 0.849 · candidate",
     telemetry: "Incoming: “Quick one: How many API calls per day on Team thx”",

@@ -124,6 +124,7 @@ test.describe("Visual snapshots (mobile & desktop)", () => {
         ];
 
         await expect(page).toHaveScreenshot(`${route.slug}-${vp.label}.png`, {
+          animations: "disabled",
           mask: masks,
         });
       });

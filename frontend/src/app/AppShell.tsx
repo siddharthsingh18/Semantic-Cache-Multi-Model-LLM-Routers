@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { animate, useMotionValue, useTransform } from "motion/react";
 import {
   type MouseEvent,
   type PointerEvent,
   type TouchEvent,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -35,6 +35,19 @@ const NAV_ITEMS: NavItemSpec[] = [
   { to: "/settings", label: "Settings", icon: "⚙" },
 ];
 
+function interpolatePiecewise(value: number, input: number[], output: number[]): number {
+  if (value <= input[0]) return output[0];
+  const last = input.length - 1;
+  if (value >= input[last]) return output[last];
+  for (let i = 0; i < last; i += 1) {
+    if (value <= input[i + 1]) {
+      const span = input[i + 1] - input[i];
+      const t = span === 0 ? 0 : (value - input[i]) / span;
+      return output[i] + (output[i + 1] - output[i]) * t;
+    }
+  }
+  return output[last];
+}
 const PULL_THRESHOLD_PX = 64;
 const SWIPE_THRESHOLD_PX = 60;
 
@@ -78,43 +91,86 @@ export function AppShell() {
   const { scrolled } = useHeaderScrollEffect(headerRef);
   const vtEnabled = vtSupported && !reducedMotion;
 
-  // Motion physics for pull-to-refresh stretching orb & horizontal tab swipe
-  const pullY = useMotionValue(0);
-  const swipeX = useMotionValue(0);
-  const pullHeight = useTransform(pullY, [0, 110], [0, 72]);
-  const pullOpacity = useTransform(pullY, [0, 14, PULL_THRESHOLD_PX], [0, 0.72, 1]);
-  const orbScaleY = useTransform(pullY, [0, PULL_THRESHOLD_PX, 115], [0.45, 1.38, 1.56]);
-  const orbScaleX = useTransform(pullY, [0, PULL_THRESHOLD_PX, 115], [0.45, 0.82, 0.74]);
+  // Motion physics for pull-to-refresh stretching orb & horizontal tab swipe (lazy-loaded on drag)
+  const pullYValRef = useRef(0);
+  const swipeXValRef = useRef(0);
+  const pullAnimCancelRef = useRef<(() => void) | null>(null);
+  const swipeAnimCancelRef = useRef<(() => void) | null>(null);
 
   const pullIndicatorRef = useRef<HTMLDivElement | null>(null);
   const pullOrbRef = useRef<HTMLSpanElement | null>(null);
   const swipeStageRef = useRef<HTMLElement | null>(null);
 
+  const setPullY = useCallback((nextPull: number) => {
+    pullYValRef.current = nextPull;
+    const h = interpolatePiecewise(nextPull, [0, 110], [0, 72]);
+    const opacity = interpolatePiecewise(nextPull, [0, 14, PULL_THRESHOLD_PX], [0, 0.72, 1]);
+    const scaleY = interpolatePiecewise(nextPull, [0, PULL_THRESHOLD_PX, 115], [0.45, 1.38, 1.56]);
+    const scaleX = interpolatePiecewise(nextPull, [0, PULL_THRESHOLD_PX, 115], [0.45, 0.82, 0.74]);
+    if (pullIndicatorRef.current) {
+      pullIndicatorRef.current.style.height = `${String(h)}px`;
+      pullIndicatorRef.current.style.opacity = String(opacity);
+    }
+    if (pullOrbRef.current) {
+      pullOrbRef.current.style.transform = `scale(${String(scaleX)}, ${String(scaleY)})`;
+    }
+  }, []);
+
+  const setSwipeX = useCallback((nextX: number) => {
+    swipeXValRef.current = nextX;
+    if (swipeStageRef.current) {
+      swipeStageRef.current.style.transform =
+        Math.abs(nextX) > 0.25 ? `translate3d(${String(nextX)}px, 0, 0)` : "";
+    }
+  }, []);
+
+  const animateGestureSpring = useCallback(
+    (
+      cancelRef: { current: (() => void) | null },
+      from: number,
+      to: number,
+      spring: { stiffness: number; damping: number },
+      apply: (v: number) => void,
+      onComplete?: () => void,
+    ) => {
+      cancelRef.current?.();
+      let cancelled = false;
+      let controls: { stop: () => void } | null = null;
+      cancelRef.current = () => {
+        cancelled = true;
+        controls?.stop();
+      };
+      void import("motion/react")
+        .then(({ animate }) => {
+          if (cancelled) return;
+          controls = animate(from, to, {
+            type: "spring",
+            stiffness: spring.stiffness,
+            damping: spring.damping,
+            onUpdate: apply,
+            onComplete: () => {
+              if (!cancelled) onComplete?.();
+            },
+          });
+        })
+        .catch(() => {
+          if (!cancelled) {
+            apply(to);
+            onComplete?.();
+          }
+        });
+    },
+    [],
+  );
+
   useEffect(() => {
-    const syncPull = () => {
-      if (pullIndicatorRef.current) {
-        pullIndicatorRef.current.style.height = `${String(pullHeight.get())}px`;
-        pullIndicatorRef.current.style.opacity = String(pullOpacity.get());
-      }
-      if (pullOrbRef.current) {
-        pullOrbRef.current.style.transform = `scale(${String(orbScaleX.get())}, ${String(orbScaleY.get())})`;
-      }
-    };
-    const syncSwipe = (nextX: number) => {
-      if (swipeStageRef.current) {
-        swipeStageRef.current.style.transform =
-          Math.abs(nextX) > 0.25 ? `translate3d(${String(nextX)}px, 0, 0)` : "";
-      }
-    };
-    syncPull();
-    syncSwipe(swipeX.get());
-    const unsubPull = pullY.on("change", syncPull);
-    const unsubSwipe = swipeX.on("change", syncSwipe);
+    setPullY(0);
+    setSwipeX(0);
     return () => {
-      unsubPull();
-      unsubSwipe();
+      pullAnimCancelRef.current?.();
+      swipeAnimCancelRef.current?.();
     };
-  }, [orbScaleX, orbScaleY, pullHeight, pullOpacity, pullY, swipeX]);
+  }, [setPullY, setSwipeX]);
 
   const [pullState, setPullState] = useState<"idle" | "pulling" | "ready" | "refreshing">("idle");
 
@@ -216,17 +272,17 @@ export function AppShell() {
       const atRightEdge = activeNavIndex >= NAV_ITEMS.length - 1 && dx < 0;
       const clamped =
         atLeftEdge || atRightEdge ? applyRubberBand(dx, 220, 0.32) : applyRubberBand(dx, 320, 0.52);
-      swipeX.set(reducedMotion ? 0 : clamped);
+      setSwipeX(reducedMotion ? 0 : clamped);
       return;
     }
 
     if (dy <= 0) {
-      pullY.set(0);
+      setPullY(0);
       setPullState("idle");
       return;
     }
     const nextPull = Math.min(115, applyRubberBand(dy * 0.78, 180, 0.72));
-    pullY.set(nextPull);
+    setPullY(nextPull);
     setPullState(nextPull >= PULL_THRESHOLD_PX ? "ready" : "pulling");
   };
 
@@ -243,24 +299,27 @@ export function AppShell() {
     if (finalAxis === "x") {
       lastGestureCommitTsRef.current = performance.now();
       if (reducedMotion) {
-        swipeX.set(0);
+        setSwipeX(0);
         if (swipeStageRef.current) {
           swipeStageRef.current.style.willChange = "auto";
         }
         setPageBusySource("tab-swipe", false);
         setAnimationActive("tab-swipe-pull", false);
       } else {
-        void animate(swipeX, 0, {
-          type: "spring",
-          stiffness: 420,
-          damping: 36,
-        }).then(() => {
-          if (swipeStageRef.current) {
-            swipeStageRef.current.style.willChange = "auto";
-          }
-          setPageBusySource("tab-swipe", false);
-          setAnimationActive("tab-swipe-pull", false);
-        });
+        animateGestureSpring(
+          swipeAnimCancelRef,
+          swipeXValRef.current,
+          0,
+          { stiffness: 420, damping: 36 },
+          setSwipeX,
+          () => {
+            if (swipeStageRef.current) {
+              swipeStageRef.current.style.willChange = "auto";
+            }
+            setPageBusySource("tab-swipe", false);
+            setAnimationActive("tab-swipe-pull", false);
+          },
+        );
       }
 
       const qualifies =
@@ -278,14 +337,20 @@ export function AppShell() {
     }
 
     if (finalAxis === "y") {
-      const currentPull = pullY.get();
+      const currentPull = pullYValRef.current;
       if (currentPull >= PULL_THRESHOLD_PX) {
         setPullState("refreshing");
         triggerHaptic(10);
         if (reducedMotion) {
-          pullY.set(52);
+          setPullY(52);
         } else {
-          void animate(pullY, 52, { type: "spring", stiffness: 360, damping: 32 });
+          animateGestureSpring(
+            pullAnimCancelRef,
+            pullYValRef.current,
+            52,
+            { stiffness: 360, damping: 32 },
+            setPullY,
+          );
         }
 
         void Promise.allSettled([
@@ -296,9 +361,15 @@ export function AppShell() {
           setPageBusySource("pull-refresh", false);
           setAnimationActive("tab-swipe-pull", false);
           if (reducedMotion) {
-            pullY.set(0);
+            setPullY(0);
           } else {
-            void animate(pullY, 0, { type: "spring", stiffness: 380, damping: 34 });
+            animateGestureSpring(
+              pullAnimCancelRef,
+              pullYValRef.current,
+              0,
+              { stiffness: 380, damping: 34 },
+              setPullY,
+            );
           }
         });
       } else {
@@ -306,9 +377,15 @@ export function AppShell() {
         setPageBusySource("pull-refresh", false);
         setAnimationActive("tab-swipe-pull", false);
         if (reducedMotion) {
-          pullY.set(0);
+          setPullY(0);
         } else {
-          void animate(pullY, 0, { type: "spring", stiffness: 420, damping: 34 });
+          animateGestureSpring(
+            pullAnimCancelRef,
+            pullYValRef.current,
+            0,
+            { stiffness: 420, damping: 34 },
+            setPullY,
+          );
         }
       }
     }

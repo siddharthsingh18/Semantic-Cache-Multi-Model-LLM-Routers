@@ -25,8 +25,7 @@
   transition: opacity var(--duration-change) var(--ease-standard);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .selectionPill {
-    transition: opacity var(--duration-tap) var(--ease-standard);
-  }
+:global(:root[data-motion="reduced"]) .selectionPill,
+:global(:root[data-motion="off"]) .selectionPill {
+  transition: opacity var(--duration-tap) var(--ease-standard);
 }
