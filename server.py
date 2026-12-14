@@ -652,6 +652,19 @@ def serve_frontend(full_path: str = "") -> Response:
         return JSONResponse({"error": "Not found"}, status_code=404)
 
     dist_root = FRONTEND_DIST.resolve()
+    if rel in ("welcome", "welcome/"):
+        try:
+            welcome_file = (dist_root / "welcome.html").resolve()
+            welcome_file.relative_to(dist_root)
+        except ValueError:
+            return JSONResponse({"error": "Forbidden"}, status_code=403)
+        if welcome_file.is_file():
+            return FileResponse(
+                welcome_file,
+                media_type="text/html; charset=utf-8",
+                headers={"Cache-Control": "no-cache, must-revalidate"},
+            )
+
     if rel and rel != "index.html":
         try:
             candidate = (dist_root / rel).resolve()

@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Oriel: open-source self-hosted LLM gateway combining semantic cache, YAML slot guard, and calibrated model routing."
+    />
+    <title>Oriel — Semantic Cache, Slot Guard &amp; Model Router</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #07050f;
+        color: #f4f0ff;
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skipLink" href="#main-content">Skip to main content</a>
+
+    <div aria-hidden="true" class="welcomeAurora">
+      <div class="auroraOrb auroraViolet"></div>
+      <div class="auroraOrb auroraMagenta"></div>
+      <div class="auroraOrb auroraTeal"></div>
+    </div>
+
+    <header class="siteHeader">
+      <div class="container headerInner">
+        <a aria-label="Oriel landing home" class="wordmarkLink" href="/welcome">
+          <span aria-hidden="true" class="brandGlyph">
+            <svg fill="none" height="24" viewBox="0 0 24 24" width="24">
+              <circle
+                cx="12"
+                cy="12"
+                r="9.5"
+                stroke="currentColor"
+                stroke-opacity="0.35"
+                stroke-width="1.5"
+              />
+              <path
+                d="M3 12h6l9-5M9 12l9 0M9 12l9 5"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-width="1.7"
+              />
+              <circle cx="9" cy="12" fill="#2dd4bf" r="2.2" />
+            </svg>
+          </span>
+          <span class="wordmarkText">Oriel</span>
+        </a>
+
+        <nav aria-label="Landing navigation" class="headerNav">
+          <a class="navLink" href="#how-it-works">How it works</a>
+          <a class="navLink" href="#features">Features</a>
+          <a class="navLink" href="#run-it-yourself">Run it yourself</a>
+          <a class="navLink" href="#faq">FAQ</a>
+        </nav>
+
+        <div class="headerCta">
+          <a class="pillBtn pillPrimary magneticBtn" href="/">Open console</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <section class="heroSection">
+        <div class="container heroGrid">
+          <div class="heroCopy">
+            <p class="eyebrow">Open-source LLM Gateway &middot; MIT</p>
+            <h1 class="heroTitle revealGroup">
+              <span class="revealLine">Cut model spend 89%.</span>
+              <span class="revealLine">Keep every answer clean.</span>
+            </h1>
+            <p class="heroLead">
+              Semantic caching usually breaks when <em>Pro</em> and <em>Team</em> match as synonyms.
+              Oriel puts a deterministic slot guard and calibrated router in front of your
+              OpenAI-compatible endpoints so repeatable answers return in 4.1 ms without poisoning
+              your users.
+            </p>
+
+            <div class="heroActions">
+              <a class="pillBtn pillPrimary magneticBtn" href="/">Open live console</a>
+              <a class="pillBtn pillGhost magneticBtn" href="#run-it-yourself">Run it yourself</a>
+            </div>
+
+            <dl aria-label="Simulated benchmark summary" class="heroMetrics">
+              <div class="metricTile">
+                <dt>Simulated spend</dt>
+                <dd class="metricNum">$0.57 <span class="metricUnit">/ 1k req</span></dd>
+                <dd class="metricNote">vs $5.32 always-large (simulated)</dd>
+              </div>
+              <div class="metricTile">
+                <dt>Guarded accuracy</dt>
+                <dd class="metricNum">95.4%</dd>
+                <dd class="metricNote">0 wrong hits across 3,000 req (simulated)</dd>
+              </div>
+              <div class="metricTile">
+                <dt>Cache p50 latency</dt>
+                <dd class="metricNum">4.09 <span class="metricUnit">ms</span></dd>
+                <dd class="metricNote">86.7% hit rate (simulated)</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="heroVisual" data-parallax="0.06">
+            <div class="lensStage">
+              <canvas
+                aria-label="Interactive gateway prism orb splitting incoming prompts into cache, small model, and large model streams"
+                class="lensCanvas"
+                height="440"
+                id="welcome-lens-canvas"
+                width="440"
+              ></canvas>
+
+              <svg aria-hidden="true" class="splitStreamsSvg" fill="none" viewBox="0 0 420 260">
+                <path class="streamLine streamIn" d="M 10 130 L 145 130" />
+                <path class="streamLine streamCache" d="M 215 130 C 268 130, 290 52, 405 52" />
+                <path class="streamLine streamSmall" d="M 215 130 L 405 130" />
+                <path class="streamLine streamLarge" d="M 215 130 C 268 130, 290 208, 405 208" />
+              </svg>
+
+              <div class="laneTag laneTagCache">
+                <span class="dot dotCache"></span>Cache <span>86.7%</span>
+              </div>
+              <div class="laneTag laneTagSmall">
+                <span class="dot dotSmall"></span>Small <span>10&times; cheaper</span>
+              </div>
+              <div class="laneTag laneTagLarge">
+                <span class="dot dotLarge"></span>Large <span>Hard / guarded</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="story-title" class="sectionBlock" id="how-it-works">
+        <div class="container">
+          <div class="sectionHead">
+            <p class="eyebrow">Request pipeline</p>
+            <h2 class="sectionTitle" id="story-title">One prism in front of your providers.</h2>
+            <p class="sectionLead">
+              Every prompt follows a fixed four-stage decision path before a single upstream token
+              is spent.
+            </p>
+          </div>
+
+          <div class="storyLayout">
+            <aside aria-label="Pipeline prism state" class="storyStickyWrap">
+              <div class="storyStageCard" data-stage-panel>
+                <div class="storyStageTop">
+                  <span class="stageBadge" data-stage-badge>01 &middot; Semantic Cache</span>
+                  <span class="stageLatency" data-stage-latency>4.09 ms p50 (simulated)</span>
+                </div>
+
+                <div class="prismDiagram" aria-hidden="true">
+                  <div class="prismBeam beamInput">Incoming prompt &rarr;</div>
+                  <div class="prismNode" data-prism-core>
+                    <span class="prismCoreTitle">Oriel Prism</span>
+                    <span class="prismCoreSub" data-prism-sub>Vector cosine &ge; 0.80</span>
+                  </div>
+                  <div class="prismBranches">
+                    <div class="branchPill" data-branch="cache">Cache lane &middot; Teal</div>
+                    <div class="branchPill" data-branch="guard">Slot Guard &middot; Amber</div>
+                    <div class="branchPill" data-branch="router">Small / Large &middot; Violet</div>
+                  </div>
+                </div>
+
+                <p class="stageNarrative" data-stage-narrative>
+                  Near-identical paraphrases match inside the local embedding index and return
+                  without calling any upstream model.
+                </p>
+              </div>
+            </aside>
+
+            <div class="storySteps">
+              <article
+                class="storyStep is-active"
+                data-story-badge="01 &middot; Semantic Cache"
+                data-story-branch="cache"
+                data-story-latency="4.09 ms p50 (simulated)"
+                data-story-narrative="Near-identical paraphrases match inside the local embedding index and return without calling any upstream model."
+                data-story-sub="Vector cosine &ge; 0.80"
+              >
+                <span class="stepIndex">01</span>
+                <h3>Semantic Cache</h3>
+                <p>
+                  Matches tenant-isolated phrasing variations cleanly. On a 3,000-request simulated
+                  eval, cache resolves
+                  <strong>86.7%</strong> of traffic with median latency dropping from 2,836 ms to
+                  <strong>4.09 ms</strong>.
+                </p>
+              </article>
+
+              <article
+                class="storyStep"
+                data-story-badge="02 &middot; YAML Slot Guard"
+                data-story-branch="guard"
+                data-story-latency="0 wrong hits (simulated)"
+                data-story-narrative="Extracts plan names, numbers, dates, and flags before serving a hit. Pro vs Team conflicts are blocked immediately."
+                data-story-sub="Entity slot verification"
+              >
+                <span class="stepIndex">02</span>
+                <h3>YAML Slot Guard</h3>
+                <p>
+                  Pure cosine cache without slot checks produced
+                  <strong>1,167 wrong cache hits</strong> and dragged accuracy down to
+                  <strong>58.5%</strong> (simulated). Enabling Slot Guard eliminates wrong hits
+                  while keeping accuracy at <strong>95.4%</strong>.
+                </p>
+              </article>
+
+              <article
+                class="storyStep"
+                data-story-badge="03 &middot; Cost-Aware Router"
+                data-story-branch="router"
+                data-story-latency="P(hard) calibrated score"
+                data-story-narrative="A calibrated logistic classifier estimates prompt difficulty, keeping simple tasks on small models and escalating complex prompts."
+                data-story-sub="Route to small vs large"
+              >
+                <span class="stepIndex">03</span>
+                <h3>Cost-Aware Router</h3>
+                <p>
+                  On misses or guarded near-misses, a calibrated classifier computes
+                  <code>P(hard)</code>. Always sending to a small model dropped accuracy to
+                  <strong>74.2%</strong> (44.3% on hard prompts, simulated); routing preserves
+                  large-model quality <strong>95.4%</strong> at a fraction of spend.
+                </p>
+              </article>
+
+              <article
+                class="storyStep"
+                data-story-badge="04 &middot; Streaming &amp; Quorum"
+                data-story-branch="router"
+                data-story-latency="/v1/chat/completions"
+                data-story-narrative="Drop-in OpenAI endpoint with token streaming, always-large savings telemetry, and thumbs-down cache quarantine."
+                data-story-sub="Full decision audit"
+              >
+                <span class="stepIndex">04</span>
+                <h3>Audit &amp; Quarantine</h3>
+                <p>
+                  Inspect every trace in the Request Log, quarantine flawed cache entries with a
+                  single click, and track savings against the always-large baseline in real time.
+                </p>
+                <div>
+                  <a class="pillBtn pillGhost" href="/log">Explore Request Log</a>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="features-title" class="sectionBlock" id="features">
+        <div class="container">
+          <div class="sectionHead">
+            <p class="eyebrow">Core mechanics</p>
+            <h2 class="sectionTitle" id="features-title">Built for predictable LLM budgets.</h2>
+          </div>
+
+          <div class="featuresGrid">
+            <article class="glassCard tiltCard" data-tint="teal">
+              <div class="cardTag tagTeal">Semantic Cache</div>
+              <h3>Sub-5 ms repeat resolution</h3>
+              <p>
+                Local dense vector lookup keyed per tenant prevents cross-account leakage while
+                serving high-similarity hits at
+                <strong>4.09 ms p50</strong> (simulated).
+              </p>
+            </article>
+
+            <article class="glassCard tiltCard" data-tint="amber">
+              <div class="cardTag tagAmber">Slot Guard</div>
+              <h3>Zero wrong near-miss hits</h3>
+              <p>
+                Declarative YAML entity rules inspect plan tiers, numbers, and comparators before
+                reuse &mdash; blocking dangerous false hits that drop accuracy to 58.5% unguarded
+                (simulated).
+              </p>
+            </article>
+
+            <article class="glassCard tiltCard" data-tint="violet">
+              <div class="cardTag tagViolet">Calibrated Router</div>
+              <h3>Small where safe, large where needed</h3>
+              <p>
+                Calibrated <code>P(hard)</code> scoring slashes uncached spend from $5.32 to $3.27
+                per 1k alone, and to <strong>$0.57 per 1k</strong> paired with guarded caching
+                (simulated).
+              </p>
+            </article>
+          </div>
+
+          <div class="benchCard glassCard">
+            <div class="benchHead">
+              <div>
+                <h3 class="benchTitle">Simulated 3,000-request benchmark comparison</h3>
+                <p class="benchSub">
+                  Source: <code>eval/results.json</code> (2,327 unique phrasings, simulated mode).
+                </p>
+              </div>
+              <span class="simBadge">Simulated metrics</span>
+            </div>
+
+            <div
+              aria-label="Simulated benchmark comparison table"
+              class="benchTableWrap"
+              role="region"
+              tabindex="0"
+            >
+              <table class="benchTable">
+                <thead>
+                  <tr>
+                    <th scope="col">Policy (Simulated)</th>
+                    <th scope="col">Cost / 1k req</th>
+                    <th scope="col">Accuracy</th>
+                    <th scope="col">p50 Latency</th>
+                    <th scope="col">Cache Hit Rate</th>
+                    <th scope="col">Wrong Hits</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Always large model</td>
+                    <td class="mono">$5.32</td>
+                    <td class="mono">95.1%</td>
+                    <td class="mono">2,836 ms</td>
+                    <td class="mono">0.0%</td>
+                    <td class="mono">0</td>
+                  </tr>
+                  <tr>
+                    <td>Always small model</td>
+                    <td class="mono">$0.53</td>
+                    <td class="mono">74.2%</td>
+                    <td class="mono">899 ms</td>
+                    <td class="mono">0.0%</td>
+                    <td class="mono">0</td>
+                  </tr>
+                  <tr>
+                    <td>Router only</td>
+                    <td class="mono">$3.27</td>
+                    <td class="mono">95.3%</td>
+                    <td class="mono">905 ms</td>
+                    <td class="mono">0.0%</td>
+                    <td class="mono">0</td>
+                  </tr>
+                  <tr>
+                    <td>Router + cache (no guard)</td>
+                    <td class="mono">$0.17</td>
+                    <td class="mono">58.5%</td>
+                    <td class="mono">4.09 ms</td>
+                    <td class="mono">95.0%</td>
+                    <td class="mono warnNum">1,167</td>
+                  </tr>
+                  <tr class="bestRow">
+                    <td>Router + cache + slot guard</td>
+                    <td class="mono">$0.57</td>
+                    <td class="mono">95.4%</td>
+                    <td class="mono">4.09 ms</td>
+                    <td class="mono">86.7%</td>
+                    <td class="mono okNum">0</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="run-title" class="sectionBlock" id="run-it-yourself">
+        <div class="container">
+          <div class="sectionHead">
+            <p class="eyebrow">Run it yourself &middot; MIT</p>
+            <h2 class="sectionTitle" id="run-title">Free &amp; self-hosted on your own infra.</h2>
+            <p class="sectionLead">
+              No per-seat markup, no telemetry leaving your network, and drop-in
+              <code>/v1/chat/completions</code> compatibility.
+            </p>
+          </div>
+
+          <div class="runGrid">
+            <div class="glassCard runCard">
+              <h3>1. Boot locally with Docker Compose</h3>
+              <p class="runDesc">
+                Builds the FastAPI gateway + React console in a single non-root container.
+              </p>
+              <div class="codeBlockWrap">
+                <pre
+                  aria-label="Docker Compose setup commands"
+                  class="codeBlock"
+                  tabindex="0"
+                ><code>git clone https://github.com/shidharthkushwaha/Semantic-Cache-Multi-Model-LLM-Routers
+cd Semantic-Cache-Multi-Model-LLM-Routers
+docker compose up --build</code></pre>
+                <button
+                  aria-label="Copy Docker Compose command"
+                  class="copyBtn"
+                  data-copy="git clone https://github.com/shidharthkushwaha/Semantic-Cache-Multi-Model-LLM-Routers &amp;&amp; cd Semantic-Cache-Multi-Model-LLM-Routers &amp;&amp; docker compose up --build"
+                  type="button"
+                >
+                  Copy
+                </button>
+              </div>
+            </div>
+
+            <div class="glassCard runCard">
+              <h3>2. Or run directly with Python</h3>
+              <p class="runDesc">
+                Starts in simulated mode immediately; point your OpenAI SDK base URL to
+                localhost:8000/v1.
+              </p>
+              <div class="codeBlockWrap">
+                <pre
+                  aria-label="Local Python server setup commands"
+                  class="codeBlock"
+                  tabindex="0"
+                ><code>pip install -r requirements.txt
+npm --prefix frontend ci &amp;&amp; npm --prefix frontend run build
+uvicorn server:app --host 127.0.0.1 --port 8000</code></pre>
+                <button
+                  aria-label="Copy local uvicorn setup command"
+                  class="copyBtn"
+                  data-copy="pip install -r requirements.txt &amp;&amp; npm --prefix frontend ci &amp;&amp; npm --prefix frontend run build &amp;&amp; uvicorn server:app --host 127.0.0.1 --port 8000"
+                  type="button"
+                >
+                  Copy
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="faq-title" class="sectionBlock" id="faq">
+        <div class="container">
+          <div class="sectionHead">
+            <p class="eyebrow">Questions</p>
+            <h2 class="sectionTitle" id="faq-title">Frequently asked</h2>
+          </div>
+
+          <div class="faqList">
+            <div class="glassCard faqItem">
+              <button aria-controls="faq-a1" aria-expanded="false" class="faqTrigger" type="button">
+                <span>How does Slot Guard prevent wrong cache hits without another LLM call?</span>
+                <span aria-hidden="true" class="faqIcon">+</span>
+              </button>
+              <div class="faqAnswer" hidden id="faq-a1">
+                <p>
+                  Declarative extractors inspect normalized entity slots (plan tiers, numerals,
+                  dates, negation) on both the incoming prompt and candidate cached entry. Any
+                  mismatch vetoes cache reuse before returning an answer.
+                </p>
+              </div>
+            </div>
+
+            <div class="glassCard faqItem">
+              <button aria-controls="faq-a2" aria-expanded="false" class="faqTrigger" type="button">
+                <span>Are the accuracy and savings numbers on this page simulated or live?</span>
+                <span aria-hidden="true" class="faqIcon">+</span>
+              </button>
+              <div class="faqAnswer" hidden id="faq-a2">
+                <p>
+                  Every metric reported above comes verbatim from
+                  <code>eval/results.json</code> running Oriel in simulated mode across 3,000
+                  support/billing requests (2,327 unique phrasings). In live upstream mode, accuracy
+                  is marked not measured and baseline cost is labeled estimated.
+                </p>
+              </div>
+            </div>
+
+            <div class="glassCard faqItem">
+              <button aria-controls="faq-a3" aria-expanded="false" class="faqTrigger" type="button">
+                <span>Can I switch from simulated models to real OpenAI-compatible providers?</span>
+                <span aria-hidden="true" class="faqIcon">+</span>
+              </button>
+              <div class="faqAnswer" hidden id="faq-a3">
+                <p>
+                  Yes. Set <code>mode: &quot;openai&quot;</code> and your upstream credentials in
+                  <code>config.json</code> or environment variables, then monitor live spend and
+                  cache behavior in the console.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="siteFooter">
+      <div class="container footerInner">
+        <div class="footerBrand">
+          <strong>Oriel Gateway</strong>
+          <span>Self-hosted semantic cache, slot guard, and cost-aware model router.</span>
+          <span class="footerDisclaimer"
+            >Benchmark figures cite eval/results.json in simulated mode (n = 3,000 requests).</span
+          >
+        </div>
+
+        <nav aria-label="Console routes" class="footerLinks">
+          <a href="/">Overview</a>
+          <a href="/ask">Ask</a>
+          <a href="/log">Log</a>
+          <a href="/settings">Settings</a>
+        </nav>
+      </div>
+    </footer>
+
+    <script src="/src/welcome/welcome.ts" type="module"></script>
+  </body>
+</html>

@@ -1,11 +1,29 @@
 /// <reference types="vitest/config" />
+import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "welcome-dev-rewrite",
+      configureServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          if (req.url === "/welcome" || req.url === "/welcome/") {
+            req.url = "/welcome.html";
+          }
+          next();
+        });
+      },
+    },
+  ],
   build: {
     rollupOptions: {
+      input: {
+        main: path.resolve(import.meta.dirname, "index.html"),
+        welcome: path.resolve(import.meta.dirname, "welcome.html"),
+      },
       output: {
         manualChunks(id) {
           if (

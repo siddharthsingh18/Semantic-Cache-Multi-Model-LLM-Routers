@@ -3364,12 +3364,18 @@ class TestFrontendStaticServing(unittest.TestCase):
             dist = Path(tmpdir)
             (dist / "assets").mkdir()
             (dist / "index.html").write_text("<!doctype html><html><body>SPA Root</body></html>")
+            (dist / "welcome.html").write_text("<!doctype html><html><body>Welcome Landing</body></html>")
             (dist / "assets" / "index-ABC12345.js").write_text("console.log('ok');\n" * 60)
 
             old_dist = server.FRONTEND_DIST
             server.FRONTEND_DIST = dist
             try:
                 with TestClient(server.app) as client:
+                    welcome_resp = client.get("/welcome")
+                    self.assertEqual(welcome_resp.status_code, 200)
+                    self.assertIn("Welcome Landing", welcome_resp.text)
+                    self.assertIn("no-cache", welcome_resp.headers.get("cache-control", "").lower())
+
                     for route in ("/", "/index.html", "/ask", "/log", "/settings", "/design"):
                         resp = client.get(route)
                         self.assertEqual(resp.status_code, 200, route)
