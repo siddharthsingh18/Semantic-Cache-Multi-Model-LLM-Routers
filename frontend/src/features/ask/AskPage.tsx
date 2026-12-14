@@ -1,14 +1,256 @@
-import { GlassCard } from "../../components";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  AuthErrorBanner,
+  Button,
+  Chip,
+  EmptyState,
+  GlassCard,
+  Skeleton,
+  Spinner,
+  Toast,
+} from "../../components";
+import { askGateway, GatewayApiError } from "../../lib/api";
+import { queryKeys, useExamples, useFeedback } from "../../lib/queries";
+import type { GatewayRecord } from "../../lib/types";
+import styles from "./AskPage.module.css";
+import { DecisionTrace } from "./DecisionTrace";
 
 export function AskPage() {
+  const qc = useQueryClient();
+  const examples = useExamples();
+  const feedback = useFeedback();
+
+  const [question, setQuestion] = useState("");
+  const [pending, setPending] = useState(false);
+  const [slowReply, setSlowReply] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [record, setRecord] = useState<GatewayRecord | null>(null);
+  const [feedbackSent, setFeedbackSent] = useState<"up" | "down" | null>(null);
+  const [feedbackQuarantined, setFeedbackQuarantined] = useState(false);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  const [toastTitle, setToastTitle] = useState<string | null>(null);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const textareaId = useId();
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!pending) {
+      setSlowReply(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setSlowReply(true);
+    }, 2500);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [pending]);
+
+  const submitPrompt = async (promptText: string) => {
+    const trimmed = promptText.trim();
+    if (!trimmed || pending) return;
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setPending(true);
+    setError(null);
+    setFeedbackSent(null);
+    setFeedbackQuarantined(false);
+    setFeedbackError(null);
+
+    try {
+      const res = await askGateway({ question: trimmed }, controller.signal);
+      setRecord(res);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.stats }),
+        qc.invalidateQueries({ queryKey: queryKeys.log }),
+      ]);
+    } catch (err) {
+      if (err instanceof GatewayApiError && err.code === "aborted") {
+        setToastTitle("Prompt cancelled");
+      } else {
+        setError(err);
+      }
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
+      setPending(false);
+    }
+  };
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    void submitPrompt(question);
+  };
+
+  const handleCancel = () => {
+    abortRef.current?.abort();
+  };
+
+  const handleFeedback = (thumbsDown: boolean) => {
+    if (!record) return;
+    setFeedbackError(null);
+    feedback.mutate(
+      {
+        response_id: record.response_id,
+        thumbs_down: thumbsDown,
+        cache_entry_id: record.cache_entry_id,
+      },
+      {
+        onSuccess: (res) => {
+          setFeedbackSent(thumbsDown ? "down" : "up");
+          setFeedbackQuarantined(res.quarantined);
+          setToastTitle(res.quarantined ? "Cache entry quarantined" : "Feedback saved");
+        },
+        onError: (err) => {
+          setFeedbackError(err instanceof Error ? err.message : "Could not record feedback.");
+        },
+      },
+    );
+  };
+
+  const samplePrompts = examples.data?.slice(0, 6) ?? [];
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
-      <h1 style={{ fontSize: "var(--font-size-3xl)" }}>Ask</h1>
-      <GlassCard tint="teal">
-        <p style={{ color: "var(--color-text-muted)" }}>
-          Prompt playground and decision trace ready for Step 6.
+    <div className={styles.page}>
+      <div className={styles.header}>
+        <h1 className={styles.title}>Ask</h1>
+        <p className={styles.subtitle}>
+          Send a prompt through semantic cache, YAML slot guard, and the cost-aware router.
         </p>
+      </div>
+
+      <GlassCard tint="violet">
+        <form className={styles.composer} onSubmit={handleSubmit}>
+          <label className={styles.label} htmlFor={textareaId}>
+            Prompt
+          </label>
+          <textarea
+            className={styles.textarea}
+            id={textareaId}
+            onChange={(e) => {
+              setQuestion(e.target.value);
+            }}
+            placeholder="Ask a support or billing question..."
+            value={question}
+          />
+
+          <div className={styles.composerFooter}>
+            <div className={styles.examplesGroup}>
+              {examples.isPending && <Skeleton height="2.25rem" width="14rem" />}
+              {examples.isError && (
+                <div className={styles.actions} role="alert">
+                  <span className={styles.hint}>Examples unavailable.</span>
+                  <Button
+                    loading={examples.isFetching}
+                    onClick={() => {
+                      void examples.refetch();
+                    }}
+                    variant="ghost"
+                  >
+                    Retry examples
+                  </Button>
+                </div>
+              )}
+              {samplePrompts.length > 0 && (
+                <div className={styles.chips}>
+                  {samplePrompts.map((sample) => (
+                    <Chip
+                      key={sample}
+                      onClick={() => {
+                        setQuestion(sample);
+                        void submitPrompt(sample);
+                      }}
+                      selected={question === sample}
+                    >
+                      {sample}
+                    </Chip>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className={styles.actions}>
+              {pending && (
+                <Button onClick={handleCancel} variant="ghost">
+                  Cancel
+                </Button>
+              )}
+              <Button disabled={!question.trim()} loading={pending} type="submit" variant="primary">
+                Send prompt
+              </Button>
+            </div>
+          </div>
+        </form>
       </GlassCard>
+
+      {pending && (
+        <GlassCard className={styles.pendingCard} role="status" tint="teal">
+          <div className={styles.pendingCopy}>
+            <Spinner size="md" />
+            <div>
+              <strong>Running cache lookup and model routing</strong>
+              <p className={styles.hint}>
+                {slowReply
+                  ? "Still waiting on upstream provider — you can cancel anytime."
+                  : "Checking semantic cache and slot constraints…"}
+              </p>
+            </div>
+          </div>
+          <Button onClick={handleCancel} variant="ghost">
+            Cancel
+          </Button>
+        </GlassCard>
+      )}
+
+      {error !== null && (
+        <AuthErrorBanner
+          error={error}
+          onRetry={() => {
+            void submitPrompt(question);
+          }}
+          retrying={pending}
+          title="Prompt failed"
+        />
+      )}
+
+      {!pending && record && (
+        <DecisionTrace
+          feedbackError={feedbackError}
+          feedbackPending={feedback.isPending}
+          feedbackQuarantined={feedbackQuarantined}
+          feedbackSent={feedbackSent}
+          onFeedback={handleFeedback}
+          record={record}
+        />
+      )}
+
+      {!pending && !record && error === null && (
+        <EmptyState
+          description="Send a prompt or select an example chip above to trace cache similarity, slot guard checks, and tier routing."
+          icon="✦"
+          title="No trace yet"
+        />
+      )}
+
+      <Toast
+        onDismiss={() => {
+          setToastTitle(null);
+        }}
+        open={toastTitle !== null}
+        title={toastTitle ?? ""}
+        tone="info"
+      />
     </div>
   );
 }
