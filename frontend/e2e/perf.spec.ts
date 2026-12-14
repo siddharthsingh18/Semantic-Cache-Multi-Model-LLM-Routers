@@ -26,7 +26,9 @@ test.describe("Performance & bundle budgets", () => {
     expect(allJsFiles.some((f) => f.startsWith("LogPage-"))).toBe(true);
     expect(allJsFiles.some((f) => f.startsWith("SettingsPage-"))).toBe(true);
     expect(allJsFiles.some((f) => f.startsWith("auroraShader-"))).toBe(true);
+    expect(allJsFiles.some((f) => f.startsWith("gatewayOrbShader-"))).toBe(true);
     expect(assetMatches.some((f) => f.startsWith("auroraShader-"))).toBe(false);
+    expect(assetMatches.some((f) => f.startsWith("gatewayOrbShader-"))).toBe(false);
 
     // Budget: total initial HTML-preloaded/entry JS strictly < 200 kB gzipped
     console.log("Initial JS gzip bytes:", initialJsGzipBytes, chunkBreakdown);
@@ -189,6 +191,49 @@ test.describe("Performance & bundle budgets", () => {
       .locator("[data-testid='aurora-background']")
       .getAttribute("data-aurora-mode");
     expect(reducedMode).toBe("css-fallback");
+  });
+
+  test("Orb v2 lazy-loads WebGL shader in active motion and drops cleanly to static canvas under reduced motion", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route("**/api/stats", (r) =>
+      r.fulfill({
+        json: {
+          n: 100,
+          cost: 0.2,
+          baseline: 1.8,
+          baseline_cost_estimated: false,
+          savings: 0.88,
+          hit_rate: 0.85,
+          hit_series: [0.4, 0.7, 0.85],
+          p50: 4,
+          p95: 220,
+          accuracy: 0.95,
+          split: { cache: 85, small: 10, large: 5 },
+          wrong_cache_hits: 0,
+          blocked: 4,
+          cache_errors: 0,
+          cum_cost: [0.05, 0.12, 0.2],
+          cum_base: [0.6, 1.2, 1.8],
+          latencies: [4, 5, 18, 220],
+          guard: true,
+        },
+      }),
+    );
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.waitForTimeout(300);
+
+    const orb = page.getByTestId("gateway-orb");
+    await expect(orb).toBeVisible();
+    await expect(orb).toHaveAttribute("data-orb-renderer", "webgl");
+    const renderer = await orb.getAttribute("data-orb-renderer");
+    const tier = await orb.getAttribute("data-orb-tier");
+    console.log("Orb v2 active mode:", { renderer, tier });
+    expect(["high", "medium", "low"]).toContain(tier);
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(orb).toHaveAttribute("data-orb-renderer", "canvas2d");
   });
 });
 

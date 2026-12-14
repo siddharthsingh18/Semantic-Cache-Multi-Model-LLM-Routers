@@ -1,6 +1,7 @@
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useDocumentVisible } from "../lib/useDocumentVisible";
 import { useReducedMotion } from "../lib/useMediaQuery";
+import type { OrbQualityTier, OrbWebGlHandle } from "./gatewayOrbShader";
 import styles from "./GatewayOrb.module.css";
 
 export interface GatewayOrbProps {
@@ -65,6 +66,17 @@ function buildFibonacciSphere(count: number): SpherePoint[] {
   return pts;
 }
 
+function probeWebGlCapability(): boolean {
+  if (typeof document === "undefined") return false;
+  try {
+    const testCanvas = document.createElement("canvas");
+    const gl = testCanvas.getContext("webgl");
+    return Boolean(gl && typeof gl.createShader === "function");
+  } catch {
+    return false;
+  }
+}
+
 export function GatewayOrb({
   requestRate = 0,
   hitSignal = 0,
@@ -74,9 +86,17 @@ export function GatewayOrb({
   className,
 }: GatewayOrbProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const webglHandleRef = useRef<OrbWebGlHandle | null>(null);
   const reducedMotion = useReducedMotion();
   const visible = useDocumentVisible();
   const [inView, setInView] = useState(true);
+  const [webglFailed, setWebglFailed] = useState(false);
+  const [qualityTier, setQualityTier] = useState<OrbQualityTier>("medium");
+
+  const canUseWebGl = useMemo(
+    () => !reducedMotion && !webglFailed && probeWebGlCapability(),
+    [reducedMotion, webglFailed],
+  );
 
   const points = useMemo(() => buildFibonacciSphere(POINT_COUNT), []);
 
@@ -133,9 +153,60 @@ export function GatewayOrb({
     return () => {
       observer.disconnect();
     };
-  }, []);
+  }, [canUseWebGl]);
+
+  // Lazy-loaded raw WebGL shader renderer when WebGL & motion are enabled
+  useEffect(() => {
+    if (!canUseWebGl) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let cancelled = false;
+
+    void import("./gatewayOrbShader").then(({ createOrbWebGlShader }) => {
+      if (cancelled || !canvasRef.current) return;
+      const handle = createOrbWebGlShader(canvasRef.current, {
+        size,
+        simRef,
+        onTierChange: setQualityTier,
+        onContextLost: () => {
+          webglHandleRef.current = null;
+          setWebglFailed(true);
+        },
+      });
+      if (!handle) {
+        setWebglFailed(true);
+        return;
+      }
+      webglHandleRef.current = handle;
+      if (!visible || !inView) {
+        handle.pause();
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      webglHandleRef.current?.destroy();
+      webglHandleRef.current = null;
+    };
+  }, [canUseWebGl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    webglHandleRef.current?.resize(size);
+  }, [size]);
+
+  useEffect(() => {
+    const handle = webglHandleRef.current;
+    if (!handle) return;
+    if (visible && inView && !reducedMotion) {
+      handle.resume();
+    } else {
+      handle.pause();
+    }
+  }, [visible, inView, reducedMotion]);
+
+  // Synchronous Canvas 2D fallback (and static reduced-motion renderer)
+  useEffect(() => {
+    if (canUseWebGl) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -271,7 +342,7 @@ export function GatewayOrb({
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [inView, points, reducedMotion, size, visible]);
+  }, [canUseWebGl, inView, points, reducedMotion, size, visible]);
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -298,7 +369,10 @@ export function GatewayOrb({
       <canvas
         aria-label={`Oriel gateway orb, recent traffic ${rateText}`}
         className={styles.canvas}
+        data-orb-renderer={canUseWebGl ? "webgl" : "canvas2d"}
+        data-orb-tier={canUseWebGl ? qualityTier : "static"}
         data-testid="gateway-orb"
+        key={canUseWebGl ? "webgl" : "2d"}
         ref={canvasRef}
         role="img"
       />
