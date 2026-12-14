@@ -73,7 +73,7 @@ describe("AppShell & routes", () => {
     await user.click(screen.getByRole("link", { name: /Log/i }));
     expect(screen.getByRole("heading", { name: "Request Log" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("link", { name: /Settings/i }));
+    await user.click(screen.getByRole("link", { name: /^Settings$/i }));
     await user.type(screen.getByLabelText(/API Key/i), "secret-token");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
