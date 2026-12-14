@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AuthErrorBanner,
@@ -8,6 +8,7 @@ import {
   CostChart,
   EmptyState,
   ErrorBoundary,
+  GatewayOrb,
   GlassCard,
   LatencyHistogram,
   Skeleton,
@@ -33,6 +34,19 @@ export function OverviewPage() {
   const reset = useReset();
   const [toast, setToast] = useState<OverviewToastState | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
+  const [orbTelemetry, setOrbTelemetry] = useState({
+    requestRate: 0,
+    hitSignal: 0,
+    blockSignal: 0,
+    largeSignal: 0,
+  });
+  const prevSnapshotRef = useRef<{
+    ts: number;
+    n: number;
+    cache: number;
+    blocked: number;
+    large: number;
+  } | null>(null);
 
   const populated = isPopulatedStats(stats.data) ? stats.data : null;
   const savedTarget = populated ? Math.max(0, populated.baseline - populated.cost) : 0;
@@ -40,6 +54,57 @@ export function OverviewPage() {
   const animatedRequests = useCountUp(populated?.n ?? 0);
   const animatedHitRate = useCountUp(populated ? populated.hit_rate * 100 : 0);
   const animatedBlocked = useCountUp(populated?.blocked ?? 0);
+
+  const curN = populated?.n ?? 0;
+  const curCache = populated?.split.cache ?? 0;
+  const curBlocked = populated?.blocked ?? 0;
+  const curLarge = populated?.split.large ?? 0;
+
+  useEffect(() => {
+    const now = Date.now();
+    const prev = prevSnapshotRef.current;
+
+    if (!populated) {
+      prevSnapshotRef.current = null;
+      setOrbTelemetry((s) => (s.requestRate === 0 ? s : { ...s, requestRate: 0 }));
+      return;
+    }
+
+    if (!prev || curN < prev.n) {
+      prevSnapshotRef.current = {
+        ts: now,
+        n: curN,
+        cache: curCache,
+        blocked: curBlocked,
+        large: curLarge,
+      };
+      return;
+    }
+
+    if (curN > prev.n) {
+      const dtSec = Math.max(0.5, (now - prev.ts) / 1000);
+      const rate = (curN - prev.n) / dtSec;
+      setOrbTelemetry((s) => ({
+        requestRate: rate,
+        hitSignal: s.hitSignal + (curCache > prev.cache ? 1 : 0),
+        blockSignal: s.blockSignal + (curBlocked > prev.blocked ? 1 : 0),
+        largeSignal: s.largeSignal + (curLarge > prev.large ? 1 : 0),
+      }));
+      prevSnapshotRef.current = {
+        ts: now,
+        n: curN,
+        cache: curCache,
+        blocked: curBlocked,
+        large: curLarge,
+      };
+    } else {
+      setOrbTelemetry((s) =>
+        s.requestRate > 0.05
+          ? { ...s, requestRate: s.requestRate * 0.65 }
+          : { ...s, requestRate: 0 },
+      );
+    }
+  }, [populated, curN, curCache, curBlocked, curLarge]);
 
   const guardEnabled = populated?.guard ?? true;
 
@@ -178,43 +243,57 @@ export function OverviewPage() {
       {populated && (
         <>
           <GlassCard className={styles.heroCard} tint="violet">
-            <div className={styles.heroTop}>
-              <span className={styles.heroEyebrow}>Money saved vs always-large</span>
-              <div className={styles.heroBadges}>
-                <Badge tone="cache">{formatPercent(populated.savings)} cheaper</Badge>
-                <Badge tone={guardEnabled ? "cache" : "warning"}>
-                  {guardEnabled ? "Guard on" : "Guard off"}
-                </Badge>
+            <div className={styles.heroLayout}>
+              <div className={styles.heroMain}>
+                <div className={styles.heroTop}>
+                  <span className={styles.heroEyebrow}>Money saved vs always-large</span>
+                  <div className={styles.heroBadges}>
+                    <Badge tone="cache">{formatPercent(populated.savings)} cheaper</Badge>
+                    <Badge tone={guardEnabled ? "cache" : "warning"}>
+                      {guardEnabled ? "Guard on" : "Guard off"}
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className={styles.heroValueRow}>
+                  <span className={styles.heroAmount} data-testid="hero-saved">
+                    {formatUsd(animatedSaved)}
+                  </span>
+                  <span className={styles.heroDetail}>
+                    {formatUsd(populated.cost)} spent vs {formatUsd(populated.baseline)} baseline
+                    {populated.baseline_cost_estimated ? " (est.)" : ""}
+                  </span>
+                </div>
+
+                <div className={styles.actionChips}>
+                  <Link className={styles.ctaLink} to="/ask">
+                    Ask a prompt
+                  </Link>
+                  <Chip disabled={replay.isPending || reset.isPending} onClick={handleReplay}>
+                    {replay.isPending ? "Replaying…" : "Replay 300"}
+                  </Chip>
+                  <Chip disabled={replay.isPending || reset.isPending} onClick={handleReset}>
+                    Reset
+                  </Chip>
+                  <Chip
+                    disabled={replay.isPending || reset.isPending}
+                    onClick={handleToggleGuard}
+                    selected={guardEnabled}
+                  >
+                    {guardEnabled ? "Guard on" : "Guard off"}
+                  </Chip>
+                </div>
               </div>
-            </div>
 
-            <div className={styles.heroValueRow}>
-              <span className={styles.heroAmount} data-testid="hero-saved">
-                {formatUsd(animatedSaved)}
-              </span>
-              <span className={styles.heroDetail}>
-                {formatUsd(populated.cost)} spent vs {formatUsd(populated.baseline)} baseline
-                {populated.baseline_cost_estimated ? " (est.)" : ""}
-              </span>
-            </div>
-
-            <div className={styles.actionChips}>
-              <Link className={styles.ctaLink} to="/ask">
-                Ask a prompt
-              </Link>
-              <Chip disabled={replay.isPending || reset.isPending} onClick={handleReplay}>
-                {replay.isPending ? "Replaying…" : "Replay 300"}
-              </Chip>
-              <Chip disabled={replay.isPending || reset.isPending} onClick={handleReset}>
-                Reset
-              </Chip>
-              <Chip
-                disabled={replay.isPending || reset.isPending}
-                onClick={handleToggleGuard}
-                selected={guardEnabled}
-              >
-                {guardEnabled ? "Guard on" : "Guard off"}
-              </Chip>
+              <div className={styles.heroOrbSlot}>
+                <GatewayOrb
+                  blockSignal={orbTelemetry.blockSignal}
+                  hitSignal={orbTelemetry.hitSignal}
+                  largeSignal={orbTelemetry.largeSignal}
+                  requestRate={orbTelemetry.requestRate}
+                  size={188}
+                />
+              </div>
             </div>
           </GlassCard>
 

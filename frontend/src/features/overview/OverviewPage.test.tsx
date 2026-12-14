@@ -147,6 +147,7 @@ describe("OverviewPage", () => {
     renderOverview();
 
     expect(await screen.findByTestId("hero-saved")).toHaveTextContent("$4.70");
+    expect(screen.getByTestId("gateway-orb")).toBeInTheDocument();
     expect(screen.getByTestId("overview-subhead")).toHaveTextContent("Saving 90% ($4.70)");
     expect(screen.getByTestId("kpi-requests")).toHaveTextContent("300");
     expect(screen.getByTestId("kpi-hit-rate")).toHaveTextContent("87%");

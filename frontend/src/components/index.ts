@@ -7,6 +7,7 @@ export { CostChart, type CostChartProps } from "./CostChart";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { ErrorBoundary, type ErrorBoundaryProps } from "./ErrorBoundary";
 export { ErrorState, type ErrorStateProps } from "./ErrorState";
+export { GatewayOrb, type GatewayOrbProps } from "./GatewayOrb";
 export { GlassCard, type GlassCardProps, type GlassCardTint } from "./GlassCard";
 export { LatencyHistogram, type LatencyHistogramProps } from "./LatencyHistogram";
 export { Skeleton, type SkeletonProps, type SkeletonVariant } from "./Skeleton";
