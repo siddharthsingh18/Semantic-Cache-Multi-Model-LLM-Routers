@@ -159,6 +159,7 @@ export function LatencyHistogram({
                   onMouseLeave={() => {
                     setFocusedBucket(null);
                   }}
+                  role="img"
                   rx={4}
                   tabIndex={0}
                   width={w}

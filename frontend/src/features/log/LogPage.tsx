@@ -360,7 +360,7 @@ export function LogPage() {
 
   return (
     <div className={styles.page}>
-      <header className={styles.header}>
+      <div className={styles.header}>
         <div className={styles.titleGroup}>
           <HeadlineReveal className={styles.headline}>Request Log</HeadlineReveal>
           <p className={styles.subhead} data-testid="log-count-summary">
@@ -370,8 +370,13 @@ export function LogPage() {
                 ? `Showing ${String(renderedRows.length)} of ${String(filteredRows.length)} matching rows (virtualized)`
                 : `${String(filteredRows.length)} of ${String(orderedRows.length)} requests shown`}
           </p>
+          <div aria-live="polite" className="srOnly" data-testid="log-live-region" role="status">
+            {orderedState.lastAddedCount > 0
+              ? `${String(orderedState.lastAddedCount)} new gateway ${orderedState.lastAddedCount === 1 ? "request" : "requests"} added`
+              : ""}
+          </div>
         </div>
-      </header>
+      </div>
 
       <section aria-label="Log filters" className={styles.controls}>
         <div className={styles.toolbar}>

@@ -5,30 +5,30 @@
   --color-bg-base: #07050f;
   --color-bg-surface: #120c26;
   --color-bg-surface-raised: #191233;
-  --color-bg-glass: rgba(255, 255, 255, 0.06);
-  --color-bg-glass-hover: rgba(255, 255, 255, 0.095);
-  --color-bg-glass-active: rgba(255, 255, 255, 0.13);
+  --color-bg-glass: rgba(14, 10, 28, 0.74);
+  --color-bg-glass-hover: rgba(24, 17, 46, 0.82);
+  --color-bg-glass-active: rgba(34, 24, 62, 0.88);
   --color-bg-solid-fallback: #140f2a;
-  --color-bg-scrim: rgba(7, 5, 15, 0.78);
+  --color-bg-scrim: rgba(7, 5, 15, 0.82);
 
   /* Accents & Tiers */
   --color-accent-violet: #7c5cff;
-  --color-accent-violet-soft: rgba(124, 92, 255, 0.22);
+  --color-accent-violet-soft: rgba(124, 92, 255, 0.24);
   --color-accent-magenta: #c15cff;
-  --color-accent-magenta-soft: rgba(193, 92, 255, 0.2);
+  --color-accent-magenta-soft: rgba(193, 92, 255, 0.22);
   --color-accent-teal: #2dd4bf;
-  --color-accent-teal-soft: rgba(45, 212, 191, 0.2);
+  --color-accent-teal-soft: rgba(45, 212, 191, 0.22);
   --color-accent-indigo: #5b6cff;
-  --color-accent-indigo-soft: rgba(91, 108, 255, 0.22);
+  --color-accent-indigo-soft: rgba(91, 108, 255, 0.24);
   --color-accent-amber: #fbbf24;
-  --color-accent-amber-soft: rgba(251, 191, 36, 0.2);
+  --color-accent-amber-soft: rgba(251, 191, 36, 0.22);
   --color-accent-danger: #fb7185;
-  --color-accent-danger-soft: rgba(251, 113, 133, 0.2);
+  --color-accent-danger-soft: rgba(251, 113, 133, 0.22);
 
-  /* Text Hierarchy (checked >= 4.5:1 over #07050f & frosted surface) */
+  /* Text Hierarchy (checked >= 4.5:1 over brightest aurora + frosted glass) */
   --color-text-primary: #f4f0ff;
-  --color-text-muted: #a79fc2;
-  --color-text-subtle: #8b82aa;
+  --color-text-muted: #c4bddb;
+  --color-text-subtle: #b0a8cc;
   --color-text-inverse: #07050f;
   --color-pill-bg: #f4f0ff;
   --color-pill-hover: #ffffff;

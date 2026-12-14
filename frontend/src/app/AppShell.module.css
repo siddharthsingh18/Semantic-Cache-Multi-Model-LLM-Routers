@@ -79,13 +79,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-height: var(--touch-min);
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  overflow: hidden;
   transition:
     background-color var(--duration-change) var(--ease-out-expo),
     color var(--duration-change) var(--ease-out-expo);
@@ -132,7 +134,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-6);
+  padding: max(var(--space-4), env(safe-area-inset-top, 0px)) var(--space-5) var(--space-4);
   background: var(--color-bg-scrim);
   -webkit-backdrop-filter: blur(var(--blur-glass));
   backdrop-filter: blur(var(--blur-glass));

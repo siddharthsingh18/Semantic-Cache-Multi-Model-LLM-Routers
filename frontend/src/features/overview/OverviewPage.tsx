@@ -487,7 +487,10 @@ export function OverviewPage() {
             </GlassCard>
           </section>
 
-          <section aria-label="Telemetry charts" className={styles.chartsGrid}>
+          <section aria-labelledby="charts-section-heading" className={styles.chartsGrid}>
+            <h2 className="srOnly" id="charts-section-heading">
+              Telemetry charts
+            </h2>
             <div className={styles.chartWide}>
               <ErrorBoundary
                 compact
