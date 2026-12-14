@@ -8,7 +8,7 @@ html {
   background-color: var(--color-bg-base);
   color: var(--color-text-primary);
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: var(--font-size-base);
   line-height: var(--leading-normal);
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
@@ -36,10 +36,18 @@ h4 {
   margin: 0;
   font-family: var(--font-serif);
   font-weight: var(--font-weight-light);
+  font-optical-sizing: auto;
+  font-variation-settings: var(--font-axes-heading);
   line-height: var(--leading-tight);
   letter-spacing: var(--tracking-tight);
   color: var(--color-text-primary);
   text-wrap: balance;
+}
+
+h1 {
+  font-variation-settings: var(--font-axes-display);
+  line-height: var(--leading-display);
+  letter-spacing: var(--tracking-display);
 }
 
 p {

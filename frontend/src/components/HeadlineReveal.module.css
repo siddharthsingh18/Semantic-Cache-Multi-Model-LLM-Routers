@@ -1,5 +1,6 @@
 .heading {
   position: relative;
+  width: 100%;
 }
 
 .measurer {
@@ -11,7 +12,7 @@
   top: 0;
   display: flex;
   flex-wrap: wrap;
-  column-gap: 0.28em;
+  column-gap: 0.22em;
 }
 
 .wordMeasure {

@@ -218,7 +218,7 @@ export function OverviewPage() {
 
   const subhead = populated
     ? `Saving ${formatPercent(populated.savings)} (${formatUsd(savedTarget)}) against the always-large baseline across ${populated.n.toLocaleString()} requests${populated.baseline_cost_estimated ? " (baseline estimated)" : ""}.`
-    : "Semantic cache with YAML slot protection and calibrated model routing.";
+    : "Cache hits, guard checks, and routed spend in one view.";
 
   const splitSummary = populated
     ? Object.entries(populated.split)
@@ -254,8 +254,8 @@ export function OverviewPage() {
           headingLevel="h2"
           message={
             stats.error instanceof Error
-              ? `${stats.error.message} — showing last known snapshot.`
-              : `Data is stale (${String(conn.staleSeconds)} s since last sync) — showing last known snapshot.`
+              ? `${stats.error.message} — keeping last snapshot on screen.`
+              : `Updated ${String(conn.staleSeconds)} s ago. Showing cached snapshot.`
           }
           onRetry={() => {
             void stats.refetch();
@@ -304,7 +304,7 @@ export function OverviewPage() {
               Replay 300
             </Button>
           }
-          description="Send a prompt or replay 300 benchmark requests to populate savings, cache hit rate, and latency metrics."
+          description="Run Replay 300 or send a prompt on Ask to populate metrics."
           title="No traffic recorded"
         />
       )}
@@ -328,8 +328,9 @@ export function OverviewPage() {
                   <span className={styles.heroAmount} data-testid="hero-saved">
                     {formatUsd(animatedSaved)}
                   </span>
+                  <span className={styles.heroUnit}>saved</span>
                   <span className={styles.heroDetail}>
-                    {formatUsd(populated.cost)} spent vs {formatUsd(populated.baseline)} baseline
+                    {formatUsd(populated.cost)} spent · {formatUsd(populated.baseline)} baseline
                     {populated.baseline_cost_estimated ? " (est.)" : ""}
                   </span>
                 </div>
@@ -389,9 +390,10 @@ export function OverviewPage() {
             >
               <span className={styles.kpiLabel}>Requests</span>
               <span className={styles.kpiValue} data-testid="kpi-requests">
-                {Math.round(animatedRequests).toLocaleString()}
+                <span>{Math.round(animatedRequests).toLocaleString()}</span>
+                <span className={styles.kpiUnit}>req</span>
               </span>
-              <span className={styles.kpiSub}>{splitSummary || "no routed misses"}</span>
+              <span className={styles.kpiSub}>{splitSummary || "all resolved from cache"}</span>
             </GlassCard>
 
             <GlassCard
@@ -414,7 +416,8 @@ export function OverviewPage() {
             >
               <span className={styles.kpiLabel}>Cache hit rate</span>
               <span className={styles.kpiValue} data-testid="kpi-hit-rate">
-                {Math.round(animatedHitRate)}%
+                <span>{Math.round(animatedHitRate)}</span>
+                <span className={styles.kpiUnit}>%</span>
               </span>
               <span className={styles.kpiSub}>
                 {(populated.split.cache ?? 0).toLocaleString()} cache hits
@@ -441,7 +444,8 @@ export function OverviewPage() {
             >
               <span className={styles.kpiLabel}>Near-misses blocked</span>
               <span className={styles.kpiValue} data-testid="kpi-blocked">
-                {Math.round(animatedBlocked).toLocaleString()}
+                <span>{Math.round(animatedBlocked).toLocaleString()}</span>
+                <span className={styles.kpiUnit}>blocks</span>
               </span>
               <span className={styles.kpiSub}>
                 {guardEnabled ? "by slot guard" : "slot guard off"}
@@ -468,7 +472,10 @@ export function OverviewPage() {
             >
               <span className={styles.kpiLabel}>Latency p50 / p95</span>
               <span className={styles.kpiValue} data-testid="kpi-latency">
-                {Math.round(populated.p50)} / {Math.round(populated.p95)} ms
+                <span>
+                  {Math.round(populated.p50)} / {Math.round(populated.p95)}
+                </span>
+                <span className={styles.kpiUnit}> ms</span>
               </span>
               <span className={styles.kpiSub}>median / 95th percentile</span>
             </GlassCard>
@@ -493,9 +500,14 @@ export function OverviewPage() {
             >
               <span className={styles.kpiLabel}>Accuracy</span>
               <span className={styles.kpiValue} data-testid="kpi-accuracy">
-                {populated.accuracy === null
-                  ? "not measured"
-                  : formatPercent(populated.accuracy, 1)}
+                {populated.accuracy === null ? (
+                  "not measured"
+                ) : (
+                  <>
+                    <span>{(populated.accuracy * 100).toFixed(1)}</span>
+                    <span className={styles.kpiUnit}>%</span>
+                  </>
+                )}
               </span>
               <span className={styles.kpiSub}>
                 {populated.accuracy === null

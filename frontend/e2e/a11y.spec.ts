@@ -108,7 +108,49 @@ test.describe("Accessibility & responsive matrix", () => {
               });
             }
           }
-          return { overflowX, smallTargets };
+          const widowHeadings: Array<{ text: string; lines: string[] }> = [];
+          document.querySelectorAll<HTMLElement>("h1, h2, h3").forEach((heading) => {
+            const style = window.getComputedStyle(heading);
+            if (style.display === "none" || style.visibility === "hidden") return;
+            const visibleText = heading.innerText.trim();
+            if (!visibleText) return;
+            // Measure word rects to count words per rendered visual line
+            const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+            const linesMap = new Map<number, string[]>();
+            let node: Node | null = walker.nextNode();
+            while (node) {
+              const parentEl = node.parentElement;
+              if (parentEl?.closest("[class*='measurer']")) {
+                node = walker.nextNode();
+                continue;
+              }
+              const content = node.textContent ?? "";
+              const matches = [...content.matchAll(/\S+/g)];
+              for (const m of matches) {
+                const start = m.index ?? 0;
+                const range = document.createRange();
+                range.setStart(node, start);
+                range.setEnd(node, start + m[0].length);
+                const rects = range.getClientRects();
+                if (rects.length === 0) continue;
+                const yKey = Math.round(rects[0].top / 6) * 6;
+                const bucket = linesMap.get(yKey) ?? [];
+                bucket.push(m[0]);
+                linesMap.set(yKey, bucket);
+              }
+              node = walker.nextNode();
+            }
+            const lines = [...linesMap.entries()]
+              .sort((a, b) => a[0] - b[0])
+              .map(([, ws]) => ws.join(" "));
+            if (lines.length >= 2) {
+              const lastLineWords = lines[lines.length - 1].trim().split(/\s+/);
+              if (lastLineWords.length === 1) {
+                widowHeadings.push({ text: visibleText, lines });
+              }
+            }
+          });
+          return { overflowX, smallTargets, widowHeadings };
         });
 
         expect(
@@ -119,6 +161,12 @@ test.describe("Accessibility & responsive matrix", () => {
           metrics.smallTargets,
           `Undersized touch targets on ${route} at ${String(width)}px: ${JSON.stringify(metrics.smallTargets)}`,
         ).toEqual([]);
+        if (width === 320 || width === 390 || width === 768 || width === 1440) {
+          expect(
+            metrics.widowHeadings,
+            `Single-word heading widow on ${route} at ${String(width)}px: ${JSON.stringify(metrics.widowHeadings)}`,
+          ).toEqual([]);
+        }
       }
     }
   });

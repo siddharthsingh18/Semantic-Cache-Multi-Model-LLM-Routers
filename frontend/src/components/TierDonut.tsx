@@ -63,7 +63,7 @@ export function TierDonut({ split, loading = false, error, onRetry }: TierDonutP
           <h3 className={styles.title}>Tier split</h3>
         </div>
         <EmptyState
-          description="Cache, small, and large routing counts populate after the first requests."
+          description="Cache, small, and large share appears after the first request."
           headingLevel="h3"
           title="No tier data"
         />

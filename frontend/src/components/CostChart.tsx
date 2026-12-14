@@ -62,7 +62,7 @@ export function CostChart({
           <h3 className={styles.title}>Cumulative spend</h3>
         </div>
         <EmptyState
-          description="Send or replay prompts to compare cumulative gateway cost against the always-large baseline."
+          description="Compare gateway spend against the always-large baseline once requests run."
           headingLevel="h3"
           title="No spend data"
         />

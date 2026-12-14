@@ -231,6 +231,40 @@ export function DesignPage() {
             </div>
           ))}
         </div>
+
+        <h3 style={{ fontSize: "var(--font-size-lg)", marginTop: "var(--space-2)" }}>
+          Fraunces Variable Axes Comparison (Selected: SOFT 45 · WONK 1 on Display)
+        </h3>
+        <div className={styles.typeStack}>
+          {[
+            {
+              label: 'Selected Display ("opsz" 72, "SOFT" 45, "WONK" 1)',
+              axes: '"opsz" 72, "SOFT" 45, "WONK" 1',
+            },
+            {
+              label: 'Crisp Technical ("opsz" 72, "SOFT" 0, "WONK" 0)',
+              axes: '"opsz" 72, "SOFT" 0, "WONK" 0',
+            },
+            {
+              label: 'Soft Organic ("opsz" 72, "SOFT" 100, "WONK" 1)',
+              axes: '"opsz" 72, "SOFT" 100, "WONK" 1',
+            },
+          ].map((preset) => (
+            <div className={styles.typeRow} key={preset.label}>
+              <span
+                style={{
+                  fontFamily: "var(--font-serif)",
+                  fontWeight: 300,
+                  fontSize: "var(--font-size-2xl)",
+                  fontVariationSettings: preset.axes,
+                }}
+              >
+                Spend less. Filter cleanly.
+              </span>
+              <span className={styles.tokenName}>{preset.label}</span>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section aria-labelledby="tokens-typography" className={styles.section}>
@@ -261,6 +295,40 @@ export function DesignPage() {
             </div>
           ))}
         </div>
+
+        <h3 style={{ fontSize: "var(--font-size-lg)", marginTop: "var(--space-2)" }}>
+          Fraunces Variable Axes Comparison (Selected: SOFT 45 · WONK 1 on Display)
+        </h3>
+        <div className={styles.typeStack}>
+          {[
+            {
+              label: 'Selected Display ("opsz" 72, "SOFT" 45, "WONK" 1)',
+              axes: '"opsz" 72, "SOFT" 45, "WONK" 1',
+            },
+            {
+              label: 'Crisp Technical ("opsz" 72, "SOFT" 0, "WONK" 0)',
+              axes: '"opsz" 72, "SOFT" 0, "WONK" 0',
+            },
+            {
+              label: 'Soft Organic ("opsz" 72, "SOFT" 100, "WONK" 1)',
+              axes: '"opsz" 72, "SOFT" 100, "WONK" 1',
+            },
+          ].map((preset) => (
+            <div className={styles.typeRow} key={preset.label}>
+              <span
+                style={{
+                  fontFamily: "var(--font-serif)",
+                  fontWeight: 300,
+                  fontSize: "var(--font-size-2xl)",
+                  fontVariationSettings: preset.axes,
+                }}
+              >
+                Spend less. Filter cleanly.
+              </span>
+              <span className={styles.tokenName}>{preset.label}</span>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section aria-labelledby="tokens-spacing" className={styles.section}>
@@ -273,6 +341,40 @@ export function DesignPage() {
               <span className={styles.tokenName}>{t.name}</span>
               <div className={styles.spacingBar} style={{ width: `var(${t.name})` }} />
               <span className={styles.tokenValue}>{t.label}</span>
+            </div>
+          ))}
+        </div>
+
+        <h3 style={{ fontSize: "var(--font-size-lg)", marginTop: "var(--space-2)" }}>
+          Fraunces Variable Axes Comparison (Selected: SOFT 45 · WONK 1 on Display)
+        </h3>
+        <div className={styles.typeStack}>
+          {[
+            {
+              label: 'Selected Display ("opsz" 72, "SOFT" 45, "WONK" 1)',
+              axes: '"opsz" 72, "SOFT" 45, "WONK" 1',
+            },
+            {
+              label: 'Crisp Technical ("opsz" 72, "SOFT" 0, "WONK" 0)',
+              axes: '"opsz" 72, "SOFT" 0, "WONK" 0',
+            },
+            {
+              label: 'Soft Organic ("opsz" 72, "SOFT" 100, "WONK" 1)',
+              axes: '"opsz" 72, "SOFT" 100, "WONK" 1',
+            },
+          ].map((preset) => (
+            <div className={styles.typeRow} key={preset.label}>
+              <span
+                style={{
+                  fontFamily: "var(--font-serif)",
+                  fontWeight: 300,
+                  fontSize: "var(--font-size-2xl)",
+                  fontVariationSettings: preset.axes,
+                }}
+              >
+                Spend less. Filter cleanly.
+              </span>
+              <span className={styles.tokenName}>{preset.label}</span>
             </div>
           ))}
         </div>
@@ -322,6 +424,40 @@ export function DesignPage() {
             </div>
           ))}
         </div>
+
+        <h3 style={{ fontSize: "var(--font-size-lg)", marginTop: "var(--space-2)" }}>
+          Fraunces Variable Axes Comparison (Selected: SOFT 45 · WONK 1 on Display)
+        </h3>
+        <div className={styles.typeStack}>
+          {[
+            {
+              label: 'Selected Display ("opsz" 72, "SOFT" 45, "WONK" 1)',
+              axes: '"opsz" 72, "SOFT" 45, "WONK" 1',
+            },
+            {
+              label: 'Crisp Technical ("opsz" 72, "SOFT" 0, "WONK" 0)',
+              axes: '"opsz" 72, "SOFT" 0, "WONK" 0',
+            },
+            {
+              label: 'Soft Organic ("opsz" 72, "SOFT" 100, "WONK" 1)',
+              axes: '"opsz" 72, "SOFT" 100, "WONK" 1',
+            },
+          ].map((preset) => (
+            <div className={styles.typeRow} key={preset.label}>
+              <span
+                style={{
+                  fontFamily: "var(--font-serif)",
+                  fontWeight: 300,
+                  fontSize: "var(--font-size-2xl)",
+                  fontVariationSettings: preset.axes,
+                }}
+              >
+                Spend less. Filter cleanly.
+              </span>
+              <span className={styles.tokenName}>{preset.label}</span>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section aria-labelledby="tokens-durations" className={styles.section}>
@@ -337,6 +473,40 @@ export function DesignPage() {
                   {t.label} · {t.value}
                 </span>
               </div>
+            </div>
+          ))}
+        </div>
+
+        <h3 style={{ fontSize: "var(--font-size-lg)", marginTop: "var(--space-2)" }}>
+          Fraunces Variable Axes Comparison (Selected: SOFT 45 · WONK 1 on Display)
+        </h3>
+        <div className={styles.typeStack}>
+          {[
+            {
+              label: 'Selected Display ("opsz" 72, "SOFT" 45, "WONK" 1)',
+              axes: '"opsz" 72, "SOFT" 45, "WONK" 1',
+            },
+            {
+              label: 'Crisp Technical ("opsz" 72, "SOFT" 0, "WONK" 0)',
+              axes: '"opsz" 72, "SOFT" 0, "WONK" 0',
+            },
+            {
+              label: 'Soft Organic ("opsz" 72, "SOFT" 100, "WONK" 1)',
+              axes: '"opsz" 72, "SOFT" 100, "WONK" 1',
+            },
+          ].map((preset) => (
+            <div className={styles.typeRow} key={preset.label}>
+              <span
+                style={{
+                  fontFamily: "var(--font-serif)",
+                  fontWeight: 300,
+                  fontSize: "var(--font-size-2xl)",
+                  fontVariationSettings: preset.axes,
+                }}
+              >
+                Spend less. Filter cleanly.
+              </span>
+              <span className={styles.tokenName}>{preset.label}</span>
             </div>
           ))}
         </div>

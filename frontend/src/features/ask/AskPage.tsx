@@ -128,7 +128,7 @@ export function AskPage() {
       <div className={styles.header}>
         <HeadlineReveal className={styles.title}>Ask</HeadlineReveal>
         <p className={styles.subtitle}>
-          Send a prompt through semantic cache, YAML slot guard, and the cost-aware router.
+          Test a prompt across semantic cache, slot guard, and router.
         </p>
       </div>
 
@@ -152,7 +152,7 @@ export function AskPage() {
               {examples.isPending && <Skeleton height="2.25rem" width="14rem" />}
               {examples.isError && (
                 <div className={styles.actions} role="alert">
-                  <span className={styles.hint}>Examples unavailable.</span>
+                  <span className={styles.hint}>Sample prompts unavailable.</span>
                   <Button
                     loading={examples.isFetching}
                     onClick={() => {
@@ -228,8 +228,8 @@ export function AskPage() {
               <strong>Running cache lookup and model routing</strong>
               <p className={styles.hint}>
                 {slowReply
-                  ? "Still waiting on upstream provider — you can cancel anytime."
-                  : "Checking semantic cache and slot constraints…"}
+                  ? "Still waiting upstream — cancel anytime."
+                  : "Checking cache and slot guard…"}
               </p>
             </div>
           </div>
@@ -263,7 +263,7 @@ export function AskPage() {
 
       {!pending && !record && error === null && (
         <EmptyState
-          description="Send a prompt or select an example chip above to trace cache similarity, slot guard checks, and tier routing."
+          description="Enter a prompt or tap an example to trace cache, guard, and routing steps."
           icon="✦"
           title="No trace yet"
         />

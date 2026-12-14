@@ -430,8 +430,8 @@ export function LogPage() {
           headingLevel="h2"
           message={
             log.error instanceof Error
-              ? `${log.error.message} — keeping last received entries.`
-              : "Refresh failed — keeping last received entries."
+              ? `${log.error.message} — showing cached entries.`
+              : "Could not refresh — keeping cached rows."
           }
           onRetry={() => {
             void log.refetch();
@@ -453,14 +453,14 @@ export function LogPage() {
 
       {!log.isPending && !log.isError && orderedRows.length === 0 && (
         <EmptyState
-          description="Send a prompt in Ask or run Replay 300 from Overview to inspect request traces."
+          description="Send a prompt on Ask or run Replay 300 from Overview to inspect traces."
           title="No requests logged yet"
         />
       )}
 
       {orderedRows.length > 0 && filteredRows.length === 0 && (
         <EmptyState
-          description="No requests match your current filter and search query."
+          description="Clear the active filter or search query to show rows."
           title="No matching rows"
         />
       )}

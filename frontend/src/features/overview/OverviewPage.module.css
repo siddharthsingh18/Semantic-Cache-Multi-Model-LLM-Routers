@@ -111,11 +111,22 @@
 .heroAmount {
   font-family: var(--font-serif);
   font-weight: var(--font-weight-light);
+  font-variation-settings: var(--font-axes-numeral);
+  font-optical-sizing: auto;
   font-size: var(--font-size-4xl);
-  line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-display);
+  letter-spacing: var(--tracking-display);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
+}
+
+.heroUnit {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
 }
 
 .heroDetail {
@@ -155,11 +166,27 @@
 }
 
 .kpiValue {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25em;
   font-family: var(--font-serif);
   font-weight: var(--font-weight-light);
+  font-variation-settings: var(--font-axes-numeral);
+  font-optical-sizing: auto;
   font-size: var(--font-size-2xl);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
+}
+
+.kpiUnit {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.02em;
+  color: var(--color-text-muted);
 }
 
 .kpiSub {

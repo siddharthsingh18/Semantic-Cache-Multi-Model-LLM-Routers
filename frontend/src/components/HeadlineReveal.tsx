@@ -46,6 +46,20 @@ export function HeadlineReveal({ as: Tag = "h1", children, className, id }: Head
       grouped.push(bucket.join(" "));
     }
 
+    // Rebalance trailing single-word widow on multi-line splits
+    if (grouped.length >= 2) {
+      const lastIdx = grouped.length - 1;
+      const lastWords = grouped[lastIdx].split(" ");
+      const prevWords = grouped[lastIdx - 1].split(" ");
+      if (lastWords.length === 1 && prevWords.length >= 2) {
+        const moved = prevWords.pop();
+        if (moved) {
+          grouped[lastIdx - 1] = prevWords.join(" ");
+          grouped[lastIdx] = `${moved} ${lastWords[0]}`;
+        }
+      }
+    }
+
     if (grouped.length > 0) {
       setLines(grouped);
     } else {
@@ -56,14 +70,26 @@ export function HeadlineReveal({ as: Tag = "h1", children, className, id }: Head
   useLayoutEffect(() => {
     measureLines();
 
+    let cancelled = false;
+    if (typeof document !== "undefined" && "fonts" in document) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) measureLines();
+      });
+    }
+
     const host = hostRef.current;
-    if (!host || typeof ResizeObserver === "undefined") return;
+    if (!host || typeof ResizeObserver === "undefined") {
+      return () => {
+        cancelled = true;
+      };
+    }
 
     const observer = new ResizeObserver(() => {
       measureLines();
     });
     observer.observe(host);
     return () => {
+      cancelled = true;
       observer.disconnect();
     };
   }, [measureLines]);

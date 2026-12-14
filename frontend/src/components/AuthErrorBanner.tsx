@@ -31,7 +31,7 @@ export function AuthErrorBanner({
             <Heading className={styles.title}>{title ?? "Credentials required"}</Heading>
           </div>
           <p className={styles.message}>
-            {error.message}. Add your API key or admin token in Settings (held in memory only).
+            {error.message}. Add credentials in Settings (held in session memory only).
           </p>
           <div className={styles.actions}>
             <Link className={styles.settingsLink} to="/settings">
@@ -48,7 +48,7 @@ export function AuthErrorBanner({
     );
   }
 
-  const msg = error instanceof Error ? error.message : "Gateway request failed.";
+  const msg = error instanceof Error ? error.message : "Could not reach the gateway.";
   return (
     <ErrorState
       headingLevel={headingLevel}

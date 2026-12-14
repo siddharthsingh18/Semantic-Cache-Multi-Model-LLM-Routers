@@ -430,8 +430,7 @@ export function SettingsPage() {
             data-testid="threshold-disabled-reason"
             id={`${thresholdId}-note`}
           >
-            Disabled: similarity threshold is configured statically on the server (config.json) and
-            is not exposed by /api/stats or mutable over HTTP.
+            Configured statically in config.json; read-only over HTTP.
           </span>
         </div>
       </GlassCard>
