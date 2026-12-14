@@ -1,0 +1,251 @@
+import type { ZodType } from "zod";
+import { getAuthCredentials } from "./authStore";
+import {
+  type AdminPurgeRequest,
+  adminPurgeResponseSchema,
+  type AdminPurgeResponse,
+  type AskRequest,
+  examplesResponseSchema,
+  type FeedbackRequest,
+  feedbackResponseSchema,
+  type FeedbackResponse,
+  type GatewayRecord,
+  gatewayRecordSchema,
+  healthResponseSchema,
+  type HealthResponse,
+  logResponseSchema,
+  type ReplayRequest,
+  replayResponseSchema,
+  type ReplayResponse,
+  type ResetRequest,
+  resetResponseSchema,
+  type ResetResponse,
+  statsResponseSchema,
+  type StatsResponse,
+} from "./types";
+
+export type GatewayErrorCode =
+  "auth" | "spend_cap" | "rate_limit" | "timeout" | "aborted" | "network" | "validation" | "http";
+
+export class GatewayApiError extends Error {
+  readonly status: number;
+  readonly code: GatewayErrorCode;
+  readonly retryAfterSec?: number;
+
+  constructor(
+    message: string,
+    opts: { status: number; code: GatewayErrorCode; retryAfterSec?: number },
+  ) {
+    super(message);
+    this.name = "GatewayApiError";
+    this.status = opts.status;
+    this.code = opts.code;
+    this.retryAfterSec = opts.retryAfterSec;
+  }
+}
+
+export function isAuthError(error: unknown): error is GatewayApiError {
+  return (
+    error instanceof GatewayApiError &&
+    (error.code === "auth" || error.status === 401 || error.status === 403)
+  );
+}
+
+export interface RequestOptions {
+  method?: "GET" | "POST";
+  body?: unknown;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  includeAdminToken?: boolean;
+}
+
+const DEFAULT_TIMEOUT_MS = 15_000;
+
+async function readErrorMessage(response: Response): Promise<string> {
+  try {
+    const data = (await response.json()) as { error?: unknown; detail?: unknown };
+    if (typeof data.error === "string" && data.error.trim()) {
+      return data.error.trim();
+    }
+    if (typeof data.detail === "string" && data.detail.trim()) {
+      return data.detail.trim();
+    }
+  } catch {
+    // Ignore non-JSON error bodies
+  }
+  return response.statusText || `HTTP ${String(response.status)}`;
+}
+
+async function requestJson<T>(
+  url: string,
+  schema: ZodType<T>,
+  options: RequestOptions = {},
+): Promise<T> {
+  const {
+    method = "GET",
+    body,
+    signal,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    includeAdminToken = false,
+  } = options;
+
+  const creds = getAuthCredentials();
+  const headers = new Headers();
+  if (body !== undefined) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (creds.apiKey.trim()) {
+    headers.set("X-API-Key", creds.apiKey.trim());
+  }
+  if (includeAdminToken && creds.adminToken.trim()) {
+    headers.set("X-Admin-Token", creds.adminToken.trim());
+  }
+  if (creds.tenantId.trim()) {
+    headers.set("X-Tenant-ID", creds.tenantId.trim());
+  }
+
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onExternalAbort = () => {
+    controller.abort();
+  };
+
+  if (signal) {
+    if (signal.aborted) {
+      controller.abort();
+    } else {
+      signal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+  }
+
+  const timerId = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (timedOut) {
+      throw new GatewayApiError(`Request timed out after ${String(timeoutMs)} ms`, {
+        status: 408,
+        code: "timeout",
+      });
+    }
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new GatewayApiError("Request cancelled", { status: 0, code: "aborted" });
+    }
+    throw new GatewayApiError("Unable to reach the gateway server", {
+      status: 0,
+      code: "network",
+    });
+  } finally {
+    window.clearTimeout(timerId);
+    signal?.removeEventListener("abort", onExternalAbort);
+  }
+
+  if (!response.ok) {
+    const message = await readErrorMessage(response);
+    if (response.status === 401 || response.status === 403) {
+      throw new GatewayApiError(message, { status: response.status, code: "auth" });
+    }
+    if (response.status === 402) {
+      throw new GatewayApiError(message, { status: 402, code: "spend_cap" });
+    }
+    if (response.status === 429) {
+      const retryRaw = response.headers.get("Retry-After");
+      const retryAfterSec = retryRaw ? Number.parseInt(retryRaw, 10) : undefined;
+      throw new GatewayApiError(message, {
+        status: 429,
+        code: "rate_limit",
+        retryAfterSec: Number.isFinite(retryAfterSec) ? retryAfterSec : undefined,
+      });
+    }
+    throw new GatewayApiError(message, { status: response.status, code: "http" });
+  }
+
+  let json: unknown;
+  try {
+    json = await response.json();
+  } catch {
+    throw new GatewayApiError("Gateway returned malformed JSON", {
+      status: response.status,
+      code: "validation",
+    });
+  }
+
+  const parsed = schema.safeParse(json);
+  if (!parsed.success) {
+    throw new GatewayApiError("Unexpected response format from gateway", {
+      status: response.status,
+      code: "validation",
+    });
+  }
+
+  return parsed.data;
+}
+
+export function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
+  return requestJson("/healthz", healthResponseSchema, { signal });
+}
+
+export function fetchStats(signal?: AbortSignal): Promise<StatsResponse> {
+  return requestJson("/api/stats", statsResponseSchema, { signal });
+}
+
+export function fetchLog(signal?: AbortSignal): Promise<GatewayRecord[]> {
+  return requestJson("/api/log", logResponseSchema, { signal });
+}
+
+export function fetchExamples(signal?: AbortSignal): Promise<string[]> {
+  return requestJson("/api/examples", examplesResponseSchema, { signal });
+}
+
+export function askGateway(req: AskRequest, signal?: AbortSignal): Promise<GatewayRecord> {
+  return requestJson("/api/ask", gatewayRecordSchema, {
+    method: "POST",
+    body: req,
+    signal,
+    timeoutMs: 30_000,
+  });
+}
+
+export function replayTraffic(req: ReplayRequest = { n: 300 }): Promise<ReplayResponse> {
+  return requestJson("/api/replay", replayResponseSchema, {
+    method: "POST",
+    body: req,
+    includeAdminToken: true,
+    timeoutMs: 60_000,
+  });
+}
+
+export function resetGateway(req: ResetRequest): Promise<ResetResponse> {
+  return requestJson("/api/reset", resetResponseSchema, {
+    method: "POST",
+    body: req,
+    includeAdminToken: true,
+  });
+}
+
+export function sendFeedback(req: FeedbackRequest): Promise<FeedbackResponse> {
+  return requestJson("/api/feedback", feedbackResponseSchema, {
+    method: "POST",
+    body: req,
+    includeAdminToken: Boolean(getAuthCredentials().adminToken.trim()),
+  });
+}
+
+export function purgeAdminCache(req: AdminPurgeRequest): Promise<AdminPurgeResponse> {
+  return requestJson("/api/admin/purge", adminPurgeResponseSchema, {
+    method: "POST",
+    body: req,
+    includeAdminToken: true,
+  });
+}

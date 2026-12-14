@@ -1,54 +1,52 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
-import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
-import { AuroraBackground } from "../components/AuroraBackground";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { AuroraBackground, GlassCard, Skeleton } from "../components";
+import { AskPage } from "../features/ask/AskPage";
+import { LogPage } from "../features/log/LogPage";
+import { OverviewPage } from "../features/overview/OverviewPage";
+import { SettingsPage } from "../features/settings/SettingsPage";
+import { createQueryClient } from "../lib/queryClient";
+import { AppShell } from "./AppShell";
 
 const DevDesignPage = import.meta.env.DEV
   ? lazy(() => import("../features/design/DesignPage").then((m) => ({ default: m.DesignPage })))
   : null;
 
-function HomePage() {
+function RouteFallback() {
   return (
-    <main style={{ padding: "2rem", maxWidth: "48rem", margin: "0 auto" }}>
-      <h1 style={{ fontSize: "var(--font-size-3xl)" }}>Oriel Gateway</h1>
-      <p style={{ marginTop: "var(--space-3)", color: "var(--color-text-muted)" }}>
-        Semantic cache, slot guard, and cost-aware model router.
-      </p>
-      {import.meta.env.DEV && (
-        <p style={{ marginTop: "var(--space-6)" }}>
-          <Link
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              minHeight: "var(--touch-min)",
-              color: "var(--color-accent-teal)",
-            }}
-            to="/design"
-          >
-            Inspect Design Tokens →
-          </Link>
-        </p>
-      )}
-    </main>
+    <GlassCard>
+      <Skeleton height="1.5rem" width="12rem" />
+    </GlassCard>
   );
 }
 
 export function AppRoutes() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<RouteFallback />}>
       <Routes>
-        <Route element={<HomePage />} path="/" />
+        <Route element={<AppShell />} path="/">
+          <Route element={<OverviewPage />} index />
+          <Route element={<AskPage />} path="ask" />
+          <Route element={<LogPage />} path="log" />
+          <Route element={<SettingsPage />} path="settings" />
+        </Route>
         {DevDesignPage && <Route element={<DevDesignPage />} path="/design" />}
       </Routes>
     </Suspense>
   );
 }
 
-export function App() {
-  const [queryClient] = useState(() => new QueryClient());
+interface AppProps {
+  queryClient?: QueryClient;
+}
+
+export function App({ queryClient }: AppProps) {
+  const [client] = useState(createQueryClient);
+  const resolvedClient = queryClient ?? client;
 
   return (
-    <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={resolvedClient}>
       <AuroraBackground />
       <BrowserRouter
         future={{
