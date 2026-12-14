@@ -151,6 +151,33 @@ a {
   transform: translate3d(0, 0, 0);
 }
 
+@keyframes fieldInvalidShake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  45% {
+    transform: translate3d(4px, 0, 0);
+  }
+  70% {
+    transform: translate3d(-3px, 0, 0);
+  }
+  88% {
+    transform: translate3d(2px, 0, 0);
+  }
+}
+
+[data-invalid="true"] {
+  border-color: var(--color-accent-danger) !important;
+  box-shadow:
+    0 0 0 2px var(--color-bg-base),
+    0 0 0 4px var(--color-accent-danger);
+  animation: fieldInvalidShake var(--duration-change) var(--ease-out-expo) 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
@@ -164,5 +191,9 @@ a {
     transition: none !important;
     opacity: 1 !important;
     transform: none !important;
+  }
+
+  [data-invalid="true"] {
+    animation: none !important;
   }
 }

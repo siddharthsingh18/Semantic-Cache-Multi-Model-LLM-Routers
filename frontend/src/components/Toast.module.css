@@ -14,6 +14,46 @@
   background: var(--color-bg-surface-raised);
   box-shadow: var(--shadow-card);
   color: var(--color-text-primary);
+  touch-action: pan-y;
+  cursor: grab;
+  transform: translate3d(var(--toast-drag-x, 0px), 0, 0);
+  transition:
+    transform var(--duration-change) var(--ease-spring),
+    opacity var(--duration-tap) var(--ease-out-expo);
+  animation: toastSpringIn var(--duration-change) var(--ease-spring) 1;
+}
+
+.dragging {
+  cursor: grabbing;
+  transition: none;
+  animation: none;
+}
+
+@media (max-width: 899px) {
+  .toast {
+    left: var(--space-4);
+    right: var(--space-4);
+    bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    max-width: none;
+  }
+}
+
+@keyframes toastSpringIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+    transition: none;
+  }
 }
 
 .success {

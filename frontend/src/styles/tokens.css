@@ -112,6 +112,7 @@
   --light-spot-teal: rgba(45, 212, 191, 0.18);
   --light-spot-indigo: rgba(91, 108, 255, 0.19);
   --light-halo-primary: 0 0 28px rgba(124, 92, 255, 0.48), 0 0 12px rgba(45, 212, 191, 0.28);
+  --light-halo-primary-bright: 0 0 36px rgba(124, 92, 255, 0.68), 0 0 18px rgba(45, 212, 191, 0.42);
   --shadow-touch-press: 0 0 0 1px rgba(124, 92, 255, 0.42), 0 0 24px rgba(124, 92, 255, 0.34);
   --shadow-card: 0 20px 44px -12px rgba(4, 2, 12, 0.65);
   --shadow-card-violet: 0 22px 48px -14px rgba(124, 92, 255, 0.28), var(--shadow-card);
@@ -119,9 +120,13 @@
   --shadow-card-indigo: 0 22px 48px -14px rgba(91, 108, 255, 0.28), var(--shadow-card);
   --shadow-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.18);
   --shadow-focus: 0 0 0 2px var(--color-bg-base), 0 0 0 4px var(--color-focus-ring);
+  --shadow-focus-glow:
+    0 0 0 2px var(--color-bg-base), 0 0 0 4px var(--color-focus-ring),
+    0 0 18px rgba(45, 212, 191, 0.34);
 
   /* Motion */
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --duration-tap: 150ms;
   --duration-change: 300ms;
   --duration-hero: 700ms;
@@ -136,11 +141,12 @@
   --z-sticky: 20;
   --z-nav: 30;
   --z-overlay: 40;
-  --z-toast: 50;
+  --z-toast: 60;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --ease-spring: linear;
     --duration-tap: 0ms;
     --duration-change: 0ms;
     --duration-hero: 0ms;

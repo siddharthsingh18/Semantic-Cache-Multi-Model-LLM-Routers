@@ -20,11 +20,14 @@
     transform var(--duration-tap) var(--ease-out-expo),
     background-color var(--duration-tap) var(--ease-out-expo),
     border-color var(--duration-tap) var(--ease-out-expo),
+    box-shadow var(--duration-tap) var(--ease-out-expo),
     color var(--duration-tap) var(--ease-out-expo);
 }
 
-.chip:hover:not(:disabled) {
+.chip:hover:not(:disabled),
+.previewHover {
   background: var(--color-bg-glass-hover);
+  border-color: var(--color-border-strong);
   color: var(--color-text-primary);
 }
 
@@ -34,11 +37,28 @@
   color: var(--color-text-primary);
 }
 
-.chip:active:not(:disabled) {
-  transform: scale(0.98);
+.chip:active:not(:disabled),
+.previewPressed {
+  transform: scale(0.97);
+}
+
+.chip:focus-visible,
+.previewFocus {
+  box-shadow: var(--shadow-focus-glow);
 }
 
 .chip:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip {
+    transition: none;
+  }
+
+  .chip:active:not(:disabled),
+  .previewPressed {
+    transform: none;
+  }
 }

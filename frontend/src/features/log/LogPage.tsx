@@ -5,7 +5,7 @@ import {
   AuthErrorBanner,
   Badge,
   type BadgeTone,
-  Chip,
+  ChipGroup,
   EmptyState,
   ErrorState,
   GlassCard,
@@ -418,25 +418,20 @@ export function LogPage() {
 
       <section aria-label="Log filters" className={styles.controls}>
         <div className={styles.toolbar}>
-          <div aria-label="Filter by outcome" className={styles.chips} role="group">
-            {FILTERS.map((item) => {
-              const count =
+          <ChipGroup
+            ariaLabel="Filter by outcome"
+            className={styles.chips}
+            onChange={setFilter}
+            options={FILTERS.map((item) => ({
+              value: item.key,
+              label: item.label,
+              count:
                 item.key === "all"
                   ? orderedRows.length
-                  : orderedRows.filter((r) => matchesFilter(r, item.key)).length;
-              return (
-                <Chip
-                  key={item.key}
-                  onClick={() => {
-                    setFilter(item.key);
-                  }}
-                  selected={filter === item.key}
-                >
-                  {item.label} ({count})
-                </Chip>
-              );
-            })}
-          </div>
+                  : orderedRows.filter((r) => matchesFilter(r, item.key)).length,
+            }))}
+            value={filter}
+          />
 
           <input
             aria-label="Search request log"

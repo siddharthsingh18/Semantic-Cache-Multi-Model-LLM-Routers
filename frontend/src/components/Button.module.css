@@ -12,11 +12,20 @@
   font-weight: var(--font-weight-medium);
   cursor: pointer;
   white-space: nowrap;
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0);
   transition:
     transform var(--duration-tap) var(--ease-out-expo),
     background-color var(--duration-tap) var(--ease-out-expo),
     border-color var(--duration-tap) var(--ease-out-expo),
+    box-shadow var(--duration-tap) var(--ease-out-expo),
     opacity var(--duration-tap) var(--ease-out-expo);
+}
+
+.inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
 }
 
 .primary {
@@ -34,6 +43,9 @@
   pointer-events: none;
   box-shadow: var(--light-halo-primary);
   opacity: 0.55;
+  transition:
+    opacity var(--duration-tap) var(--ease-out-expo),
+    box-shadow var(--duration-tap) var(--ease-out-expo);
   animation: haloBreathe 4.2s ease-in-out infinite;
 }
 
@@ -62,11 +74,46 @@
     background-color: var(--color-pill-hover);
   }
 
+  .primary:hover:not(:disabled)::after {
+    opacity: 1;
+    box-shadow: var(--light-halo-primary-bright);
+  }
+
   .ghost:hover:not(:disabled),
   .icon:hover:not(:disabled) {
     background: var(--color-bg-glass-hover);
     border-color: var(--color-border-strong);
+    box-shadow: var(--shadow-card-violet);
   }
+}
+
+.previewHover.primary {
+  background-color: var(--color-pill-hover);
+}
+
+.previewHover.primary::after {
+  opacity: 1;
+  box-shadow: var(--light-halo-primary-bright);
+}
+
+.previewHover.ghost,
+.previewHover.icon {
+  background: var(--color-bg-glass-hover);
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-card-violet);
+}
+
+.previewPressed {
+  transform: scale(0.97);
+  box-shadow: var(--shadow-touch-press);
+}
+
+.previewFocus {
+  box-shadow: var(--shadow-focus-glow);
+}
+
+.button:focus-visible {
+  box-shadow: var(--shadow-focus-glow);
 }
 
 @media (hover: none) {
@@ -76,7 +123,7 @@
 }
 
 .button:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(0.97);
 }
 
 .button:disabled {
@@ -98,6 +145,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .button {
+    transform: none;
     transition: none;
   }
 
@@ -107,7 +155,8 @@
     opacity: 0.55;
   }
 
-  .button:active:not(:disabled) {
+  .button:active:not(:disabled),
+  .previewPressed {
     transform: none;
   }
 }

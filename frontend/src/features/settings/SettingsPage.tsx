@@ -10,6 +10,7 @@ import {
 } from "../../components";
 import { GatewayApiError } from "../../lib/api";
 import { clearAuthCredentials, setAuthCredentials, useAuthCredentials } from "../../lib/authStore";
+import { setHapticsEnabled, useHapticsEnabled } from "../../lib/haptics";
 import { usePurgeCache, useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
 import styles from "./SettingsPage.module.css";
@@ -35,6 +36,7 @@ function formatAdminError(error: unknown): string {
 
 export function SettingsPage() {
   const creds = useAuthCredentials();
+  const hapticsOn = useHapticsEnabled();
   const stats = useStats();
   const replay = useReplay();
   const reset = useReset();
@@ -43,6 +45,7 @@ export function SettingsPage() {
   const [apiKey, setApiKey] = useState(creds.apiKey);
   const [adminToken, setAdminToken] = useState(creds.adminToken);
   const [tenantId, setTenantId] = useState(creds.tenantId);
+  const [tenantInvalid, setTenantInvalid] = useState(false);
   const [rememberTab, setRememberTab] = useState(creds.rememberTab);
 
   const [purgeEntryId, setPurgeEntryId] = useState("");
@@ -72,6 +75,14 @@ export function SettingsPage() {
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    if (!tenantId.trim()) {
+      setTenantInvalid(false);
+      window.requestAnimationFrame(() => {
+        setTenantInvalid(true);
+      });
+      return;
+    }
+    setTenantInvalid(false);
     setAuthCredentials({ apiKey, adminToken, tenantId, rememberTab });
     setToast({
       title: rememberTab
@@ -340,10 +351,16 @@ export function SettingsPage() {
               Tenant ID (X-Tenant-ID)
             </label>
             <input
+              aria-invalid={tenantInvalid ? "true" : undefined}
               autoComplete="off"
               className={styles.input}
+              data-invalid={tenantInvalid ? "true" : undefined}
               id={tenantIdField}
+              onAnimationEnd={() => {
+                setTenantInvalid(false);
+              }}
               onChange={(e) => {
+                setTenantInvalid(false);
                 setTenantId(e.target.value);
               }}
               placeholder="default"
@@ -431,6 +448,19 @@ export function SettingsPage() {
             id={`${thresholdId}-note`}
           >
             Configured statically in config.json; read-only over HTTP.
+          </span>
+        </div>
+
+        <div className={styles.divider} />
+
+        <div className={styles.field}>
+          <Switch
+            checked={hapticsOn}
+            label="Haptic feedback (mobile)"
+            onCheckedChange={setHapticsEnabled}
+          />
+          <span className={styles.hint}>
+            Triggers a subtle 10 ms vibration pulse via navigator.vibrate on key actions.
           </span>
         </div>
       </GlassCard>

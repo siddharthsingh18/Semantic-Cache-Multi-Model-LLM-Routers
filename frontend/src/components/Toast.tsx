@@ -1,4 +1,12 @@
-import { type KeyboardEvent, useEffect } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { triggerHaptic } from "../lib/haptics";
 import { Button } from "./Button";
 import styles from "./Toast.module.css";
 
@@ -19,6 +27,8 @@ export interface ToastProps {
   durationMs?: number;
 }
 
+const SWIPE_DISMISS_PX = 64;
+
 export function Toast({
   open,
   title,
@@ -28,15 +38,25 @@ export function Toast({
   onDismiss,
   durationMs = 5000,
 }: ToastProps) {
+  const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const startXRef = useRef<number | null>(null);
+
   useEffect(() => {
-    if (!open || durationMs <= 0) return;
+    setDragX(0);
+    setDragging(false);
+    startXRef.current = null;
+  }, [open, title]);
+
+  useEffect(() => {
+    if (!open || durationMs <= 0 || dragging) return;
     const timer = window.setTimeout(() => {
       onDismiss();
     }, durationMs);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [open, durationMs, onDismiss]);
+  }, [open, durationMs, dragging, onDismiss]);
 
   if (!open) return null;
 
@@ -46,13 +66,57 @@ export function Toast({
     }
   };
 
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest("button")) return;
+    if (!Number.isFinite(event.clientX)) return;
+    startXRef.current = event.clientX;
+    setDragging(true);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic pointer events in unit tests might not support capture
+    }
+  };
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (startXRef.current === null || !Number.isFinite(event.clientX)) return;
+    setDragX(event.clientX - startXRef.current);
+  };
+
+  const handlePointerEnd = (event?: PointerEvent<HTMLDivElement>) => {
+    if (startXRef.current === null) return;
+    const dx = event && Number.isFinite(event.clientX) ? event.clientX - startXRef.current : dragX;
+    startXRef.current = null;
+    setDragging(false);
+    if (Math.abs(dx) >= SWIPE_DISMISS_PX) {
+      triggerHaptic(10);
+      setDragX(0);
+      onDismiss();
+    } else {
+      setDragX(0);
+    }
+  };
+
+  const dragStyle: CSSProperties = {
+    "--toast-drag-x": `${String(dragX)}px`,
+    opacity: dragX !== 0 ? Math.max(0.25, 1 - Math.abs(dragX) / 140) : undefined,
+  } as CSSProperties;
+
   return (
     <div
       aria-label={title}
       aria-live="polite"
-      className={[styles.toast, styles[tone]].filter(Boolean).join(" ")}
+      className={[styles.toast, styles[tone], dragging ? styles.dragging : ""]
+        .filter(Boolean)
+        .join(" ")}
+      data-testid="toast-notification"
       onKeyDown={handleKeyDown}
+      onPointerCancel={handlePointerEnd}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerEnd}
       role="status"
+      style={dragStyle}
     >
       <div className={styles.body}>
         <strong className={styles.title}>{title}</strong>

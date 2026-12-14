@@ -85,6 +85,9 @@
   border: 1px solid var(--color-border-glass);
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
+  transition:
+    border-color var(--duration-tap) var(--ease-out-expo),
+    box-shadow var(--duration-tap) var(--ease-out-expo);
 }
 
 .input::placeholder {
@@ -93,7 +96,7 @@
 
 .input:focus-visible {
   outline: none;
-  box-shadow: var(--shadow-focus);
+  box-shadow: var(--shadow-focus-glow);
   border-color: var(--color-border-strong);
 }
 

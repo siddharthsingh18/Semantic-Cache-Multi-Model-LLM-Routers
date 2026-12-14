@@ -7,6 +7,7 @@ import {
   EmptyState,
   GlassCard,
   HeadlineReveal,
+  SendMorphButton,
   Skeleton,
   Spinner,
   Toast,
@@ -24,6 +25,7 @@ export function AskPage() {
   const feedback = useFeedback();
 
   const [question, setQuestion] = useState("");
+  const [promptInvalid, setPromptInvalid] = useState(false);
   const [pending, setPending] = useState(false);
   const [slowReply, setSlowReply] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -34,6 +36,7 @@ export function AskPage() {
   const [toast, setToast] = useState<{ title: string; action?: ToastAction } | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const textareaId = useId();
 
   useEffect(() => {
@@ -92,6 +95,15 @@ export function AskPage() {
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    if (!question.trim()) {
+      setPromptInvalid(false);
+      window.requestAnimationFrame(() => {
+        setPromptInvalid(true);
+      });
+      textareaRef.current?.focus();
+      return;
+    }
+    setPromptInvalid(false);
     void submitPrompt(question);
   };
 
@@ -138,12 +150,29 @@ export function AskPage() {
             Prompt
           </label>
           <textarea
+            aria-invalid={promptInvalid ? "true" : undefined}
             className={styles.textarea}
+            data-invalid={promptInvalid ? "true" : undefined}
             id={textareaId}
+            onAnimationEnd={() => {
+              setPromptInvalid(false);
+            }}
             onChange={(e) => {
+              setPromptInvalid(false);
               setQuestion(e.target.value);
             }}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                e.preventDefault();
+                if (!question.trim()) {
+                  setPromptInvalid(true);
+                } else {
+                  void submitPrompt(question);
+                }
+              }
+            }}
             placeholder="Ask a support or billing question..."
+            ref={textareaRef}
             value={question}
           />
 
@@ -212,9 +241,11 @@ export function AskPage() {
                   Clear
                 </Button>
               )}
-              <Button disabled={!question.trim()} loading={pending} type="submit" variant="primary">
-                Send prompt
-              </Button>
+              <SendMorphButton
+                disabled={!question.trim()}
+                onCancel={handleCancel}
+                pending={pending}
+              />
             </div>
           </div>
         </form>

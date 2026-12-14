@@ -8,8 +8,9 @@ export {
   type BrandMarkTone,
   type BrandMarkVariant,
 } from "./BrandMark";
-export { Button, type ButtonProps, type ButtonVariant } from "./Button";
+export { Button, type ButtonProps, type ButtonVariant, type ControlPreviewState } from "./Button";
 export { Chip, type ChipProps } from "./Chip";
+export { ChipGroup, type ChipGroupOption, type ChipGroupProps } from "./ChipGroup";
 export { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog";
 export { CostChart, type CostChartProps } from "./CostChart";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
@@ -19,6 +20,8 @@ export { GatewayOrb, type GatewayOrbProps } from "./GatewayOrb";
 export { GlassCard, type GlassCardProps, type GlassCardTint } from "./GlassCard";
 export { HeadlineReveal, type HeadlineRevealProps } from "./HeadlineReveal";
 export { LatencyHistogram, type LatencyHistogramProps } from "./LatencyHistogram";
+export { OdometerCounter, type OdometerCounterProps } from "./OdometerCounter";
+export { SendMorphButton, type SendMorphButtonProps } from "./SendMorphButton";
 export { Skeleton, type SkeletonProps, type SkeletonVariant } from "./Skeleton";
 export { Spinner, type SpinnerProps, type SpinnerSize } from "./Spinner";
 export { Switch, type SwitchProps } from "./Switch";

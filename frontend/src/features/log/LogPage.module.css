@@ -62,6 +62,9 @@
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   font-size: var(--font-size-sm);
+  transition:
+    border-color var(--duration-tap) var(--ease-out-expo),
+    box-shadow var(--duration-tap) var(--ease-out-expo);
 }
 
 .searchInput::placeholder {
@@ -70,7 +73,7 @@
 
 .searchInput:focus-visible {
   outline: none;
-  box-shadow: var(--shadow-focus);
+  box-shadow: var(--shadow-focus-glow);
   border-color: var(--color-border-strong);
 }
 

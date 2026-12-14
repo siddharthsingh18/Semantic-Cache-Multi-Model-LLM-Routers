@@ -12,6 +12,7 @@ import {
   ErrorState,
   GlassCard,
   HeadlineReveal,
+  OdometerCounter,
   Skeleton,
   Toast,
   type ToastAction,
@@ -21,7 +22,6 @@ import { useConnectionStatus } from "../../lib/connectionStore";
 import { formatPercent, formatUsd } from "../../lib/format";
 import { useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
-import { useCountUp } from "../../lib/useCountUp";
 import { useTransition } from "../../lib/useTransition";
 import type { KpiDetailKey } from "./KpiDetailModal";
 import styles from "./OverviewPage.module.css";
@@ -126,10 +126,6 @@ export function OverviewPage() {
 
   const populated = isPopulatedStats(stats.data) ? stats.data : null;
   const savedTarget = populated ? Math.max(0, populated.baseline - populated.cost) : 0;
-  const animatedSaved = useCountUp(savedTarget);
-  const animatedRequests = useCountUp(populated?.n ?? 0);
-  const animatedHitRate = useCountUp(populated ? populated.hit_rate * 100 : 0);
-  const animatedBlocked = useCountUp(populated?.blocked ?? 0);
 
   const curN = populated?.n ?? 0;
   const curCache = populated?.split.cache ?? 0;
@@ -375,7 +371,7 @@ export function OverviewPage() {
 
                 <div className={styles.heroValueRow}>
                   <span className={styles.heroAmount} data-testid="hero-saved">
-                    {formatUsd(animatedSaved)}
+                    <OdometerCounter value={formatUsd(savedTarget)} />
                   </span>
                   <span className={styles.heroUnit}>saved</span>
                   <span className={styles.heroDetail}>
@@ -446,7 +442,7 @@ export function OverviewPage() {
                 Requests
               </span>
               <span className={styles.kpiValue} data-testid="kpi-requests">
-                <span>{Math.round(animatedRequests).toLocaleString()}</span>
+                <OdometerCounter value={Math.round(populated.n).toLocaleString()} />
                 <span className={styles.kpiUnit}>req</span>
               </span>
               <span className={styles.kpiSub}>{splitSummary || "all resolved from cache"}</span>
@@ -479,7 +475,7 @@ export function OverviewPage() {
                 Cache hit rate
               </span>
               <span className={styles.kpiValue} data-testid="kpi-hit-rate">
-                <span>{Math.round(animatedHitRate)}</span>
+                <OdometerCounter value={String(Math.round(populated.hit_rate * 100))} />
                 <span className={styles.kpiUnit}>%</span>
               </span>
               <span className={styles.kpiSub}>
@@ -514,7 +510,7 @@ export function OverviewPage() {
                 Near-misses blocked
               </span>
               <span className={styles.kpiValue} data-testid="kpi-blocked">
-                <span>{Math.round(animatedBlocked).toLocaleString()}</span>
+                <OdometerCounter value={Math.round(populated.blocked).toLocaleString()} />
                 <span className={styles.kpiUnit}>blocks</span>
               </span>
               <span className={styles.kpiSub}>

@@ -6,9 +6,13 @@ import {
   BrandMark,
   Button,
   Chip,
+  ChipGroup,
+  type ControlPreviewState,
   EmptyState,
   ErrorState,
   GlassCard,
+  OdometerCounter,
+  SendMorphButton,
   Skeleton,
   Spinner,
   Switch,
@@ -86,15 +90,29 @@ const DURATION_TOKENS: TokenSpec[] = [
   { name: "--duration-change", label: "UI State Change", value: "300ms" },
   { name: "--duration-hero", label: "Hero Entrance", value: "700ms" },
   { name: "--ease-out-expo", label: "Standard Easing", value: "cubic-bezier(0.22, 1, 0.36, 1)" },
+  { name: "--ease-spring", label: "Spring Easing", value: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
   { name: "--duration-aurora-a", label: "Aurora Drift", value: "64s / 76s / 88s" },
+];
+
+const CONTROL_STATES: ControlPreviewState[] = [
+  "default",
+  "hover",
+  "pressed",
+  "focus",
+  "disabled",
+  "loading",
 ];
 
 export function DesignPage() {
   const [chipSelected, setChipSelected] = useState(true);
+  const [chipGroupVal, setChipGroupVal] = useState<"all" | "cache" | "small" | "large">("cache");
   const [activeTab, setActiveTab] = useState("overview");
   const [guardOn, setGuardOn] = useState(true);
   const [toastOpen, setToastOpen] = useState(false);
   const [cardTaps, setCardTaps] = useState(0);
+  const [morphPending, setMorphPending] = useState(false);
+  const [odoCount, setOdoCount] = useState(142);
+  const [demoInvalid, setDemoInvalid] = useState(false);
 
   return (
     <main className={styles.page}>
@@ -595,6 +613,103 @@ export function DesignPage() {
             title="No traffic yet"
           />
           <ErrorState message="Sample gateway timeout error." onRetry={() => {}} />
+        </div>
+
+        <h3 style={{ fontSize: "var(--font-size-lg)", marginTop: "var(--space-2)" }}>
+          Interactive Control State Matrix &amp; Micro-Interactions
+        </h3>
+
+        <div className={styles.interactiveSandbox}>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "var(--space-4)",
+              alignItems: "center",
+            }}
+          >
+            <ChipGroup
+              ariaLabel="Design gliding chip demo"
+              onChange={setChipGroupVal}
+              options={[
+                { value: "all", label: "All", count: 300 },
+                { value: "cache", label: "Cache hits", count: 214 },
+                { value: "small", label: "Small", count: 58 },
+                { value: "large", label: "Large", count: 28 },
+              ]}
+              value={chipGroupVal}
+            />
+            <SendMorphButton
+              onCancel={() => {
+                setMorphPending(false);
+              }}
+              pending={morphPending}
+            />
+            <Button
+              onClick={() => {
+                setMorphPending((v) => !v);
+                setOdoCount((n) => n + 79);
+              }}
+              variant="ghost"
+            >
+              Toggle Send/Stop + Roll ({<OdometerCounter value={String(odoCount)} />})
+            </Button>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "var(--space-3)",
+              alignItems: "center",
+            }}
+          >
+            <input
+              aria-invalid={demoInvalid ? "true" : undefined}
+              aria-label="Invalid shake demo field"
+              className={styles.demoInput}
+              data-invalid={demoInvalid ? "true" : undefined}
+              defaultValue="focus glow & invalid shake"
+              onAnimationEnd={() => {
+                setDemoInvalid(false);
+              }}
+              type="text"
+            />
+            <Button
+              onClick={() => {
+                setDemoInvalid(false);
+                window.requestAnimationFrame(() => {
+                  setDemoInvalid(true);
+                });
+              }}
+              variant="ghost"
+            >
+              Trigger 4 px invalid shake
+            </Button>
+          </div>
+        </div>
+
+        <div className={styles.stateMatrix} data-testid="control-state-matrix">
+          {CONTROL_STATES.map((stateName) => (
+            <div className={styles.stateCol} key={stateName}>
+              <span className={styles.tokenName}>{stateName}</span>
+              <Button previewState={stateName} variant="primary">
+                Primary
+              </Button>
+              <Button previewState={stateName} variant="ghost">
+                Ghost
+              </Button>
+              <Chip previewState={stateName} selected={stateName !== "disabled"}>
+                Chip
+              </Chip>
+              <Switch
+                checked={stateName === "hover" || stateName === "pressed"}
+                label="Switch"
+                onCheckedChange={() => {}}
+                previewState={stateName}
+              />
+            </div>
+          ))}
         </div>
       </section>
 
