@@ -1,7 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { AuroraBackground, BrandMark, GlassCard, Skeleton } from "../components";
+import { AuroraBackground } from "../components/AuroraBackground";
+import { BrandMark } from "../components/BrandMark";
+import { GlassCard } from "../components/GlassCard";
+import { Skeleton } from "../components/Skeleton";
 import { OverviewPage } from "../features/overview/OverviewPage";
 import { applyMoodTheme, resolveMoodTheme, useMoodPreferences } from "../lib/moodStore";
 import { useStats } from "../lib/queries";

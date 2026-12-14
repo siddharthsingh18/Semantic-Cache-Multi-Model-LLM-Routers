@@ -368,8 +368,18 @@
   --shadow-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
+:root[data-motion="reduced"],
+:root[data-motion="off"] {
+  --ease-spring: linear;
+  --duration-tap: 0ms;
+  --duration-change: 0ms;
+  --duration-hero: 0ms;
+  --duration-theme: 0ms;
+  --duration-stagger: 0ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  :root {
+  :root:not([data-motion="full"]) {
     --ease-spring: linear;
     --duration-tap: 0ms;
     --duration-change: 0ms;

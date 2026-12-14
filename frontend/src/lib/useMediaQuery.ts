@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useMotionMode } from "./motionStore";
 
 export function useMediaQuery(query: string, defaultMatches = false): boolean {
   const [matches, setMatches] = useState<boolean>(() => {
@@ -26,6 +27,14 @@ export function useMediaQuery(query: string, defaultMatches = false): boolean {
   return matches;
 }
 
+/**
+ * Resolves effective reduced-motion state from Settings override (Full, Reduced, Off),
+ * falling back seamlessly to OS `(prefers-reduced-motion: reduce)` when unset.
+ */
 export function useReducedMotion(fallback = false): boolean {
-  return useMediaQuery("(prefers-reduced-motion: reduce)", fallback);
+  const mode = useMotionMode();
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return fallback;
+  }
+  return mode !== "full";
 }

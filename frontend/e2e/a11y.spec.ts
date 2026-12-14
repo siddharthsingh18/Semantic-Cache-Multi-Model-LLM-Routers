@@ -170,4 +170,97 @@ test.describe("Accessibility & responsive matrix", () => {
       }
     }
   });
+
+  test("passes axe serious/critical checks across all 4 routes and all 4 mood themes", async ({
+    page,
+    request,
+  }) => {
+    await request.post("/api/reset", {
+      headers: { "X-Admin-Token": "e2e-admin-token" },
+      data: { guard: true },
+    });
+    await request.post("/api/replay", {
+      headers: { "X-Admin-Token": "e2e-admin-token" },
+      data: { n: 20 },
+    });
+
+    const themes = [
+      { pinLabel: "Calm", id: "calm" },
+      { pinLabel: "Hit streak", id: "hit-streak" },
+      { pinLabel: "Alert", id: "alert" },
+      { pinLabel: "Dawn", id: "dawn" },
+    ] as const;
+
+    for (const theme of themes) {
+      await page.goto("/settings", { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: theme.pinLabel, exact: true }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme.id);
+
+      for (const route of ROUTES) {
+        await page.goto(route, { waitUntil: "networkidle" });
+        const axeResults = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+          .analyze();
+        const seriousOrCritical = axeResults.violations.filter(
+          (v) => v.impact === "serious" || v.impact === "critical",
+        );
+        expect(
+          seriousOrCritical,
+          `${route} on theme ${theme.id} serious/critical axe violations: ${JSON.stringify(seriousOrCritical, null, 2)}`,
+        ).toEqual([]);
+      }
+    }
+  });
+
+  test("Settings Motion control (Full, Reduced, Off) overrides OS setting and stops all canvases when reduced or off", async ({
+    page,
+    request,
+  }) => {
+    await request.post("/api/reset", {
+      headers: { "X-Admin-Token": "e2e-admin-token" },
+      data: { guard: true },
+    });
+    await request.post("/api/replay", {
+      headers: { "X-Admin-Token": "e2e-admin-token" },
+      data: { n: 25 },
+    });
+
+    // Emulate OS reduced motion = reduce, then override to Full in Settings
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/settings", { waitUntil: "networkidle" });
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
+
+    await page.getByRole("button", { name: "Full", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "full");
+
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.waitForTimeout(300);
+    await expect(page.getByTestId("gateway-orb")).toHaveAttribute("data-orb-renderer", "webgl");
+
+    // Switch back to Off in Settings -> stops all active canvas animations cleanly
+    await page.goto("/settings", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Off", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
+
+    await page.goto("/", { waitUntil: "networkidle" });
+    await expect(page.getByTestId("aurora-background")).toHaveAttribute(
+      "data-aurora-paused",
+      "true",
+    );
+    await expect(page.getByTestId("gateway-orb")).toHaveAttribute("data-orb-renderer", "canvas2d");
+    await expect(page.getByTestId("request-flow-diagram")).toHaveAttribute(
+      "data-flow-mode",
+      "static",
+    );
+
+    // Verify all canvas pixel snapshots stay static over 250 ms when motion is Off
+    const snapA = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("canvas")).map((c) => c.toDataURL()),
+    );
+    await page.waitForTimeout(250);
+    const snapB = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("canvas")).map((c) => c.toDataURL()),
+    );
+    expect(snapB).toEqual(snapA);
+  });
 });

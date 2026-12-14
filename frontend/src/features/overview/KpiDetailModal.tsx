@@ -1,5 +1,7 @@
 import { useId } from "react";
-import { Badge, BottomSheet, Button } from "../../components";
+import { Badge } from "../../components/Badge";
+import { BottomSheet } from "../../components/BottomSheet";
+import { Button } from "../../components/Button";
 import { formatPercent, formatUsd } from "../../lib/format";
 import type { StatsPopulatedResponse } from "../../lib/types";
 import styles from "./KpiDetailModal.module.css";

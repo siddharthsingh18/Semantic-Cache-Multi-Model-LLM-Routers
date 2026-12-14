@@ -1,7 +1,10 @@
 import { type MouseEvent, type TouchEvent, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Badge, BrandLockup, BrandMark, ErrorBoundary } from "../components";
+import { Badge } from "../components/Badge";
+import { BrandLockup } from "../components/BrandLockup";
+import { BrandMark } from "../components/BrandMark";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { useAuthCredentials } from "../lib/authStore";
 import { useConnectionStatus } from "../lib/connectionStore";
 import { getTimeGreeting } from "../lib/format";

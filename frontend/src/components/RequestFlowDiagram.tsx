@@ -333,8 +333,8 @@ export function RequestFlowDiagram({
       <div className={styles.header}>
         <h3 className={styles.title}>Request flow</h3>
         <span className={styles.summary} data-testid="request-flow-summary">
-          {total.toLocaleString()} routed across {lanes.length} lanes · {blocked.toLocaleString()}{" "}
-          guard blocks · max {targetCount}/{MAX_FLOW_PARTICLES} particles
+          ✓ Cache hits · ⛨ {blocked.toLocaleString()} guard blocks · {total.toLocaleString()} routed
+          ({lanes.length} lanes · max {targetCount}/{MAX_FLOW_PARTICLES} particles)
         </span>
       </div>
 
@@ -460,6 +460,7 @@ export function RequestFlowDiagram({
                 className={styles.dot}
                 style={{ background: lane.colorCssVar }}
               />
+              <span aria-hidden="true">{lane.key === "cache" ? "✓" : "↗"}</span>
               <span>
                 {lane.label}: {lane.count.toLocaleString()} ({formatPercent(lane.fraction)})
               </span>

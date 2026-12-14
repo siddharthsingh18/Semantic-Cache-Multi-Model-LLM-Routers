@@ -17,6 +17,24 @@ export default defineConfig({
         });
       },
     },
+    {
+      name: "inline-entry-css",
+      apply: "build",
+      enforce: "post",
+      transformIndexHtml(html, ctx) {
+        if (!ctx.bundle) return html;
+        return html.replace(
+          /<link rel="stylesheet" crossorigin href="\/assets\/([^"]+\.css)">\s*/g,
+          (full, fileName: string) => {
+            const asset = ctx.bundle?.[path.posix.join("assets", fileName)];
+            if (asset && asset.type === "asset" && typeof asset.source === "string") {
+              return `<style>${asset.source}</style>\n    `;
+            }
+            return full;
+          },
+        );
+      },
+    },
   ],
   build: {
     rollupOptions: {

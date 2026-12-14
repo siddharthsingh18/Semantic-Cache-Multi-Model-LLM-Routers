@@ -20,6 +20,12 @@ import {
   useActiveMoodTheme,
   useMoodPreferences,
 } from "../../lib/moodStore";
+import {
+  getMotionOverride,
+  type MotionMode,
+  setMotionOverride,
+  useMotionMode,
+} from "../../lib/motionStore";
 import { useGatewayConfig, usePurgeCache, useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
 import styles from "./SettingsPage.module.css";
@@ -48,6 +54,8 @@ export function SettingsPage() {
   const hapticsOn = useHapticsEnabled();
   const moodPrefs = useMoodPreferences();
   const activeTheme = useActiveMoodTheme();
+  const motionMode = useMotionMode();
+  const motionOverride = getMotionOverride();
   const stats = useStats();
   const config = useGatewayConfig();
   const replay = useReplay();
@@ -526,6 +534,33 @@ export function SettingsPage() {
           <span className={styles.hint}>
             Transitions surface, aurora shader, 3D orb, logo glow, and chart colors smoothly over
             700 ms.
+          </span>
+        </div>
+
+        <div className={styles.divider} />
+
+        <div className={styles.field}>
+          <div className={styles.cardHead}>
+            <span className={styles.label}>Effects &amp; Motion</span>
+            <Badge tone="neutral">
+              {motionOverride ? `Override: ${motionMode}` : `OS: ${motionMode}`}
+            </Badge>
+          </div>
+          <ChipGroup<MotionMode>
+            ariaLabel="Motion preference"
+            onChange={(mode) => {
+              setMotionOverride(mode);
+            }}
+            options={[
+              { value: "full", label: "Full" },
+              { value: "reduced", label: "Reduced" },
+              { value: "off", label: "Off" },
+            ]}
+            value={motionMode}
+          />
+          <span className={styles.hint} data-testid="motion-mode-hint">
+            Overrides the system reduced-motion setting across CSS transitions, View Transitions,
+            canvases, and WebGL shaders.
           </span>
         </div>
       </GlassCard>

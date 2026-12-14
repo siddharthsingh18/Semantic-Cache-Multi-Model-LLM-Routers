@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { getEffectiveMotionMode } from "./motionStore";
 
 const PREFS_KEY = "oriel.gateway.haptics.v1";
 
@@ -56,7 +57,7 @@ export function useHapticsEnabled(): boolean {
 export function triggerHaptic(durationMs = 10): boolean {
   if (!hapticsEnabled || typeof window === "undefined") return false;
   try {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    if (getEffectiveMotionMode() !== "full") {
       return false;
     }
     const nav = typeof navigator !== "undefined" ? navigator : undefined;

@@ -221,8 +221,30 @@ export function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return trackPolling(requestJson("/healthz", healthResponseSchema, { signal }));
 }
 
-export function fetchStats(signal?: AbortSignal): Promise<StatsResponse> {
-  return trackPolling(requestJson("/api/stats", statsResponseSchema, { signal }));
+export async function fetchStats(signal?: AbortSignal): Promise<StatsResponse> {
+  return trackPolling(
+    (async () => {
+      if (typeof window !== "undefined") {
+        const win = window as Window & { __ORIEL_BOOT_STATS__?: Promise<unknown> };
+        const pending = win.__ORIEL_BOOT_STATS__;
+        if (pending) {
+          delete win.__ORIEL_BOOT_STATS__;
+          try {
+            const payload = await pending;
+            if (payload !== null && !signal?.aborted) {
+              const parsed = statsResponseSchema.safeParse(payload);
+              if (parsed.success) {
+                return parsed.data;
+              }
+            }
+          } catch {
+            // Fall through to standard requestJson
+          }
+        }
+      }
+      return requestJson("/api/stats", statsResponseSchema, { signal });
+    })(),
+  );
 }
 
 export function fetchLog(signal?: AbortSignal): Promise<GatewayRecord[]> {

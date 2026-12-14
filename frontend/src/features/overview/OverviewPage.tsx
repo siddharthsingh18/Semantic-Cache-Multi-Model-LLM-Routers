@@ -1,23 +1,19 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  AuthErrorBanner,
-  Badge,
-  BrandMark,
-  Button,
-  Chip,
-  EmptyState,
-  ErrorBoundary,
-  ErrorState,
-  GlassCard,
-  HeadlineReveal,
-  OdometerCounter,
-  Skeleton,
-  Toast,
-  type ToastAction,
-  type ToastTone,
-} from "../../components";
+import { AuthErrorBanner } from "../../components/AuthErrorBanner";
+import { Badge } from "../../components/Badge";
+import { BrandMark } from "../../components/BrandMark";
+import { Button } from "../../components/Button";
+import { Chip } from "../../components/Chip";
+import { EmptyState } from "../../components/EmptyState";
+import { ErrorBoundary } from "../../components/ErrorBoundary";
+import { ErrorState } from "../../components/ErrorState";
+import { GlassCard } from "../../components/GlassCard";
+import { HeadlineReveal } from "../../components/HeadlineReveal";
+import { OdometerCounter } from "../../components/OdometerCounter";
+import { Skeleton } from "../../components/Skeleton";
+import type { ToastAction, ToastTone } from "../../components/Toast";
 import { useConnectionStatus } from "../../lib/connectionStore";
 import { formatPercent, formatUsd } from "../../lib/format";
 import { detectNewMilestone, type MilestoneEvent } from "../../lib/milestones";
@@ -48,6 +44,7 @@ const LatencyHistogram = lazy(() =>
 const KpiDetailModal = lazy(() =>
   import("./KpiDetailModal").then((m) => ({ default: m.KpiDetailModal })),
 );
+const Toast = lazy(() => import("../../components/Toast").then((m) => ({ default: m.Toast })));
 
 interface OverviewToastState {
   title: string;
@@ -731,17 +728,21 @@ export function OverviewPage() {
         </Suspense>
       )}
 
-      <Toast
-        action={toast?.action}
-        description={toast ? toast.description : milestoneToast?.description}
-        onDismiss={() => {
-          if (toast) setToast(null);
-          else setMilestoneToast(null);
-        }}
-        open={toast !== null || milestoneToast !== null}
-        title={toast ? toast.title : (milestoneToast?.title ?? "")}
-        tone={toast ? toast.tone : "success"}
-      />
+      {(toast !== null || milestoneToast !== null) && (
+        <Suspense fallback={null}>
+          <Toast
+            action={toast?.action}
+            description={toast ? toast.description : milestoneToast?.description}
+            onDismiss={() => {
+              if (toast) setToast(null);
+              else setMilestoneToast(null);
+            }}
+            open
+            title={toast ? toast.title : (milestoneToast?.title ?? "")}
+            tone={toast ? toast.tone : "success"}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

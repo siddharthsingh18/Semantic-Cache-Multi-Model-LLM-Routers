@@ -27,9 +27,50 @@
         color: #f4f0ff;
       }
     </style>
+    <script>
+      if (location.pathname === "/" && !sessionStorage.length) {
+        window.__ORIEL_BOOT_STATS__ = fetch("/api/stats", {
+          headers: { Accept: "application/json" },
+        })
+          .then(function (r) {
+            return r.ok ? r.json() : null;
+          })
+          .catch(function () {
+            return null;
+          });
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div
+        style="
+          max-width: 78rem;
+          margin: 0 auto;
+          padding: 20px 24px;
+          color: #f4f0ff;
+          font-family:
+            system-ui,
+            -apple-system,
+            sans-serif;
+        "
+      >
+        <div style="display: flex; align-items: center; gap: 12px; min-height: 44px">
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 48 48" fill="none">
+            <polygon
+              points="24,6 40,24 24,42 8,24"
+              stroke="#a79fc2"
+              stroke-width="2.4"
+              fill="rgba(124,92,255,0.18)"
+            />
+          </svg>
+          <strong style="font-size: 1.125rem; letter-spacing: -0.015em; font-weight: 500"
+            >Oriel</strong
+          >
+          <span style="color: #a79fc2; font-size: 0.875rem">Gateway telemetry</span>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

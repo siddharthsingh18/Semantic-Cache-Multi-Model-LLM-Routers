@@ -13,6 +13,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:contrast": "node scripts/check-contrast.mjs",
+    "check:lighthouse": "node scripts/check-lighthouse.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {
