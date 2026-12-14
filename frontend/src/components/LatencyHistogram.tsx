@@ -198,36 +198,65 @@ export function LatencyHistogram({
             );
           })}
 
-          <g opacity={hoveredMarker === "p95" ? 0.28 : 1}>
-            <line
-              className={styles.markerLineP50}
-              x1={p50X}
-              x2={p50X}
-              y1={PAD.top - 10}
-              y2={PAD.top + plotH}
-            />
-            <text className={styles.markerLabelP50} textAnchor="middle" x={p50X} y={16}>
-              p50 {Math.round(p50)}ms
-            </text>
-          </g>
+          {Math.round(p50) === Math.round(p95) ? (
+            <g>
+              <line
+                className={styles.markerLineP50}
+                x1={p50X}
+                x2={p50X}
+                y1={PAD.top - 10}
+                y2={PAD.top + plotH}
+              />
+              <text
+                className={styles.markerLabelP50}
+                textAnchor={p50X > width - 85 ? "end" : "middle"}
+                x={p50X}
+                y={16}
+              >
+                p50 / p95 {Math.round(p50)}ms
+              </text>
+            </g>
+          ) : (
+            <>
+              <g opacity={hoveredMarker === "p95" ? 0.28 : 1}>
+                <line
+                  className={styles.markerLineP50}
+                  x1={p50X}
+                  x2={p50X}
+                  y1={PAD.top - 10}
+                  y2={PAD.top + plotH}
+                />
+                <text
+                  className={styles.markerLabelP50}
+                  textAnchor={Math.abs(p95X - p50X) < 72 ? "end" : "middle"}
+                  x={Math.abs(p95X - p50X) < 72 ? p50X - 4 : p50X}
+                  y={16}
+                >
+                  p50 {Math.round(p50)}ms
+                </text>
+              </g>
 
-          <g opacity={hoveredMarker === "p50" ? 0.28 : 1}>
-            <line
-              className={styles.markerLineP95}
-              x1={p95X}
-              x2={p95X}
-              y1={PAD.top - 10}
-              y2={PAD.top + plotH}
-            />
-            <text
-              className={styles.markerLabelP95}
-              textAnchor={p95X > width - 70 ? "end" : "middle"}
-              x={p95X}
-              y={28}
-            >
-              p95 {Math.round(p95)}ms
-            </text>
-          </g>
+              <g opacity={hoveredMarker === "p50" ? 0.28 : 1}>
+                <line
+                  className={styles.markerLineP95}
+                  x1={p95X}
+                  x2={p95X}
+                  y1={PAD.top - 10}
+                  y2={PAD.top + plotH}
+                />
+                <text
+                  className={styles.markerLabelP95}
+                  textAnchor={
+                    p95X > width - 88 ? "end" : Math.abs(p95X - p50X) < 72 ? "start" : "middle"
+                  }
+                  x={Math.abs(p95X - p50X) < 72 && p95X <= width - 88 ? p95X + 4 : p95X}
+                  y={28}
+                >
+                  p95 {Math.round(p95)}ms
+                </text>
+              </g>
+            </>
+          )}
         </svg>
       </div>
 

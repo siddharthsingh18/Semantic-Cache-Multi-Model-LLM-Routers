@@ -22,11 +22,18 @@ function getOsPrefersReduced(): boolean {
 
 let userOverride: MotionMode | null = readStoredOverride();
 let osReduced = getOsPrefersReduced();
+let cachedMatchMediaFn: unknown =
+  typeof window !== "undefined" ? Reflect.get(window, "matchMedia") : undefined;
 const listeners = new Set<() => void>();
 
 export function getEffectiveMotionMode(): MotionMode {
   if (userOverride !== null) return userOverride;
-  return getOsPrefersReduced() ? "reduced" : "full";
+  const currentFn = typeof window !== "undefined" ? Reflect.get(window, "matchMedia") : undefined;
+  if (currentFn !== cachedMatchMediaFn) {
+    cachedMatchMediaFn = currentFn;
+    osReduced = getOsPrefersReduced();
+  }
+  return osReduced ? "reduced" : "full";
 }
 
 export function getMotionOverride(): MotionMode | null {

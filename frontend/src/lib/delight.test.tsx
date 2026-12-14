@@ -86,7 +86,17 @@ describe("Step 29 illustrations, milestones, and startup choreography", () => {
     expect(result.current.phase).toBe("logo");
 
     act(() => {
-      vi.advanceTimersByTime(1150);
+      vi.advanceTimersByTime(300);
+    });
+    expect(result.current.phase).toBe("headline");
+
+    act(() => {
+      vi.advanceTimersByTime(350);
+    });
+    expect(result.current.phase).toBe("cards");
+
+    act(() => {
+      vi.advanceTimersByTime(500);
     });
     expect(result.current.phase).toBe("done");
     expect(result.current.active).toBe(false);

@@ -280,6 +280,12 @@
   margin: var(--space-2) 0 0;
 }
 
+@media (max-width: 639px) {
+  .metricTile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
 .metricTile {
   display: flex;
   flex-direction: column;

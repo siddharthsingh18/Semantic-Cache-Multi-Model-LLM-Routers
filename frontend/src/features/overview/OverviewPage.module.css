@@ -52,8 +52,8 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transform: scale(0.82);
-  margin: calc(-1 * var(--space-4)) 0;
+  transform: scale(0.75);
+  margin: calc(-1 * var(--space-6)) 0;
 }
 
 @supports (animation-timeline: view()) {
@@ -203,7 +203,7 @@
 
 .kpiGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
   gap: var(--space-4);
 }
 
@@ -227,7 +227,8 @@
 .kpiValue {
   display: inline-flex;
   align-items: baseline;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   gap: 0.25em;
   font-family: var(--font-serif);
   font-weight: var(--font-weight-light);
@@ -276,26 +277,22 @@
   border-radius: inherit;
   pointer-events: none;
   box-shadow: var(--light-halo-primary);
-  opacity: 0.58;
-  animation: ctaHalo 4.2s ease-in-out infinite;
-}
-
-@keyframes ctaHalo {
-  0%,
-  100% {
-    opacity: 0.45;
-    transform: scale(0.99);
-  }
-  50% {
-    opacity: 0.85;
-    transform: scale(1.025);
-  }
+  opacity: 0.46;
+  transition: opacity var(--duration-tap) var(--ease-out-expo);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .ctaLink:hover {
     background: var(--color-pill-hover);
   }
+
+  .ctaLink:hover::after {
+    opacity: 0.92;
+  }
+}
+
+.ctaLink:focus-visible::after {
+  opacity: 0.92;
 }
 
 @media (hover: none) {
@@ -306,9 +303,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ctaLink::after {
-    animation: none;
-    transform: none;
+  .ctaLink {
+    transition: none;
   }
 }
 

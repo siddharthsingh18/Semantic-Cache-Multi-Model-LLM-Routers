@@ -47,10 +47,10 @@ export function useStartupSequence(): { phase: StartupPhase; active: boolean; sk
 
     const t1 = window.setTimeout(() => {
       setPhase("headline");
-    }, 280);
+    }, 260);
     const t2 = window.setTimeout(() => {
       setPhase("cards");
-    }, 620);
+    }, 580);
     const t3 = window.setTimeout(() => {
       setPhase("done");
       try {
@@ -58,7 +58,7 @@ export function useStartupSequence(): { phase: StartupPhase; active: boolean; sk
       } catch {
         // Ignore
       }
-    }, 1100);
+    }, 1050);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -73,7 +73,9 @@ export function useStartupSequence(): { phase: StartupPhase; active: boolean; sk
       window.clearTimeout(t3);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [reducedMotion, phase]);
+    // Schedule startup choreography timers once when active; phase transitions must not clear t2/t3.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reducedMotion]);
 
   return {
     phase: reducedMotion ? "done" : phase,

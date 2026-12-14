@@ -593,7 +593,11 @@ export function LogPage() {
                               >
                                 {row.question}
                               </span>
-                              <span className={styles.rowSub}>{row.response_id}</span>
+                              <span className={styles.rowSub} title={row.response_id}>
+                                {row.response_id.length > 14
+                                  ? `ID ${row.response_id.slice(0, 8)}…`
+                                  : row.response_id}
+                              </span>
                             </button>
                           </td>
                           <td>

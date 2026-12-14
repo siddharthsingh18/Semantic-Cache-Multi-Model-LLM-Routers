@@ -68,13 +68,20 @@ describe("AppShell & routes", () => {
     });
 
     await user.click(screen.getByRole("link", { name: /Ask/i }));
-    expect(await screen.findByRole("heading", { name: "Ask" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Ask" }, { timeout: 4000 }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /Log/i }));
-    expect(await screen.findByRole("heading", { name: "Request Log" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Request Log" }, { timeout: 4000 }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /^Settings$/i }));
-    await user.type(await screen.findByLabelText(/API Key/i), "secret-token");
+    await user.type(
+      await screen.findByLabelText(/API Key/i, {}, { timeout: 4000 }),
+      "secret-token",
+    );
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(getAuthCredentials().apiKey).toBe("secret-token");

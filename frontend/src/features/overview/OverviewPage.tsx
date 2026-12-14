@@ -280,7 +280,7 @@ export function OverviewPage() {
   };
 
   const subhead = populated
-    ? `Saving ${formatPercent(populated.savings)} (${formatUsd(savedTarget)}) against the always-large baseline across ${populated.n.toLocaleString()} requests${populated.baseline_cost_estimated ? " (baseline estimated)" : ""}.`
+    ? `Saving ${formatPercent(populated.savings)} (${formatUsd(savedTarget)}) against the always-large baseline across ${populated.n.toLocaleString()} ${populated.n === 1 ? "request" : "requests"}${populated.baseline_cost_estimated ? " (baseline estimated)" : ""}.`
     : "Cache hits, guard checks, and routed spend in one view.";
 
   const splitSummary = populated
@@ -392,9 +392,6 @@ export function OverviewPage() {
                   <span className={styles.heroEyebrow}>Money saved vs always-large</span>
                   <div className={styles.heroBadges}>
                     <Badge tone="cache">{formatPercent(populated.savings)} cheaper</Badge>
-                    <Badge tone={guardEnabled ? "cache" : "warning"}>
-                      {guardEnabled ? "Guard on" : "Guard off"}
-                    </Badge>
                   </div>
                 </div>
 
@@ -574,7 +571,7 @@ export function OverviewPage() {
                 Latency p50 / p95
               </span>
               <span className={styles.kpiValue} data-testid="kpi-latency">
-                <span>
+                <span style={{ whiteSpace: "nowrap" }}>
                   {Math.round(populated.p50)} / {Math.round(populated.p95)}
                 </span>
                 <span className={styles.kpiUnit}> ms</span>

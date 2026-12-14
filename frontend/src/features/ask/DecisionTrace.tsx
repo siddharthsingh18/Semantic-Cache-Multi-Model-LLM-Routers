@@ -59,7 +59,11 @@ export function DecisionTrace({
           {record.correct === true && <Badge tone="cache">Accurate</Badge>}
           {record.correct === false && <Badge tone="danger">Incorrect</Badge>}
         </div>
-        <span className={styles.mono}>{record.response_id}</span>
+        <span className={styles.mono} title={record.response_id}>
+          {record.response_id.length > 14
+            ? `ID ${record.response_id.slice(0, 8)}…`
+            : record.response_id}
+        </span>
       </div>
 
       <div className={styles.metricsRow}>

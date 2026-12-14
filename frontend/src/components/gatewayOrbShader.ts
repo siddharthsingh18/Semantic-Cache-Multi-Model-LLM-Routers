@@ -373,6 +373,21 @@ export function createOrbWebGlShader(
     };
   };
 
+  let cachedColors = readColors();
+  let colorSyncUntil = 0;
+  let lastColorSample = 0;
+  let themeObserver: MutationObserver | null = null;
+  if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
+    themeObserver = new MutationObserver(() => {
+      cachedColors = readColors();
+      colorSyncUntil = performance.now() + 850;
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme", "data-appearance", "data-mood"],
+    });
+  }
+
   let slowFrames = 0;
   let calmFrames = 0;
   let paused = false;
@@ -432,7 +447,12 @@ export function createOrbWebGlShader(
     const targetComp = Math.sqrt(MAX_POINTS / TIER_COUNTS[tier]) * 0.56;
     spring.pointComp += (targetComp - spring.pointComp) * Math.min(1, dt * 8);
 
-    const colors = readColors();
+    const nowMs = performance.now();
+    if (nowMs <= colorSyncUntil && nowMs - lastColorSample >= 80) {
+      cachedColors = readColors();
+      lastColorSample = nowMs;
+    }
+    const colors = cachedColors;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.clearColor(0, 0, 0, 0);
@@ -550,6 +570,8 @@ export function createOrbWebGlShader(
         rafId = 0;
       }
       canvas.removeEventListener("webglcontextlost", handleContextLost);
+      themeObserver?.disconnect();
+      themeObserver = null;
       if (gl) {
         gl.deleteBuffer(sphereBuffer);
         gl.deleteBuffer(quadBuffer);

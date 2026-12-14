@@ -27,7 +27,9 @@ function cellAppearance(rate: number): { background: string; boxShadow?: string 
   if (clamped > 0) {
     return { background: "var(--color-accent-indigo-soft)" };
   }
-  return { background: "var(--color-bg-surface)" };
+  return {
+    background: "color-mix(in srgb, var(--color-text-muted) 16%, var(--color-bg-surface))",
+  };
 }
 
 /**
@@ -84,7 +86,8 @@ export function CacheHeatStrip({ hitSeries, fallbackHitRate }: CacheHeatStripPro
       <div className={styles.header}>
         <h3 className={styles.title}>Cache hit strip</h3>
         <span className={styles.summary} data-testid="cache-heat-summary">
-          Avg {formatPercent(avg)} · Peak {formatPercent(peak)} across {series.length} windows
+          Avg {formatPercent(avg)} · Peak {formatPercent(peak)} across {series.length}{" "}
+          {series.length === 1 ? "window" : "windows"}
         </span>
       </div>
 

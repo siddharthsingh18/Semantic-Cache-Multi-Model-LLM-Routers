@@ -276,13 +276,13 @@ export function SettingsPage() {
             role="status"
             tint="violet"
           >
-            <div className={styles.bannerCopy}>
+            <div className={styles.bannerHeader}>
               <h2 className={styles.bannerTitle}>Simulated mode</h2>
-              <p className={styles.bannerText}>
-                Simulated models: accuracy figures are not from real LLMs.
-              </p>
+              <Badge tone="warning">Simulated</Badge>
             </div>
-            <Badge tone="warning">Simulated</Badge>
+            <p className={styles.bannerText}>
+              Simulated models: accuracy figures are not from real LLMs.
+            </p>
           </GlassCard>
         ) : (
           <GlassCard
@@ -292,13 +292,13 @@ export function SettingsPage() {
             role="status"
             tint="teal"
           >
-            <div className={styles.bannerCopy}>
+            <div className={styles.bannerHeader}>
               <h2 className={styles.bannerTitle}>Live provider mode</h2>
-              <p className={styles.bannerText}>
-                Baseline cost is an estimate calculated against the configured always-large model.
-              </p>
+              <Badge tone="cache">Live</Badge>
             </div>
-            <Badge tone="cache">Live</Badge>
+            <p className={styles.bannerText}>
+              Baseline cost is an estimate calculated against the configured always-large model.
+            </p>
           </GlassCard>
         )
       ) : (
@@ -309,13 +309,13 @@ export function SettingsPage() {
           role="status"
           tint="indigo"
         >
-          <div className={styles.bannerCopy}>
+          <div className={styles.bannerHeader}>
             <h2 className={styles.bannerTitle}>Gateway mode standby</h2>
-            <p className={styles.bannerText}>
-              Send a prompt or run Replay to display simulated vs. live telemetry notices.
-            </p>
+            <Badge tone="neutral">No traffic</Badge>
           </div>
-          <Badge tone="neutral">No traffic</Badge>
+          <p className={styles.bannerText}>
+            Send a prompt or run Replay to display simulated vs. live telemetry notices.
+          </p>
         </GlassCard>
       )}
 

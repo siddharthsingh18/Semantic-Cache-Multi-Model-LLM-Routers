@@ -57,7 +57,7 @@
 .lightSweep {
   opacity: 0;
   stroke-dasharray: 20 80;
-  animation: sweepBeam 6.5s ease-in-out 900ms infinite;
+  animation: sweepBeam 1.6s ease-out 750ms 1;
 }
 
 .staticMark .strokeRing,

@@ -88,6 +88,33 @@
   min-width: 0;
 }
 
+@media (max-width: 639px) {
+  .composerFooter {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .chips {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+
+  .chips > button {
+    max-width: 100%;
+    padding: var(--space-1) var(--space-3);
+    min-height: var(--touch-min);
+    font-size: var(--font-size-xs);
+    text-align: left;
+    justify-content: flex-start;
+  }
+
+  .actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
 .actions {
   display: inline-flex;
   align-items: center;

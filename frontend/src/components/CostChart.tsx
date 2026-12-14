@@ -90,7 +90,7 @@ export function CostChart({
   const maxVal = Math.max(0.0001, ...cumBase.slice(0, count), ...cumCost.slice(0, count));
 
   const xAt = (idx: number) =>
-    count <= 1 ? PAD.left + plotW / 2 : PAD.left + (idx / (count - 1)) * plotW;
+    count <= 1 ? PAD.left + plotW : PAD.left + (idx / (count - 1)) * plotW;
   const yAt = (val: number) => PAD.top + plotH - (val / maxVal) * plotH;
 
   const costPoints = cumCost
@@ -99,9 +99,18 @@ export function CostChart({
   const basePoints = cumBase
     .slice(0, count)
     .map((v, i) => `${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`);
-  const costPath = `M ${costPoints.join(" L ")}`;
-  const basePath = `M ${basePoints.join(" L ")}`;
-  const areaPath = `${costPath} L ${xAt(count - 1).toFixed(1)},${(PAD.top + plotH).toFixed(1)} L ${xAt(0).toFixed(1)},${(PAD.top + plotH).toFixed(1)} Z`;
+  const costPath =
+    count === 1
+      ? `M ${PAD.left.toFixed(1)},${yAt(0).toFixed(1)} L ${costPoints[0]}`
+      : `M ${costPoints.join(" L ")}`;
+  const basePath =
+    count === 1
+      ? `M ${PAD.left.toFixed(1)},${yAt(0).toFixed(1)} L ${basePoints[0]}`
+      : `M ${basePoints.join(" L ")}`;
+  const areaPath =
+    count === 1
+      ? `${costPath} L ${xAt(0).toFixed(1)},${(PAD.top + plotH).toFixed(1)} L ${PAD.left.toFixed(1)},${(PAD.top + plotH).toFixed(1)} Z`
+      : `${costPath} L ${xAt(count - 1).toFixed(1)},${(PAD.top + plotH).toFixed(1)} L ${xAt(0).toFixed(1)},${(PAD.top + plotH).toFixed(1)} Z`;
 
   const displayIdx = activeIdx !== null ? Math.min(count - 1, activeIdx) : count - 1;
   const finalCost = cumCost[count - 1];

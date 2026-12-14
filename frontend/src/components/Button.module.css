@@ -42,11 +42,10 @@
   border-radius: inherit;
   pointer-events: none;
   box-shadow: var(--light-halo-primary);
-  opacity: 0.55;
+  opacity: 0.44;
   transition:
     opacity var(--duration-tap) var(--ease-out-expo),
     box-shadow var(--duration-tap) var(--ease-out-expo);
-  animation: haloBreathe 4.2s ease-in-out infinite;
 }
 
 .primary:disabled::after {
@@ -131,18 +130,6 @@
   cursor: not-allowed;
 }
 
-@keyframes haloBreathe {
-  0%,
-  100% {
-    opacity: 0.44;
-    transform: scale(0.99);
-  }
-  50% {
-    opacity: 0.85;
-    transform: scale(1.025);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .button {
     transform: none;
@@ -150,9 +137,8 @@
   }
 
   .primary::after {
-    animation: none;
     transform: none;
-    opacity: 0.55;
+    opacity: 0.5;
   }
 
   .button:active:not(:disabled),
