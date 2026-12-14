@@ -5,9 +5,13 @@ import {
   Badge,
   Button,
   Chip,
+  CostChart,
   EmptyState,
+  ErrorBoundary,
   GlassCard,
+  LatencyHistogram,
   Skeleton,
+  TierDonut,
   Toast,
   type ToastTone,
 } from "../../components";
@@ -264,6 +268,48 @@ export function OverviewPage() {
                   : `${String(populated.wrong_cache_hits ?? 0)} wrong cache hits`}
               </span>
             </GlassCard>
+          </section>
+
+          <section aria-label="Telemetry charts" className={styles.chartsGrid}>
+            <div className={styles.chartWide}>
+              <ErrorBoundary
+                compact
+                fallbackTitle="Cost chart unavailable"
+                onRetry={() => {
+                  void stats.refetch();
+                }}
+              >
+                <CostChart
+                  baselineEstimated={populated.baseline_cost_estimated}
+                  cumBase={populated.cum_base}
+                  cumCost={populated.cum_cost}
+                />
+              </ErrorBoundary>
+            </div>
+
+            <ErrorBoundary
+              compact
+              fallbackTitle="Tier breakdown unavailable"
+              onRetry={() => {
+                void stats.refetch();
+              }}
+            >
+              <TierDonut split={populated.split} />
+            </ErrorBoundary>
+
+            <ErrorBoundary
+              compact
+              fallbackTitle="Latency histogram unavailable"
+              onRetry={() => {
+                void stats.refetch();
+              }}
+            >
+              <LatencyHistogram
+                latencies={populated.latencies}
+                p50={populated.p50}
+                p95={populated.p95}
+              />
+            </ErrorBoundary>
           </section>
         </>
       )}

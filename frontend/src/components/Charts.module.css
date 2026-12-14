@@ -1,0 +1,223 @@
+.chartCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  font-size: var(--font-size-xl);
+}
+
+.summary {
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.wrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.gridLine {
+  stroke: var(--color-border-glass);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.axisLabel {
+  fill: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.baseLine {
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-width: 2;
+  stroke-dasharray: 5 5;
+}
+
+.costLine {
+  fill: none;
+  stroke: var(--color-accent-teal);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.animateStroke {
+  stroke-dasharray: 2000;
+  stroke-dashoffset: 2000;
+  animation: drawLine var(--duration-hero) var(--ease-out-expo) forwards;
+}
+
+.bar {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.animateBar {
+  transform: scaleY(0);
+  animation: growBar var(--duration-hero) var(--ease-out-expo) forwards;
+}
+
+.barCache {
+  fill: var(--color-accent-teal);
+}
+
+.barSmall {
+  fill: var(--color-accent-violet);
+}
+
+.barLarge {
+  fill: var(--color-accent-indigo);
+}
+
+.markerLineP50 {
+  stroke: var(--color-accent-teal);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.markerLineP95 {
+  stroke: var(--color-accent-amber);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.markerLabelP50 {
+  fill: var(--color-accent-teal);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.markerLabelP95 {
+  fill: var(--color-accent-amber);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.legendBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border-glass);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.legendBtnActive {
+  border-color: var(--color-border-strong);
+  background: var(--color-bg-glass-hover);
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.dotCache {
+  background: var(--color-accent-teal);
+}
+
+.dotSmall {
+  background: var(--color-accent-violet);
+}
+
+.dotLarge {
+  background: var(--color-accent-indigo);
+}
+
+.donutWrap {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-6);
+}
+
+@media (max-width: 640px) {
+  .donutWrap {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+}
+
+.donutCenterNum {
+  fill: var(--color-text-primary);
+  font-family: var(--font-serif);
+  font-weight: var(--font-weight-light);
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+
+.donutCenterLabel {
+  fill: var(--color-text-muted);
+  font-family: var(--font-sans);
+  font-size: 11px;
+}
+
+.readout {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-glass);
+  background: var(--color-bg-surface);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+@keyframes drawLine {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes growBar {
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animateStroke {
+    animation: none;
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+  }
+
+  .animateBar {
+    animation: none;
+    transform: scaleY(1);
+  }
+}

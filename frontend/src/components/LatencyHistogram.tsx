@@ -1,0 +1,229 @@
+import { useRef, useState } from "react";
+import { useContainerWidth } from "../lib/useContainerWidth";
+import { useReducedMotion } from "../lib/useMediaQuery";
+import styles from "./Charts.module.css";
+import { EmptyState } from "./EmptyState";
+import { ErrorState } from "./ErrorState";
+import { GlassCard } from "./GlassCard";
+import { Skeleton } from "./Skeleton";
+
+export interface LatencyHistogramProps {
+  latencies: number[];
+  p50: number;
+  p95: number;
+  loading?: boolean;
+  error?: unknown;
+  onRetry?: () => void;
+}
+
+const EDGES = [1, 3, 10, 30, 100, 300, 1000, 3000, 10000] as const;
+const LABELS = [
+  "1–3ms",
+  "3–10ms",
+  "10–30ms",
+  "30–100",
+  ".1–.3s",
+  ".3–1s",
+  "1–3s",
+  "3–10s",
+] as const;
+const HEIGHT = 220;
+const PAD = { top: 34, right: 16, bottom: 32, left: 32 };
+
+function bucketIndexForMs(ms: number): number {
+  const clamped = Math.max(EDGES[0], Math.min(EDGES[EDGES.length - 1] - 0.001, ms));
+  for (let i = 0; i < EDGES.length - 1; i += 1) {
+    if (clamped < EDGES[i + 1]) return i;
+  }
+  return EDGES.length - 2;
+}
+
+function markerX(ms: number, leftPad: number, plotW: number): number {
+  const minLog = Math.log10(EDGES[0]);
+  const maxLog = Math.log10(EDGES[EDGES.length - 1]);
+  const clamped = Math.max(EDGES[0], Math.min(EDGES[EDGES.length - 1], ms));
+  const ratio = (Math.log10(clamped) - minLog) / (maxLog - minLog);
+  return leftPad + ratio * plotW;
+}
+
+function barClassForBucket(idx: number): string {
+  if (idx <= 2) return styles.barCache;
+  if (idx <= 5) return styles.barSmall;
+  return styles.barLarge;
+}
+
+export function LatencyHistogram({
+  latencies,
+  p50,
+  p95,
+  loading = false,
+  error,
+  onRetry,
+}: LatencyHistogramProps) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const width = useContainerWidth(wrapRef, 520);
+  const reducedMotion = useReducedMotion();
+  const [focusedBucket, setFocusedBucket] = useState<number | null>(null);
+
+  if (loading) {
+    return (
+      <GlassCard className={styles.chartCard} tint="indigo">
+        <Skeleton height="1.25rem" width="12rem" />
+        <Skeleton height="13rem" variant="rect" />
+      </GlassCard>
+    );
+  }
+
+  if (error) {
+    return (
+      <ErrorState
+        headingLevel="h3"
+        message={error instanceof Error ? error.message : "Could not render latency histogram."}
+        onRetry={onRetry}
+        title="Latency chart unavailable"
+      />
+    );
+  }
+
+  if (latencies.length === 0) {
+    return (
+      <GlassCard className={styles.chartCard} tint="indigo">
+        <div className={styles.header}>
+          <h3 className={styles.title}>Latency distribution</h3>
+        </div>
+        <EmptyState
+          description="Log-scale buckets (1 ms to 10 s) fill as requests complete."
+          headingLevel="h3"
+          title="No latency samples"
+        />
+      </GlassCard>
+    );
+  }
+
+  const counts = new Array<number>(LABELS.length).fill(0);
+  for (const ms of latencies) {
+    counts[bucketIndexForMs(ms)] += 1;
+  }
+
+  const maxCount = Math.max(1, ...counts);
+  const plotW = Math.max(160, width - PAD.left - PAD.right);
+  const plotH = HEIGHT - PAD.top - PAD.bottom;
+  const bucketW = plotW / LABELS.length;
+  const gap = Math.min(8, bucketW * 0.2);
+
+  const p50X = markerX(p50, PAD.left, plotW);
+  const p95X = markerX(p95, PAD.left, plotW);
+
+  return (
+    <GlassCard className={styles.chartCard} tint="indigo">
+      <div className={styles.header}>
+        <h3 className={styles.title}>Latency distribution</h3>
+        <span className={styles.summary} data-testid="latency-histogram-summary">
+          p50 {Math.round(p50)} ms · p95 {Math.round(p95)} ms ({latencies.length} samples)
+        </span>
+      </div>
+
+      <div className={styles.wrap} ref={wrapRef}>
+        <svg
+          aria-label={`Latency histogram from 1 ms to 10 s. Median p50 is ${String(Math.round(p50))} ms and p95 is ${String(Math.round(p95))} ms.`}
+          className={styles.svg}
+          role="img"
+          viewBox={`0 0 ${String(width)} ${String(HEIGHT)}`}
+        >
+          {counts.map((count, idx) => {
+            const barH = (count / maxCount) * plotH;
+            const x = PAD.left + idx * bucketW + gap / 2;
+            const w = Math.max(6, bucketW - gap);
+            const y = PAD.top + plotH - barH;
+            return (
+              <g key={LABELS[idx]}>
+                <rect
+                  aria-label={`${LABELS[idx]}: ${String(count)} requests`}
+                  className={[
+                    styles.bar,
+                    barClassForBucket(idx),
+                    !reducedMotion ? styles.animateBar : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  height={Math.max(2, barH)}
+                  onBlur={() => {
+                    setFocusedBucket(null);
+                  }}
+                  onFocus={() => {
+                    setFocusedBucket(idx);
+                  }}
+                  onMouseEnter={() => {
+                    setFocusedBucket(idx);
+                  }}
+                  onMouseLeave={() => {
+                    setFocusedBucket(null);
+                  }}
+                  rx={4}
+                  tabIndex={0}
+                  width={w}
+                  x={x}
+                  y={barH > 0 ? y : PAD.top + plotH - 2}
+                />
+                <text className={styles.axisLabel} textAnchor="middle" x={x + w / 2} y={HEIGHT - 8}>
+                  {LABELS[idx]}
+                </text>
+              </g>
+            );
+          })}
+
+          <line
+            className={styles.markerLineP50}
+            x1={p50X}
+            x2={p50X}
+            y1={PAD.top - 10}
+            y2={PAD.top + plotH}
+          />
+          <text className={styles.markerLabelP50} textAnchor="middle" x={p50X} y={16}>
+            p50 {Math.round(p50)}ms
+          </text>
+
+          <line
+            className={styles.markerLineP95}
+            x1={p95X}
+            x2={p95X}
+            y1={PAD.top - 10}
+            y2={PAD.top + plotH}
+          />
+          <text
+            className={styles.markerLabelP95}
+            textAnchor={p95X > width - 70 ? "end" : "middle"}
+            x={p95X}
+            y={28}
+          >
+            p95 {Math.round(p95)}ms
+          </text>
+        </svg>
+      </div>
+
+      {focusedBucket !== null && (
+        <div aria-live="polite" className={styles.readout}>
+          Bucket {LABELS[focusedBucket]}: {counts[focusedBucket]} requests
+        </div>
+      )}
+
+      <table className="srOnly">
+        <caption>Latency histogram buckets</caption>
+        <thead>
+          <tr>
+            <th>Bucket</th>
+            <th>Count</th>
+          </tr>
+        </thead>
+        <tbody>
+          {LABELS.map((label, idx) => (
+            <tr key={label}>
+              <td>{label}</td>
+              <td>{counts[idx]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </GlassCard>
+  );
+}

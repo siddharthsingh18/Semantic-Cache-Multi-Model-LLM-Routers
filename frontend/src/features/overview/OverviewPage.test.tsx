@@ -153,6 +153,13 @@ describe("OverviewPage", () => {
     expect(screen.getByTestId("kpi-blocked")).toHaveTextContent("14");
     expect(screen.getByTestId("kpi-latency")).toHaveTextContent("4 / 280 ms");
     expect(screen.getByTestId("kpi-accuracy")).toHaveTextContent("not measured");
+    expect(screen.getByTestId("cost-chart-summary")).toHaveTextContent(
+      "Gateway $0.53 vs Baseline $5.23 (est.)",
+    );
+    expect(screen.getByTestId("tier-donut-summary")).toHaveTextContent("300 total · 87% cache");
+    expect(screen.getByTestId("latency-histogram-summary")).toHaveTextContent(
+      "p50 4 ms · p95 280 ms (2 samples)",
+    );
 
     await user.click(screen.getByRole("button", { name: "Guard on" }));
     await waitFor(() => {

@@ -127,3 +127,19 @@
 .ctaLink:hover {
   background: var(--color-pill-hover);
 }
+
+.chartsGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+}
+
+@media (min-width: 900px) {
+  .chartsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .chartWide {
+    grid-column: 1 / -1;
+  }
+}
