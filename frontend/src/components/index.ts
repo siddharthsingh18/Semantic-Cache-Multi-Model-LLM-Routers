@@ -1,6 +1,12 @@
 export { AuroraBackground } from "./AuroraBackground";
 export { AuthErrorBanner, type AuthErrorBannerProps } from "./AuthErrorBanner";
 export { Badge, type BadgeProps, type BadgeTone } from "./Badge";
+export { BottomSheet, type BottomSheetProps, type SheetSnapPoint } from "./BottomSheet";
+export {
+  BottomSheet,
+  type BottomSheetProps,
+  type SheetSnapPoint,
+} from "./BottomSheet";
 export { BrandLockup, type BrandLockupProps } from "./BrandLockup";
 export {
   BrandMark,

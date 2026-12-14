@@ -1,10 +1,7 @@
-import { useId, useLayoutEffect, useRef } from "react";
-import { Badge, Button } from "../../components";
+import { useId } from "react";
+import { Badge, BottomSheet, Button } from "../../components";
 import { formatPercent, formatUsd } from "../../lib/format";
 import type { StatsPopulatedResponse } from "../../lib/types";
-import { useFocusTrap } from "../../lib/useFocusTrap";
-import { useReducedMotion } from "../../lib/useMediaQuery";
-import { computeFlipTransform } from "../../lib/viewTransitions";
 import styles from "./KpiDetailModal.module.css";
 
 export type KpiDetailKey = "requests" | "hit_rate" | "blocked" | "latency" | "accuracy";
@@ -26,36 +23,10 @@ export function KpiDetailModal({
   transitionMode = "transform",
   onClose,
 }: KpiDetailModalProps) {
-  const dialogRef = useRef<HTMLDivElement | null>(null);
   const titleId = useId();
-  const reducedMotion = useReducedMotion();
-
-  useFocusTrap({
-    active: activeKey !== null && stats !== null,
-    containerRef: dialogRef,
-    onEscape: onClose,
-    restoreFocusEl,
-  });
-
-  useLayoutEffect(() => {
-    const el = dialogRef.current;
-    if (!activeKey || !el || reducedMotion || transitionMode !== "transform") return;
-    if (typeof el.animate !== "function") return;
-    const anim = el.animate(
-      [
-        { transform: computeFlipTransform(sourceRect, el), opacity: 0.35 },
-        { transform: "translate3d(0, 0, 0) scale(1)", opacity: 1 },
-      ],
-      { duration: 300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-    );
-    return () => {
-      anim.cancel();
-    };
-  }, [activeKey, reducedMotion, sourceRect, transitionMode]);
-
-  if (!activeKey || !stats) return null;
 
   const content = (() => {
+    if (!activeKey || !stats) return null;
     switch (activeKey) {
       case "requests":
         return {
@@ -128,51 +99,47 @@ export function KpiDetailModal({
   })();
 
   return (
-    <div
-      className={styles.backdrop}
-      data-testid="kpi-detail-backdrop"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
+    <BottomSheet
+      ariaLabelledBy={titleId}
+      backdropTestId="kpi-detail-backdrop"
+      desktopVariant="modal"
+      initialSnap="half"
+      onClose={onClose}
+      open={content !== null}
+      restoreFocusEl={restoreFocusEl}
+      sourceRect={sourceRect}
+      testId="kpi-detail-modal"
+      tint={content?.tint ?? "violet"}
+      transitionMode={transitionMode}
     >
-      <div
-        aria-labelledby={titleId}
-        aria-modal="true"
-        className={[styles.dialog, styles[`tint-${content.tint}`]].join(" ")}
-        data-testid="kpi-detail-modal"
-        data-tint={content.tint}
-        data-transition-mode={reducedMotion ? "instant" : transitionMode}
-        ref={dialogRef}
-        role="dialog"
-        tabIndex={-1}
-      >
-        <div className={styles.header}>
-          <div>
-            <Badge tone="small">{content.badge}</Badge>
-            <h2 className={styles.title} id={titleId} style={{ marginTop: "var(--space-2)" }}>
-              {content.title}
-            </h2>
+      {content && (
+        <div className={styles.sheetContent}>
+          <div className={styles.header}>
+            <div>
+              <Badge tone="small">{content.badge}</Badge>
+              <h2 className={styles.title} id={titleId} style={{ marginTop: "var(--space-2)" }}>
+                {content.title}
+              </h2>
+            </div>
+            <Button aria-label="Close KPI detail" onClick={onClose} variant="ghost">
+              Close
+            </Button>
           </div>
-          <Button aria-label="Close KPI detail" onClick={onClose} variant="ghost">
-            Close
-          </Button>
+
+          <span className={styles.metricHero}>{content.hero}</span>
+
+          <ul className={styles.detailList}>
+            {content.rows.map((row) => (
+              <li className={styles.detailRow} key={row.label}>
+                <span className={styles.detailKey}>{row.label}</span>
+                <span className={styles.detailVal}>{row.value}</span>
+              </li>
+            ))}
+          </ul>
+
+          <p className={styles.note}>{content.note}</p>
         </div>
-
-        <span className={styles.metricHero}>{content.hero}</span>
-
-        <ul className={styles.detailList}>
-          {content.rows.map((row) => (
-            <li className={styles.detailRow} key={row.label}>
-              <span className={styles.detailKey}>{row.label}</span>
-              <span className={styles.detailVal}>{row.value}</span>
-            </li>
-          ))}
-        </ul>
-
-        <p className={styles.note}>{content.note}</p>
-      </div>
-    </div>
+      )}
+    </BottomSheet>
   );
 }

@@ -1,0 +1,124 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  background: var(--color-bg-scrim);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overscroll-behavior: contain;
+}
+
+.desktopBackdropRight {
+  align-items: stretch;
+  justify-content: flex-end;
+}
+
+.desktopBackdropCenter {
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+}
+
+.sheet {
+  position: relative;
+  width: 100%;
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  view-transition-name: detail-expand-card;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-strong);
+  border-bottom: 0;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  box-shadow: var(--shadow-card);
+  padding: var(--space-2) var(--space-4) max(var(--space-6), env(safe-area-inset-bottom, 0px));
+  overscroll-behavior: contain;
+  overflow: hidden;
+  will-change: transform;
+}
+
+.desktopDrawer {
+  width: 100%;
+  max-width: min(640px, 100vw);
+  height: 100%;
+  max-height: 100dvh;
+  border-radius: 0;
+  border-bottom: 1px solid var(--color-border-glass);
+  border-right: 0;
+  padding: var(--space-6);
+}
+
+.desktopModal {
+  width: 100%;
+  max-width: 520px;
+  max-height: min(86dvh, 720px);
+  border-radius: var(--radius-card);
+  border-bottom: 1px solid var(--color-border-strong);
+  padding: var(--space-6);
+}
+
+@supports (backdrop-filter: blur(24px)) {
+  .sheet {
+    background: var(--color-bg-glass);
+    backdrop-filter: blur(var(--blur-glass));
+    -webkit-backdrop-filter: blur(var(--blur-glass));
+  }
+}
+
+.tint-violet {
+  border-color: var(--color-border-violet);
+  box-shadow: var(--shadow-card-violet), var(--shadow-inset-highlight);
+}
+
+.tint-teal {
+  border-color: var(--color-border-teal);
+  box-shadow: var(--shadow-card-teal), var(--shadow-inset-highlight);
+}
+
+.tint-indigo {
+  border-color: var(--color-border-indigo);
+  box-shadow: var(--shadow-card-indigo), var(--shadow-inset-highlight);
+}
+
+.handleBar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--space-2) 0 var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: grab;
+  touch-action: none;
+  flex-shrink: 0;
+}
+
+.handleBar:active {
+  cursor: grabbing;
+}
+
+.handlePill {
+  width: 40px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--color-border-strong);
+}
+
+.snapHint {
+  font-size: 11px;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+}

@@ -24,6 +24,12 @@
   box-shadow: var(--shadow-card-violet), var(--shadow-inset-highlight);
 }
 
+.sheetContent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
 .tint-violet {
   border-color: var(--color-border-violet);
   box-shadow: var(--shadow-card-violet), var(--shadow-inset-highlight);

@@ -1,9 +1,11 @@
-import { type MouseEvent, useRef } from "react";
+import { type MouseEvent, type TouchEvent, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Badge, BrandLockup, BrandMark, ErrorBoundary } from "../components";
 import { useAuthCredentials } from "../lib/authStore";
 import { useConnectionStatus } from "../lib/connectionStore";
 import { getTimeGreeting } from "../lib/format";
+import { triggerHaptic } from "../lib/haptics";
 import { useHealth } from "../lib/queries";
 import { useGlidingIndicator } from "../lib/useGlidingIndicator";
 import { useTransition } from "../lib/useTransition";
@@ -24,6 +26,7 @@ const NAV_ITEMS: NavSpec[] = [
 ];
 
 export function AppShell() {
+  const qc = useQueryClient();
   const health = useHealth();
   const conn = useConnectionStatus();
   const creds = useAuthCredentials();
@@ -33,6 +36,135 @@ export function AppShell() {
   const navListRef = useRef<HTMLElement | null>(null);
   const navItemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const hasCreds = Boolean(creds.apiKey.trim() || creds.adminToken.trim());
+
+  const [pullPx, setPullPx] = useState(0);
+  const [refreshingPull, setRefreshingPull] = useState(false);
+  const touchGestureRef = useRef<{
+    startX: number;
+    startY: number;
+    startTs: number;
+    startScrollY: number;
+    lockedMode: "none" | "pull" | "swipe" | "ignore";
+  } | null>(null);
+
+  const isTouchEligibleTarget = (target: EventTarget | null): boolean => {
+    if (!(target instanceof Element)) return false;
+    if (
+      target.closest(
+        'input, textarea, select, [role="slider"], [role="dialog"], [data-no-tab-swipe]',
+      )
+    ) {
+      return false;
+    }
+    let cur: Element | null = target;
+    while (cur && cur !== document.body) {
+      if (cur.scrollWidth > cur.clientWidth + 4) {
+        const overflowX = window.getComputedStyle(cur).overflowX;
+        if (overflowX === "auto" || overflowX === "scroll") {
+          return false;
+        }
+      }
+      cur = cur.parentElement;
+    }
+    return true;
+  };
+
+  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    if (event.touches.length !== 1 || !isTouchEligibleTarget(event.target)) {
+      touchGestureRef.current = null;
+      return;
+    }
+    const touch = event.touches[0];
+    touchGestureRef.current = {
+      startX: touch.clientX,
+      startY: touch.clientY,
+      startTs: performance.now(),
+      startScrollY: typeof window !== "undefined" ? window.scrollY : 0,
+      lockedMode: "none",
+    };
+  };
+
+  const handleTouchMove = (event: TouchEvent<HTMLDivElement>) => {
+    const gesture = touchGestureRef.current;
+    if (!gesture || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    const dx = touch.clientX - gesture.startX;
+    const dy = touch.clientY - gesture.startY;
+
+    if (gesture.lockedMode === "none") {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.45) {
+        gesture.lockedMode = "swipe";
+      } else if (dy > 0 && gesture.startScrollY <= 1 && window.scrollY <= 1) {
+        gesture.lockedMode = "pull";
+      } else {
+        gesture.lockedMode = "ignore";
+        return;
+      }
+    }
+
+    if (gesture.lockedMode === "pull") {
+      const clamped = Math.max(0, Math.min(96, dy * 0.55));
+      setPullPx(clamped);
+    }
+  };
+
+  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    const gesture = touchGestureRef.current;
+    touchGestureRef.current = null;
+    if (!gesture) return;
+
+    const touch = event.changedTouches[0];
+    const dx = touch ? touch.clientX - gesture.startX : 0;
+    const dy = touch ? touch.clientY - gesture.startY : 0;
+    const dt = performance.now() - gesture.startTs;
+
+    if (gesture.lockedMode === "pull") {
+      if (pullPx >= 64) {
+        triggerHaptic(10);
+        setRefreshingPull(true);
+        void qc.invalidateQueries().finally(() => {
+          window.setTimeout(() => {
+            setRefreshingPull(false);
+          }, 400);
+        });
+      }
+      if (!reducedMotion && pullPx > 0) {
+        void import("motion/react").then(({ animate }) => {
+          animate(pullPx, 0, {
+            type: "spring",
+            stiffness: 360,
+            damping: 30,
+            onUpdate: (v) => {
+              setPullPx(v);
+            },
+          });
+        });
+      } else {
+        setPullPx(0);
+      }
+      return;
+    }
+
+    const sel = typeof window !== "undefined" ? window.getSelection()?.toString() : "";
+    if (
+      gesture.lockedMode === "swipe" &&
+      !sel &&
+      dt < 650 &&
+      Math.abs(dx) >= 60 &&
+      Math.abs(dx) > Math.abs(dy) * 1.8 &&
+      activeNavIndex >= 0
+    ) {
+      const nextIndex = dx < 0 ? activeNavIndex + 1 : activeNavIndex - 1;
+      const target = NAV_ITEMS[nextIndex];
+      if (target) {
+        triggerHaptic(10);
+        startTransition(() => {
+          navigate(target.to);
+        });
+      }
+    }
+  };
 
   const activeNavIndex = NAV_ITEMS.findIndex((item) =>
     item.end ? location.pathname === item.to : location.pathname.startsWith(item.to),
@@ -127,7 +259,45 @@ export function AppShell() {
         )}
       </aside>
 
-      <div className={styles.workspace}>
+      <div
+        className={styles.workspace}
+        data-testid="app-workspace"
+        onTouchEnd={handleTouchEnd}
+        onTouchMove={handleTouchMove}
+        onTouchStart={handleTouchStart}
+      >
+        {(pullPx > 2 || refreshingPull) && (
+          <div
+            aria-live="polite"
+            className={styles.pullIndicator}
+            data-testid="pull-refresh-indicator"
+            role="status"
+            style={{
+              opacity: refreshingPull ? 1 : Math.min(1, pullPx / 52),
+              transform: `translate3d(-50%, ${String(Math.round(refreshingPull ? 12 : Math.min(44, pullPx * 0.45)))}px, 0)`,
+            }}
+          >
+            <span
+              aria-hidden="true"
+              className={styles.pullOrb}
+              data-testid="pull-refresh-orb"
+              style={
+                reducedMotion
+                  ? undefined
+                  : {
+                      transform: `scaleX(${(1 - Math.min(0.18, pullPx / 520)).toFixed(3)}) scaleY(${(1 + Math.min(0.48, pullPx / 180)).toFixed(3)})`,
+                    }
+              }
+            />
+            <span>
+              {refreshingPull
+                ? "Refreshing telemetry…"
+                : pullPx >= 64
+                  ? "Release to refresh"
+                  : "Pull down to refresh"}
+            </span>
+          </div>
+        )}
         <header className={styles.topBar}>
           <div className={styles.greetingBlock}>
             <span className={styles.brandMobile}>

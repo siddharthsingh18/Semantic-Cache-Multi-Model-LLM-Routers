@@ -21,6 +21,7 @@ body {
   background-color: var(--color-bg-base);
   color: var(--color-text-primary);
   overflow-x: clip;
+  overscroll-behavior-y: contain;
 }
 
 #root {
