@@ -98,6 +98,16 @@ test.describe("Visual snapshots per route", () => {
       }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await page.setViewportSize({ width: vp.width, height: vp.height });
+        await page.addInitScript(() => {
+          const OrigDate = Date;
+          const fixedHours = 15;
+          class SnapshotDate extends OrigDate {
+            override getHours(): number {
+              return fixedHours;
+            }
+          }
+          globalThis.Date = SnapshotDate as unknown as DateConstructor;
+        });
 
         await page.route("**/api/stats", (r) => r.fulfill({ json: MOCK_STATS }));
         await page.route("**/api/log", (r) => r.fulfill({ json: MOCK_LOG }));
@@ -112,7 +122,6 @@ test.describe("Visual snapshots per route", () => {
         await expect(page).toHaveScreenshot(`${route.name}-${vp.name}.png`, {
           animations: "disabled",
           maxDiffPixelRatio: 0.03,
-          mask: [page.getByText(/Good (morning|afternoon|evening)/)],
         });
       });
     }

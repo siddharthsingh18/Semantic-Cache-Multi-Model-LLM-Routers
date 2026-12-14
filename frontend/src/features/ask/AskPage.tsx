@@ -165,20 +165,23 @@ export function AskPage() {
                 </div>
               )}
               {samplePrompts.length > 0 && (
-                <div className={styles.chips}>
-                  {samplePrompts.map((sample) => (
-                    <Chip
-                      key={sample}
-                      onClick={() => {
-                        setQuestion(sample);
-                        void submitPrompt(sample);
-                      }}
-                      selected={question === sample}
-                    >
-                      {sample}
-                    </Chip>
-                  ))}
-                </div>
+                <>
+                  <span className={styles.examplesLabel}>Try an example</span>
+                  <div className={styles.chips}>
+                    {samplePrompts.map((sample) => (
+                      <Chip
+                        key={sample}
+                        onClick={() => {
+                          setQuestion(sample);
+                          void submitPrompt(sample);
+                        }}
+                        selected={question === sample}
+                      >
+                        {sample}
+                      </Chip>
+                    ))}
+                  </div>
+                </>
               )}
             </div>
 

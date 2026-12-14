@@ -1,19 +1,19 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-4);
 }
 
 .header {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .headline {
   font-size: var(--font-size-4xl);
   color: var(--color-text-primary);
-  max-width: 18ch;
+  max-width: 22ch;
 }
 
 .subhead {
@@ -32,7 +32,7 @@
   display: flex;
   flex-direction: column-reverse;
   align-items: center;
-  gap: var(--space-5);
+  gap: var(--space-3);
 }
 
 .heroMain {
@@ -48,13 +48,35 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transform: scale(0.82);
+  margin: calc(-1 * var(--space-4)) 0;
 }
 
 @media (min-width: 680px) {
+  .page {
+    gap: var(--space-6);
+  }
+
+  .header {
+    gap: var(--space-3);
+  }
+
   .heroLayout {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
+    gap: var(--space-5);
+  }
+
+  .heroOrbSlot {
+    transform: none;
+    margin: 0;
+  }
+}
+
+@media (min-width: 900px) {
+  .headline {
+    max-width: none;
   }
 }
 
@@ -122,7 +144,11 @@
 }
 
 .kpiLabel {
+  display: flex;
+  align-items: flex-start;
+  min-height: 2.5em;
   font-size: var(--font-size-xs);
+  line-height: 1.25;
   color: var(--color-text-muted);
   text-transform: uppercase;
   letter-spacing: var(--tracking-caps);

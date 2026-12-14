@@ -111,7 +111,7 @@
   --duration-aurora-c: 88s;
 
   /* Z-index layers */
-  --z-aurora: 0;
+  --z-aurora: -1;
   --z-content: 1;
   --z-sticky: 20;
   --z-nav: 30;
