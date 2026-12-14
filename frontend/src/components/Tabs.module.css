@@ -5,6 +5,7 @@
 }
 
 .tablist {
+  position: relative;
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -15,7 +16,23 @@
   align-self: flex-start;
 }
 
+.indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-violet-soft);
+  border: 1px solid var(--color-border-violet);
+  pointer-events: none;
+  transition:
+    transform var(--duration-change) var(--ease-out-expo),
+    opacity var(--duration-tap) var(--ease-out-expo);
+}
+
 .tab {
+  position: relative;
+  z-index: 1;
   min-height: var(--touch-min);
   padding: 0 var(--space-4);
   border: 0;
@@ -25,9 +42,7 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   cursor: pointer;
-  transition:
-    background-color var(--duration-change) var(--ease-out-expo),
-    color var(--duration-change) var(--ease-out-expo);
+  transition: color var(--duration-change) var(--ease-out-expo);
 }
 
 .tab:hover:not(:disabled) {
@@ -35,7 +50,6 @@
 }
 
 .tabActive {
-  background: var(--color-accent-violet-soft);
   color: var(--color-text-primary);
 }
 
@@ -46,4 +60,11 @@
 
 .panel {
   min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .indicator,
+  .tab {
+    transition: none;
+  }
 }

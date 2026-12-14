@@ -8,13 +8,15 @@ import {
   ErrorState,
   GlassCard,
   type GlassCardTint,
+  HeadlineReveal,
   Skeleton,
 } from "../../components";
 import { isAuthError } from "../../lib/api";
 import { formatUsd } from "../../lib/format";
 import { useLog } from "../../lib/queries";
 import type { GatewayRecord } from "../../lib/types";
-import { useMediaQuery } from "../../lib/useMediaQuery";
+import { useMediaQuery, useReducedMotion } from "../../lib/useMediaQuery";
+import { runViewTransition } from "../../lib/viewTransitions";
 import { LogDrawer } from "./LogDrawer";
 import styles from "./LogPage.module.css";
 
@@ -207,11 +209,16 @@ function ResultIndicator({ row }: { row: GatewayRecord }) {
 export function LogPage() {
   const log = useLog();
   const isDesktop = useMediaQuery("(min-width: 900px)");
+  const reducedMotion = useReducedMotion();
 
   const [filter, setFilter] = useState<LogFilter>("all");
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [restoreEl, setRestoreEl] = useState<HTMLElement | null>(null);
+  const [sourceRect, setSourceRect] = useState<DOMRect | null>(null);
+  const [transitionMode, setTransitionMode] = useState<"view-transition" | "transform" | "instant">(
+    "transform",
+  );
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(640);
 
@@ -338,8 +345,13 @@ export function LogPage() {
 
   const openRow = (row: GatewayRecord, focusTarget?: HTMLElement | null) => {
     const triggerEl = focusTarget ?? rowBtnRefs.current.get(row.response_id) ?? null;
-    setRestoreEl(triggerEl);
-    setSelectedId(row.response_id);
+    const rect = triggerEl?.getBoundingClientRect() ?? null;
+    const res = runViewTransition(() => {
+      setRestoreEl(triggerEl);
+      setSourceRect(rect);
+      setSelectedId(row.response_id);
+    }, reducedMotion);
+    setTransitionMode(res.mode);
   };
 
   const handleScroll = (event: UIEvent<HTMLDivElement>) => {
@@ -350,7 +362,7 @@ export function LogPage() {
     <div className={styles.page}>
       <header className={styles.header}>
         <div className={styles.titleGroup}>
-          <h1 className={styles.headline}>Request Log</h1>
+          <HeadlineReveal className={styles.headline}>Request Log</HeadlineReveal>
           <p className={styles.subhead} data-testid="log-count-summary">
             {orderedRows.length === 0
               ? "Recent gateway decisions"
@@ -585,10 +597,14 @@ export function LogPage() {
 
       <LogDrawer
         onClose={() => {
-          setSelectedId(null);
+          runViewTransition(() => {
+            setSelectedId(null);
+          }, reducedMotion);
         }}
         record={selectedRecord}
         restoreFocusEl={restoreEl}
+        sourceRect={sourceRect}
+        transitionMode={transitionMode}
       />
     </div>
   );

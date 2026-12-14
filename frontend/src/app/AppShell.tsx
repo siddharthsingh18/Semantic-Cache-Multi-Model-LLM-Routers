@@ -1,8 +1,12 @@
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { type MouseEvent, useRef } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Badge, ErrorBoundary } from "../components";
 import { useAuthCredentials } from "../lib/authStore";
 import { getTimeGreeting } from "../lib/format";
 import { useHealth } from "../lib/queries";
+import { useGlidingIndicator } from "../lib/useGlidingIndicator";
+import { useReducedMotion } from "../lib/useMediaQuery";
+import { runViewTransition } from "../lib/viewTransitions";
 import styles from "./AppShell.module.css";
 
 interface NavSpec {
@@ -22,7 +26,36 @@ const NAV_ITEMS: NavSpec[] = [
 export function AppShell() {
   const health = useHealth();
   const creds = useAuthCredentials();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const reducedMotion = useReducedMotion();
+  const navListRef = useRef<HTMLElement | null>(null);
+  const navItemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const hasCreds = Boolean(creds.apiKey.trim() || creds.adminToken.trim());
+
+  const activeNavIndex = NAV_ITEMS.findIndex((item) =>
+    item.end ? location.pathname === item.to : location.pathname.startsWith(item.to),
+  );
+  const navIndicator = useGlidingIndicator(navItemRefs, navListRef, activeNavIndex, [
+    location.pathname,
+  ]);
+
+  const handleNavClick = (event: MouseEvent<HTMLAnchorElement>, to: string) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.shiftKey
+    ) {
+      return;
+    }
+    event.preventDefault();
+    runViewTransition(() => {
+      navigate(to);
+    }, reducedMotion);
+  };
 
   const healthStatus = health.isError
     ? "offline"
@@ -49,14 +82,27 @@ export function AppShell() {
           <span className={styles.brandSub}>Cache · Guard · Router</span>
         </div>
 
-        <nav aria-label="Gateway routes" className={styles.navList}>
-          {NAV_ITEMS.map((item) => (
+        <nav aria-label="Gateway routes" className={styles.navList} ref={navListRef}>
+          <span
+            aria-hidden="true"
+            className={styles.navIndicator}
+            data-active-index={String(activeNavIndex)}
+            data-testid="nav-gliding-indicator"
+            style={navIndicator.style}
+          />
+          {NAV_ITEMS.map((item, idx) => (
             <NavLink
               className={({ isActive }) =>
                 [styles.navItem, isActive ? styles.navItemActive : ""].filter(Boolean).join(" ")
               }
               end={item.end}
               key={item.to}
+              onClick={(event) => {
+                handleNavClick(event, item.to);
+              }}
+              ref={(el) => {
+                navItemRefs.current[idx] = el;
+              }}
               to={item.to}
             >
               <span aria-hidden="true" className={styles.navIcon}>

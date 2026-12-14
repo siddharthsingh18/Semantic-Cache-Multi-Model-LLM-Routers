@@ -1,21 +1,32 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Badge, Button } from "../../components";
 import { useFeedback } from "../../lib/queries";
 import type { GatewayRecord } from "../../lib/types";
 import { useFocusTrap } from "../../lib/useFocusTrap";
+import { useReducedMotion } from "../../lib/useMediaQuery";
+import { computeFlipTransform } from "../../lib/viewTransitions";
 import { DecisionTrace } from "../ask/DecisionTrace";
 import styles from "./LogDrawer.module.css";
 
 export interface LogDrawerProps {
   record: GatewayRecord | null;
   restoreFocusEl: HTMLElement | null;
+  sourceRect?: DOMRect | null;
+  transitionMode?: "view-transition" | "transform" | "instant";
   onClose: () => void;
 }
 
-export function LogDrawer({ record, restoreFocusEl, onClose }: LogDrawerProps) {
+export function LogDrawer({
+  record,
+  restoreFocusEl,
+  sourceRect = null,
+  transitionMode = "transform",
+  onClose,
+}: LogDrawerProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const titleId = useId();
   const feedback = useFeedback();
+  const reducedMotion = useReducedMotion();
 
   const [rawOpen, setRawOpen] = useState(false);
   const [feedbackSent, setFeedbackSent] = useState<"up" | "down" | null>(null);
@@ -28,6 +39,23 @@ export function LogDrawer({ record, restoreFocusEl, onClose }: LogDrawerProps) {
     setFeedbackQuarantined(false);
     setFeedbackError(null);
   }, [record?.response_id]);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!record || !panel || reducedMotion || transitionMode !== "transform") return;
+    if (typeof panel.animate !== "function") return;
+    const initialTransform = computeFlipTransform(sourceRect, panel);
+    const anim = panel.animate(
+      [
+        { transform: initialTransform, opacity: 0.35 },
+        { transform: "translate3d(0, 0, 0) scale(1)", opacity: 1 },
+      ],
+      { duration: 300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
+    return () => {
+      anim.cancel();
+    };
+  }, [record, reducedMotion, sourceRect, transitionMode]);
 
   useFocusTrap({
     active: record !== null,
@@ -76,6 +104,7 @@ export function LogDrawer({ record, restoreFocusEl, onClose }: LogDrawerProps) {
         aria-modal="true"
         className={styles.panel}
         data-testid="log-drawer"
+        data-transition-mode={reducedMotion ? "instant" : transitionMode}
         ref={panelRef}
         role="dialog"
         tabIndex={-1}

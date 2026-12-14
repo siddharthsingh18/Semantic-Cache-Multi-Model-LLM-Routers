@@ -1,0 +1,53 @@
+.heading {
+  position: relative;
+}
+
+.measurer {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.28em;
+}
+
+.wordMeasure {
+  display: inline-block;
+}
+
+.lineMask {
+  display: block;
+  overflow: hidden;
+}
+
+.lineInner {
+  display: inline-block;
+  will-change: transform, opacity;
+  animation: lineReveal var(--duration-hero) var(--ease-out-expo) both;
+}
+
+.lineStatic {
+  display: inline-block;
+}
+
+@keyframes lineReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 105%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lineInner {
+    animation: none;
+    transform: none;
+    opacity: 1;
+  }
+}

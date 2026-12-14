@@ -1,4 +1,5 @@
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, ReactNode } from "react";
+import { useReducedMotion } from "../lib/useMediaQuery";
 import styles from "./GlassCard.module.css";
 
 export type GlassCardTint = "violet" | "teal" | "indigo";
@@ -6,6 +7,7 @@ export type GlassCardTint = "violet" | "teal" | "indigo";
 interface GlassCardBaseProps {
   tint?: GlassCardTint;
   pressable?: boolean;
+  enterIndex?: number;
   className?: string;
   children: ReactNode;
 }
@@ -29,39 +31,51 @@ function isInteractive(props: GlassCardProps): props is InteractiveGlassCardProp
 }
 
 export function GlassCard(props: GlassCardProps) {
-  const { tint, pressable = false, className, children } = props;
+  const { tint, pressable = false, enterIndex, className, children } = props;
+  const reducedMotion = useReducedMotion();
   const interactive = isInteractive(props);
+  const shouldStagger = typeof enterIndex === "number" && !reducedMotion;
 
   const classes = [
     styles.card,
     tint ? styles[`tint-${tint}`] : "",
     interactive ? styles.interactive : "",
     pressable ? styles.pressable : "",
+    shouldStagger ? styles.entering : "",
     className ?? "",
   ]
     .filter(Boolean)
     .join(" ");
+
+  const staggerStyle = shouldStagger
+    ? ({ "--enter-index": enterIndex } as CSSProperties)
+    : undefined;
 
   if (interactive) {
     const {
       as: _as,
       tint: _tint,
       pressable: _pressable,
+      enterIndex: _enterIndex,
       className: _className,
       children: _children,
+      style,
       ...buttonProps
     } = props;
     void _as;
     void _tint;
     void _pressable;
+    void _enterIndex;
     void _className;
     void _children;
 
     return (
       <button
         className={classes}
+        data-enter-index={shouldStagger ? String(enterIndex) : undefined}
         data-pressable={pressable ? "true" : "false"}
         data-tint={tint ?? "neutral"}
+        style={staggerStyle ? { ...staggerStyle, ...style } : style}
         type="button"
         {...buttonProps}
       >
@@ -74,13 +88,16 @@ export function GlassCard(props: GlassCardProps) {
     as: Tag = "div",
     tint: _tint,
     pressable: _pressable,
+    enterIndex: _enterIndex,
     className: _className,
     children: _children,
     onClick: _onClick,
+    style,
     ...elementProps
   } = props;
   void _tint;
   void _pressable;
+  void _enterIndex;
   void _className;
   void _children;
   void _onClick;
@@ -88,8 +105,10 @@ export function GlassCard(props: GlassCardProps) {
   return (
     <Tag
       className={classes}
+      data-enter-index={shouldStagger ? String(enterIndex) : undefined}
       data-pressable={pressable ? "true" : "false"}
       data-tint={tint ?? "neutral"}
+      style={staggerStyle ? { ...staggerStyle, ...style } : style}
       {...elementProps}
     >
       {children}

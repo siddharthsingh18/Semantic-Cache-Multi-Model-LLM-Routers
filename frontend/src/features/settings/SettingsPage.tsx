@@ -1,5 +1,5 @@
 import { type FormEvent, useId, useState } from "react";
-import { Badge, Button, GlassCard, Toast } from "../../components";
+import { Badge, Button, GlassCard, HeadlineReveal, Toast } from "../../components";
 import { clearAuthCredentials, setAuthCredentials, useAuthCredentials } from "../../lib/authStore";
 import styles from "./SettingsPage.module.css";
 
@@ -31,13 +31,13 @@ export function SettingsPage() {
   return (
     <div className={styles.page}>
       <div className={styles.header}>
-        <h1 className={styles.title}>Settings</h1>
+        <HeadlineReveal className={styles.title}>Settings</HeadlineReveal>
         <p className={styles.subtitle}>
           API keys and admin tokens stay strictly in memory and are never written to localStorage.
         </p>
       </div>
 
-      <GlassCard className={styles.stack} tint="violet">
+      <GlassCard className={styles.stack} enterIndex={0} tint="violet">
         <div
           style={{
             display: "flex",

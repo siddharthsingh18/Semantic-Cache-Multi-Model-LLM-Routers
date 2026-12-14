@@ -52,13 +52,30 @@
 }
 
 .navList {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-1);
   width: 100%;
 }
 
+.navIndicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-violet-soft);
+  border: 1px solid var(--color-border-violet);
+  pointer-events: none;
+  transition:
+    transform var(--duration-change) var(--ease-out-expo),
+    opacity var(--duration-tap) var(--ease-out-expo);
+}
+
 .navItem {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -81,8 +98,13 @@
 
 .navItemActive {
   color: var(--color-text-primary);
-  background: var(--color-accent-violet-soft);
-  border: 1px solid var(--color-border-violet);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navIndicator,
+  .navItem {
+    transition: none;
+  }
 }
 
 .navIcon {

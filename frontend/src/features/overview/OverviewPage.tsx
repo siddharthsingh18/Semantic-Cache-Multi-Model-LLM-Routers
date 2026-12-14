@@ -10,6 +10,7 @@ import {
   ErrorBoundary,
   GatewayOrb,
   GlassCard,
+  HeadlineReveal,
   LatencyHistogram,
   Skeleton,
   TierDonut,
@@ -20,6 +21,9 @@ import { formatPercent, formatUsd } from "../../lib/format";
 import { useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
 import { useCountUp } from "../../lib/useCountUp";
+import { useReducedMotion } from "../../lib/useMediaQuery";
+import { runViewTransition } from "../../lib/viewTransitions";
+import { type KpiDetailKey, KpiDetailModal } from "./KpiDetailModal";
 import styles from "./OverviewPage.module.css";
 
 interface OverviewToastState {
@@ -32,8 +36,13 @@ export function OverviewPage() {
   const stats = useStats();
   const replay = useReplay();
   const reset = useReset();
+  const reducedMotion = useReducedMotion();
   const [toast, setToast] = useState<OverviewToastState | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
+  const [activeKpi, setActiveKpi] = useState<KpiDetailKey | null>(null);
+  const [kpiRestoreEl, setKpiRestoreEl] = useState<HTMLElement | null>(null);
+  const [kpiSourceRect, setKpiSourceRect] = useState<DOMRect | null>(null);
+  const [kpiMode, setKpiMode] = useState<"view-transition" | "transform" | "instant">("transform");
   const [orbTelemetry, setOrbTelemetry] = useState({
     requestRate: 0,
     hitSignal: 0,
@@ -180,9 +189,9 @@ export function OverviewPage() {
   return (
     <div className={styles.page}>
       <section aria-labelledby="overview-headline" className={styles.header}>
-        <h1 className={styles.headline} id="overview-headline">
+        <HeadlineReveal className={styles.headline} id="overview-headline">
           Spend less. Answer cleanly.
-        </h1>
+        </HeadlineReveal>
         <p className={styles.subhead} data-testid="overview-subhead">
           {subhead}
         </p>
@@ -242,7 +251,7 @@ export function OverviewPage() {
 
       {populated && (
         <>
-          <GlassCard className={styles.heroCard} tint="violet">
+          <GlassCard className={styles.heroCard} enterIndex={0} tint="violet">
             <div className={styles.heroLayout}>
               <div className={styles.heroMain}>
                 <div className={styles.heroTop}>
@@ -298,7 +307,24 @@ export function OverviewPage() {
           </GlassCard>
 
           <section aria-label="Gateway KPIs" className={styles.kpiGrid}>
-            <GlassCard className={styles.kpiTile} tint="violet">
+            <GlassCard
+              as="button"
+              className={styles.kpiTile}
+              data-testid="kpi-card-requests"
+              enterIndex={1}
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                const el = event.currentTarget;
+                const res = runViewTransition(() => {
+                  setKpiRestoreEl(el);
+                  setKpiSourceRect(rect);
+                  setActiveKpi("requests");
+                }, reducedMotion);
+                setKpiMode(res.mode);
+              }}
+              pressable
+              tint="violet"
+            >
               <span className={styles.kpiLabel}>Requests</span>
               <span className={styles.kpiValue} data-testid="kpi-requests">
                 {Math.round(animatedRequests).toLocaleString()}
@@ -306,7 +332,24 @@ export function OverviewPage() {
               <span className={styles.kpiSub}>{splitSummary || "no routed misses"}</span>
             </GlassCard>
 
-            <GlassCard className={styles.kpiTile} tint="teal">
+            <GlassCard
+              as="button"
+              className={styles.kpiTile}
+              data-testid="kpi-card-hit-rate"
+              enterIndex={2}
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                const el = event.currentTarget;
+                const res = runViewTransition(() => {
+                  setKpiRestoreEl(el);
+                  setKpiSourceRect(rect);
+                  setActiveKpi("hit_rate");
+                }, reducedMotion);
+                setKpiMode(res.mode);
+              }}
+              pressable
+              tint="teal"
+            >
               <span className={styles.kpiLabel}>Cache hit rate</span>
               <span className={styles.kpiValue} data-testid="kpi-hit-rate">
                 {Math.round(animatedHitRate)}%
@@ -316,7 +359,24 @@ export function OverviewPage() {
               </span>
             </GlassCard>
 
-            <GlassCard className={styles.kpiTile} tint="violet">
+            <GlassCard
+              as="button"
+              className={styles.kpiTile}
+              data-testid="kpi-card-blocked"
+              enterIndex={3}
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                const el = event.currentTarget;
+                const res = runViewTransition(() => {
+                  setKpiRestoreEl(el);
+                  setKpiSourceRect(rect);
+                  setActiveKpi("blocked");
+                }, reducedMotion);
+                setKpiMode(res.mode);
+              }}
+              pressable
+              tint="violet"
+            >
               <span className={styles.kpiLabel}>Near-misses blocked</span>
               <span className={styles.kpiValue} data-testid="kpi-blocked">
                 {Math.round(animatedBlocked).toLocaleString()}
@@ -326,7 +386,24 @@ export function OverviewPage() {
               </span>
             </GlassCard>
 
-            <GlassCard className={styles.kpiTile} tint="indigo">
+            <GlassCard
+              as="button"
+              className={styles.kpiTile}
+              data-testid="kpi-card-latency"
+              enterIndex={4}
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                const el = event.currentTarget;
+                const res = runViewTransition(() => {
+                  setKpiRestoreEl(el);
+                  setKpiSourceRect(rect);
+                  setActiveKpi("latency");
+                }, reducedMotion);
+                setKpiMode(res.mode);
+              }}
+              pressable
+              tint="indigo"
+            >
               <span className={styles.kpiLabel}>Latency p50 / p95</span>
               <span className={styles.kpiValue} data-testid="kpi-latency">
                 {Math.round(populated.p50)} / {Math.round(populated.p95)} ms
@@ -334,7 +411,24 @@ export function OverviewPage() {
               <span className={styles.kpiSub}>median / 95th percentile</span>
             </GlassCard>
 
-            <GlassCard className={styles.kpiTile} tint="teal">
+            <GlassCard
+              as="button"
+              className={styles.kpiTile}
+              data-testid="kpi-card-accuracy"
+              enterIndex={5}
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                const el = event.currentTarget;
+                const res = runViewTransition(() => {
+                  setKpiRestoreEl(el);
+                  setKpiSourceRect(rect);
+                  setActiveKpi("accuracy");
+                }, reducedMotion);
+                setKpiMode(res.mode);
+              }}
+              pressable
+              tint="teal"
+            >
               <span className={styles.kpiLabel}>Accuracy</span>
               <span className={styles.kpiValue} data-testid="kpi-accuracy">
                 {populated.accuracy === null
@@ -392,6 +486,19 @@ export function OverviewPage() {
           </section>
         </>
       )}
+
+      <KpiDetailModal
+        activeKey={activeKpi}
+        onClose={() => {
+          runViewTransition(() => {
+            setActiveKpi(null);
+          }, reducedMotion);
+        }}
+        restoreFocusEl={kpiRestoreEl}
+        sourceRect={kpiSourceRect}
+        stats={populated}
+        transitionMode={kpiMode}
+      />
 
       <Toast
         description={toast?.description}

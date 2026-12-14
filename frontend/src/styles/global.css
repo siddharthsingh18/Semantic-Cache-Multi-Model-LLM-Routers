@@ -72,3 +72,17 @@ a {
   white-space: nowrap;
   border: 0;
 }
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--duration-change);
+  animation-timing-function: var(--ease-out-expo);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

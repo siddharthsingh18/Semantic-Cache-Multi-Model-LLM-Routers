@@ -105,6 +105,7 @@
   --duration-tap: 150ms;
   --duration-change: 300ms;
   --duration-hero: 700ms;
+  --duration-stagger: 60ms;
   --duration-aurora-a: 64s;
   --duration-aurora-b: 76s;
   --duration-aurora-c: 88s;
@@ -123,5 +124,6 @@
     --duration-tap: 0ms;
     --duration-change: 0ms;
     --duration-hero: 0ms;
+    --duration-stagger: 0ms;
   }
 }

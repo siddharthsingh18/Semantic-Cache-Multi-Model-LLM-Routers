@@ -6,6 +6,7 @@ import {
   Chip,
   EmptyState,
   GlassCard,
+  HeadlineReveal,
   Skeleton,
   Spinner,
   Toast,
@@ -124,13 +125,13 @@ export function AskPage() {
   return (
     <div className={styles.page}>
       <div className={styles.header}>
-        <h1 className={styles.title}>Ask</h1>
+        <HeadlineReveal className={styles.title}>Ask</HeadlineReveal>
         <p className={styles.subtitle}>
           Send a prompt through semantic cache, YAML slot guard, and the cost-aware router.
         </p>
       </div>
 
-      <GlassCard tint="violet">
+      <GlassCard enterIndex={0} tint="violet">
         <form className={styles.composer} onSubmit={handleSubmit}>
           <label className={styles.label} htmlFor={textareaId}>
             Prompt
