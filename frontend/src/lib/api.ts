@@ -1,5 +1,6 @@
 import type { ZodType } from "zod";
 import { getAuthCredentials } from "./authStore";
+import { markConnectionFailure, markConnectionSuccess } from "./connectionStore";
 import {
   type AdminPurgeRequest,
   adminPurgeResponseSchema,
@@ -192,16 +193,38 @@ async function requestJson<T>(
   return parsed.data;
 }
 
+async function trackPolling<T>(promise: Promise<T>): Promise<T> {
+  try {
+    const result = await promise;
+    markConnectionSuccess();
+    return result;
+  } catch (err) {
+    if (err instanceof GatewayApiError) {
+      if (
+        err.code !== "aborted" &&
+        err.code !== "auth" &&
+        err.status !== 401 &&
+        err.status !== 403
+      ) {
+        markConnectionFailure(err.message);
+      }
+    } else if (err instanceof Error) {
+      markConnectionFailure(err.message);
+    }
+    throw err;
+  }
+}
+
 export function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
-  return requestJson("/healthz", healthResponseSchema, { signal });
+  return trackPolling(requestJson("/healthz", healthResponseSchema, { signal }));
 }
 
 export function fetchStats(signal?: AbortSignal): Promise<StatsResponse> {
-  return requestJson("/api/stats", statsResponseSchema, { signal });
+  return trackPolling(requestJson("/api/stats", statsResponseSchema, { signal }));
 }
 
 export function fetchLog(signal?: AbortSignal): Promise<GatewayRecord[]> {
-  return requestJson("/api/log", logResponseSchema, { signal });
+  return trackPolling(requestJson("/api/log", logResponseSchema, { signal }));
 }
 
 export function fetchExamples(signal?: AbortSignal): Promise<string[]> {

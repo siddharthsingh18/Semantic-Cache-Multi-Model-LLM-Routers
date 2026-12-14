@@ -10,6 +10,7 @@ import {
   resetGateway,
   sendFeedback,
 } from "./api";
+import { computePollIntervalMs, useConnectionStatus } from "./connectionStore";
 import type {
   AdminPurgeRequest,
   AskRequest,
@@ -28,30 +29,39 @@ export const queryKeys = {
 
 export function useHealth() {
   const visible = useDocumentVisible();
+  const conn = useConnectionStatus();
   return useQuery({
     queryKey: queryKeys.health,
     queryFn: ({ signal }) => fetchHealth(signal),
-    refetchInterval: visible ? 10_000 : false,
+    retry: false,
+    refetchInterval: (q) =>
+      computePollIntervalMs(10_000, q.state.errorUpdateCount, visible, conn.online),
   });
 }
 
 export function useStats() {
   const visible = useDocumentVisible();
+  const conn = useConnectionStatus();
   return useQuery({
     queryKey: queryKeys.stats,
     queryFn: ({ signal }) => fetchStats(signal),
+    retry: false,
     placeholderData: keepPreviousData,
-    refetchInterval: visible ? 2_000 : false,
+    refetchInterval: (q) =>
+      computePollIntervalMs(2_000, q.state.errorUpdateCount, visible, conn.online),
   });
 }
 
 export function useLog() {
   const visible = useDocumentVisible();
+  const conn = useConnectionStatus();
   return useQuery({
     queryKey: queryKeys.log,
     queryFn: ({ signal }) => fetchLog(signal),
+    retry: false,
     placeholderData: keepPreviousData,
-    refetchInterval: visible ? 4_000 : false,
+    refetchInterval: (q) =>
+      computePollIntervalMs(4_000, q.state.errorUpdateCount, visible, conn.online),
   });
 }
 

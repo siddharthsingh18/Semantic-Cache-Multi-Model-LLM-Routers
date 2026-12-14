@@ -8,6 +8,7 @@ import {
   CostChart,
   EmptyState,
   ErrorBoundary,
+  ErrorState,
   GatewayOrb,
   GlassCard,
   HeadlineReveal,
@@ -15,8 +16,10 @@ import {
   Skeleton,
   TierDonut,
   Toast,
+  type ToastAction,
   type ToastTone,
 } from "../../components";
+import { useConnectionStatus } from "../../lib/connectionStore";
 import { formatPercent, formatUsd } from "../../lib/format";
 import { useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
@@ -30,10 +33,12 @@ interface OverviewToastState {
   title: string;
   description?: string;
   tone: ToastTone;
+  action?: ToastAction;
 }
 
 export function OverviewPage() {
   const stats = useStats();
+  const conn = useConnectionStatus();
   const replay = useReplay();
   const reset = useReset();
   const reducedMotion = useReducedMotion();
@@ -156,6 +161,7 @@ export function OverviewPage() {
   };
 
   const handleToggleGuard = () => {
+    const previousGuard = guardEnabled;
     const nextGuard = !guardEnabled;
     setActionError(null);
     reset.mutate(
@@ -166,6 +172,28 @@ export function OverviewPage() {
             title: nextGuard ? "Slot guard enabled" : "Slot guard disabled",
             description: "Gateway reset with updated slot guard setting.",
             tone: nextGuard ? "success" : "warning",
+            action: {
+              label: "Undo",
+              onClick: () => {
+                setToast(null);
+                reset.mutate(
+                  { guard: previousGuard },
+                  {
+                    onSuccess: () => {
+                      setToast({
+                        title: previousGuard
+                          ? "Slot guard restored (on)"
+                          : "Slot guard restored (off)",
+                        tone: "info",
+                      });
+                    },
+                    onError: (err) => {
+                      setActionError(err);
+                    },
+                  },
+                );
+              },
+            },
           });
         },
         onError: (err) => {
@@ -205,6 +233,22 @@ export function OverviewPage() {
           }}
           retrying={stats.isFetching}
           title="Stats unavailable"
+        />
+      )}
+
+      {(stats.isError || conn.isStale) && populated && (
+        <ErrorState
+          headingLevel="h2"
+          message={
+            stats.error instanceof Error
+              ? `${stats.error.message} — showing last known snapshot.`
+              : `Data is stale (${String(conn.staleSeconds)} s since last sync) — showing last known snapshot.`
+          }
+          onRetry={() => {
+            void stats.refetch();
+          }}
+          retryLabel={stats.isFetching ? "Retrying…" : "Retry"}
+          title={stats.isError ? "Polling paused — cached view active" : "Telemetry stale"}
         />
       )}
 
@@ -501,6 +545,7 @@ export function OverviewPage() {
       />
 
       <Toast
+        action={toast?.action}
         description={toast?.description}
         onDismiss={() => {
           setToast(null);

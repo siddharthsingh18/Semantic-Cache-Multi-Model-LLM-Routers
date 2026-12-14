@@ -10,6 +10,7 @@ import {
   Skeleton,
   Spinner,
   Toast,
+  type ToastAction,
 } from "../../components";
 import { askGateway, GatewayApiError } from "../../lib/api";
 import { queryKeys, useExamples, useFeedback } from "../../lib/queries";
@@ -30,7 +31,7 @@ export function AskPage() {
   const [feedbackSent, setFeedbackSent] = useState<"up" | "down" | null>(null);
   const [feedbackQuarantined, setFeedbackQuarantined] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const [toastTitle, setToastTitle] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ title: string; action?: ToastAction } | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const textareaId = useId();
@@ -77,7 +78,7 @@ export function AskPage() {
       ]);
     } catch (err) {
       if (err instanceof GatewayApiError && err.code === "aborted") {
-        setToastTitle("Prompt cancelled");
+        setToast({ title: "Prompt cancelled" });
       } else {
         setError(err);
       }
@@ -111,7 +112,7 @@ export function AskPage() {
         onSuccess: (res) => {
           setFeedbackSent(thumbsDown ? "down" : "up");
           setFeedbackQuarantined(res.quarantined);
-          setToastTitle(res.quarantined ? "Cache entry quarantined" : "Feedback saved");
+          setToast({ title: res.quarantined ? "Cache entry quarantined" : "Feedback saved" });
         },
         onError: (err) => {
           setFeedbackError(err instanceof Error ? err.message : "Could not record feedback.");
@@ -187,6 +188,27 @@ export function AskPage() {
                   Cancel
                 </Button>
               )}
+              {!pending && question.trim().length > 0 && (
+                <Button
+                  onClick={() => {
+                    const draft = question;
+                    setQuestion("");
+                    setToast({
+                      title: "Prompt cleared",
+                      action: {
+                        label: "Undo",
+                        onClick: () => {
+                          setQuestion(draft);
+                          setToast(null);
+                        },
+                      },
+                    });
+                  }}
+                  variant="ghost"
+                >
+                  Clear
+                </Button>
+              )}
               <Button disabled={!question.trim()} loading={pending} type="submit" variant="primary">
                 Send prompt
               </Button>
@@ -245,11 +267,12 @@ export function AskPage() {
       )}
 
       <Toast
+        action={toast?.action}
         onDismiss={() => {
-          setToastTitle(null);
+          setToast(null);
         }}
-        open={toastTitle !== null}
-        title={toastTitle ?? ""}
+        open={toast !== null}
+        title={toast?.title ?? ""}
         tone="info"
       />
     </div>

@@ -420,6 +420,22 @@ export function LogPage() {
         />
       )}
 
+      {log.isError && !isAuthError(log.error) && orderedRows.length > 0 && (
+        <ErrorState
+          headingLevel="h2"
+          message={
+            log.error instanceof Error
+              ? `${log.error.message} — keeping last received entries.`
+              : "Refresh failed — keeping last received entries."
+          }
+          onRetry={() => {
+            void log.refetch();
+          }}
+          retryLabel={log.isFetching ? "Retrying…" : "Retry"}
+          title="Refresh paused"
+        />
+      )}
+
       {log.isPending && orderedRows.length === 0 && (
         <GlassCard data-testid="log-skeleton" tint="indigo">
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>

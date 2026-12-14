@@ -12,6 +12,7 @@ export function createQueryClient(): QueryClient {
           return failureCount < 1;
         },
         refetchOnWindowFocus: false,
+        refetchOnReconnect: true,
       },
       mutations: {
         retry: false,

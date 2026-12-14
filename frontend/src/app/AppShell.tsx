@@ -2,6 +2,7 @@ import { type MouseEvent, useRef } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Badge, ErrorBoundary } from "../components";
 import { useAuthCredentials } from "../lib/authStore";
+import { useConnectionStatus } from "../lib/connectionStore";
 import { getTimeGreeting } from "../lib/format";
 import { useHealth } from "../lib/queries";
 import { useGlidingIndicator } from "../lib/useGlidingIndicator";
@@ -25,6 +26,7 @@ const NAV_ITEMS: NavSpec[] = [
 
 export function AppShell() {
   const health = useHealth();
+  const conn = useConnectionStatus();
   const creds = useAuthCredentials();
   const location = useLocation();
   const navigate = useNavigate();
@@ -57,16 +59,17 @@ export function AppShell() {
     }, reducedMotion);
   };
 
-  const healthStatus = health.isError
-    ? "offline"
-    : health.data?.status === "ok"
+  const healthStatus =
+    conn.status === "live" && !health.isError && health.data?.status === "ok"
       ? "live"
-      : "checking";
+      : conn.status === "offline"
+        ? "offline"
+        : "reconnecting";
 
   const dotClass =
     healthStatus === "live"
       ? styles.dotLive
-      : healthStatus === "checking"
+      : healthStatus === "reconnecting"
         ? styles.dotChecking
         : styles.dotOffline;
 
@@ -131,7 +134,7 @@ export function AppShell() {
 
           <div className={styles.statusRow}>
             <span
-              aria-label={`Gateway health: ${healthStatus}`}
+              aria-label={`Gateway connection: ${healthStatus}`}
               className={styles.healthPill}
               data-testid="health-pill"
               role="status"
@@ -139,6 +142,11 @@ export function AppShell() {
               <span aria-hidden="true" className={`${styles.dot} ${dotClass}`} />
               <span>{healthStatus}</span>
             </span>
+            {conn.isStale && (
+              <Badge tone="warning">
+                <span data-testid="stale-badge">Stale · {conn.staleSeconds}s</span>
+              </Badge>
+            )}
             {hasCreds && <Badge tone="cache">Auth set</Badge>}
           </div>
         </header>

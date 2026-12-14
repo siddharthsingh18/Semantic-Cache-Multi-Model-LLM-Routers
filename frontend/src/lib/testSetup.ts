@@ -1,4 +1,10 @@
 import "@testing-library/jest-dom/vitest";
+import { afterEach } from "vitest";
+import { resetConnectionState } from "./connectionStore";
+
+afterEach(() => {
+  resetConnectionState();
+});
 
 if (typeof window !== "undefined" && typeof window.ResizeObserver === "undefined") {
   window.ResizeObserver = class ResizeObserver {
