@@ -1,3 +1,5 @@
+import { flushSync } from "react-dom";
+
 interface ViewTransitionDoc {
   startViewTransition?: (update: () => void) => { finished?: Promise<void> };
 }
@@ -23,8 +25,19 @@ export function runViewTransition(
 
   if (supportsViewTransition()) {
     const doc = document as Document & ViewTransitionDoc;
-    doc.startViewTransition?.(applyUpdate);
-    return { mode: "view-transition" };
+    try {
+      doc.startViewTransition?.(() => {
+        try {
+          flushSync(applyUpdate);
+        } catch {
+          applyUpdate();
+        }
+      });
+      return { mode: "view-transition" };
+    } catch {
+      applyUpdate();
+      return { mode: "transform" };
+    }
   }
 
   applyUpdate();

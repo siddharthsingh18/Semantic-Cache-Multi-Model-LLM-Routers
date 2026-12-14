@@ -1,4 +1,6 @@
 import { type UIEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   AuthErrorBanner,
   Badge,
@@ -15,8 +17,8 @@ import { isAuthError } from "../../lib/api";
 import { formatUsd } from "../../lib/format";
 import { useLog } from "../../lib/queries";
 import type { GatewayRecord } from "../../lib/types";
-import { useMediaQuery, useReducedMotion } from "../../lib/useMediaQuery";
-import { runViewTransition } from "../../lib/viewTransitions";
+import { useMediaQuery } from "../../lib/useMediaQuery";
+import { useTransition } from "../../lib/useTransition";
 import { LogDrawer } from "./LogDrawer";
 import styles from "./LogPage.module.css";
 
@@ -209,11 +211,15 @@ function ResultIndicator({ row }: { row: GatewayRecord }) {
 export function LogPage() {
   const log = useLog();
   const isDesktop = useMediaQuery("(min-width: 900px)");
-  const reducedMotion = useReducedMotion();
+  const { startTransition, reducedMotion } = useTransition();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   const [filter, setFilter] = useState<LogFilter>("all");
   const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedId = searchParams.get("row");
+  const [sharedRowId, setSharedRowId] = useState<string | null>(selectedId);
+  const openedViaHistoryRef = useRef(false);
   const [restoreEl, setRestoreEl] = useState<HTMLElement | null>(null);
   const [sourceRect, setSourceRect] = useState<DOMRect | null>(null);
   const [transitionMode, setTransitionMode] = useState<"view-transition" | "transform" | "instant">(
@@ -346,12 +352,44 @@ export function LogPage() {
   const openRow = (row: GatewayRecord, focusTarget?: HTMLElement | null) => {
     const triggerEl = focusTarget ?? rowBtnRefs.current.get(row.response_id) ?? null;
     const rect = triggerEl?.getBoundingClientRect() ?? null;
-    const res = runViewTransition(() => {
-      setRestoreEl(triggerEl);
-      setSourceRect(rect);
-      setSelectedId(row.response_id);
-    }, reducedMotion);
+    setRestoreEl(triggerEl);
+    setSourceRect(rect);
+    if (!reducedMotion) {
+      try {
+        flushSync(() => {
+          setSharedRowId(row.response_id);
+        });
+      } catch {
+        setSharedRowId(row.response_id);
+      }
+    }
+    const res = startTransition(() => {
+      openedViaHistoryRef.current = true;
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("row", row.response_id);
+        return next;
+      });
+    });
     setTransitionMode(res.mode);
+  };
+
+  const closeRow = () => {
+    startTransition(() => {
+      if (openedViaHistoryRef.current) {
+        openedViaHistoryRef.current = false;
+        navigate(-1);
+      } else {
+        setSearchParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            next.delete("row");
+            return next;
+          },
+          { replace: true },
+        );
+      }
+    });
   };
 
   const handleScroll = (event: UIEvent<HTMLDivElement>) => {
@@ -502,6 +540,8 @@ export function LogPage() {
 
                     {renderedRows.map((row) => {
                       const isNew = Boolean(orderedState.newIds[row.response_id]);
+                      const isSharedRow =
+                        !reducedMotion && sharedRowId === row.response_id && selectedId === null;
                       return (
                         <tr
                           className={[styles.row, isNew ? styles.newRow : ""]
@@ -512,6 +552,9 @@ export function LogPage() {
                           onClick={() => {
                             openRow(row);
                           }}
+                          style={
+                            isSharedRow ? { viewTransitionName: "detail-expand-card" } : undefined
+                          }
                         >
                           <td>
                             <button
@@ -530,7 +573,16 @@ export function LogPage() {
                               }}
                               type="button"
                             >
-                              <span className={styles.questionText}>{row.question}</span>
+                              <span
+                                className={styles.questionText}
+                                style={
+                                  isSharedRow
+                                    ? { viewTransitionName: "detail-expand-title" }
+                                    : undefined
+                                }
+                              >
+                                {row.question}
+                              </span>
                               <span className={styles.rowSub}>{row.response_id}</span>
                             </button>
                           </td>
@@ -567,11 +619,16 @@ export function LogPage() {
 
               {renderedRows.map((row) => {
                 const isNew = Boolean(orderedState.newIds[row.response_id]);
+                const isSharedMobile =
+                  !reducedMotion && sharedRowId === row.response_id && selectedId === null;
                 return (
                   <li
                     className={isNew ? styles.newRow : undefined}
                     data-testid={`log-row-${row.response_id}`}
                     key={row.response_id}
+                    style={
+                      isSharedMobile ? { viewTransitionName: "detail-expand-card" } : undefined
+                    }
                   >
                     <GlassCard className={styles.mobileCard} tint={tierTint(row.model)}>
                       <button
@@ -594,7 +651,16 @@ export function LogPage() {
                           <ResultIndicator row={row} />
                         </div>
 
-                        <span className={styles.questionText}>{row.question}</span>
+                        <span
+                          className={styles.questionText}
+                          style={
+                            isSharedMobile
+                              ? { viewTransitionName: "detail-expand-title" }
+                              : undefined
+                          }
+                        >
+                          {row.question}
+                        </span>
 
                         <div className={styles.mobileStats}>
                           <span>P(hard) {formatPHard(row.p_hard)}</span>
@@ -617,11 +683,7 @@ export function LogPage() {
       )}
 
       <LogDrawer
-        onClose={() => {
-          runViewTransition(() => {
-            setSelectedId(null);
-          }, reducedMotion);
-        }}
+        onClose={closeRow}
         record={selectedRecord}
         restoreFocusEl={restoreEl}
         sourceRect={sourceRect}

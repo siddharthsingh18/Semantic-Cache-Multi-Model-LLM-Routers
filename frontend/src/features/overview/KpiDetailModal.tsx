@@ -59,6 +59,7 @@ export function KpiDetailModal({
     switch (activeKey) {
       case "requests":
         return {
+          tint: "violet" as const,
           title: "Routed Requests",
           badge: "Traffic split",
           hero: stats.n.toLocaleString(),
@@ -70,6 +71,7 @@ export function KpiDetailModal({
         };
       case "hit_rate":
         return {
+          tint: "teal" as const,
           title: "Semantic Cache Hit Rate",
           badge: "Cache efficiency",
           hero: formatPercent(stats.hit_rate),
@@ -82,6 +84,7 @@ export function KpiDetailModal({
         };
       case "blocked":
         return {
+          tint: "violet" as const,
           title: "Slot Guard Detections",
           badge: stats.guard ? "Guard active" : "Guard disabled",
           hero: stats.blocked.toLocaleString(),
@@ -93,6 +96,7 @@ export function KpiDetailModal({
         };
       case "latency":
         return {
+          tint: "indigo" as const,
           title: "Response Latency",
           badge: `${stats.latencies.length.toLocaleString()} samples`,
           hero: `${Math.round(stats.p50)} / ${Math.round(stats.p95)} ms`,
@@ -104,6 +108,7 @@ export function KpiDetailModal({
         };
       case "accuracy":
         return {
+          tint: "teal" as const,
           title: "Evaluated Accuracy",
           badge: stats.accuracy === null ? "Live mode" : "Evaluated benchmark",
           hero: stats.accuracy === null ? "Not measured" : formatPercent(stats.accuracy, 1),
@@ -135,8 +140,9 @@ export function KpiDetailModal({
       <div
         aria-labelledby={titleId}
         aria-modal="true"
-        className={styles.dialog}
+        className={[styles.dialog, styles[`tint-${content.tint}`]].join(" ")}
         data-testid="kpi-detail-modal"
+        data-tint={content.tint}
         data-transition-mode={reducedMotion ? "instant" : transitionMode}
         ref={dialogRef}
         role="dialog"

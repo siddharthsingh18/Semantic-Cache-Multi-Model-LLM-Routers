@@ -6,8 +6,7 @@ import { useConnectionStatus } from "../lib/connectionStore";
 import { getTimeGreeting } from "../lib/format";
 import { useHealth } from "../lib/queries";
 import { useGlidingIndicator } from "../lib/useGlidingIndicator";
-import { useReducedMotion } from "../lib/useMediaQuery";
-import { runViewTransition } from "../lib/viewTransitions";
+import { useTransition } from "../lib/useTransition";
 import styles from "./AppShell.module.css";
 
 interface NavSpec {
@@ -30,7 +29,7 @@ export function AppShell() {
   const creds = useAuthCredentials();
   const location = useLocation();
   const navigate = useNavigate();
-  const reducedMotion = useReducedMotion();
+  const { startTransition, reducedMotion } = useTransition();
   const navListRef = useRef<HTMLElement | null>(null);
   const navItemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const hasCreds = Boolean(creds.apiKey.trim() || creds.adminToken.trim());
@@ -54,9 +53,9 @@ export function AppShell() {
       return;
     }
     event.preventDefault();
-    runViewTransition(() => {
+    startTransition(() => {
       navigate(to);
-    }, reducedMotion);
+    });
   };
 
   const healthStatus =
@@ -90,7 +89,11 @@ export function AppShell() {
             className={styles.navIndicator}
             data-active-index={String(activeNavIndex)}
             data-testid="nav-gliding-indicator"
-            style={navIndicator.style}
+            style={
+              reducedMotion
+                ? navIndicator.style
+                : { ...navIndicator.style, viewTransitionName: "nav-active-pill" }
+            }
           />
           {NAV_ITEMS.map((item, idx) => (
             <NavLink
@@ -153,7 +156,12 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className={styles.content} id="main-content" tabIndex={-1}>
+        <main
+          className={styles.content}
+          id="main-content"
+          style={reducedMotion ? undefined : { viewTransitionName: "main-route" }}
+          tabIndex={-1}
+        >
           <ErrorBoundary>
             <Outlet />
           </ErrorBoundary>

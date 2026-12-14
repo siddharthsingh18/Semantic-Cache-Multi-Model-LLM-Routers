@@ -67,6 +67,8 @@ export function LogDrawer({
   if (!record) return null;
 
   const formattedTs = new Date(record.ts * 1000).toLocaleString();
+  const drawerTint =
+    record.model === "cache" ? "teal" : record.model === "small" ? "violet" : "indigo";
 
   const handleFeedback = (thumbsDown: boolean) => {
     setFeedbackError(null);
@@ -102,8 +104,9 @@ export function LogDrawer({
       <div
         aria-labelledby={titleId}
         aria-modal="true"
-        className={styles.panel}
+        className={[styles.panel, styles[`tint-${drawerTint}`]].join(" ")}
         data-testid="log-drawer"
+        data-tint={drawerTint}
         data-transition-mode={reducedMotion ? "instant" : transitionMode}
         ref={panelRef}
         role="dialog"

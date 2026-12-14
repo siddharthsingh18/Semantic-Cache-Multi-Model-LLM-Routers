@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { flushSync } from "react-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AuthErrorBanner,
   Badge,
@@ -21,8 +22,7 @@ import { formatPercent, formatUsd } from "../../lib/format";
 import { useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
 import { useCountUp } from "../../lib/useCountUp";
-import { useReducedMotion } from "../../lib/useMediaQuery";
-import { runViewTransition } from "../../lib/viewTransitions";
+import { useTransition } from "../../lib/useTransition";
 import type { KpiDetailKey } from "./KpiDetailModal";
 import styles from "./OverviewPage.module.css";
 
@@ -49,18 +49,67 @@ interface OverviewToastState {
   action?: ToastAction;
 }
 
+const KPI_KEYS = new Set<KpiDetailKey>(["requests", "hit_rate", "blocked", "latency", "accuracy"]);
+
 export function OverviewPage() {
   const stats = useStats();
   const conn = useConnectionStatus();
   const replay = useReplay();
   const reset = useReset();
-  const reducedMotion = useReducedMotion();
+  const { startTransition, reducedMotion } = useTransition();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [toast, setToast] = useState<OverviewToastState | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
-  const [activeKpi, setActiveKpi] = useState<KpiDetailKey | null>(null);
+  const rawKpi = searchParams.get("kpi") as KpiDetailKey | null;
+  const activeKpi: KpiDetailKey | null = rawKpi && KPI_KEYS.has(rawKpi) ? rawKpi : null;
+  const [sharedKpi, setSharedKpi] = useState<KpiDetailKey | null>(activeKpi);
+  const openedKpiViaHistoryRef = useRef(false);
   const [kpiRestoreEl, setKpiRestoreEl] = useState<HTMLElement | null>(null);
   const [kpiSourceRect, setKpiSourceRect] = useState<DOMRect | null>(null);
   const [kpiMode, setKpiMode] = useState<"view-transition" | "transform" | "instant">("transform");
+
+  const openKpi = (key: KpiDetailKey, el: HTMLElement) => {
+    const rect = el.getBoundingClientRect();
+    setKpiRestoreEl(el);
+    setKpiSourceRect(rect);
+    if (!reducedMotion) {
+      try {
+        flushSync(() => {
+          setSharedKpi(key);
+        });
+      } catch {
+        setSharedKpi(key);
+      }
+    }
+    const res = startTransition(() => {
+      openedKpiViaHistoryRef.current = true;
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("kpi", key);
+        return next;
+      });
+    });
+    setKpiMode(res.mode);
+  };
+
+  const closeKpi = () => {
+    startTransition(() => {
+      if (openedKpiViaHistoryRef.current) {
+        openedKpiViaHistoryRef.current = false;
+        navigate(-1);
+      } else {
+        setSearchParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            next.delete("kpi");
+            return next;
+          },
+          { replace: true },
+        );
+      }
+    });
+  };
   const [orbTelemetry, setOrbTelemetry] = useState({
     requestRate: 0,
     hitSignal: 0,
@@ -376,19 +425,26 @@ export function OverviewPage() {
               data-testid="kpi-card-requests"
               enterIndex={1}
               onClick={(event) => {
-                const rect = event.currentTarget.getBoundingClientRect();
-                const el = event.currentTarget;
-                const res = runViewTransition(() => {
-                  setKpiRestoreEl(el);
-                  setKpiSourceRect(rect);
-                  setActiveKpi("requests");
-                }, reducedMotion);
-                setKpiMode(res.mode);
+                openKpi("requests", event.currentTarget);
               }}
               pressable
+              style={
+                !reducedMotion && sharedKpi === "requests" && activeKpi === null
+                  ? { viewTransitionName: "detail-expand-card" }
+                  : undefined
+              }
               tint="violet"
             >
-              <span className={styles.kpiLabel}>Requests</span>
+              <span
+                className={styles.kpiLabel}
+                style={
+                  !reducedMotion && sharedKpi === "requests" && activeKpi === null
+                    ? { viewTransitionName: "detail-expand-title" }
+                    : undefined
+                }
+              >
+                Requests
+              </span>
               <span className={styles.kpiValue} data-testid="kpi-requests">
                 <span>{Math.round(animatedRequests).toLocaleString()}</span>
                 <span className={styles.kpiUnit}>req</span>
@@ -402,19 +458,26 @@ export function OverviewPage() {
               data-testid="kpi-card-hit-rate"
               enterIndex={2}
               onClick={(event) => {
-                const rect = event.currentTarget.getBoundingClientRect();
-                const el = event.currentTarget;
-                const res = runViewTransition(() => {
-                  setKpiRestoreEl(el);
-                  setKpiSourceRect(rect);
-                  setActiveKpi("hit_rate");
-                }, reducedMotion);
-                setKpiMode(res.mode);
+                openKpi("hit_rate", event.currentTarget);
               }}
               pressable
+              style={
+                !reducedMotion && sharedKpi === "hit_rate" && activeKpi === null
+                  ? { viewTransitionName: "detail-expand-card" }
+                  : undefined
+              }
               tint="teal"
             >
-              <span className={styles.kpiLabel}>Cache hit rate</span>
+              <span
+                className={styles.kpiLabel}
+                style={
+                  !reducedMotion && sharedKpi === "hit_rate" && activeKpi === null
+                    ? { viewTransitionName: "detail-expand-title" }
+                    : undefined
+                }
+              >
+                Cache hit rate
+              </span>
               <span className={styles.kpiValue} data-testid="kpi-hit-rate">
                 <span>{Math.round(animatedHitRate)}</span>
                 <span className={styles.kpiUnit}>%</span>
@@ -430,19 +493,26 @@ export function OverviewPage() {
               data-testid="kpi-card-blocked"
               enterIndex={3}
               onClick={(event) => {
-                const rect = event.currentTarget.getBoundingClientRect();
-                const el = event.currentTarget;
-                const res = runViewTransition(() => {
-                  setKpiRestoreEl(el);
-                  setKpiSourceRect(rect);
-                  setActiveKpi("blocked");
-                }, reducedMotion);
-                setKpiMode(res.mode);
+                openKpi("blocked", event.currentTarget);
               }}
               pressable
+              style={
+                !reducedMotion && sharedKpi === "blocked" && activeKpi === null
+                  ? { viewTransitionName: "detail-expand-card" }
+                  : undefined
+              }
               tint="violet"
             >
-              <span className={styles.kpiLabel}>Near-misses blocked</span>
+              <span
+                className={styles.kpiLabel}
+                style={
+                  !reducedMotion && sharedKpi === "blocked" && activeKpi === null
+                    ? { viewTransitionName: "detail-expand-title" }
+                    : undefined
+                }
+              >
+                Near-misses blocked
+              </span>
               <span className={styles.kpiValue} data-testid="kpi-blocked">
                 <span>{Math.round(animatedBlocked).toLocaleString()}</span>
                 <span className={styles.kpiUnit}>blocks</span>
@@ -458,19 +528,26 @@ export function OverviewPage() {
               data-testid="kpi-card-latency"
               enterIndex={4}
               onClick={(event) => {
-                const rect = event.currentTarget.getBoundingClientRect();
-                const el = event.currentTarget;
-                const res = runViewTransition(() => {
-                  setKpiRestoreEl(el);
-                  setKpiSourceRect(rect);
-                  setActiveKpi("latency");
-                }, reducedMotion);
-                setKpiMode(res.mode);
+                openKpi("latency", event.currentTarget);
               }}
               pressable
+              style={
+                !reducedMotion && sharedKpi === "latency" && activeKpi === null
+                  ? { viewTransitionName: "detail-expand-card" }
+                  : undefined
+              }
               tint="indigo"
             >
-              <span className={styles.kpiLabel}>Latency p50 / p95</span>
+              <span
+                className={styles.kpiLabel}
+                style={
+                  !reducedMotion && sharedKpi === "latency" && activeKpi === null
+                    ? { viewTransitionName: "detail-expand-title" }
+                    : undefined
+                }
+              >
+                Latency p50 / p95
+              </span>
               <span className={styles.kpiValue} data-testid="kpi-latency">
                 <span>
                   {Math.round(populated.p50)} / {Math.round(populated.p95)}
@@ -486,19 +563,26 @@ export function OverviewPage() {
               data-testid="kpi-card-accuracy"
               enterIndex={5}
               onClick={(event) => {
-                const rect = event.currentTarget.getBoundingClientRect();
-                const el = event.currentTarget;
-                const res = runViewTransition(() => {
-                  setKpiRestoreEl(el);
-                  setKpiSourceRect(rect);
-                  setActiveKpi("accuracy");
-                }, reducedMotion);
-                setKpiMode(res.mode);
+                openKpi("accuracy", event.currentTarget);
               }}
               pressable
+              style={
+                !reducedMotion && sharedKpi === "accuracy" && activeKpi === null
+                  ? { viewTransitionName: "detail-expand-card" }
+                  : undefined
+              }
               tint="teal"
             >
-              <span className={styles.kpiLabel}>Accuracy</span>
+              <span
+                className={styles.kpiLabel}
+                style={
+                  !reducedMotion && sharedKpi === "accuracy" && activeKpi === null
+                    ? { viewTransitionName: "detail-expand-title" }
+                    : undefined
+                }
+              >
+                Accuracy
+              </span>
               <span className={styles.kpiValue} data-testid="kpi-accuracy">
                 {populated.accuracy === null ? (
                   "not measured"
@@ -574,11 +658,7 @@ export function OverviewPage() {
         <Suspense fallback={null}>
           <KpiDetailModal
             activeKey={activeKpi}
-            onClose={() => {
-              runViewTransition(() => {
-                setActiveKpi(null);
-              }, reducedMotion);
-            }}
+            onClose={closeKpi}
             restoreFocusEl={kpiRestoreEl}
             sourceRect={kpiSourceRect}
             stats={populated}

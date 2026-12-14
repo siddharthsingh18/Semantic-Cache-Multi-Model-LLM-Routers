@@ -52,6 +52,31 @@
   margin: calc(-1 * var(--space-4)) 0;
 }
 
+@supports (animation-timeline: view()) {
+  @media (min-width: 680px) {
+    .heroOrbSlot {
+      animation: orbParallax linear both;
+      animation-timeline: view();
+      animation-range: exit 0% exit 100%;
+    }
+
+    @keyframes orbParallax {
+      from {
+        transform: translate3d(0, 0, 0);
+      }
+      to {
+        transform: translate3d(0, -16px, 0);
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroOrbSlot {
+    animation: none !important;
+  }
+}
+
 @media (min-width: 680px) {
   .page {
     gap: var(--space-6);

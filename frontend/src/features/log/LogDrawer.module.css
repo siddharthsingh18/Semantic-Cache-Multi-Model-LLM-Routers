@@ -56,10 +56,26 @@
   min-width: 0;
 }
 
+.tint-violet {
+  border-left-color: var(--color-border-violet);
+  box-shadow: var(--shadow-card-violet);
+}
+
+.tint-teal {
+  border-left-color: var(--color-border-teal);
+  box-shadow: var(--shadow-card-teal);
+}
+
+.tint-indigo {
+  border-left-color: var(--color-border-indigo);
+  box-shadow: var(--shadow-card-indigo);
+}
+
 .title {
   font-size: var(--font-size-2xl);
   color: var(--color-text-primary);
   overflow-wrap: anywhere;
+  view-transition-name: detail-expand-title;
 }
 
 .meta {

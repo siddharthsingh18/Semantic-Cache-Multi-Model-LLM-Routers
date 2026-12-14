@@ -24,6 +24,25 @@
   box-shadow: var(--shadow-card-violet), var(--shadow-inset-highlight);
 }
 
+.tint-violet {
+  border-color: var(--color-border-violet);
+  box-shadow: var(--shadow-card-violet), var(--shadow-inset-highlight);
+}
+
+.tint-teal {
+  border-color: var(--color-border-teal);
+  box-shadow: var(--shadow-card-teal), var(--shadow-inset-highlight);
+}
+
+.tint-indigo {
+  border-color: var(--color-border-indigo);
+  box-shadow: var(--shadow-card-indigo), var(--shadow-inset-highlight);
+}
+
+.title {
+  view-transition-name: detail-expand-title;
+}
+
 @supports (backdrop-filter: blur(24px)) {
   .dialog {
     background: var(--color-bg-glass);
