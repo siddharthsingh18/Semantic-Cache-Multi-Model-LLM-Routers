@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   askGateway,
+  fetchConfig,
   fetchExamples,
   fetchHealth,
   fetchLog,
@@ -22,6 +23,7 @@ import { useDocumentVisible } from "./useDocumentVisible";
 
 export const queryKeys = {
   health: ["health"] as const,
+  config: ["config"] as const,
   stats: ["stats"] as const,
   log: ["log"] as const,
   examples: ["examples"] as const,
@@ -70,6 +72,15 @@ export function useExamples() {
     queryKey: queryKeys.examples,
     queryFn: ({ signal }) => fetchExamples(signal),
     staleTime: 60_000,
+  });
+}
+
+export function useGatewayConfig() {
+  return useQuery({
+    queryKey: queryKeys.config,
+    queryFn: ({ signal }) => fetchConfig(signal),
+    staleTime: 60_000,
+    retry: false,
   });
 }
 

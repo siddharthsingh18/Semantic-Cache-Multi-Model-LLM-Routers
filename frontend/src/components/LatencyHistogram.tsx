@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useContainerWidth } from "../lib/useContainerWidth";
 import { useReducedMotion } from "../lib/useMediaQuery";
 import styles from "./Charts.module.css";
@@ -63,7 +63,9 @@ export function LatencyHistogram({
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const width = useContainerWidth(wrapRef, 520);
   const reducedMotion = useReducedMotion();
+  const uid = useId();
   const [focusedBucket, setFocusedBucket] = useState<number | null>(null);
+  const [hoveredMarker, setHoveredMarker] = useState<"p50" | "p95" | null>(null);
 
   if (loading) {
     return (
@@ -124,17 +126,38 @@ export function LatencyHistogram({
       </div>
 
       <div className={styles.wrap} ref={wrapRef}>
+        {focusedBucket !== null && (
+          <div className={styles.frostedTooltip} role="presentation">
+            {LABELS[focusedBucket]}: {counts[focusedBucket]} req
+          </div>
+        )}
         <svg
           aria-label={`Latency histogram from 1 ms to 10 s. Median p50 is ${String(Math.round(p50))} ms and p95 is ${String(Math.round(p95))} ms.`}
           className={styles.svg}
           role="img"
           viewBox={`0 0 ${String(width)} ${String(HEIGHT)}`}
         >
+          <defs>
+            <linearGradient id={`${uid}-cache`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="var(--color-accent-teal)" stopOpacity="0.95" />
+              <stop offset="100%" stopColor="var(--color-accent-teal)" stopOpacity="0.32" />
+            </linearGradient>
+            <linearGradient id={`${uid}-mid`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="var(--color-accent-violet)" stopOpacity="0.95" />
+              <stop offset="100%" stopColor="var(--color-accent-violet)" stopOpacity="0.34" />
+            </linearGradient>
+            <linearGradient id={`${uid}-tail`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="var(--color-accent-indigo)" stopOpacity="0.95" />
+              <stop offset="100%" stopColor="var(--color-accent-indigo)" stopOpacity="0.34" />
+            </linearGradient>
+          </defs>
           {counts.map((count, idx) => {
             const barH = (count / maxCount) * plotH;
             const x = PAD.left + idx * bucketW + gap / 2;
             const w = Math.max(6, bucketW - gap);
             const y = PAD.top + plotH - barH;
+            const barGrad =
+              idx <= 2 ? `url(#${uid}-cache)` : idx <= 5 ? `url(#${uid}-mid)` : `url(#${uid}-tail)`;
             return (
               <g key={LABELS[idx]}>
                 <rect
@@ -146,6 +169,7 @@ export function LatencyHistogram({
                   ]
                     .filter(Boolean)
                     .join(" ")}
+                  fill={barGrad}
                   height={Math.max(2, barH)}
                   onBlur={() => {
                     setFocusedBucket(null);
@@ -161,6 +185,7 @@ export function LatencyHistogram({
                   }}
                   role="img"
                   rx={4}
+                  style={{ fill: barGrad }}
                   tabIndex={0}
                   width={w}
                   x={x}
@@ -173,33 +198,86 @@ export function LatencyHistogram({
             );
           })}
 
-          <line
-            className={styles.markerLineP50}
-            x1={p50X}
-            x2={p50X}
-            y1={PAD.top - 10}
-            y2={PAD.top + plotH}
-          />
-          <text className={styles.markerLabelP50} textAnchor="middle" x={p50X} y={16}>
-            p50 {Math.round(p50)}ms
-          </text>
+          <g opacity={hoveredMarker === "p95" ? 0.28 : 1}>
+            <line
+              className={styles.markerLineP50}
+              x1={p50X}
+              x2={p50X}
+              y1={PAD.top - 10}
+              y2={PAD.top + plotH}
+            />
+            <text className={styles.markerLabelP50} textAnchor="middle" x={p50X} y={16}>
+              p50 {Math.round(p50)}ms
+            </text>
+          </g>
 
-          <line
-            className={styles.markerLineP95}
-            x1={p95X}
-            x2={p95X}
-            y1={PAD.top - 10}
-            y2={PAD.top + plotH}
-          />
-          <text
-            className={styles.markerLabelP95}
-            textAnchor={p95X > width - 70 ? "end" : "middle"}
-            x={p95X}
-            y={28}
-          >
-            p95 {Math.round(p95)}ms
-          </text>
+          <g opacity={hoveredMarker === "p50" ? 0.28 : 1}>
+            <line
+              className={styles.markerLineP95}
+              x1={p95X}
+              x2={p95X}
+              y1={PAD.top - 10}
+              y2={PAD.top + plotH}
+            />
+            <text
+              className={styles.markerLabelP95}
+              textAnchor={p95X > width - 70 ? "end" : "middle"}
+              x={p95X}
+              y={28}
+            >
+              p95 {Math.round(p95)}ms
+            </text>
+          </g>
         </svg>
+      </div>
+
+      <div aria-label="Percentile marker legend" className={styles.legend} role="group">
+        <button
+          className={[styles.legendBtn, hoveredMarker === "p50" ? styles.legendBtnActive : ""]
+            .filter(Boolean)
+            .join(" ")}
+          onBlur={() => {
+            setHoveredMarker(null);
+          }}
+          onFocus={() => {
+            setHoveredMarker("p50");
+          }}
+          onMouseEnter={() => {
+            setHoveredMarker("p50");
+          }}
+          onMouseLeave={() => {
+            setHoveredMarker(null);
+          }}
+          type="button"
+        >
+          <span aria-hidden="true" className={`${styles.dot} ${styles.dotCache}`} />
+          <span>p50 ({Math.round(p50)} ms)</span>
+        </button>
+        <button
+          className={[styles.legendBtn, hoveredMarker === "p95" ? styles.legendBtnActive : ""]
+            .filter(Boolean)
+            .join(" ")}
+          onBlur={() => {
+            setHoveredMarker(null);
+          }}
+          onFocus={() => {
+            setHoveredMarker("p95");
+          }}
+          onMouseEnter={() => {
+            setHoveredMarker("p95");
+          }}
+          onMouseLeave={() => {
+            setHoveredMarker(null);
+          }}
+          type="button"
+        >
+          <span
+            aria-hidden="true"
+            className={styles.dot}
+            style={{ background: "var(--color-accent-amber)" }}
+          />
+          <span>p95 ({Math.round(p95)} ms)</span>
+        </button>
       </div>
 
       {focusedBucket !== null && (

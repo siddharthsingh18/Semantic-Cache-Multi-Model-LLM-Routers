@@ -11,7 +11,7 @@ import {
 import { GatewayApiError } from "../../lib/api";
 import { clearAuthCredentials, setAuthCredentials, useAuthCredentials } from "../../lib/authStore";
 import { setHapticsEnabled, useHapticsEnabled } from "../../lib/haptics";
-import { usePurgeCache, useReplay, useReset, useStats } from "../../lib/queries";
+import { useGatewayConfig, usePurgeCache, useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
 import styles from "./SettingsPage.module.css";
 
@@ -38,6 +38,7 @@ export function SettingsPage() {
   const creds = useAuthCredentials();
   const hapticsOn = useHapticsEnabled();
   const stats = useStats();
+  const config = useGatewayConfig();
   const replay = useReplay();
   const reset = useReset();
   const purge = usePurgeCache();
@@ -434,13 +435,13 @@ export function SettingsPage() {
           <input
             aria-describedby={`${thresholdId}-note`}
             className={styles.rangeInput}
-            defaultValue={0.8}
             disabled
             id={thresholdId}
             max={1}
             min={0.5}
             step={0.01}
             type="range"
+            value={config.data?.cache_threshold ?? 0.8}
           />
           <span
             className={styles.hint}

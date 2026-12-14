@@ -15,27 +15,23 @@ import {
 } from "../../components";
 import { isAuthError } from "../../lib/api";
 import { formatUsd } from "../../lib/format";
-import { useLog } from "../../lib/queries";
+import { useGatewayConfig, useLog } from "../../lib/queries";
 import type { GatewayRecord } from "../../lib/types";
 import { useMediaQuery } from "../../lib/useMediaQuery";
 import { useTransition } from "../../lib/useTransition";
 import { LogDrawer } from "./LogDrawer";
 import styles from "./LogPage.module.css";
 
-type LogFilter = "all" | "hits" | "blocked" | "small" | "large" | "errors";
+type LogFilter = string;
 
 const VIRTUALIZE_THRESHOLD = 200;
 const DESKTOP_ROW_HEIGHT = 64;
 const MOBILE_ROW_HEIGHT = 148;
 const OVERSCAN = 10;
 
-const FILTERS: { key: LogFilter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "hits", label: "Hits" },
-  { key: "blocked", label: "Blocked" },
+const DEFAULT_TIER_FILTERS: { key: string; label: string }[] = [
   { key: "small", label: "Small" },
   { key: "large", label: "Large" },
-  { key: "errors", label: "Errors" },
 ];
 
 interface OrderedLogState {
@@ -79,12 +75,10 @@ function matchesFilter(row: GatewayRecord, filter: LogFilter): boolean {
       return row.cache_hit;
     case "blocked":
       return isBlockedRecord(row);
-    case "small":
-      return row.model === "small";
-    case "large":
-      return row.model === "large";
     case "errors":
       return isErrorRecord(row);
+    default:
+      return row.model === filter;
   }
 }
 
@@ -210,6 +204,20 @@ function ResultIndicator({ row }: { row: GatewayRecord }) {
 
 export function LogPage() {
   const log = useLog();
+  const config = useGatewayConfig();
+  const filters = useMemo(() => {
+    const tierEntries =
+      config.data?.tiers && config.data.tiers.length > 0
+        ? config.data.tiers.map((t) => ({ key: t.key, label: t.label }))
+        : DEFAULT_TIER_FILTERS;
+    return [
+      { key: "all", label: "All" },
+      { key: "hits", label: "Hits" },
+      { key: "blocked", label: "Blocked" },
+      ...tierEntries,
+      { key: "errors", label: "Errors" },
+    ];
+  }, [config.data?.tiers]);
   const isDesktop = useMediaQuery("(min-width: 900px)");
   const { startTransition, reducedMotion } = useTransition();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -422,7 +430,7 @@ export function LogPage() {
             ariaLabel="Filter by outcome"
             className={styles.chips}
             onChange={setFilter}
-            options={FILTERS.map((item) => ({
+            options={filters.map((item) => ({
               value: item.key,
               label: item.label,
               count:

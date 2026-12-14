@@ -3402,6 +3402,14 @@ class TestFrontendStaticServing(unittest.TestCase):
                     health = client.get("/healthz")
                     self.assertEqual(health.status_code, 200)
                     self.assertEqual(health.json(), {"status": "ok"})
+
+                    cfg = client.get("/api/config")
+                    self.assertEqual(cfg.status_code, 200)
+                    cfg_json = cfg.json()
+                    self.assertIn("tiers", cfg_json)
+                    self.assertGreaterEqual(len(cfg_json["tiers"]), 2)
+                    self.assertEqual([t["key"] for t in cfg_json["tiers"]], ["small", "large"])
+                    self.assertNotIn("api_key_env", str(cfg_json))
             finally:
                 server.FRONTEND_DIST = old_dist
 

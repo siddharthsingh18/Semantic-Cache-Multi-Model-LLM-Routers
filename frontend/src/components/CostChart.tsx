@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { formatUsd } from "../lib/format";
 import { useContainerWidth } from "../lib/useContainerWidth";
 import { useReducedMotion } from "../lib/useMediaQuery";
@@ -31,8 +31,24 @@ export function CostChart({
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const width = useContainerWidth(wrapRef, 520);
   const reducedMotion = useReducedMotion();
-  const gradId = useId();
+  const uid = useId();
+  const gradId = `${uid}-area`;
+  const strokeGradId = `${uid}-stroke`;
+  const glowFilterId = `${uid}-glow`;
+
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
+  const [hoveredLegend, setHoveredLegend] = useState<"gateway" | "baseline" | null>(null);
+  const [pulseSeq, setPulseSeq] = useState(0);
+  const prevLenRef = useRef(0);
+
+  const count = Math.min(cumCost.length, cumBase.length);
+
+  useEffect(() => {
+    if (!reducedMotion && count > prevLenRef.current && prevLenRef.current > 0) {
+      setPulseSeq((s) => s + 1);
+    }
+    prevLenRef.current = count;
+  }, [count, reducedMotion]);
 
   if (loading) {
     return (
@@ -54,7 +70,6 @@ export function CostChart({
     );
   }
 
-  const count = Math.min(cumCost.length, cumBase.length);
   if (count === 0) {
     return (
       <GlassCard className={styles.chartCard} tint="violet">
@@ -91,6 +106,8 @@ export function CostChart({
   const displayIdx = activeIdx !== null ? Math.min(count - 1, activeIdx) : count - 1;
   const finalCost = cumCost[count - 1];
   const finalBase = cumBase[count - 1];
+  const dimGateway = hoveredLegend === "baseline";
+  const dimBaseline = hoveredLegend === "gateway";
 
   const handleKeyDown = (event: KeyboardEvent<SVGSVGElement>) => {
     const cur = activeIdx ?? count - 1;
@@ -120,6 +137,11 @@ export function CostChart({
       </div>
 
       <div className={styles.wrap} ref={wrapRef}>
+        {activeIdx !== null && (
+          <div className={styles.frostedTooltip} role="presentation">
+            #{displayIdx + 1}: {formatUsd(cumCost[displayIdx])} vs {formatUsd(cumBase[displayIdx])}
+          </div>
+        )}
         <svg
           aria-label={`Cumulative spend chart: Gateway ${formatUsd(finalCost)} vs always-large baseline ${formatUsd(finalBase)}. Use left and right arrow keys to inspect samples.`}
           className={styles.svg}
@@ -142,6 +164,14 @@ export function CostChart({
               <stop offset="0%" stopColor="var(--color-accent-teal)" stopOpacity="0.34" />
               <stop offset="100%" stopColor="var(--color-accent-teal)" stopOpacity="0" />
             </linearGradient>
+            <linearGradient id={strokeGradId} x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0%" stopColor="var(--color-accent-teal)" />
+              <stop offset="55%" stopColor="var(--color-accent-violet)" />
+              <stop offset="100%" stopColor="var(--color-accent-magenta)" />
+            </linearGradient>
+            <filter height="140%" id={glowFilterId} width="120%" x="-10%" y="-20%">
+              <feGaussianBlur stdDeviation="3.5" />
+            </filter>
           </defs>
 
           {[0, 0.5, 1].map((frac) => {
@@ -163,13 +193,31 @@ export function CostChart({
             );
           })}
 
-          <path d={areaPath} fill={`url(#${gradId})`} />
-          <path className={styles.baseLine} d={basePath} />
+          <path d={areaPath} fill={`url(#${gradId})`} opacity={dimGateway ? 0.25 : 1} />
           <path
-            className={[styles.costLine, !reducedMotion ? styles.animateStroke : ""]
+            className={[styles.baseLine, dimBaseline ? styles.dimmedSeries : ""]
+              .filter(Boolean)
+              .join(" ")}
+            d={basePath}
+          />
+          <path
+            className={[styles.costGlowLine, dimGateway ? styles.dimmedSeries : ""]
               .filter(Boolean)
               .join(" ")}
             d={costPath}
+            filter={`url(#${glowFilterId})`}
+            stroke={`url(#${strokeGradId})`}
+          />
+          <path
+            className={[
+              styles.costLine,
+              !reducedMotion ? styles.animateStroke : "",
+              dimGateway ? styles.dimmedSeries : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            d={costPath}
+            stroke={`url(#${strokeGradId})`}
           />
 
           <line
@@ -179,6 +227,15 @@ export function CostChart({
             y1={PAD.top}
             y2={PAD.top + plotH}
           />
+          {!reducedMotion && pulseSeq > 0 && (
+            <circle
+              className={`${styles.liveHeadRing} ${styles.liveHeadPulse}`}
+              cx={xAt(count - 1)}
+              cy={yAt(finalCost)}
+              key={pulseSeq}
+              r={7}
+            />
+          )}
           <circle
             cx={xAt(displayIdx)}
             cy={yAt(cumCost[displayIdx])}
@@ -192,6 +249,55 @@ export function CostChart({
             r={3.5}
           />
         </svg>
+      </div>
+
+      <div aria-label="Spend chart series legend" className={styles.legend} role="group">
+        <button
+          className={[styles.legendBtn, hoveredLegend === "gateway" ? styles.legendBtnActive : ""]
+            .filter(Boolean)
+            .join(" ")}
+          onBlur={() => {
+            setHoveredLegend(null);
+          }}
+          onFocus={() => {
+            setHoveredLegend("gateway");
+          }}
+          onMouseEnter={() => {
+            setHoveredLegend("gateway");
+          }}
+          onMouseLeave={() => {
+            setHoveredLegend(null);
+          }}
+          type="button"
+        >
+          <span aria-hidden="true" className={`${styles.dot} ${styles.dotCache}`} />
+          <span>Gateway ({formatUsd(finalCost)})</span>
+        </button>
+        <button
+          className={[styles.legendBtn, hoveredLegend === "baseline" ? styles.legendBtnActive : ""]
+            .filter(Boolean)
+            .join(" ")}
+          onBlur={() => {
+            setHoveredLegend(null);
+          }}
+          onFocus={() => {
+            setHoveredLegend("baseline");
+          }}
+          onMouseEnter={() => {
+            setHoveredLegend("baseline");
+          }}
+          onMouseLeave={() => {
+            setHoveredLegend(null);
+          }}
+          type="button"
+        >
+          <span
+            aria-hidden="true"
+            className={styles.dot}
+            style={{ background: "var(--color-text-muted)" }}
+          />
+          <span>Baseline ({formatUsd(finalBase)})</span>
+        </button>
       </div>
 
       <div aria-live="polite" className={styles.readout}>

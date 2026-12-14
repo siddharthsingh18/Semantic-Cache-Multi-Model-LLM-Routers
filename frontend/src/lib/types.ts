@@ -123,6 +123,24 @@ export interface FeedbackRequest {
   cache_entry_id?: string | null;
 }
 
+export const gatewayTierConfigSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  provider_model: z.string(),
+  usd_per_m_input: z.number(),
+  usd_per_m_output: z.number(),
+});
+export type GatewayTierConfig = z.infer<typeof gatewayTierConfigSchema>;
+
+export const gatewayConfigSchema = z.object({
+  mode: z.string(),
+  guard: z.boolean().nullable(),
+  cache_threshold: z.number().nullable(),
+  router_threshold: z.number(),
+  tiers: z.array(gatewayTierConfigSchema),
+});
+export type GatewayConfigResponse = z.infer<typeof gatewayConfigSchema>;
+
 export interface AdminPurgeRequest {
   entry_id?: string;
   namespace?: string;

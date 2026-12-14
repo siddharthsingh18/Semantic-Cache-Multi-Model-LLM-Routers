@@ -1,8 +1,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CacheHeatStrip } from "./CacheHeatStrip";
 import { CostChart } from "./CostChart";
 import { LatencyHistogram } from "./LatencyHistogram";
+import { MAX_FLOW_PARTICLES, RequestFlowDiagram } from "./RequestFlowDiagram";
 import { TierDonut } from "./TierDonut";
 
 function mockMotion(reduced: boolean) {
@@ -101,5 +103,89 @@ describe("Charts suite", () => {
     expect(screen.getByLabelText("10–30ms: 1 requests").getAttribute("class")).toContain(
       "animateBar",
     );
+  });
+
+  it("RequestFlowDiagram adapts to configured backend tiers, enforces 200-particle cap, and goes static under reduced motion", () => {
+    const customTiers = [
+      {
+        key: "fast",
+        label: "Fast",
+        provider_model: "haiku",
+        usd_per_m_input: 0.25,
+        usd_per_m_output: 1.25,
+      },
+      {
+        key: "reasoner",
+        label: "Reasoner",
+        provider_model: "o3-mini",
+        usd_per_m_input: 1.1,
+        usd_per_m_output: 4.4,
+      },
+    ];
+
+    mockMotion(false);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const { unmount } = render(
+      <RequestFlowDiagram
+        blocked={4}
+        requestRate={18}
+        split={{ cache: 70, fast: 20, reasoner: 10 }}
+        tiers={customTiers}
+      />,
+    );
+    const stage = screen.getByTestId("request-flow-diagram");
+    expect(stage).toHaveAttribute("data-particle-cap", String(MAX_FLOW_PARTICLES));
+    expect(stage).toHaveAttribute("data-flow-mode", "active");
+    expect(screen.getByRole("button", { name: /Fast: 20/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Reasoner: 10/i })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Request flow lanes" })).toBeInTheDocument();
+    unmount();
+
+    mockMotion(true);
+    render(
+      <RequestFlowDiagram
+        blocked={4}
+        requestRate={18}
+        split={{ cache: 70, fast: 20, reasoner: 10 }}
+        tiers={customTiers}
+      />,
+    );
+    expect(screen.getByTestId("request-flow-diagram")).toHaveAttribute("data-flow-mode", "static");
+  });
+
+  it("CacheHeatStrip exposes time-window heat cells and keyboard inspection", () => {
+    mockMotion(false);
+    render(<CacheHeatStrip fallbackHitRate={0.6} hitSeries={[0.2, 0.55, 0.9]} />);
+    expect(screen.getByTestId("cache-heat-summary")).toHaveTextContent(
+      "Avg 55% · Peak 90% across 3 windows",
+    );
+    const slider = screen.getByRole("slider", { name: /Cache hit rate heat strip/i });
+    fireEvent.focus(slider);
+    expect(screen.getByText("Window 1/3: 20% hits")).toBeInTheDocument();
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    expect(screen.getByText("Window 2/3: 55% hits")).toBeInTheDocument();
+  });
+
+  it("TierDonut renders custom configured tier names dynamically", () => {
+    mockMotion(false);
+    const tiers = [
+      {
+        key: "fast",
+        label: "Fast Tier",
+        provider_model: "phi-4",
+        usd_per_m_input: 0.2,
+        usd_per_m_output: 0.6,
+      },
+      {
+        key: "deep",
+        label: "Deep Tier",
+        provider_model: "sonnet",
+        usd_per_m_input: 3.0,
+        usd_per_m_output: 15.0,
+      },
+    ];
+    render(<TierDonut split={{ cache: 50, fast: 30, deep: 20 }} tiers={tiers} />);
+    expect(screen.getByRole("button", { name: /fast: 30/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /deep: 20/i })).toBeInTheDocument();
   });
 });

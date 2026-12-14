@@ -10,6 +10,8 @@ import {
   type FeedbackRequest,
   feedbackResponseSchema,
   type FeedbackResponse,
+  gatewayConfigSchema,
+  type GatewayConfigResponse,
   type GatewayRecord,
   gatewayRecordSchema,
   healthResponseSchema,
@@ -229,6 +231,10 @@ export function fetchLog(signal?: AbortSignal): Promise<GatewayRecord[]> {
 
 export function fetchExamples(signal?: AbortSignal): Promise<string[]> {
   return requestJson("/api/examples", examplesResponseSchema, { signal });
+}
+
+export function fetchConfig(signal?: AbortSignal): Promise<GatewayConfigResponse> {
+  return requestJson("/api/config", gatewayConfigSchema, { signal });
 }
 
 export function askGateway(req: AskRequest, signal?: AbortSignal): Promise<GatewayRecord> {

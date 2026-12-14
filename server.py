@@ -306,6 +306,33 @@ def get_examples() -> list[str]:
     return [q["train_variants"][0] for q in qs][:40]
 
 
+@app.get("/api/config")
+def get_config() -> dict[str, Any]:
+    with STATE_LOCK:
+        gw: Gateway = STATE["gw"]
+    cfg_models = gw.cfg.get("models", {})
+    router_cfg = gw.cfg.get("router", {})
+    tiers = []
+    for name in gw.models.keys():
+        spec = cfg_models.get(name, {}) if isinstance(cfg_models, dict) else {}
+        tiers.append(
+            {
+                "key": name,
+                "label": name.replace("_", " ").replace("-", " ").title(),
+                "provider_model": str(spec.get("model") or getattr(gw.models[name], "model_name", "") or name),
+                "usd_per_m_input": float(spec.get("usd_per_m_input", 0.0)),
+                "usd_per_m_output": float(spec.get("usd_per_m_output", 0.0)),
+            }
+        )
+    return {
+        "mode": str(gw.cfg.get("mode", "simulated")),
+        "guard": bool(gw.cache.guard) if gw.cache is not None else None,
+        "cache_threshold": float(gw.cache.threshold) if gw.cache is not None else None,
+        "router_threshold": float(router_cfg.get("threshold", 0.5)),
+        "tiers": tiers,
+    }
+
+
 @app.post("/api/ask")
 async def post_ask(req: AskRequest, request: Request) -> Any:
     q = req.question.strip()[:500]

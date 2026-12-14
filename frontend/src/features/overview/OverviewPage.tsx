@@ -20,7 +20,7 @@ import {
 } from "../../components";
 import { useConnectionStatus } from "../../lib/connectionStore";
 import { formatPercent, formatUsd } from "../../lib/format";
-import { useReplay, useReset, useStats } from "../../lib/queries";
+import { useGatewayConfig, useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
 import { useTransition } from "../../lib/useTransition";
 import type { KpiDetailKey } from "./KpiDetailModal";
@@ -28,6 +28,12 @@ import styles from "./OverviewPage.module.css";
 
 const GatewayOrb = lazy(() =>
   import("../../components/GatewayOrb").then((m) => ({ default: m.GatewayOrb })),
+);
+const RequestFlowDiagram = lazy(() =>
+  import("../../components/RequestFlowDiagram").then((m) => ({ default: m.RequestFlowDiagram })),
+);
+const CacheHeatStrip = lazy(() =>
+  import("../../components/CacheHeatStrip").then((m) => ({ default: m.CacheHeatStrip })),
 );
 const CostChart = lazy(() =>
   import("../../components/CostChart").then((m) => ({ default: m.CostChart })),
@@ -53,6 +59,7 @@ const KPI_KEYS = new Set<KpiDetailKey>(["requests", "hit_rate", "blocked", "late
 
 export function OverviewPage() {
   const stats = useStats();
+  const config = useGatewayConfig();
   const conn = useConnectionStatus();
   const replay = useReplay();
   const reset = useReset();
@@ -604,6 +611,42 @@ export function OverviewPage() {
             <div className={styles.chartWide}>
               <ErrorBoundary
                 compact
+                fallbackTitle="Request flow unavailable"
+                onRetry={() => {
+                  void stats.refetch();
+                }}
+              >
+                <Suspense fallback={<Skeleton height="14rem" variant="rect" />}>
+                  <RequestFlowDiagram
+                    blocked={populated.blocked}
+                    requestRate={orbTelemetry.requestRate}
+                    split={populated.split}
+                    tiers={config.data?.tiers}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            </div>
+
+            <div className={styles.chartWide}>
+              <ErrorBoundary
+                compact
+                fallbackTitle="Cache heat strip unavailable"
+                onRetry={() => {
+                  void stats.refetch();
+                }}
+              >
+                <Suspense fallback={<Skeleton height="6rem" variant="rect" />}>
+                  <CacheHeatStrip
+                    fallbackHitRate={populated.hit_rate}
+                    hitSeries={populated.hit_series}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            </div>
+
+            <div className={styles.chartWide}>
+              <ErrorBoundary
+                compact
                 fallbackTitle="Cost chart unavailable"
                 onRetry={() => {
                   void stats.refetch();
@@ -627,7 +670,7 @@ export function OverviewPage() {
               }}
             >
               <Suspense fallback={<Skeleton height="12rem" variant="rect" />}>
-                <TierDonut split={populated.split} />
+                <TierDonut split={populated.split} tiers={config.data?.tiers} />
               </Suspense>
             </ErrorBoundary>
 
