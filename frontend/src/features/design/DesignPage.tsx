@@ -1,4 +1,19 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  Badge,
+  Button,
+  Chip,
+  EmptyState,
+  ErrorState,
+  GlassCard,
+  Skeleton,
+  Spinner,
+  Switch,
+  Tabs,
+  Toast,
+  Tooltip,
+} from "../../components";
 import styles from "./DesignPage.module.css";
 
 interface TokenSpec {
@@ -73,15 +88,21 @@ const DURATION_TOKENS: TokenSpec[] = [
 ];
 
 export function DesignPage() {
+  const [chipSelected, setChipSelected] = useState(true);
+  const [activeTab, setActiveTab] = useState("overview");
+  const [guardOn, setGuardOn] = useState(true);
+  const [toastOpen, setToastOpen] = useState(false);
+  const [cardTaps, setCardTaps] = useState(0);
+
   return (
     <main className={styles.page}>
       <header className={styles.header}>
         <div>
           <span className={styles.kicker}>Dev Only · Design System</span>
-          <h1 className={styles.title}>Oriel Design Tokens</h1>
+          <h1 className={styles.title}>Oriel Design Tokens &amp; Kit</h1>
           <p className={styles.subtitle}>
-            Every colour, spacing step, radius, font size, blur, shadow, and duration used across
-            the Oriel Gateway console.
+            Every colour, spacing step, radius, font size, blur, shadow, duration, and UI primitive
+            used across the Oriel Gateway console.
           </p>
         </div>
         <Link className={styles.backLink} to="/">
@@ -220,6 +241,101 @@ export function DesignPage() {
           ))}
         </div>
       </section>
+
+      <section aria-labelledby="kit-primitives" className={styles.section}>
+        <h2 className={styles.sectionTitle} id="kit-primitives">
+          Primitive UI Kit
+        </h2>
+
+        <div className={styles.tokenGrid}>
+          <GlassCard tint="violet">Violet tint card</GlassCard>
+          <GlassCard tint="teal">Teal tint card</GlassCard>
+          <GlassCard
+            onClick={() => {
+              setCardTaps((n) => n + 1);
+            }}
+            pressable
+            tint="indigo"
+          >
+            Pressable indigo card ({cardTaps} taps)
+          </GlassCard>
+        </div>
+
+        <div
+          style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-3)", alignItems: "center" }}
+        >
+          <Button variant="primary">Primary pill</Button>
+          <Button loading variant="primary">
+            Loading
+          </Button>
+          <Button variant="ghost">Ghost button</Button>
+          <Button disabled variant="ghost">
+            Disabled
+          </Button>
+          <Button aria-label="Show toast" onClick={() => setToastOpen(true)} variant="icon">
+            ✦
+          </Button>
+          <Chip
+            onClick={() => {
+              setChipSelected((v) => !v);
+            }}
+            selected={chipSelected}
+          >
+            Semantic cache filter
+          </Chip>
+          <Switch checked={guardOn} label="Slot guard active" onCheckedChange={setGuardOn} />
+          <Tooltip content="Near-miss hits are blocked before reaching callers.">
+            <Button variant="ghost">Hover or focus for tooltip</Button>
+          </Tooltip>
+        </div>
+
+        <div
+          style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)", alignItems: "center" }}
+        >
+          <Badge tone="neutral">neutral</Badge>
+          <Badge tone="cache">cache</Badge>
+          <Badge tone="small">small</Badge>
+          <Badge tone="large">large</Badge>
+          <Badge tone="warning">blocked</Badge>
+          <Badge tone="danger">error</Badge>
+          <Spinner size="sm" />
+          <Spinner size="md" />
+          <Spinner size="lg" />
+          <div style={{ width: "160px" }}>
+            <Skeleton height="1rem" variant="text" />
+          </div>
+          <Skeleton height="36px" variant="circle" width="36px" />
+        </div>
+
+        <Tabs
+          ariaLabel="Preview tabs"
+          items={[
+            { id: "overview", label: "Overview", panel: <p>Overview panel ready.</p> },
+            { id: "cache", label: "Cache", panel: <p>Slot guard verified.</p> },
+            { id: "disabled", label: "Disabled", disabled: true, panel: null },
+            { id: "router", label: "Router", panel: <p>P(hard) threshold 0.50.</p> },
+          ]}
+          onChange={setActiveTab}
+          value={activeTab}
+        />
+
+        <div className={styles.tokenGrid}>
+          <EmptyState
+            description="Send a prompt or replay traffic to inspect metrics."
+            title="No traffic yet"
+          />
+          <ErrorState message="Sample gateway timeout error." onRetry={() => {}} />
+        </div>
+      </section>
+
+      <Toast
+        action={{ label: "Undo", onClick: () => setToastOpen(false) }}
+        description="Replay batch completed cleanly."
+        onDismiss={() => setToastOpen(false)}
+        open={toastOpen}
+        title="Replay started"
+        tone="success"
+      />
     </main>
   );
 }

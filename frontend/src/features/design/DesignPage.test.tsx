@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { DesignPage } from "./DesignPage";
 
 describe("DesignPage", () => {
-  it("renders every token category on /design", () => {
+  it("renders every token category and primitive showcase on /design", () => {
     render(
       <MemoryRouter
         future={{
@@ -16,11 +16,12 @@ describe("DesignPage", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("heading", { name: "Oriel Design Tokens" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Oriel Design Tokens & Kit" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Colors" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Typography" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Spacing Scale" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Radii/i })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Motion Durations/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Primitive UI Kit" })).toBeInTheDocument();
   });
 });

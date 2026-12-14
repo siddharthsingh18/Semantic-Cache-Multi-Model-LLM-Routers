@@ -1,0 +1,41 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border-glass);
+  background: var(--color-bg-glass);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    transform var(--duration-tap) var(--ease-out-expo),
+    background-color var(--duration-tap) var(--ease-out-expo),
+    border-color var(--duration-tap) var(--ease-out-expo),
+    color var(--duration-tap) var(--ease-out-expo);
+}
+
+.chip:hover:not(:disabled) {
+  background: var(--color-bg-glass-hover);
+  color: var(--color-text-primary);
+}
+
+.selected {
+  background: var(--color-accent-violet-soft);
+  border-color: var(--color-border-violet);
+  color: var(--color-text-primary);
+}
+
+.chip:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
