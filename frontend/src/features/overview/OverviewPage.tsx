@@ -1,20 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AuthErrorBanner,
   Badge,
   Button,
   Chip,
-  CostChart,
   EmptyState,
   ErrorBoundary,
   ErrorState,
-  GatewayOrb,
   GlassCard,
   HeadlineReveal,
-  LatencyHistogram,
   Skeleton,
-  TierDonut,
   Toast,
   type ToastAction,
   type ToastTone,
@@ -26,8 +22,24 @@ import { isPopulatedStats } from "../../lib/types";
 import { useCountUp } from "../../lib/useCountUp";
 import { useReducedMotion } from "../../lib/useMediaQuery";
 import { runViewTransition } from "../../lib/viewTransitions";
-import { type KpiDetailKey, KpiDetailModal } from "./KpiDetailModal";
+import type { KpiDetailKey } from "./KpiDetailModal";
 import styles from "./OverviewPage.module.css";
+
+const GatewayOrb = lazy(() =>
+  import("../../components/GatewayOrb").then((m) => ({ default: m.GatewayOrb })),
+);
+const CostChart = lazy(() =>
+  import("../../components/CostChart").then((m) => ({ default: m.CostChart })),
+);
+const TierDonut = lazy(() =>
+  import("../../components/TierDonut").then((m) => ({ default: m.TierDonut })),
+);
+const LatencyHistogram = lazy(() =>
+  import("../../components/LatencyHistogram").then((m) => ({ default: m.LatencyHistogram })),
+);
+const KpiDetailModal = lazy(() =>
+  import("./KpiDetailModal").then((m) => ({ default: m.KpiDetailModal })),
+);
 
 interface OverviewToastState {
   title: string;
@@ -339,13 +351,15 @@ export function OverviewPage() {
               </div>
 
               <div className={styles.heroOrbSlot}>
-                <GatewayOrb
-                  blockSignal={orbTelemetry.blockSignal}
-                  hitSignal={orbTelemetry.hitSignal}
-                  largeSignal={orbTelemetry.largeSignal}
-                  requestRate={orbTelemetry.requestRate}
-                  size={188}
-                />
+                <Suspense fallback={<Skeleton height="188px" variant="circle" width="188px" />}>
+                  <GatewayOrb
+                    blockSignal={orbTelemetry.blockSignal}
+                    hitSignal={orbTelemetry.hitSignal}
+                    largeSignal={orbTelemetry.largeSignal}
+                    requestRate={orbTelemetry.requestRate}
+                    size={188}
+                  />
+                </Suspense>
               </div>
             </div>
           </GlassCard>
@@ -499,11 +513,13 @@ export function OverviewPage() {
                   void stats.refetch();
                 }}
               >
-                <CostChart
-                  baselineEstimated={populated.baseline_cost_estimated}
-                  cumBase={populated.cum_base}
-                  cumCost={populated.cum_cost}
-                />
+                <Suspense fallback={<Skeleton height="13rem" variant="rect" />}>
+                  <CostChart
+                    baselineEstimated={populated.baseline_cost_estimated}
+                    cumBase={populated.cum_base}
+                    cumCost={populated.cum_cost}
+                  />
+                </Suspense>
               </ErrorBoundary>
             </div>
 
@@ -514,7 +530,9 @@ export function OverviewPage() {
                 void stats.refetch();
               }}
             >
-              <TierDonut split={populated.split} />
+              <Suspense fallback={<Skeleton height="12rem" variant="rect" />}>
+                <TierDonut split={populated.split} />
+              </Suspense>
             </ErrorBoundary>
 
             <ErrorBoundary
@@ -524,28 +542,34 @@ export function OverviewPage() {
                 void stats.refetch();
               }}
             >
-              <LatencyHistogram
-                latencies={populated.latencies}
-                p50={populated.p50}
-                p95={populated.p95}
-              />
+              <Suspense fallback={<Skeleton height="13rem" variant="rect" />}>
+                <LatencyHistogram
+                  latencies={populated.latencies}
+                  p50={populated.p50}
+                  p95={populated.p95}
+                />
+              </Suspense>
             </ErrorBoundary>
           </section>
         </>
       )}
 
-      <KpiDetailModal
-        activeKey={activeKpi}
-        onClose={() => {
-          runViewTransition(() => {
-            setActiveKpi(null);
-          }, reducedMotion);
-        }}
-        restoreFocusEl={kpiRestoreEl}
-        sourceRect={kpiSourceRect}
-        stats={populated}
-        transitionMode={kpiMode}
-      />
+      {activeKpi !== null && (
+        <Suspense fallback={null}>
+          <KpiDetailModal
+            activeKey={activeKpi}
+            onClose={() => {
+              runViewTransition(() => {
+                setActiveKpi(null);
+              }, reducedMotion);
+            }}
+            restoreFocusEl={kpiRestoreEl}
+            sourceRect={kpiSourceRect}
+            stats={populated}
+            transitionMode={kpiMode}
+          />
+        </Suspense>
+      )}
 
       <Toast
         action={toast?.action}

@@ -2,12 +2,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuroraBackground, GlassCard, Skeleton } from "../components";
-import { AskPage } from "../features/ask/AskPage";
-import { LogPage } from "../features/log/LogPage";
 import { OverviewPage } from "../features/overview/OverviewPage";
-import { SettingsPage } from "../features/settings/SettingsPage";
 import { createQueryClient } from "../lib/queryClient";
 import { AppShell } from "./AppShell";
+
+const AskPage = lazy(() => import("../features/ask/AskPage").then((m) => ({ default: m.AskPage })));
+const LogPage = lazy(() => import("../features/log/LogPage").then((m) => ({ default: m.LogPage })));
+const SettingsPage = lazy(() =>
+  import("../features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
 
 const DevDesignPage = import.meta.env.DEV
   ? lazy(() => import("../features/design/DesignPage").then((m) => ({ default: m.DesignPage })))

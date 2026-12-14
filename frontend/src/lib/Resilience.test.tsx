@@ -187,7 +187,7 @@ describe("Live data & resilience (Step 11)", () => {
     });
     expect(await screen.findByText("Polling paused — cached view active")).toBeInTheDocument();
     expect(screen.getByTestId("hero-saved")).toHaveTextContent("$4.70");
-    expect(screen.getByTestId("cost-chart-summary")).toBeInTheDocument();
+    expect(await screen.findByTestId("cost-chart-summary")).toBeInTheDocument();
 
     // Recover cleanly again
     statsFail = false;
