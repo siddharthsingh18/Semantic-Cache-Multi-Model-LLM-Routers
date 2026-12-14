@@ -25,6 +25,8 @@ test.describe("Performance & bundle budgets", () => {
     expect(allJsFiles.some((f) => f.startsWith("AskPage-"))).toBe(true);
     expect(allJsFiles.some((f) => f.startsWith("LogPage-"))).toBe(true);
     expect(allJsFiles.some((f) => f.startsWith("SettingsPage-"))).toBe(true);
+    expect(allJsFiles.some((f) => f.startsWith("auroraShader-"))).toBe(true);
+    expect(assetMatches.some((f) => f.startsWith("auroraShader-"))).toBe(false);
 
     // Budget: total initial HTML-preloaded/entry JS strictly < 200 kB gzipped
     console.log("Initial JS gzip bytes:", initialJsGzipBytes, chunkBreakdown);
@@ -154,4 +156,42 @@ test.describe("Performance & bundle budgets", () => {
     expect(timing.clsDelta).toBe(0);
     expect(timing.avgScriptingMs).toBeLessThan(1);
   });
+
+  test("lazy WebGL aurora shader runs at 50% scale under 2 ms/frame and falls back cleanly on reduced motion", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.waitForTimeout(400);
+
+    const shaderStats = await page.evaluate(() => {
+      const container = document.querySelector("[data-testid='aurora-background']");
+      const canvas = document.querySelector<HTMLCanvasElement>(
+        "[data-testid='aurora-shader-canvas']",
+      );
+      return {
+        mode: container?.getAttribute("data-aurora-mode") ?? null,
+        canvasW: canvas?.width ?? 0,
+        canvasH: canvas?.height ?? 0,
+        lastFrameMs: canvas ? Number(canvas.dataset.lastFrameMs ?? "0") : null,
+      };
+    });
+
+    console.log("WebGL aurora shader stats (390x844):", shaderStats);
+    if (shaderStats.mode === "webgl") {
+      expect(shaderStats.canvasW).toBeLessThanOrEqual(windowSizeCap(390));
+      expect(shaderStats.lastFrameMs ?? 0).toBeLessThan(2);
+    }
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.waitForTimeout(100);
+    const reducedMode = await page
+      .locator("[data-testid='aurora-background']")
+      .getAttribute("data-aurora-mode");
+    expect(reducedMode).toBe("css-fallback");
+  });
 });
+
+function windowSizeCap(logicalWidth: number): number {
+  return Math.ceil(logicalWidth * 2 * 0.5) + 1;
+}
