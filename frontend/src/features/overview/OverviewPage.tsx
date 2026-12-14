@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   AuthErrorBanner,
   Badge,
+  BrandMark,
   Button,
   Chip,
   EmptyState,
@@ -277,7 +278,10 @@ export function OverviewPage() {
       {stats.isPending && (
         <div aria-busy="true" className={styles.page} data-testid="overview-skeleton">
           <GlassCard className={styles.heroCard} tint="violet">
-            <Skeleton height="1rem" width="10rem" />
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
+              <BrandMark label="Loading telemetry" size={24} />
+              <Skeleton height="1rem" width="10rem" />
+            </div>
             <Skeleton height="3.25rem" width="14rem" />
             <Skeleton height="2.25rem" width="20rem" />
           </GlassCard>

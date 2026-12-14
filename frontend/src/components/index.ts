@@ -1,6 +1,13 @@
 export { AuroraBackground } from "./AuroraBackground";
 export { AuthErrorBanner, type AuthErrorBannerProps } from "./AuthErrorBanner";
 export { Badge, type BadgeProps, type BadgeTone } from "./Badge";
+export { BrandLockup, type BrandLockupProps } from "./BrandLockup";
+export {
+  BrandMark,
+  type BrandMarkProps,
+  type BrandMarkTone,
+  type BrandMarkVariant,
+} from "./BrandMark";
 export { Button, type ButtonProps, type ButtonVariant } from "./Button";
 export { Chip, type ChipProps } from "./Chip";
 export { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog";

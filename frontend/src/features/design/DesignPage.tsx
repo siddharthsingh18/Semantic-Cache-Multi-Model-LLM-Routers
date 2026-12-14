@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Badge,
+  BrandLockup,
+  BrandMark,
   Button,
   Chip,
   EmptyState,
@@ -109,6 +111,104 @@ export function DesignPage() {
           ← Back to Overview
         </Link>
       </header>
+
+      <section aria-labelledby="tokens-brand" className={styles.section}>
+        <h2 className={styles.sectionTitle} id="tokens-brand">
+          Brand Sheet — Oriel Prism Lens
+        </h2>
+        <p className={styles.subtitle}>
+          Three original geometric concepts showing one prompt stream split into cache (teal), small
+          (violet), and large (indigo). Picked <strong>Facet</strong> for crisp 16 px stroke
+          separation alongside scalable refraction at 400 px.
+        </p>
+
+        <div className={styles.brandGrid}>
+          <div className={`${styles.brandTile} ${styles.brandTileSelected}`}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <strong>Option A · Facet (Picked)</strong>
+              <Badge tone="cache">Selected</Badge>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--space-4)" }}>
+              <BrandMark label="Facet mark 16 px" size={16} variant="facet" />
+              <BrandMark label="Facet mark 48 px" size={48} variant="facet" />
+            </div>
+            <span className={styles.tokenValue}>
+              Best low-px silhouette + clear 3-lane arc divergence with central teal guard node.
+            </span>
+          </div>
+
+          <div className={styles.brandTile}>
+            <strong>Option B · Monolith</strong>
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--space-4)" }}>
+              <BrandMark animate={false} label="Monolith 16 px" size={16} variant="monolith" />
+              <BrandMark animate={false} label="Monolith 48 px" size={48} variant="monolith" />
+            </div>
+            <span className={styles.tokenValue}>
+              Architectural diamond prism; slightly denser vertices around acute corners at 16 px.
+            </span>
+          </div>
+
+          <div className={styles.brandTile}>
+            <strong>Option C · Aperture</strong>
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--space-4)" }}>
+              <BrandMark animate={false} label="Aperture 16 px" size={16} variant="aperture" />
+              <BrandMark animate={false} label="Aperture 48 px" size={48} variant="aperture" />
+            </div>
+            <span className={styles.tokenValue}>
+              Full circular iris with tangential lanes; slightly softer focal anchor at small sizes.
+            </span>
+          </div>
+        </div>
+
+        <h3 style={{ fontSize: "var(--font-size-lg)" }}>
+          Backgrounds &amp; Scale Checks (16 px / 64 px / 400 px)
+        </h3>
+        <div className={styles.brandGrid}>
+          <div className={`${styles.surfaceCheck} ${styles.surfaceDark}`}>
+            <BrandLockup animate={false} layout="horizontal" size="md" tone="gradient" />
+            <BrandMark animate={false} label="Dark 16 px" size={16} />
+          </div>
+          <div className={`${styles.surfaceCheck} ${styles.surfaceAurora}`}>
+            <BrandLockup layout="stacked" size="md" tone="gradient" />
+            <BrandMark label="Aurora 16 px" size={16} />
+          </div>
+          <div className={`${styles.surfaceCheck} ${styles.surfaceLight}`}>
+            <BrandLockup animate={false} layout="horizontal" size="md" tone="mono-dark" />
+            <BrandMark animate={false} label="White monochrome 16 px" size={16} tone="mono-dark" />
+          </div>
+        </div>
+
+        <div
+          className={`${styles.surfaceCheck} ${styles.surfaceDark}`}
+          style={{ overflowX: "auto" }}
+        >
+          <div>
+            <span className={styles.tokenValue}>
+              400 px Hero Specimen (Animated 700 ms draw-in)
+            </span>
+          </div>
+          <BrandMark label="Oriel 400 px hero mark" size={400} variant="facet" />
+        </div>
+
+        <h3 style={{ fontSize: "var(--font-size-lg)" }}>
+          Favicons, Manifest &amp; 1200x630 Social Card
+        </h3>
+        <div
+          style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-4)" }}
+        >
+          <img alt="SVG favicon" height={32} src="/favicon.svg" width={32} />
+          <img alt="PNG 32x32 favicon" height={32} src="/favicon-32x32.png" width={32} />
+          <img alt="Apple touch icon 180px" height={45} src="/apple-touch-icon.png" width={45} />
+          <img alt="Manifest icon 512px" height={64} src="/icon-512.png" width={64} />
+          <img
+            alt="Oriel 1200x630 Open Graph card"
+            className={styles.ogPreview}
+            height={315}
+            src="/og-card.png"
+            width={600}
+          />
+        </div>
+      </section>
 
       <section aria-labelledby="tokens-colors" className={styles.section}>
         <h2 className={styles.sectionTitle} id="tokens-colors">

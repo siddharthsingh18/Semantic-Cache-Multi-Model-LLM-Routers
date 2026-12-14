@@ -17,6 +17,8 @@ describe("DesignPage", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Oriel Design Tokens & Kit" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Brand Sheet/i })).toBeInTheDocument();
+    expect(screen.getByText(/Option A · Facet \(Picked\)/i)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Colors" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Typography" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Spacing Scale" })).toBeInTheDocument();

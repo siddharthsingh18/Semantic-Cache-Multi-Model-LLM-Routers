@@ -1,0 +1,170 @@
+.mark {
+  display: inline-block;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.toned {
+  color: var(--color-text-primary);
+}
+
+.monoLight {
+  color: var(--color-text-primary);
+}
+
+.monoDark {
+  color: #120c26;
+}
+
+.animated .strokeRing,
+.animated .strokeLens,
+.animated .strokeIn,
+.animated .strokeOutA,
+.animated .strokeOutB,
+.animated .strokeOutC {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: drawStroke var(--duration-hero) var(--ease-out-expo) forwards;
+}
+
+.animated .strokeIn {
+  animation-delay: 40ms;
+}
+
+.animated .strokeLens {
+  animation-delay: 120ms;
+}
+
+.animated .strokeOutA {
+  animation-delay: 180ms;
+}
+
+.animated .strokeOutB {
+  animation-delay: 240ms;
+}
+
+.animated .strokeOutC {
+  animation-delay: 300ms;
+}
+
+.animated .nodeCore {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: popCore var(--duration-change) var(--ease-out-expo) 120ms both;
+}
+
+.lightSweep {
+  opacity: 0;
+  stroke-dasharray: 20 80;
+  animation: sweepBeam 6.5s ease-in-out 900ms infinite;
+}
+
+.staticMark .strokeRing,
+.staticMark .strokeLens,
+.staticMark .strokeIn,
+.staticMark .strokeOutA,
+.staticMark .strokeOutB,
+.staticMark .strokeOutC {
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
+}
+
+.lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.stacked {
+  flex-direction: column;
+  text-align: center;
+  gap: var(--space-2);
+}
+
+.wordmarkWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wordmark {
+  font-family: var(--font-serif);
+  font-weight: var(--font-weight-light);
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.05;
+  color: currentColor;
+}
+
+.wordmarkSm {
+  font-size: var(--font-size-xl);
+}
+
+.wordmarkMd {
+  font-size: var(--font-size-2xl);
+}
+
+.wordmarkLg {
+  font-size: var(--font-size-3xl);
+}
+
+.tagline {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-2xs);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  opacity: 0.78;
+}
+
+@keyframes drawStroke {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes popCore {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes sweepBeam {
+  0%,
+  15% {
+    opacity: 0;
+    stroke-dashoffset: 30;
+  }
+  40% {
+    opacity: 0.9;
+  }
+  65%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -75;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animated .strokeRing,
+  .animated .strokeLens,
+  .animated .strokeIn,
+  .animated .strokeOutA,
+  .animated .strokeOutB,
+  .animated .strokeOutC,
+  .animated .nodeCore,
+  .lightSweep {
+    animation: none !important;
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .lightSweep {
+    display: none;
+  }
+}

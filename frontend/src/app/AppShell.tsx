@@ -1,6 +1,6 @@
 import { type MouseEvent, useRef } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Badge, ErrorBoundary } from "../components";
+import { Badge, BrandLockup, BrandMark, ErrorBoundary } from "../components";
 import { useAuthCredentials } from "../lib/authStore";
 import { useConnectionStatus } from "../lib/connectionStore";
 import { getTimeGreeting } from "../lib/format";
@@ -81,8 +81,7 @@ export function AppShell() {
 
       <aside aria-label="Primary navigation" className={styles.rail}>
         <div className={styles.brandBlock}>
-          <span className={styles.brandTitle}>Oriel</span>
-          <span className={styles.brandSub}>Cache · Guard · Router</span>
+          <BrandLockup size="sm" tagline="Cache · Guard · Router" />
         </div>
 
         <nav aria-label="Gateway routes" className={styles.navList} ref={navListRef}>
@@ -128,7 +127,10 @@ export function AppShell() {
       <div className={styles.workspace}>
         <header className={styles.topBar}>
           <div className={styles.greetingBlock}>
-            <span className={styles.brandMobile}>Oriel · LLM Gateway</span>
+            <span className={styles.brandMobile}>
+              <BrandMark animate={false} size={16} />
+              <span>Oriel · LLM Gateway</span>
+            </span>
             <p className={styles.greeting}>{getTimeGreeting()}</p>
           </div>
 

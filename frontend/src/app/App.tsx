@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { AuroraBackground, GlassCard, Skeleton } from "../components";
+import { AuroraBackground, BrandMark, GlassCard, Skeleton } from "../components";
 import { OverviewPage } from "../features/overview/OverviewPage";
 import { createQueryClient } from "../lib/queryClient";
 import { AppShell } from "./AppShell";
@@ -19,7 +19,10 @@ const DevDesignPage = import.meta.env.DEV
 function RouteFallback() {
   return (
     <GlassCard>
-      <Skeleton height="1.5rem" width="12rem" />
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }} role="status">
+        <BrandMark label="Loading Oriel" size={28} />
+        <Skeleton height="1.5rem" width="12rem" />
+      </div>
     </GlassCard>
   );
 }
