@@ -1,4 +1,5 @@
 .button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -24,19 +25,27 @@
   box-shadow: var(--shadow-card);
 }
 
-.primary:hover:not(:disabled) {
-  background-color: var(--color-pill-hover);
+.primary::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: var(--light-halo-primary);
+  opacity: 0.55;
+  animation: haloBreathe 4.2s ease-in-out infinite;
+}
+
+.primary:disabled::after {
+  animation: none;
+  opacity: 0;
 }
 
 .ghost {
   background: var(--color-bg-glass);
   border-color: var(--color-border-glass);
   color: var(--color-text-primary);
-}
-
-.ghost:hover:not(:disabled) {
-  background: var(--color-bg-glass-hover);
-  border-color: var(--color-border-strong);
 }
 
 .icon {
@@ -48,9 +57,22 @@
   color: var(--color-text-primary);
 }
 
-.icon:hover:not(:disabled) {
-  background: var(--color-bg-glass-hover);
-  border-color: var(--color-border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover:not(:disabled) {
+    background-color: var(--color-pill-hover);
+  }
+
+  .ghost:hover:not(:disabled),
+  .icon:hover:not(:disabled) {
+    background: var(--color-bg-glass-hover);
+    border-color: var(--color-border-strong);
+  }
+}
+
+@media (hover: none) {
+  .button:active:not(:disabled) {
+    box-shadow: var(--shadow-touch-press);
+  }
 }
 
 .button:active:not(:disabled) {
@@ -60,4 +82,32 @@
 .button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+@keyframes haloBreathe {
+  0%,
+  100% {
+    opacity: 0.44;
+    transform: scale(0.99);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.025);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+
+  .primary::after {
+    animation: none;
+    transform: none;
+    opacity: 0.55;
+  }
+
+  .button:active:not(:disabled) {
+    transform: none;
+  }
 }

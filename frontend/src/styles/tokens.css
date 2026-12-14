@@ -90,14 +90,28 @@
   --radius-card: 24px;
   --radius-pill: 9999px;
 
-  /* Blurs & Shadows */
+  /* Blurs, Shadows & Directional Light Model */
   --blur-glass: 24px;
+  --blur-glow: 36px;
   --blur-aurora: 96px;
+  --light-ambient-top: rgba(255, 255, 255, 0.085);
+  --light-edge-top: rgba(244, 240, 255, 0.28);
+  --light-edge-mid: rgba(255, 255, 255, 0.12);
+  --light-edge-bottom: rgba(255, 255, 255, 0.04);
+  --light-edge-violet-top: rgba(167, 139, 250, 0.46);
+  --light-edge-teal-top: rgba(94, 234, 212, 0.46);
+  --light-edge-indigo-top: rgba(129, 140, 248, 0.46);
+  --light-spot-neutral: rgba(244, 240, 255, 0.11);
+  --light-spot-violet: rgba(124, 92, 255, 0.19);
+  --light-spot-teal: rgba(45, 212, 191, 0.18);
+  --light-spot-indigo: rgba(91, 108, 255, 0.19);
+  --light-halo-primary: 0 0 28px rgba(124, 92, 255, 0.48), 0 0 12px rgba(45, 212, 191, 0.28);
+  --shadow-touch-press: 0 0 0 1px rgba(124, 92, 255, 0.42), 0 0 24px rgba(124, 92, 255, 0.34);
   --shadow-card: 0 20px 44px -12px rgba(4, 2, 12, 0.65);
   --shadow-card-violet: 0 22px 48px -14px rgba(124, 92, 255, 0.28), var(--shadow-card);
   --shadow-card-teal: 0 22px 48px -14px rgba(45, 212, 191, 0.24), var(--shadow-card);
   --shadow-card-indigo: 0 22px 48px -14px rgba(91, 108, 255, 0.28), var(--shadow-card);
-  --shadow-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --shadow-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.18);
   --shadow-focus: 0 0 0 2px var(--color-bg-base), 0 0 0 4px var(--color-focus-ring);
 
   /* Motion */

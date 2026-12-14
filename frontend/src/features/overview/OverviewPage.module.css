@@ -169,6 +169,7 @@
 }
 
 .ctaLink {
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-height: var(--touch-min);
@@ -178,10 +179,51 @@
   color: var(--color-text-inverse);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
+  transition: transform var(--duration-tap) var(--ease-out-expo);
 }
 
-.ctaLink:hover {
-  background: var(--color-pill-hover);
+.ctaLink::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: var(--light-halo-primary);
+  opacity: 0.58;
+  animation: ctaHalo 4.2s ease-in-out infinite;
+}
+
+@keyframes ctaHalo {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.99);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.025);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ctaLink:hover {
+    background: var(--color-pill-hover);
+  }
+}
+
+@media (hover: none) {
+  .ctaLink:active {
+    box-shadow: var(--shadow-touch-press);
+    transform: scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctaLink::after {
+    animation: none;
+    transform: none;
+  }
 }
 
 .chartsGrid {

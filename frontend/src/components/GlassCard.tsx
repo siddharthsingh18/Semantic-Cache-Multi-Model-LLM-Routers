@@ -1,4 +1,11 @@
-import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, ReactNode } from "react";
+import {
+  type ButtonHTMLAttributes,
+  type CSSProperties,
+  type HTMLAttributes,
+  type ReactNode,
+  useEffect,
+} from "react";
+import { retainLightSurface } from "../lib/lightModel";
 import { useReducedMotion } from "../lib/useMediaQuery";
 import styles from "./GlassCard.module.css";
 
@@ -35,6 +42,8 @@ export function GlassCard(props: GlassCardProps) {
   const reducedMotion = useReducedMotion();
   const interactive = isInteractive(props);
   const shouldStagger = typeof enterIndex === "number" && !reducedMotion;
+
+  useEffect(() => retainLightSurface(), []);
 
   const classes = [
     styles.card,
@@ -73,6 +82,7 @@ export function GlassCard(props: GlassCardProps) {
       <button
         className={classes}
         data-enter-index={shouldStagger ? String(enterIndex) : undefined}
+        data-light-surface="true"
         data-pressable={pressable ? "true" : "false"}
         data-tint={tint ?? "neutral"}
         style={staggerStyle ? { ...staggerStyle, ...style } : style}
@@ -106,6 +116,7 @@ export function GlassCard(props: GlassCardProps) {
     <Tag
       className={classes}
       data-enter-index={shouldStagger ? String(enterIndex) : undefined}
+      data-light-surface="true"
       data-pressable={pressable ? "true" : "false"}
       data-tint={tint ?? "neutral"}
       style={staggerStyle ? { ...staggerStyle, ...style } : style}

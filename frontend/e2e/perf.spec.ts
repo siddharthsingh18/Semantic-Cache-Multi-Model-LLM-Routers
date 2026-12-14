@@ -62,4 +62,96 @@ test.describe("Performance & bundle budgets", () => {
     expect(lcpMs).toBeGreaterThan(0);
     expect(lcpMs).toBeLessThan(2500);
   });
+
+  test("pointer spotlight updates --mx/--my with zero layout shift and < 1 ms scripting per frame", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.route("**/api/stats", (r) =>
+      r.fulfill({
+        json: {
+          n: 100,
+          cost: 0.2,
+          baseline: 1.8,
+          baseline_cost_estimated: false,
+          savings: 0.88,
+          hit_rate: 0.85,
+          hit_series: [0.4, 0.7, 0.85],
+          p50: 4,
+          p95: 220,
+          accuracy: 0.95,
+          split: { cache: 85, small: 10, large: 5 },
+          wrong_cache_hits: 0,
+          blocked: 4,
+          cache_errors: 0,
+          cum_cost: [0.05, 0.12, 0.2],
+          cum_base: [0.6, 1.2, 1.8],
+          latencies: [4, 5, 18, 220],
+          guard: true,
+        },
+      }),
+    );
+
+    await page.addInitScript(() => {
+      const w = window as Window & { __cls?: number };
+      w.__cls = 0;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          const shift = entry as PerformanceEntry & { hadRecentInput?: boolean; value?: number };
+          if (!shift.hadRecentInput) {
+            w.__cls = (w.__cls ?? 0) + (shift.value ?? 0);
+          }
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.waitForTimeout(900);
+    const kpiCard = page.getByTestId("kpi-card-requests");
+    await expect(kpiCard).toBeVisible();
+    const box = await kpiCard.boundingBox();
+    expect(box).not.toBeNull();
+
+    const startX = (box?.x ?? 200) + 20;
+    const startY = (box?.y ?? 200) + 20;
+
+    // Measure synchronous dispatch scripting duration and CLS delta specifically during pointermove
+    const timing = await page.evaluate(
+      async ({ x0, y0 }) => {
+        const w = window as Window & { __cls?: number };
+        const clsBefore = w.__cls ?? 0;
+        const dispatchMs: number[] = [];
+        const el = document.querySelector("[data-testid='kpi-card-requests']") as HTMLElement;
+        for (let i = 0; i < 30; i += 1) {
+          const t0 = performance.now();
+          el.dispatchEvent(
+            new PointerEvent("pointermove", {
+              bubbles: true,
+              pointerType: "mouse",
+              clientX: x0 + i * 2,
+              clientY: y0 + i,
+            }),
+          );
+          dispatchMs.push(performance.now() - t0);
+          await new Promise<void>((r) => requestAnimationFrame(() => r()));
+        }
+        const clsAfter = w.__cls ?? 0;
+        return {
+          avgScriptingMs: dispatchMs.reduce((a, b) => a + b, 0) / dispatchMs.length,
+          maxScriptingMs: Math.max(...dispatchMs),
+          mx: el.style.getPropertyValue("--mx"),
+          my: el.style.getPropertyValue("--my"),
+          clsDelta: clsAfter - clsBefore,
+          totalCls: clsAfter,
+        };
+      },
+      { x0: startX, y0: startY },
+    );
+
+    console.log("Light model pointermove perf:", timing);
+    expect(timing.mx).toMatch(/^\d+px$/);
+    expect(timing.my).toMatch(/^\d+px$/);
+    expect(timing.clsDelta).toBe(0);
+    expect(timing.avgScriptingMs).toBeLessThan(1);
+  });
 });
