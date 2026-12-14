@@ -1,23 +1,85 @@
 import { type FormEvent, useId, useState } from "react";
-import { Badge, Button, GlassCard, HeadlineReveal, Toast } from "../../components";
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  GlassCard,
+  HeadlineReveal,
+  Switch,
+  Toast,
+} from "../../components";
+import { GatewayApiError } from "../../lib/api";
 import { clearAuthCredentials, setAuthCredentials, useAuthCredentials } from "../../lib/authStore";
+import { usePurgeCache, useReplay, useReset, useStats } from "../../lib/queries";
+import { isPopulatedStats } from "../../lib/types";
 import styles from "./SettingsPage.module.css";
+
+type PendingAdminAction =
+  | { kind: "replay" }
+  | { kind: "reset"; guard: boolean }
+  | { kind: "guard"; nextGuard: boolean }
+  | { kind: "purge"; entryId?: string; namespace?: string };
+
+function formatAdminError(error: unknown): string {
+  if (error instanceof GatewayApiError) {
+    if (error.status === 401) {
+      return `401 Unauthorized: ${error.message}. Enter your X-Admin-Token in Credentials above.`;
+    }
+    if (error.status === 403) {
+      return `403 Forbidden: ${error.message}. Verify your X-Admin-Token matches GATEWAY_ADMIN_TOKEN.`;
+    }
+    return `HTTP ${String(error.status)}: ${error.message}`;
+  }
+  return error instanceof Error ? error.message : "Admin action failed.";
+}
 
 export function SettingsPage() {
   const creds = useAuthCredentials();
+  const stats = useStats();
+  const replay = useReplay();
+  const reset = useReset();
+  const purge = usePurgeCache();
+
   const [apiKey, setApiKey] = useState(creds.apiKey);
   const [adminToken, setAdminToken] = useState(creds.adminToken);
   const [tenantId, setTenantId] = useState(creds.tenantId);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [rememberTab, setRememberTab] = useState(creds.rememberTab);
+
+  const [purgeEntryId, setPurgeEntryId] = useState("");
+  const [purgeNamespace, setPurgeNamespace] = useState("");
+
+  const [pendingAction, setPendingAction] = useState<PendingAdminAction | null>(null);
+  const [confirmTriggerEl, setConfirmTriggerEl] = useState<HTMLElement | null>(null);
+  const [adminError, setAdminError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    title: string;
+    description?: string;
+    tone?: "info" | "success" | "warning";
+  } | null>(null);
 
   const apiKeyId = useId();
   const adminId = useId();
   const tenantIdField = useId();
+  const thresholdId = useId();
+  const entryIdField = useId();
+  const namespaceField = useId();
+
+  const populated = isPopulatedStats(stats.data) ? stats.data : null;
+  const isSimulatedMode =
+    populated !== null && !populated.baseline_cost_estimated && populated.accuracy !== null;
+  const guardExposed = populated !== null && populated.guard !== null;
+  const guardEnabled = populated?.guard ?? true;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    setAuthCredentials({ apiKey, adminToken, tenantId });
-    setToastMsg("Credentials saved in memory for this session.");
+    setAuthCredentials({ apiKey, adminToken, tenantId, rememberTab });
+    setToast({
+      title: rememberTab
+        ? "Credentials stored for this tab (sessionStorage)"
+        : "Credentials updated in memory",
+      description: "Never written to localStorage.",
+      tone: "success",
+    });
   };
 
   const handleClear = () => {
@@ -25,29 +87,215 @@ export function SettingsPage() {
     setApiKey("");
     setAdminToken("");
     setTenantId("default");
-    setToastMsg("Credentials cleared from memory.");
+    setRememberTab(false);
+    setToast({ title: "Credentials cleared from memory and tab storage", tone: "info" });
   };
+
+  const openConfirmation = (action: PendingAdminAction, triggerEl: HTMLElement | null) => {
+    setAdminError(null);
+    setConfirmTriggerEl(triggerEl);
+    setPendingAction(action);
+  };
+
+  const handleConfirmAdmin = () => {
+    if (!pendingAction) return;
+    setAdminError(null);
+
+    if (pendingAction.kind === "replay") {
+      replay.mutate(
+        { n: 300 },
+        {
+          onSuccess: (res) => {
+            setPendingAction(null);
+            setToast({
+              title: "Replay complete",
+              description: `Processed ${String(res.n)} simulated requests.`,
+              tone: "success",
+            });
+          },
+          onError: (err) => {
+            setPendingAction(null);
+            setAdminError(formatAdminError(err));
+          },
+        },
+      );
+      return;
+    }
+
+    if (pendingAction.kind === "reset") {
+      reset.mutate(
+        { guard: pendingAction.guard },
+        {
+          onSuccess: () => {
+            setPendingAction(null);
+            setToast({
+              title: "Gateway reset",
+              description: "Cache entries and request history cleared.",
+              tone: "info",
+            });
+          },
+          onError: (err) => {
+            setPendingAction(null);
+            setAdminError(formatAdminError(err));
+          },
+        },
+      );
+      return;
+    }
+
+    if (pendingAction.kind === "guard") {
+      const nextGuard = pendingAction.nextGuard;
+      reset.mutate(
+        { guard: nextGuard },
+        {
+          onSuccess: () => {
+            setPendingAction(null);
+            setToast({
+              title: nextGuard ? "Slot guard enabled" : "Slot guard disabled",
+              description: "Gateway reset with updated slot guard state.",
+              tone: nextGuard ? "success" : "warning",
+            });
+          },
+          onError: (err) => {
+            setPendingAction(null);
+            setAdminError(formatAdminError(err));
+          },
+        },
+      );
+      return;
+    }
+
+    if (pendingAction.kind === "purge") {
+      purge.mutate(
+        {
+          entry_id: pendingAction.entryId,
+          namespace: pendingAction.namespace,
+        },
+        {
+          onSuccess: (res) => {
+            setPendingAction(null);
+            setPurgeEntryId("");
+            setPurgeNamespace("");
+            setToast({
+              title: "Cache purge complete",
+              description: `Removed ${String(res.deleted_entries)} cache entries.`,
+              tone: "info",
+            });
+          },
+          onError: (err) => {
+            setPendingAction(null);
+            setAdminError(formatAdminError(err));
+          },
+        },
+      );
+    }
+  };
+
+  const dialogCopy = (() => {
+    if (!pendingAction) return { title: "", description: "", confirmLabel: "Confirm" };
+    switch (pendingAction.kind) {
+      case "replay":
+        return {
+          title: "Confirm benchmark replay",
+          description:
+            "Send 300 synthetic requests through the gateway to populate stats and cache entries. Requires X-Admin-Token.",
+          confirmLabel: "Run replay",
+        };
+      case "reset":
+        return {
+          title: "Confirm gateway reset",
+          description:
+            "This clears all in-memory logs and cached entries on the running gateway instance. Requires X-Admin-Token.",
+          confirmLabel: "Reset gateway",
+        };
+      case "guard":
+        return {
+          title: pendingAction.nextGuard ? "Enable slot guard?" : "Disable slot guard?",
+          description:
+            "Updating the slot guard via POST /api/reset resets current request logs and cache state. Requires X-Admin-Token.",
+          confirmLabel: pendingAction.nextGuard ? "Enable guard" : "Disable guard",
+        };
+      case "purge":
+        return {
+          title: "Confirm cache purge",
+          description: `Delete matching entries (${pendingAction.entryId ? `entry ${pendingAction.entryId}` : ""}${pendingAction.entryId && pendingAction.namespace ? ", " : ""}${pendingAction.namespace ? `namespace ${pendingAction.namespace}` : ""}) from the semantic cache. Requires X-Admin-Token.`,
+          confirmLabel: "Purge entries",
+        };
+    }
+  })();
+
+  const actionBusy = replay.isPending || reset.isPending || purge.isPending;
 
   return (
     <div className={styles.page}>
       <div className={styles.header}>
         <HeadlineReveal className={styles.title}>Settings</HeadlineReveal>
         <p className={styles.subtitle}>
-          API keys and admin tokens stay strictly in memory and are never written to localStorage.
+          Configure in-memory session credentials, inspect gateway mode, and execute confirmed admin
+          controls.
         </p>
       </div>
 
-      <GlassCard className={styles.stack} enterIndex={0} tint="violet">
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "var(--space-3)",
-          }}
+      {populated ? (
+        isSimulatedMode ? (
+          <GlassCard
+            className={styles.bannerCard}
+            data-testid="mode-banner-simulated"
+            enterIndex={0}
+            role="status"
+            tint="violet"
+          >
+            <div className={styles.bannerCopy}>
+              <h2 className={styles.bannerTitle}>Simulated mode</h2>
+              <p className={styles.bannerText}>
+                Simulated models: accuracy figures are not from real LLMs.
+              </p>
+            </div>
+            <Badge tone="warning">Simulated</Badge>
+          </GlassCard>
+        ) : (
+          <GlassCard
+            className={styles.bannerCard}
+            data-testid="mode-banner-live"
+            enterIndex={0}
+            role="status"
+            tint="teal"
+          >
+            <div className={styles.bannerCopy}>
+              <h2 className={styles.bannerTitle}>Live provider mode</h2>
+              <p className={styles.bannerText}>
+                Baseline cost is an estimate calculated against the configured always-large model.
+              </p>
+            </div>
+            <Badge tone="cache">Live</Badge>
+          </GlassCard>
+        )
+      ) : (
+        <GlassCard
+          className={styles.bannerCard}
+          data-testid="mode-banner-idle"
+          enterIndex={0}
+          role="status"
+          tint="indigo"
         >
-          <h2 style={{ fontSize: "var(--font-size-xl)" }}>Credentials &amp; Tenant</h2>
-          <Badge tone={creds.apiKey || creds.adminToken ? "cache" : "neutral"}>memory only</Badge>
+          <div className={styles.bannerCopy}>
+            <h2 className={styles.bannerTitle}>Gateway mode standby</h2>
+            <p className={styles.bannerText}>
+              Send a prompt or run Replay to display simulated vs. live telemetry notices.
+            </p>
+          </div>
+          <Badge tone="neutral">No traffic</Badge>
+        </GlassCard>
+      )}
+
+      <GlassCard className={styles.stack} enterIndex={1} tint="violet">
+        <div className={styles.cardHead}>
+          <h2 className={styles.sectionTitle}>Credentials &amp; Tenant</h2>
+          <Badge
+            tone={rememberTab ? "small" : creds.apiKey || creds.adminToken ? "cache" : "neutral"}
+          >
+            {rememberTab ? "tab sessionStorage" : "memory only"}
+          </Badge>
         </div>
 
         <form className={styles.stack} onSubmit={handleSubmit}>
@@ -103,7 +351,22 @@ export function SettingsPage() {
               value={tenantId}
             />
             <span className={styles.hint}>
-              Used when key auth is disabled to separate per-tenant traffic logs and feedback.
+              Used when key auth is disabled to isolate tenant logs, cache namespace, and feedback.
+            </span>
+          </div>
+
+          <div className={styles.field}>
+            <Switch
+              checked={rememberTab}
+              label="Remember for this tab"
+              onCheckedChange={(nextChecked) => {
+                setRememberTab(nextChecked);
+                setAuthCredentials({ apiKey, adminToken, tenantId, rememberTab: nextChecked });
+              }}
+            />
+            <span className={styles.hint}>
+              Persists to sessionStorage for reloads in this browser tab only; never touches
+              localStorage.
             </span>
           </div>
 
@@ -118,13 +381,173 @@ export function SettingsPage() {
         </form>
       </GlassCard>
 
-      <Toast
-        onDismiss={() => {
-          setToastMsg(null);
+      <GlassCard className={styles.stack} enterIndex={2} tint="teal">
+        <div className={styles.cardHead}>
+          <h2 className={styles.sectionTitle}>Routing &amp; Cache Policy</h2>
+          <Badge tone={guardExposed ? (guardEnabled ? "cache" : "warning") : "neutral"}>
+            {guardExposed ? (guardEnabled ? "Guard on" : "Guard off") : "Read-only"}
+          </Badge>
+        </div>
+
+        <div className={styles.field}>
+          <Switch
+            checked={guardEnabled}
+            disabled={!guardExposed || actionBusy}
+            label="Slot guard protection"
+            onCheckedChange={(nextGuard) => {
+              openConfirmation(
+                { kind: "guard", nextGuard },
+                document.activeElement as HTMLElement | null,
+              );
+            }}
+          />
+          <span className={styles.hint}>
+            {guardExposed
+              ? "Toggling resets the gateway via POST /api/reset with the updated guard setting."
+              : "Unavailable until /api/stats reports an active gateway guard state."}
+          </span>
+        </div>
+
+        <div className={styles.divider} />
+
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor={thresholdId}>
+            Similarity threshold (server-configured)
+          </label>
+          <input
+            aria-describedby={`${thresholdId}-note`}
+            className={styles.rangeInput}
+            defaultValue={0.8}
+            disabled
+            id={thresholdId}
+            max={1}
+            min={0.5}
+            step={0.01}
+            type="range"
+          />
+          <span
+            className={styles.hint}
+            data-testid="threshold-disabled-reason"
+            id={`${thresholdId}-note`}
+          >
+            Disabled: similarity threshold is configured statically on the server (config.json) and
+            is not exposed by /api/stats or mutable over HTTP.
+          </span>
+        </div>
+      </GlassCard>
+
+      <GlassCard className={styles.stack} enterIndex={3} tint="indigo">
+        <div className={styles.cardHead}>
+          <h2 className={styles.sectionTitle}>Admin Controls</h2>
+          <Badge tone="warning">Confirmation required</Badge>
+        </div>
+
+        {adminError !== null && (
+          <div className={styles.adminAlert} data-testid="admin-error-alert" role="alert">
+            {adminError}
+          </div>
+        )}
+
+        <div className={styles.actions}>
+          <Button
+            disabled={actionBusy}
+            onClick={(e) => {
+              openConfirmation({ kind: "replay" }, e.currentTarget);
+            }}
+            variant="ghost"
+          >
+            Replay 300
+          </Button>
+          <Button
+            disabled={actionBusy}
+            onClick={(e) => {
+              openConfirmation({ kind: "reset", guard: guardEnabled }, e.currentTarget);
+            }}
+            variant="ghost"
+          >
+            Reset gateway
+          </Button>
+        </div>
+
+        <div className={styles.divider} />
+
+        <div className={styles.fieldGrid}>
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor={entryIdField}>
+              Cache Entry ID (optional)
+            </label>
+            <input
+              autoComplete="off"
+              className={styles.input}
+              id={entryIdField}
+              onChange={(e) => {
+                setPurgeEntryId(e.target.value);
+              }}
+              placeholder="entry-..."
+              type="text"
+              value={purgeEntryId}
+            />
+          </div>
+
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor={namespaceField}>
+              Cache Namespace (optional)
+            </label>
+            <input
+              autoComplete="off"
+              className={styles.input}
+              id={namespaceField}
+              onChange={(e) => {
+                setPurgeNamespace(e.target.value);
+              }}
+              placeholder="32-char namespace hex"
+              type="text"
+              value={purgeNamespace}
+            />
+          </div>
+        </div>
+
+        <div className={styles.actions}>
+          <Button
+            disabled={actionBusy || (!purgeEntryId.trim() && !purgeNamespace.trim())}
+            onClick={(e) => {
+              openConfirmation(
+                {
+                  kind: "purge",
+                  entryId: purgeEntryId.trim() || undefined,
+                  namespace: purgeNamespace.trim() || undefined,
+                },
+                e.currentTarget,
+              );
+            }}
+            variant="ghost"
+          >
+            Purge cache
+          </Button>
+        </div>
+      </GlassCard>
+
+      <ConfirmDialog
+        confirmLabel={dialogCopy.confirmLabel}
+        description={dialogCopy.description}
+        onCancel={() => {
+          setPendingAction(null);
         }}
-        open={toastMsg !== null}
-        title={toastMsg ?? ""}
-        tone="success"
+        onConfirm={handleConfirmAdmin}
+        open={pendingAction !== null}
+        pending={actionBusy}
+        restoreFocusEl={confirmTriggerEl}
+        title={dialogCopy.title}
+      />
+
+      <Toast
+        description={toast?.description}
+        onDismiss={() => {
+          setToast(null);
+        }}
+        open={toast !== null}
+        title={toast?.title ?? ""}
+        tone={toast?.tone ?? "info"}
       />
     </div>
   );

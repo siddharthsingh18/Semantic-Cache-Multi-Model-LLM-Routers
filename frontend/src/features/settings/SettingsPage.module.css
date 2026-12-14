@@ -16,13 +16,48 @@
 
 .subtitle {
   color: var(--color-text-muted);
-  max-width: 58ch;
+  max-width: 60ch;
+}
+
+.bannerCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.bannerCopy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.bannerTitle {
+  font-size: var(--font-size-lg);
+}
+
+.bannerText {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
 }
 
 .stack {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.sectionTitle {
+  font-size: var(--font-size-xl);
 }
 
 .fieldGrid {
@@ -56,6 +91,17 @@
   color: var(--color-text-subtle);
 }
 
+.rangeInput {
+  width: 100%;
+  min-height: var(--touch-min);
+  accent-color: var(--color-accent-violet);
+}
+
+.rangeInput:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .hint {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
@@ -65,4 +111,18 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+.adminAlert {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-accent-danger);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+}
+
+.divider {
+  height: 1px;
+  background: var(--color-border-glass);
 }
