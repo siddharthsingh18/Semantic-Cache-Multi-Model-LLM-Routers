@@ -1,13 +1,124 @@
-import { AuthErrorBanner, GlassCard } from "../../components";
-import { useStats } from "../../lib/queries";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  AuthErrorBanner,
+  Badge,
+  Button,
+  Chip,
+  EmptyState,
+  GlassCard,
+  Skeleton,
+  Toast,
+  type ToastTone,
+} from "../../components";
+import { formatPercent, formatUsd } from "../../lib/format";
+import { useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
+import { useCountUp } from "../../lib/useCountUp";
+import styles from "./OverviewPage.module.css";
+
+interface OverviewToastState {
+  title: string;
+  description?: string;
+  tone: ToastTone;
+}
 
 export function OverviewPage() {
   const stats = useStats();
+  const replay = useReplay();
+  const reset = useReset();
+  const [toast, setToast] = useState<OverviewToastState | null>(null);
+  const [actionError, setActionError] = useState<unknown>(null);
+
+  const populated = isPopulatedStats(stats.data) ? stats.data : null;
+  const savedTarget = populated ? Math.max(0, populated.baseline - populated.cost) : 0;
+  const animatedSaved = useCountUp(savedTarget);
+  const animatedRequests = useCountUp(populated?.n ?? 0);
+  const animatedHitRate = useCountUp(populated ? populated.hit_rate * 100 : 0);
+  const animatedBlocked = useCountUp(populated?.blocked ?? 0);
+
+  const guardEnabled = populated?.guard ?? true;
+
+  const handleReplay = () => {
+    setActionError(null);
+    replay.mutate(
+      { n: 300 },
+      {
+        onSuccess: (res) => {
+          setToast({
+            title: "Replay complete",
+            description: `Processed ${String(res.n)} benchmark requests.`,
+            tone: "success",
+          });
+        },
+        onError: (err) => {
+          setActionError(err);
+        },
+      },
+    );
+  };
+
+  const handleReset = () => {
+    setActionError(null);
+    reset.mutate(
+      { guard: guardEnabled },
+      {
+        onSuccess: () => {
+          setToast({
+            title: "Gateway reset",
+            description: "Cache and request history cleared.",
+            tone: "info",
+          });
+        },
+        onError: (err) => {
+          setActionError(err);
+        },
+      },
+    );
+  };
+
+  const handleToggleGuard = () => {
+    const nextGuard = !guardEnabled;
+    setActionError(null);
+    reset.mutate(
+      { guard: nextGuard },
+      {
+        onSuccess: () => {
+          setToast({
+            title: nextGuard ? "Slot guard enabled" : "Slot guard disabled",
+            description: "Gateway reset with updated slot guard setting.",
+            tone: nextGuard ? "success" : "warning",
+          });
+        },
+        onError: (err) => {
+          setActionError(err);
+        },
+      },
+    );
+  };
+
+  const subhead = populated
+    ? `Saving ${formatPercent(populated.savings)} (${formatUsd(savedTarget)}) against the always-large baseline across ${populated.n.toLocaleString()} requests${populated.baseline_cost_estimated ? " (baseline estimated)" : ""}.`
+    : "Semantic cache with YAML slot protection and calibrated model routing.";
+
+  const splitSummary = populated
+    ? Object.entries(populated.split)
+        .filter(([tier]) => tier !== "cache")
+        .map(([tier, count]) => `${tier} ${String(count)}`)
+        .join(" · ")
+    : "";
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
-      <h1 style={{ fontSize: "var(--font-size-3xl)" }}>Overview</h1>
+    <div className={styles.page}>
+      <section aria-labelledby="overview-headline" className={styles.header}>
+        <h1 className={styles.headline} id="overview-headline">
+          Spend less. Answer cleanly.
+        </h1>
+        <p className={styles.subhead} data-testid="overview-subhead">
+          {subhead}
+        </p>
+      </section>
+
       {stats.isError && !stats.data && (
         <AuthErrorBanner
           error={stats.error}
@@ -18,13 +129,154 @@ export function OverviewPage() {
           title="Stats unavailable"
         />
       )}
-      <GlassCard tint="violet">
-        <p style={{ color: "var(--color-text-muted)" }}>
-          {isPopulatedStats(stats.data)
-            ? `${stats.data.n} recorded requests`
-            : "Overview metrics ready for Step 5."}
-        </p>
-      </GlassCard>
+
+      {actionError !== null && (
+        <AuthErrorBanner
+          error={actionError}
+          onRetry={() => {
+            setActionError(null);
+          }}
+          title="Action failed"
+        />
+      )}
+
+      {stats.isPending && (
+        <div aria-busy="true" className={styles.page} data-testid="overview-skeleton">
+          <GlassCard className={styles.heroCard} tint="violet">
+            <Skeleton height="1rem" width="10rem" />
+            <Skeleton height="3.25rem" width="14rem" />
+            <Skeleton height="2.25rem" width="20rem" />
+          </GlassCard>
+          <div className={styles.kpiGrid}>
+            {Array.from({ length: 5 }, (_, idx) => (
+              <GlassCard className={styles.kpiTile} key={idx}>
+                <Skeleton height="0.875rem" width="6rem" />
+                <Skeleton height="2rem" width="5rem" />
+                <Skeleton height="0.875rem" width="8rem" />
+              </GlassCard>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {stats.isSuccess && !populated && (
+        <EmptyState
+          action={
+            <Button loading={replay.isPending} onClick={handleReplay} variant="primary">
+              Replay 300
+            </Button>
+          }
+          description="Send a prompt or replay 300 benchmark requests to populate savings, cache hit rate, and latency metrics."
+          title="No traffic recorded"
+        />
+      )}
+
+      {populated && (
+        <>
+          <GlassCard className={styles.heroCard} tint="violet">
+            <div className={styles.heroTop}>
+              <span className={styles.heroEyebrow}>Money saved vs always-large</span>
+              <div className={styles.heroBadges}>
+                <Badge tone="cache">{formatPercent(populated.savings)} cheaper</Badge>
+                <Badge tone={guardEnabled ? "cache" : "warning"}>
+                  {guardEnabled ? "Guard on" : "Guard off"}
+                </Badge>
+              </div>
+            </div>
+
+            <div className={styles.heroValueRow}>
+              <span className={styles.heroAmount} data-testid="hero-saved">
+                {formatUsd(animatedSaved)}
+              </span>
+              <span className={styles.heroDetail}>
+                {formatUsd(populated.cost)} spent vs {formatUsd(populated.baseline)} baseline
+                {populated.baseline_cost_estimated ? " (est.)" : ""}
+              </span>
+            </div>
+
+            <div className={styles.actionChips}>
+              <Link className={styles.ctaLink} to="/ask">
+                Ask a prompt
+              </Link>
+              <Chip disabled={replay.isPending || reset.isPending} onClick={handleReplay}>
+                {replay.isPending ? "Replaying…" : "Replay 300"}
+              </Chip>
+              <Chip disabled={replay.isPending || reset.isPending} onClick={handleReset}>
+                Reset
+              </Chip>
+              <Chip
+                disabled={replay.isPending || reset.isPending}
+                onClick={handleToggleGuard}
+                selected={guardEnabled}
+              >
+                {guardEnabled ? "Guard on" : "Guard off"}
+              </Chip>
+            </div>
+          </GlassCard>
+
+          <section aria-label="Gateway KPIs" className={styles.kpiGrid}>
+            <GlassCard className={styles.kpiTile} tint="violet">
+              <span className={styles.kpiLabel}>Requests</span>
+              <span className={styles.kpiValue} data-testid="kpi-requests">
+                {Math.round(animatedRequests).toLocaleString()}
+              </span>
+              <span className={styles.kpiSub}>{splitSummary || "no routed misses"}</span>
+            </GlassCard>
+
+            <GlassCard className={styles.kpiTile} tint="teal">
+              <span className={styles.kpiLabel}>Cache hit rate</span>
+              <span className={styles.kpiValue} data-testid="kpi-hit-rate">
+                {Math.round(animatedHitRate)}%
+              </span>
+              <span className={styles.kpiSub}>
+                {(populated.split.cache ?? 0).toLocaleString()} cache hits
+              </span>
+            </GlassCard>
+
+            <GlassCard className={styles.kpiTile} tint="violet">
+              <span className={styles.kpiLabel}>Near-misses blocked</span>
+              <span className={styles.kpiValue} data-testid="kpi-blocked">
+                {Math.round(animatedBlocked).toLocaleString()}
+              </span>
+              <span className={styles.kpiSub}>
+                {guardEnabled ? "by slot guard" : "slot guard off"}
+              </span>
+            </GlassCard>
+
+            <GlassCard className={styles.kpiTile} tint="indigo">
+              <span className={styles.kpiLabel}>Latency p50 / p95</span>
+              <span className={styles.kpiValue} data-testid="kpi-latency">
+                {Math.round(populated.p50)} / {Math.round(populated.p95)} ms
+              </span>
+              <span className={styles.kpiSub}>median / 95th percentile</span>
+            </GlassCard>
+
+            <GlassCard className={styles.kpiTile} tint="teal">
+              <span className={styles.kpiLabel}>Accuracy</span>
+              <span className={styles.kpiValue} data-testid="kpi-accuracy">
+                {populated.accuracy === null
+                  ? "not measured"
+                  : formatPercent(populated.accuracy, 1)}
+              </span>
+              <span className={styles.kpiSub}>
+                {populated.accuracy === null
+                  ? "live traffic (no gold labels)"
+                  : `${String(populated.wrong_cache_hits ?? 0)} wrong cache hits`}
+              </span>
+            </GlassCard>
+          </section>
+        </>
+      )}
+
+      <Toast
+        description={toast?.description}
+        onDismiss={() => {
+          setToast(null);
+        }}
+        open={toast !== null}
+        title={toast?.title ?? ""}
+        tone={toast?.tone ?? "info"}
+      />
     </div>
   );
 }
