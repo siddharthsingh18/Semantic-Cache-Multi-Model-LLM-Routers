@@ -5,6 +5,7 @@ import {
   AuthErrorBanner,
   Badge,
   type BadgeTone,
+  BrandMark,
   ChipGroup,
   EmptyState,
   ErrorState,
@@ -485,6 +486,10 @@ export function LogPage() {
       {log.isPending && orderedRows.length === 0 && (
         <GlassCard data-testid="log-skeleton" tint="indigo">
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
+              <BrandMark label="Loading request log" size={24} />
+              <Skeleton height="1rem" width="11rem" />
+            </div>
             <Skeleton height="2.75rem" variant="rect" />
             <Skeleton height="2.75rem" variant="rect" />
             <Skeleton height="2.75rem" variant="rect" />
@@ -495,6 +500,7 @@ export function LogPage() {
       {!log.isPending && !log.isError && orderedRows.length === 0 && (
         <EmptyState
           description="Send a prompt on Ask or run Replay 300 from Overview to inspect traces."
+          illustration="no-log-rows"
           title="No requests logged yet"
         />
       )}
@@ -502,6 +508,7 @@ export function LogPage() {
       {orderedRows.length > 0 && filteredRows.length === 0 && (
         <EmptyState
           description="Clear the active filter or search query to show rows."
+          illustration="no-log-rows"
           title="No matching rows"
         />
       )}

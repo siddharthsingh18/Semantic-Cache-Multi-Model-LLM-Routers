@@ -1,13 +1,25 @@
 .skeleton {
+  position: relative;
   display: block;
+  overflow: hidden;
+  background: var(--color-bg-glass);
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
   background: linear-gradient(
-    90deg,
-    var(--color-bg-glass) 0%,
-    var(--color-bg-glass-hover) 50%,
-    var(--color-bg-glass) 100%
+    110deg,
+    transparent 12%,
+    var(--color-accent-violet-soft) 38%,
+    var(--color-accent-magenta-soft) 50%,
+    var(--color-accent-teal-soft) 64%,
+    transparent 88%
   );
-  background-size: 200% 100%;
-  animation: shimmer 1.8s var(--ease-out-expo) infinite;
+  transform: translate3d(-100%, 0, 0);
+  animation: auroraSweep 1.65s var(--ease-out-expo) infinite;
 }
 
 .text {
@@ -23,21 +35,23 @@
   border-radius: 50%;
 }
 
-@keyframes shimmer {
-  0% {
-    opacity: 0.55;
+@keyframes auroraSweep {
+  from {
+    transform: translate3d(-100%, 0, 0);
   }
-  50% {
-    opacity: 0.9;
-  }
-  100% {
-    opacity: 0.55;
+  to {
+    transform: translate3d(100%, 0, 0);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
-    animation: none;
     opacity: 0.72;
+  }
+
+  .skeleton::after {
+    animation: none;
+    transform: none;
+    opacity: 0.35;
   }
 }

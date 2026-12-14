@@ -7,6 +7,7 @@ import { useConnectionStatus } from "../lib/connectionStore";
 import { getTimeGreeting } from "../lib/format";
 import { triggerHaptic } from "../lib/haptics";
 import { useHealth } from "../lib/queries";
+import { useStartupSequence } from "../lib/startupSequence";
 import { useGlidingIndicator } from "../lib/useGlidingIndicator";
 import { useTransition } from "../lib/useTransition";
 import styles from "./AppShell.module.css";
@@ -33,6 +34,7 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const { startTransition, reducedMotion } = useTransition();
+  const startup = useStartupSequence();
   const navListRef = useRef<HTMLElement | null>(null);
   const navItemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const hasCreds = Boolean(creds.apiKey.trim() || creds.adminToken.trim());
@@ -205,7 +207,28 @@ export function AppShell() {
         : styles.dotOffline;
 
   return (
-    <div className={styles.layout}>
+    <div className={styles.layout} data-startup-phase={startup.phase}>
+      {startup.active && (
+        <div
+          aria-live="polite"
+          className={styles.startupBanner}
+          data-testid="startup-sequence"
+          role="status"
+        >
+          <div className={styles.startupPill}>
+            <BrandMark label="Oriel waking up" size={20} />
+            <span>Initializing gateway lens</span>
+            <button
+              aria-label="Skip startup animation"
+              className={styles.startupSkip}
+              onClick={startup.skip}
+              type="button"
+            >
+              Skip
+            </button>
+          </div>
+        </div>
+      )}
       <a className={styles.skipLink} href="#main-content">
         Skip to main content
       </a>

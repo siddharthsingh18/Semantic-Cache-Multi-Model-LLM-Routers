@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { isAuthError } from "../lib/api";
 import styles from "./AuthErrorBanner.module.css";
 import { Badge } from "./Badge";
+import { BrandIllustration } from "./BrandIllustrations";
 import { Button } from "./Button";
 import { ErrorState } from "./ErrorState";
 import { GlassCard } from "./GlassCard";
@@ -27,6 +28,7 @@ export function AuthErrorBanner({
       <GlassCard className={styles.card} role="alert" tint="violet">
         <div className={styles.row}>
           <div className={styles.header}>
+            <BrandIllustration size={52} variant="unauthorised" />
             <Badge tone="warning">HTTP {error.status}</Badge>
             <Heading className={styles.title}>{title ?? "Credentials required"}</Heading>
           </div>

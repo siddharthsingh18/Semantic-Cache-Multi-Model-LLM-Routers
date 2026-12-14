@@ -20,6 +20,7 @@ import {
 } from "../../components";
 import { useConnectionStatus } from "../../lib/connectionStore";
 import { formatPercent, formatUsd } from "../../lib/format";
+import { detectNewMilestone, type MilestoneEvent } from "../../lib/milestones";
 import { useGatewayConfig, useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
 import { useTransition } from "../../lib/useTransition";
@@ -67,6 +68,8 @@ export function OverviewPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const [toast, setToast] = useState<OverviewToastState | null>(null);
+  const [milestoneToast, setMilestoneToast] = useState<MilestoneEvent | null>(null);
+  const [milestoneBurst, setMilestoneBurst] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
   const rawKpi = searchParams.get("kpi") as KpiDetailKey | null;
   const activeKpi: KpiDetailKey | null = rawKpi && KPI_KEYS.has(rawKpi) ? rawKpi : null;
@@ -129,6 +132,8 @@ export function OverviewPage() {
     cache: number;
     blocked: number;
     large: number;
+    saved: number;
+    hitRate: number;
   } | null>(null);
 
   const populated = isPopulatedStats(stats.data) ? stats.data : null;
@@ -156,6 +161,8 @@ export function OverviewPage() {
         cache: curCache,
         blocked: curBlocked,
         large: curLarge,
+        saved: savedTarget,
+        hitRate: populated.hit_rate,
       };
       return;
     }
@@ -163,6 +170,11 @@ export function OverviewPage() {
     if (curN > prev.n) {
       const dtSec = Math.max(0.5, (now - prev.ts) / 1000);
       const rate = (curN - prev.n) / dtSec;
+      const crossed = detectNewMilestone(prev.saved, prev.hitRate, populated, reducedMotion);
+      if (crossed) {
+        setMilestoneToast(crossed);
+        setMilestoneBurst(true);
+      }
       setOrbTelemetry((s) => ({
         requestRate: rate,
         hitSignal: s.hitSignal + (curCache > prev.cache ? 1 : 0),
@@ -175,6 +187,8 @@ export function OverviewPage() {
         cache: curCache,
         blocked: curBlocked,
         large: curLarge,
+        saved: savedTarget,
+        hitRate: populated.hit_rate,
       };
     } else {
       setOrbTelemetry((s) =>
@@ -183,7 +197,7 @@ export function OverviewPage() {
           : { ...s, requestRate: 0 },
       );
     }
-  }, [populated, curN, curCache, curBlocked, curLarge]);
+  }, [populated, curN, curCache, curBlocked, curLarge, savedTarget, reducedMotion]);
 
   const guardEnabled = populated?.guard ?? true;
 
@@ -357,13 +371,24 @@ export function OverviewPage() {
             </Button>
           }
           description="Run Replay 300 or send a prompt on Ask to populate metrics."
+          illustration="empty-dashboard"
           title="No traffic recorded"
         />
       )}
 
       {populated && (
         <>
-          <GlassCard blur className={styles.heroCard} enterIndex={0} tint="violet">
+          <GlassCard
+            blur
+            className={[styles.heroCard, milestoneBurst ? styles.milestoneBurst : ""]
+              .filter(Boolean)
+              .join(" ")}
+            enterIndex={0}
+            onAnimationEnd={() => {
+              setMilestoneBurst(false);
+            }}
+            tint="violet"
+          >
             <div className={styles.heroLayout}>
               <div className={styles.heroMain}>
                 <div className={styles.heroTop}>
@@ -708,13 +733,14 @@ export function OverviewPage() {
 
       <Toast
         action={toast?.action}
-        description={toast?.description}
+        description={toast ? toast.description : milestoneToast?.description}
         onDismiss={() => {
-          setToast(null);
+          if (toast) setToast(null);
+          else setMilestoneToast(null);
         }}
-        open={toast !== null}
-        title={toast?.title ?? ""}
-        tone={toast?.tone ?? "info"}
+        open={toast !== null || milestoneToast !== null}
+        title={toast ? toast.title : (milestoneToast?.title ?? "")}
+        tone={toast ? toast.tone : "success"}
       />
     </div>
   );

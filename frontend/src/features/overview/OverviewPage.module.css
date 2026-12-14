@@ -82,6 +82,31 @@
   transform: none !important;
 }
 
+.milestoneBurst {
+  animation: milestoneGlowBurst var(--duration-hero) var(--ease-out-expo) 1;
+}
+
+@keyframes milestoneGlowBurst {
+  0% {
+    box-shadow: var(--shadow-card-violet), var(--shadow-inset-highlight);
+  }
+  45% {
+    box-shadow:
+      0 0 0 2px var(--color-accent-teal),
+      0 0 42px rgba(45, 212, 191, 0.48),
+      var(--shadow-card-violet);
+  }
+  100% {
+    box-shadow: var(--shadow-card-violet), var(--shadow-inset-highlight);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .milestoneBurst {
+    animation: none;
+  }
+}
+
 @media (min-width: 680px) {
   .page {
     gap: var(--space-6);

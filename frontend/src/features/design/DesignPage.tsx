@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Badge,
+  BrandIllustration,
   BrandLockup,
   BrandMark,
   Button,
@@ -610,9 +611,30 @@ export function DesignPage() {
         <div className={styles.tokenGrid}>
           <EmptyState
             description="Send a prompt or replay traffic to inspect metrics."
+            illustration="empty-dashboard"
             title="No traffic yet"
           />
           <ErrorState message="Sample gateway timeout error." onRetry={() => {}} />
+        </div>
+
+        <h3 style={{ fontSize: "var(--font-size-lg)", marginTop: "var(--space-2)" }}>
+          Original Brand Illustrations
+        </h3>
+        <div className={styles.brandGrid} data-testid="design-illustrations">
+          {(
+            [
+              ["empty-dashboard", "Empty dashboard"],
+              ["no-log-rows", "No log rows"],
+              ["offline", "Offline / timeout"],
+              ["server-error", "Server error"],
+              ["unauthorised", "Unauthorised (401/403)"],
+            ] as const
+          ).map(([variant, caption]) => (
+            <div className={styles.brandTile} key={variant}>
+              <BrandIllustration size={80} variant={variant} />
+              <span className={styles.tokenName}>{caption}</span>
+            </div>
+          ))}
         </div>
 
         <h3 style={{ fontSize: "var(--font-size-lg)", marginTop: "var(--space-2)" }}>
