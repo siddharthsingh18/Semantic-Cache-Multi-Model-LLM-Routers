@@ -3364,7 +3364,7 @@ class TestFrontendStaticServing(unittest.TestCase):
             dist = Path(tmpdir)
             (dist / "assets").mkdir()
             (dist / "index.html").write_text("<!doctype html><html><body>SPA Root</body></html>")
-            (dist / "assets" / "index-ABC12345.js").write_text("console.log('ok');")
+            (dist / "assets" / "index-ABC12345.js").write_text("console.log('ok');\n" * 60)
 
             old_dist = server.FRONTEND_DIST
             server.FRONTEND_DIST = dist
@@ -3376,8 +3376,12 @@ class TestFrontendStaticServing(unittest.TestCase):
                         self.assertIn("SPA Root", resp.text)
                         self.assertIn("no-cache", resp.headers.get("cache-control", "").lower())
 
-                    asset = client.get("/assets/index-ABC12345.js")
+                    asset = client.get(
+                        "/assets/index-ABC12345.js",
+                        headers={"Accept-Encoding": "gzip"},
+                    )
                     self.assertEqual(asset.status_code, 200)
+                    self.assertEqual(asset.headers.get("content-encoding"), "gzip")
                     self.assertEqual(
                         asset.headers.get("cache-control"),
                         "public, max-age=31536000, immutable",
