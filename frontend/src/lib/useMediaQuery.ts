@@ -1,0 +1,31 @@
+import { useEffect, useState } from "react";
+
+export function useMediaQuery(query: string, defaultMatches = false): boolean {
+  const [matches, setMatches] = useState<boolean>(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return defaultMatches;
+    }
+    return window.matchMedia(query).matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const mql = window.matchMedia(query);
+    setMatches(mql.matches);
+    const onChange = (event: MediaQueryListEvent) => {
+      setMatches(event.matches);
+    };
+    mql.addEventListener("change", onChange);
+    return () => {
+      mql.removeEventListener("change", onChange);
+    };
+  }, [query]);
+
+  return matches;
+}
+
+export function useReducedMotion(fallback = false): boolean {
+  return useMediaQuery("(prefers-reduced-motion: reduce)", fallback);
+}

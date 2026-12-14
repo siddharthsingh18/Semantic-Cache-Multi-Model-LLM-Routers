@@ -1,0 +1,127 @@
+:root {
+  color-scheme: dark;
+
+  /* Core Brand & Surface Colors (Oriel Midnight Glass Palette) */
+  --color-bg-base: #07050f;
+  --color-bg-surface: #120c26;
+  --color-bg-surface-raised: #191233;
+  --color-bg-glass: rgba(255, 255, 255, 0.06);
+  --color-bg-glass-hover: rgba(255, 255, 255, 0.095);
+  --color-bg-glass-active: rgba(255, 255, 255, 0.13);
+  --color-bg-solid-fallback: #140f2a;
+  --color-bg-scrim: rgba(7, 5, 15, 0.78);
+
+  /* Accents & Tiers */
+  --color-accent-violet: #7c5cff;
+  --color-accent-violet-soft: rgba(124, 92, 255, 0.22);
+  --color-accent-magenta: #c15cff;
+  --color-accent-magenta-soft: rgba(193, 92, 255, 0.2);
+  --color-accent-teal: #2dd4bf;
+  --color-accent-teal-soft: rgba(45, 212, 191, 0.2);
+  --color-accent-indigo: #5b6cff;
+  --color-accent-indigo-soft: rgba(91, 108, 255, 0.22);
+  --color-accent-amber: #fbbf24;
+  --color-accent-amber-soft: rgba(251, 191, 36, 0.2);
+  --color-accent-danger: #fb7185;
+  --color-accent-danger-soft: rgba(251, 113, 133, 0.2);
+
+  /* Text Hierarchy (checked >= 4.5:1 over #07050f & frosted surface) */
+  --color-text-primary: #f4f0ff;
+  --color-text-muted: #a79fc2;
+  --color-text-subtle: #8b82aa;
+  --color-text-inverse: #07050f;
+  --color-pill-bg: #f4f0ff;
+  --color-pill-hover: #ffffff;
+
+  /* Borders & Focus */
+  --color-border-glass: rgba(255, 255, 255, 0.12);
+  --color-border-strong: rgba(255, 255, 255, 0.22);
+  --color-border-violet: rgba(124, 92, 255, 0.42);
+  --color-border-teal: rgba(45, 212, 191, 0.42);
+  --color-border-indigo: rgba(91, 108, 255, 0.44);
+  --color-border-amber: rgba(251, 191, 36, 0.46);
+  --color-focus-ring: #2dd4bf;
+
+  /* Typography */
+  --font-serif: "Fraunces", Georgia, serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+
+  --font-weight-light: 300;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
+  --font-size-2xs: 0.75rem;
+  --font-size-xs: 0.8125rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.375rem;
+  --font-size-2xl: 1.75rem;
+  --font-size-3xl: clamp(1.875rem, 1.45rem + 1.8vw, 2.625rem);
+  --font-size-4xl: clamp(2.25rem, 1.7rem + 2.5vw, 3.375rem);
+
+  --leading-tight: 1.12;
+  --leading-snug: 1.3;
+  --leading-normal: 1.5;
+  --tracking-tight: -0.025em;
+  --tracking-caps: 0.08em;
+
+  /* Spacing Scale (4 px base rhythm) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* Sizing & Touch Targets */
+  --touch-min: 44px;
+  --rail-width: 232px;
+  --container-max: 1180px;
+
+  /* Radii */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-card: 24px;
+  --radius-pill: 9999px;
+
+  /* Blurs & Shadows */
+  --blur-glass: 24px;
+  --blur-aurora: 96px;
+  --shadow-card: 0 20px 44px -12px rgba(4, 2, 12, 0.65);
+  --shadow-card-violet: 0 22px 48px -14px rgba(124, 92, 255, 0.28), var(--shadow-card);
+  --shadow-card-teal: 0 22px 48px -14px rgba(45, 212, 191, 0.24), var(--shadow-card);
+  --shadow-card-indigo: 0 22px 48px -14px rgba(91, 108, 255, 0.28), var(--shadow-card);
+  --shadow-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --shadow-focus: 0 0 0 2px var(--color-bg-base), 0 0 0 4px var(--color-focus-ring);
+
+  /* Motion */
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-tap: 150ms;
+  --duration-change: 300ms;
+  --duration-hero: 700ms;
+  --duration-aurora-a: 64s;
+  --duration-aurora-b: 76s;
+  --duration-aurora-c: 88s;
+
+  /* Z-index layers */
+  --z-aurora: 0;
+  --z-content: 1;
+  --z-sticky: 20;
+  --z-nav: 30;
+  --z-overlay: 40;
+  --z-toast: 50;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-tap: 0ms;
+    --duration-change: 0ms;
+    --duration-hero: 0ms;
+  }
+}

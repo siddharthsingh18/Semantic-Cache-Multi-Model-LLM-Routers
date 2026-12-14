@@ -1,0 +1,225 @@
+import { Link } from "react-router-dom";
+import styles from "./DesignPage.module.css";
+
+interface TokenSpec {
+  name: string;
+  label: string;
+  value: string;
+}
+
+const COLOR_TOKENS: TokenSpec[] = [
+  { name: "--color-bg-base", label: "Midnight Base", value: "#07050f" },
+  { name: "--color-bg-surface", label: "Surface", value: "#120c26" },
+  { name: "--color-bg-glass", label: "Frosted Glass", value: "rgba(255,255,255,0.06)" },
+  { name: "--color-border-glass", label: "Glass Border", value: "rgba(255,255,255,0.12)" },
+  { name: "--color-accent-violet", label: "Violet (Small Tier)", value: "#7c5cff" },
+  { name: "--color-accent-magenta", label: "Magenta Aurora", value: "#c15cff" },
+  { name: "--color-accent-teal", label: "Teal (Cache Hit)", value: "#2dd4bf" },
+  { name: "--color-accent-indigo", label: "Indigo (Large Tier)", value: "#5b6cff" },
+  { name: "--color-accent-amber", label: "Amber (Guard Block)", value: "#fbbf24" },
+  { name: "--color-accent-danger", label: "Danger (Error)", value: "#fb7185" },
+  { name: "--color-text-primary", label: "Primary Text", value: "#f4f0ff" },
+  { name: "--color-text-muted", label: "Muted Text", value: "#a79fc2" },
+];
+
+const TYPE_TOKENS: TokenSpec[] = [
+  {
+    name: "--font-size-4xl",
+    label: "Hero Display (Fraunces 300)",
+    value: "clamp(2.25rem..3.375rem)",
+  },
+  {
+    name: "--font-size-3xl",
+    label: "Page Heading (Fraunces 300)",
+    value: "clamp(1.875rem..2.625rem)",
+  },
+  { name: "--font-size-xl", label: "Section Title (Fraunces 300)", value: "1.375rem" },
+  { name: "--font-size-base", label: "Body Copy (Inter 400)", value: "1rem" },
+  { name: "--font-size-sm", label: "Control Label (Inter 500)", value: "0.875rem" },
+  { name: "--font-size-2xs", label: "Micro Label", value: "0.75rem" },
+];
+
+const SPACING_TOKENS: TokenSpec[] = [
+  { name: "--space-1", label: "4 px", value: "0.25rem" },
+  { name: "--space-2", label: "8 px", value: "0.5rem" },
+  { name: "--space-3", label: "12 px", value: "0.75rem" },
+  { name: "--space-4", label: "16 px", value: "1rem" },
+  { name: "--space-6", label: "24 px", value: "1.5rem" },
+  { name: "--space-8", label: "32 px", value: "2rem" },
+  { name: "--space-12", label: "48 px", value: "3rem" },
+];
+
+const RADIUS_TOKENS: TokenSpec[] = [
+  { name: "--radius-sm", label: "Small Control", value: "10px" },
+  { name: "--radius-md", label: "Inner Tile", value: "16px" },
+  { name: "--radius-card", label: "Glass Card", value: "24px" },
+  { name: "--radius-pill", label: "Pill", value: "9999px" },
+];
+
+const BLUR_AND_SHADOW_TOKENS: TokenSpec[] = [
+  { name: "--blur-glass", label: "Glass Backdrop Blur", value: "24px" },
+  { name: "--blur-aurora", label: "Aurora Orb Blur", value: "96px" },
+  { name: "--shadow-card", label: "Card Elevation", value: "0 20px 44px -12px rgba(4,2,12,0.65)" },
+  { name: "--shadow-card-violet", label: "Violet Tint Shadow", value: "violet glow + card" },
+  { name: "--shadow-card-teal", label: "Teal Tint Shadow", value: "teal glow + card" },
+];
+
+const DURATION_TOKENS: TokenSpec[] = [
+  { name: "--duration-tap", label: "Tap Feedback", value: "150ms" },
+  { name: "--duration-change", label: "UI State Change", value: "300ms" },
+  { name: "--duration-hero", label: "Hero Entrance", value: "700ms" },
+  { name: "--ease-out-expo", label: "Standard Easing", value: "cubic-bezier(0.22, 1, 0.36, 1)" },
+  { name: "--duration-aurora-a", label: "Aurora Drift", value: "64s / 76s / 88s" },
+];
+
+export function DesignPage() {
+  return (
+    <main className={styles.page}>
+      <header className={styles.header}>
+        <div>
+          <span className={styles.kicker}>Dev Only · Design System</span>
+          <h1 className={styles.title}>Oriel Design Tokens</h1>
+          <p className={styles.subtitle}>
+            Every colour, spacing step, radius, font size, blur, shadow, and duration used across
+            the Oriel Gateway console.
+          </p>
+        </div>
+        <Link className={styles.backLink} to="/">
+          ← Back to Overview
+        </Link>
+      </header>
+
+      <section aria-labelledby="tokens-colors" className={styles.section}>
+        <h2 className={styles.sectionTitle} id="tokens-colors">
+          Colors
+        </h2>
+        <div className={styles.tokenGrid}>
+          {COLOR_TOKENS.map((t) => (
+            <div className={styles.tokenCard} key={t.name}>
+              <span
+                aria-hidden="true"
+                className={styles.swatch}
+                style={{ background: `var(${t.name})` }}
+              />
+              <div className={styles.tokenMeta}>
+                <span className={styles.tokenName}>{t.name}</span>
+                <span className={styles.tokenValue}>
+                  {t.label} · {t.value}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="tokens-typography" className={styles.section}>
+        <h2 className={styles.sectionTitle} id="tokens-typography">
+          Typography
+        </h2>
+        <div className={styles.typeStack}>
+          {TYPE_TOKENS.map((t) => (
+            <div className={styles.typeRow} key={t.name}>
+              <span
+                style={{
+                  fontFamily:
+                    t.name.includes("4xl") || t.name.includes("3xl") || t.name.includes("xl")
+                      ? "var(--font-serif)"
+                      : "var(--font-sans)",
+                  fontWeight:
+                    t.name.includes("4xl") || t.name.includes("3xl") || t.name.includes("xl")
+                      ? "var(--font-weight-light)"
+                      : "var(--font-weight-regular)",
+                  fontSize: `var(${t.name})`,
+                }}
+              >
+                {t.label}
+              </span>
+              <span className={styles.tokenName}>
+                {t.name} ({t.value})
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="tokens-spacing" className={styles.section}>
+        <h2 className={styles.sectionTitle} id="tokens-spacing">
+          Spacing Scale
+        </h2>
+        <div className={styles.spacingList}>
+          {SPACING_TOKENS.map((t) => (
+            <div className={styles.spacingRow} key={t.name}>
+              <span className={styles.tokenName}>{t.name}</span>
+              <div className={styles.spacingBar} style={{ width: `var(${t.name})` }} />
+              <span className={styles.tokenValue}>{t.label}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="tokens-radii" className={styles.section}>
+        <h2 className={styles.sectionTitle} id="tokens-radii">
+          Radii, Blurs &amp; Shadows
+        </h2>
+        <div className={styles.tokenGrid}>
+          {RADIUS_TOKENS.map((t) => (
+            <div className={styles.tokenCard} key={t.name}>
+              <span
+                aria-hidden="true"
+                className={styles.radiusBox}
+                style={{ borderRadius: `var(${t.name})` }}
+              />
+              <div className={styles.tokenMeta}>
+                <span className={styles.tokenName}>{t.name}</span>
+                <span className={styles.tokenValue}>
+                  {t.label} · {t.value}
+                </span>
+              </div>
+            </div>
+          ))}
+          {BLUR_AND_SHADOW_TOKENS.map((t) => (
+            <div
+              className={styles.tokenCard}
+              key={t.name}
+              style={t.name.startsWith("--shadow") ? { boxShadow: `var(${t.name})` } : undefined}
+            >
+              <span
+                aria-hidden="true"
+                className={styles.blurBox}
+                style={
+                  t.name.startsWith("--blur")
+                    ? { filter: `blur(calc(var(${t.name}) / 6))` }
+                    : undefined
+                }
+              />
+              <div className={styles.tokenMeta}>
+                <span className={styles.tokenName}>{t.name}</span>
+                <span className={styles.tokenValue}>
+                  {t.label} · {t.value}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="tokens-durations" className={styles.section}>
+        <h2 className={styles.sectionTitle} id="tokens-durations">
+          Motion Durations &amp; Easing
+        </h2>
+        <div className={styles.tokenGrid}>
+          {DURATION_TOKENS.map((t) => (
+            <div className={styles.tokenCard} key={t.name}>
+              <div className={styles.tokenMeta}>
+                <span className={styles.tokenName}>{t.name}</span>
+                <span className={styles.tokenValue}>
+                  {t.label} · {t.value}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </main>
+  );
+}
