@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useActiveMoodTheme } from "../lib/moodStore";
 import { useDocumentVisible } from "../lib/useDocumentVisible";
 import { useReducedMotion } from "../lib/useMediaQuery";
 import type { AuroraShaderHandle } from "./auroraShader";
@@ -7,6 +8,7 @@ import styles from "./AuroraBackground.module.css";
 export function AuroraBackground() {
   const visible = useDocumentVisible();
   const reducedMotion = useReducedMotion();
+  const activeTheme = useActiveMoodTheme();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const shaderRef = useRef<AuroraShaderHandle | null>(null);
   const canvasElRef = useRef<HTMLCanvasElement | null>(null);
@@ -89,6 +91,24 @@ export function AuroraBackground() {
       shaderRef.current.pause();
     }
   }, [visible, reducedMotion]);
+
+  useEffect(() => {
+    const shader = shaderRef.current;
+    if (!shader) return;
+    shader.refreshColors();
+    if (reducedMotion) return;
+    const interval = window.setInterval(() => {
+      shaderRef.current?.refreshColors();
+    }, 45);
+    const stop = window.setTimeout(() => {
+      window.clearInterval(interval);
+      shaderRef.current?.refreshColors();
+    }, 760);
+    return () => {
+      window.clearInterval(interval);
+      window.clearTimeout(stop);
+    };
+  }, [activeTheme, shaderActive, reducedMotion]);
 
   const classes = [
     styles.backdrop,

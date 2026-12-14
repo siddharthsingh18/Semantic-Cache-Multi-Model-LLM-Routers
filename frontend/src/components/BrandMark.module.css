@@ -6,6 +6,7 @@
 
 .toned {
   color: var(--color-text-primary);
+  filter: drop-shadow(0 0 10px var(--color-accent-violet-soft));
 }
 
 .monoLight {

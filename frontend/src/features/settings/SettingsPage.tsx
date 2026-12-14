@@ -2,6 +2,7 @@ import { type FormEvent, useId, useState } from "react";
 import {
   Badge,
   Button,
+  ChipGroup,
   ConfirmDialog,
   GlassCard,
   HeadlineReveal,
@@ -11,6 +12,14 @@ import {
 import { GatewayApiError } from "../../lib/api";
 import { clearAuthCredentials, setAuthCredentials, useAuthCredentials } from "../../lib/authStore";
 import { setHapticsEnabled, useHapticsEnabled } from "../../lib/haptics";
+import {
+  type AppearanceMode,
+  type MoodPin,
+  setMoodPreferences,
+  THEME_LABELS,
+  useActiveMoodTheme,
+  useMoodPreferences,
+} from "../../lib/moodStore";
 import { useGatewayConfig, usePurgeCache, useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
 import styles from "./SettingsPage.module.css";
@@ -37,6 +46,8 @@ function formatAdminError(error: unknown): string {
 export function SettingsPage() {
   const creds = useAuthCredentials();
   const hapticsOn = useHapticsEnabled();
+  const moodPrefs = useMoodPreferences();
+  const activeTheme = useActiveMoodTheme();
   const stats = useStats();
   const config = useGatewayConfig();
   const replay = useReplay();
@@ -462,6 +473,59 @@ export function SettingsPage() {
           />
           <span className={styles.hint}>
             Triggers a subtle 10 ms vibration pulse via navigator.vibrate on key actions.
+          </span>
+        </div>
+      </GlassCard>
+
+      <GlassCard className={styles.stack} enterIndex={3} tint="violet">
+        <div className={styles.cardHead}>
+          <h2 className={styles.sectionTitle}>Theme &amp; Mood</h2>
+          <Badge
+            tone={
+              activeTheme === "alert" ? "warning" : activeTheme === "hit-streak" ? "cache" : "small"
+            }
+          >
+            {THEME_LABELS[activeTheme]}
+          </Badge>
+        </div>
+
+        <div className={styles.field}>
+          <span className={styles.label}>Appearance mode</span>
+          <ChipGroup<AppearanceMode>
+            ariaLabel="Appearance mode"
+            onChange={(appearance) => {
+              setMoodPreferences({ appearance });
+            }}
+            options={[
+              { value: "auto-mood", label: "Live mood" },
+              { value: "system", label: "System" },
+              { value: "time-of-day", label: "Time of day" },
+              { value: "dark", label: "Dark" },
+              { value: "light", label: "Dawn light" },
+            ]}
+            value={moodPrefs.appearance}
+          />
+        </div>
+
+        <div className={styles.field}>
+          <span className={styles.label}>Pinned mood theme</span>
+          <ChipGroup<MoodPin>
+            ariaLabel="Pinned mood theme"
+            onChange={(mood) => {
+              setMoodPreferences({ mood });
+            }}
+            options={[
+              { value: "auto", label: "Auto" },
+              { value: "calm", label: "Calm" },
+              { value: "hit-streak", label: "Hit streak" },
+              { value: "alert", label: "Alert" },
+              { value: "dawn", label: "Dawn" },
+            ]}
+            value={moodPrefs.mood}
+          />
+          <span className={styles.hint}>
+            Transitions surface, aurora shader, 3D orb, logo glow, and chart colors smoothly over
+            700 ms.
           </span>
         </div>
       </GlassCard>

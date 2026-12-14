@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatPercent } from "../lib/format";
+import { useActiveMoodTheme } from "../lib/moodStore";
 import { resolveOrderedTiers } from "../lib/tiers";
 import type { GatewayTierConfig } from "../lib/types";
 import { useDocumentVisible } from "../lib/useDocumentVisible";
@@ -87,6 +88,7 @@ export function RequestFlowDiagram({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const reducedMotion = useReducedMotion();
   const visible = useDocumentVisible();
+  const activeTheme = useActiveMoodTheme();
   const [inView, setInView] = useState(true);
   const [focusedLane, setFocusedLane] = useState<string | null>(null);
 
@@ -274,7 +276,17 @@ export function RequestFlowDiagram({
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [reducedMotion, visible, inView, total, lanes, blocked, targetCount, focusedLane]);
+  }, [
+    reducedMotion,
+    visible,
+    inView,
+    total,
+    lanes,
+    blocked,
+    targetCount,
+    focusedLane,
+    activeTheme,
+  ]);
 
   if (loading) {
     return (

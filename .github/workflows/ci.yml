@@ -63,6 +63,9 @@ jobs:
       - name: Frontend format check
         run: npm --prefix frontend run format:check
 
+      - name: Frontend theme contrast check
+        run: npm --prefix frontend run check:contrast
+
       - name: Frontend lint
         run: npm --prefix frontend run lint
 

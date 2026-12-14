@@ -1,7 +1,114 @@
+/* Registered CSS custom properties (@property) enabling smooth 700 ms color transitions across mood themes */
+@property --color-bg-base {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #07050f;
+}
+@property --color-bg-surface {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #120c26;
+}
+@property --color-bg-surface-raised {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #191233;
+}
+@property --color-bg-glass {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(14, 10, 28, 0.74);
+}
+@property --color-bg-glass-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(24, 17, 46, 0.82);
+}
+@property --color-bg-solid-fallback {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #140f2a;
+}
+@property --color-accent-violet {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #7c5cff;
+}
+@property --color-accent-magenta {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #c15cff;
+}
+@property --color-accent-teal {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2dd4bf;
+}
+@property --color-accent-indigo {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #5b6cff;
+}
+@property --color-accent-amber {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fbbf24;
+}
+@property --color-accent-danger {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fb7185;
+}
+@property --color-text-primary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f4f0ff;
+}
+@property --color-text-muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #c4bddb;
+}
+@property --color-text-subtle {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #b0a8cc;
+}
+@property --color-text-inverse {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #07050f;
+}
+@property --color-pill-bg {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f4f0ff;
+}
+@property --color-pill-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --color-border-glass {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(255, 255, 255, 0.12);
+}
+@property --color-border-strong {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(255, 255, 255, 0.22);
+}
+@property --color-focus-ring {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2dd4bf;
+}
+
 :root {
   color-scheme: dark;
 
-  /* Core Brand & Surface Colors (Oriel Midnight Glass Palette) */
+  /* Core Brand & Surface Colors (Calm — Default Violet Midnight Glass Palette) */
   --color-bg-base: #07050f;
   --color-bg-surface: #120c26;
   --color-bg-surface-raised: #191233;
@@ -130,6 +237,7 @@
   --duration-tap: 150ms;
   --duration-change: 300ms;
   --duration-hero: 700ms;
+  --duration-theme: 700ms;
   --duration-stagger: 60ms;
   --duration-aurora-a: 64s;
   --duration-aurora-b: 76s;
@@ -142,6 +250,122 @@
   --z-nav: 30;
   --z-overlay: 40;
   --z-toast: 60;
+
+  transition:
+    --color-bg-base var(--duration-theme) var(--ease-out-expo),
+    --color-bg-surface var(--duration-theme) var(--ease-out-expo),
+    --color-bg-surface-raised var(--duration-theme) var(--ease-out-expo),
+    --color-bg-glass var(--duration-theme) var(--ease-out-expo),
+    --color-bg-glass-hover var(--duration-theme) var(--ease-out-expo),
+    --color-accent-violet var(--duration-theme) var(--ease-out-expo),
+    --color-accent-magenta var(--duration-theme) var(--ease-out-expo),
+    --color-accent-teal var(--duration-theme) var(--ease-out-expo),
+    --color-accent-indigo var(--duration-theme) var(--ease-out-expo),
+    --color-accent-amber var(--duration-theme) var(--ease-out-expo),
+    --color-text-primary var(--duration-theme) var(--ease-out-expo),
+    --color-text-muted var(--duration-theme) var(--ease-out-expo),
+    --color-text-subtle var(--duration-theme) var(--ease-out-expo),
+    --color-border-glass var(--duration-theme) var(--ease-out-expo),
+    --color-border-strong var(--duration-theme) var(--ease-out-expo);
+}
+
+/* Hit Streak Theme: teal-leaning luminescence when cache hits sustain >= 75% */
+:root[data-theme="hit-streak"] {
+  color-scheme: dark;
+  --color-bg-base: #041016;
+  --color-bg-surface: #0a1f28;
+  --color-bg-surface-raised: #0f2c38;
+  --color-bg-glass: rgba(8, 25, 32, 0.78);
+  --color-bg-glass-hover: rgba(14, 38, 48, 0.86);
+  --color-bg-solid-fallback: #0b212a;
+  --color-accent-violet: #2dd4bf;
+  --color-accent-violet-soft: rgba(45, 212, 191, 0.24);
+  --color-accent-magenta: #38bdf8;
+  --color-accent-magenta-soft: rgba(56, 189, 248, 0.22);
+  --color-accent-teal: #34d399;
+  --color-accent-teal-soft: rgba(52, 211, 153, 0.24);
+  --color-accent-indigo: #5eead4;
+  --color-text-primary: #ecfeff;
+  --color-text-muted: #b6d8df;
+  --color-text-subtle: #9cc6d0;
+  --color-pill-bg: #ecfeff;
+  --color-pill-hover: #ffffff;
+  --color-text-inverse: #041016;
+  --color-border-violet: rgba(45, 212, 191, 0.44);
+  --light-halo-primary: 0 0 28px rgba(45, 212, 191, 0.52), 0 0 12px rgba(56, 189, 248, 0.3);
+}
+
+/* Alert Theme: warm amber-magenta signal when cache errors or slot-guard block spikes happen */
+:root[data-theme="alert"] {
+  color-scheme: dark;
+  --color-bg-base: #14070e;
+  --color-bg-surface: #240f1b;
+  --color-bg-surface-raised: #301424;
+  --color-bg-glass: rgba(34, 12, 24, 0.8);
+  --color-bg-glass-hover: rgba(48, 18, 34, 0.88);
+  --color-bg-solid-fallback: #26101d;
+  --color-accent-violet: #f59e0b;
+  --color-accent-violet-soft: rgba(245, 158, 11, 0.24);
+  --color-accent-magenta: #f43f5e;
+  --color-accent-magenta-soft: rgba(244, 63, 94, 0.24);
+  --color-accent-teal: #fbbf24;
+  --color-accent-teal-soft: rgba(251, 191, 36, 0.22);
+  --color-accent-indigo: #fb7185;
+  --color-text-primary: #fff7ed;
+  --color-text-muted: #f2c4cf;
+  --color-text-subtle: #e0b0be;
+  --color-pill-bg: #fff7ed;
+  --color-pill-hover: #ffffff;
+  --color-text-inverse: #14070e;
+  --color-border-violet: rgba(245, 158, 11, 0.46);
+  --light-halo-primary: 0 0 28px rgba(245, 158, 11, 0.5), 0 0 12px rgba(244, 63, 94, 0.34);
+}
+
+/* Dawn Theme: light peach and lavender aurora keeping >= 4.5:1 text contrast everywhere */
+:root[data-theme="dawn"] {
+  color-scheme: light;
+  --color-bg-base: #fff3eb;
+  --color-bg-surface: #f7ecf8;
+  --color-bg-surface-raised: #ffffff;
+  --color-bg-glass: rgba(255, 248, 253, 0.86);
+  --color-bg-glass-hover: rgba(255, 252, 255, 0.94);
+  --color-bg-glass-active: rgba(246, 234, 248, 0.96);
+  --color-bg-solid-fallback: #fbf2f9;
+  --color-bg-scrim: rgba(255, 243, 235, 0.86);
+  --color-accent-violet: #6d28d9;
+  --color-accent-violet-soft: rgba(109, 40, 217, 0.14);
+  --color-accent-magenta: #db2777;
+  --color-accent-magenta-soft: rgba(219, 39, 119, 0.14);
+  --color-accent-teal: #0f766e;
+  --color-accent-teal-soft: rgba(15, 118, 110, 0.14);
+  --color-accent-indigo: #4338ca;
+  --color-accent-indigo-soft: rgba(67, 56, 202, 0.14);
+  --color-accent-amber: #b45309;
+  --color-accent-amber-soft: rgba(180, 83, 9, 0.14);
+  --color-accent-danger: #be123c;
+  --color-accent-danger-soft: rgba(190, 18, 60, 0.14);
+  --color-text-primary: #1a102b;
+  --color-text-muted: #4b3b66;
+  --color-text-subtle: #5a4875;
+  --color-pill-bg: #1a102b;
+  --color-pill-hover: #2d1c47;
+  --color-text-inverse: #fffaf7;
+  --color-border-glass: rgba(45, 24, 79, 0.14);
+  --color-border-strong: rgba(45, 24, 79, 0.28);
+  --color-border-violet: rgba(109, 40, 217, 0.36);
+  --color-border-teal: rgba(15, 118, 110, 0.36);
+  --color-border-indigo: rgba(67, 56, 202, 0.36);
+  --color-border-amber: rgba(180, 83, 9, 0.36);
+  --color-focus-ring: #6d28d9;
+  --light-ambient-top: rgba(255, 255, 255, 0.65);
+  --light-edge-top: rgba(255, 255, 255, 0.92);
+  --light-edge-mid: rgba(109, 40, 217, 0.16);
+  --light-edge-bottom: rgba(45, 24, 79, 0.08);
+  --light-spot-neutral: rgba(109, 40, 217, 0.09);
+  --light-halo-primary: 0 0 26px rgba(109, 40, 217, 0.28), 0 0 12px rgba(219, 39, 119, 0.2);
+  --light-halo-primary-bright: 0 0 34px rgba(109, 40, 217, 0.42), 0 0 16px rgba(219, 39, 119, 0.3);
+  --shadow-card: 0 18px 38px -12px rgba(64, 34, 92, 0.16);
+  --shadow-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -150,6 +374,7 @@
     --duration-tap: 0ms;
     --duration-change: 0ms;
     --duration-hero: 0ms;
+    --duration-theme: 0ms;
     --duration-stagger: 0ms;
   }
 }

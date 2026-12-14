@@ -12,6 +12,7 @@
     "typecheck": "tsc -b --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "check:contrast": "node scripts/check-contrast.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {

@@ -68,7 +68,7 @@ void main() {
 
   float dist = length((vUv - 0.5) * vec2(1.25, 1.1));
   float vignette = smoothstep(1.05, 0.22, dist);
-  col = mix(uBase * 0.85, col, vignette);
+  col = mix(uBase * 0.94, col, vignette);
 
   float grain = (hash21(gl_FragCoord.xy + vec2(fract(uTime) * 64.0, 11.0)) - 0.5) * 0.015;
   col = clamp(col + grain, 0.0, 1.0);
