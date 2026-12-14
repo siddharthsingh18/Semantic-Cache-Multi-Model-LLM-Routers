@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useFrameBudget, useRegisterAnimation } from "../lib/frameBudget";
 import { useActiveMoodTheme } from "../lib/moodStore";
 import { useDocumentVisible } from "../lib/useDocumentVisible";
 import { useReducedMotion } from "../lib/useMediaQuery";
@@ -9,6 +10,7 @@ export function AuroraBackground() {
   const visible = useDocumentVisible();
   const reducedMotion = useReducedMotion();
   const activeTheme = useActiveMoodTheme();
+  const budget = useFrameBudget();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const shaderRef = useRef<AuroraShaderHandle | null>(null);
   const canvasElRef = useRef<HTMLCanvasElement | null>(null);
@@ -16,6 +18,14 @@ export function AuroraBackground() {
   const [contextFailed, setContextFailed] = useState(false);
 
   const shouldTryShader = !reducedMotion && !contextFailed;
+  const auroraAllowed = useRegisterAnimation(
+    "aurora-shader",
+    shaderActive && visible && !reducedMotion,
+    {
+      priority: 40,
+      heavyCanvas: true,
+    },
+  );
 
   useEffect(() => {
     if (!shouldTryShader) {
@@ -84,13 +94,15 @@ export function AuroraBackground() {
   }, [shouldTryShader]);
 
   useEffect(() => {
-    if (!shaderRef.current) return;
-    if (visible && !reducedMotion) {
-      shaderRef.current.resume();
+    const shader = shaderRef.current;
+    if (!shader) return;
+    shader.setResolutionScale(budget.shaderScale);
+    if (visible && !reducedMotion && !budget.saveData && auroraAllowed) {
+      shader.resume();
     } else {
-      shaderRef.current.pause();
+      shader.pause();
     }
-  }, [visible, reducedMotion]);
+  }, [visible, reducedMotion, budget.shaderScale, budget.saveData, auroraAllowed]);
 
   useEffect(() => {
     const shader = shaderRef.current;

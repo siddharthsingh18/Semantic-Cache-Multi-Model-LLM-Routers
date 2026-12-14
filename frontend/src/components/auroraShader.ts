@@ -2,6 +2,7 @@ export interface AuroraShaderHandle {
   pause: () => void;
   resume: () => void;
   refreshColors: () => void;
+  setResolutionScale: (scale: number) => void;
   destroy: () => void;
   isLowPower: () => boolean;
 }
@@ -245,11 +246,12 @@ export function createAuroraShader(
 
   applyColors();
 
-  // Render at 50% display resolution to keep fragment fill fast across mobile GPUs
+  let resFactor = 0.5;
+  // Render at configured display scale (default 50%) to keep fragment fill fast across mobile GPUs
   const resize = () => {
     if (!gl) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const scale = dpr * 0.5;
+    const scale = dpr * resFactor;
     const width = Math.max(1, Math.floor((canvas.clientWidth || window.innerWidth) * scale));
     const height = Math.max(1, Math.floor((canvas.clientHeight || window.innerHeight) * scale));
     if (canvas.width !== width || canvas.height !== height) {
@@ -352,6 +354,14 @@ export function createAuroraShader(
       scheduleLoop();
     },
     refreshColors: applyColors,
+    setResolutionScale: (scale: number) => {
+      const clamped = Math.max(0.25, Math.min(0.6, scale));
+      if (Math.abs(clamped - resFactor) > 0.02) {
+        resFactor = clamped;
+        resize();
+        drawSingle(performance.now());
+      }
+    },
     isLowPower: () => lowPower,
     destroy: () => {
       if (destroyed) return;

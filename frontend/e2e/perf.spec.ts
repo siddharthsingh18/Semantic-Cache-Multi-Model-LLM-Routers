@@ -235,6 +235,80 @@ test.describe("Performance & bundle budgets", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(orb).toHaveAttribute("data-orb-renderer", "canvas2d");
   });
+
+  test("scrolling 250-row Log on throttled mobile keeps <= 3 backdrop-filter layers and zero long tasks > 50 ms", async ({
+    page,
+  }) => {
+    const rows = Array.from({ length: 250 }, (_, idx) => ({
+      question: `Synthetic throughput check #${idx + 1}: what is the Pro limit?`,
+      qid: `q-${idx}`,
+      difficulty: "easy",
+      ts: 1760000000 + idx,
+      response_id: `scroll-resp-${idx}`,
+      cache_entry_id: `entry-${idx}`,
+      tenant_id: "default",
+      model: idx % 3 === 0 ? "cache" : idx % 3 === 1 ? "small" : "large",
+      provider_model: "sim",
+      finish_reason: "stop",
+      p_hard: 0.2,
+      answer: "Pro includes 10,000 calls/day.",
+      correct: true,
+      cost_usd: idx % 3 === 0 ? 0 : 0.002,
+      baseline_cost_usd: 0.015,
+      baseline_cost_estimated: false,
+      tokens_estimated: false,
+      latency_ms: idx % 3 === 0 ? 4 : 240,
+      input_tokens: 12,
+      output_tokens: 24,
+      cache_hit: idx % 3 === 0,
+      wrong_cache_hit: false,
+      attempts: [],
+      cache_similarity: 0.94,
+      cache_reason: idx % 3 === 0 ? "semantic hit" : null,
+    }));
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    await page.route("**/api/log", (r) => r.fulfill({ json: rows }));
+    await page.goto("/log", { waitUntil: "networkidle" });
+    await page.waitForSelector('[data-testid^="log-trigger-"]');
+
+    await page.evaluate(() => {
+      const w = window as Window & { __scrollLongTasks?: number[] };
+      w.__scrollLongTasks = [];
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          w.__scrollLongTasks?.push(entry.duration);
+        }
+      }).observe({ entryTypes: ["longtask"] });
+    });
+
+    const vp = page.locator('[class*="virtualViewport"]').first();
+    for (let i = 0; i < 12; i += 1) {
+      await vp.evaluate((el, y) => {
+        el.scrollTop = y;
+      }, i * 500);
+      await page.waitForTimeout(80);
+    }
+
+    const result = await page.evaluate(() => {
+      const w = window as Window & { __scrollLongTasks?: number[] };
+      let backdropLayers = 0;
+      for (const el of document.querySelectorAll("*")) {
+        const bf = window.getComputedStyle(el).backdropFilter;
+        if (bf && bf !== "none") backdropLayers += 1;
+      }
+      return {
+        longTasksOver50: (w.__scrollLongTasks ?? []).filter((d) => d > 50),
+        backdropLayers,
+      };
+    });
+
+    console.log("Throttled mobile Log scroll budget:", result);
+    expect(result.backdropLayers).toBeLessThanOrEqual(3);
+    expect(result.longTasksOver50).toEqual([]);
+  });
 });
 
 function windowSizeCap(logicalWidth: number): number {

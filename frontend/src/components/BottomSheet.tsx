@@ -77,6 +77,7 @@ export function BottomSheet({
   const bodyRef = useRef<HTMLDivElement | null>(null);
 
   const [snap, setSnap] = useState<SheetSnapPoint>(initialSnap);
+  const [dragging, setDragging] = useState(false);
   const y = useMotionValue(0);
   const dragStateRef = useRef<{
     pointerId: number;
@@ -165,6 +166,7 @@ export function BottomSheet({
   const beginDrag = (event: PointerEvent<HTMLElement>, fromBody = false) => {
     if (isDesktop || event.button > 0) return;
     if (fromBody && bodyRef.current && bodyRef.current.scrollTop > 2) return;
+    setDragging(true);
     const startOffset = y.get();
     dragStateRef.current = {
       pointerId: event.pointerId,
@@ -202,6 +204,7 @@ export function BottomSheet({
     const drag = dragStateRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     dragStateRef.current = null;
+    setDragging(false);
 
     const currentY = y.get();
     const vel = drag.velocityY;
@@ -290,6 +293,7 @@ export function BottomSheet({
         aria-labelledby={ariaLabelledBy}
         aria-modal="true"
         className={sheetClasses}
+        data-dragging={dragging ? "true" : undefined}
         data-snap={isDesktop ? "desktop" : snap}
         data-testid={testId}
         data-tint={tint}

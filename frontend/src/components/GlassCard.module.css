@@ -10,14 +10,17 @@
   background: var(--color-bg-glass);
   border: 1px solid transparent;
   box-shadow: var(--shadow-card), var(--shadow-inset-highlight);
-  -webkit-backdrop-filter: blur(var(--blur-glass));
-  backdrop-filter: blur(var(--blur-glass));
   color: var(--color-text-primary);
   text-align: left;
   transition:
     transform var(--duration-tap) var(--ease-out-expo),
     background-color var(--duration-change) var(--ease-out-expo),
     box-shadow var(--duration-tap) var(--ease-out-expo);
+}
+
+.blurred {
+  -webkit-backdrop-filter: blur(var(--blur-glass));
+  backdrop-filter: blur(var(--blur-glass));
 }
 
 /* Top ambient wash + anti-banding fractal noise + pointer spotlight */
@@ -67,7 +70,7 @@
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .card {
+  .blurred {
     background: var(--color-bg-solid-fallback);
   }
 }

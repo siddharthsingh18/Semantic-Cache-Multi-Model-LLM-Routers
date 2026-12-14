@@ -363,7 +363,7 @@ export function OverviewPage() {
 
       {populated && (
         <>
-          <GlassCard className={styles.heroCard} enterIndex={0} tint="violet">
+          <GlassCard blur className={styles.heroCard} enterIndex={0} tint="violet">
             <div className={styles.heroLayout}>
               <div className={styles.heroMain}>
                 <div className={styles.heroTop}>

@@ -26,7 +26,6 @@
 
 .lineInner {
   display: inline-block;
-  will-change: transform, opacity;
   animation: lineReveal var(--duration-hero) var(--ease-out-expo) both;
 }
 

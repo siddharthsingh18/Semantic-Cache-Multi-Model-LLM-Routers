@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatPercent } from "../lib/format";
+import { useFrameBudget, useRegisterAnimation } from "../lib/frameBudget";
 import { useActiveMoodTheme } from "../lib/moodStore";
 import { resolveOrderedTiers } from "../lib/tiers";
 import type { GatewayTierConfig } from "../lib/types";
@@ -89,6 +90,7 @@ export function RequestFlowDiagram({
   const reducedMotion = useReducedMotion();
   const visible = useDocumentVisible();
   const activeTheme = useActiveMoodTheme();
+  const budget = useFrameBudget();
   const [inView, setInView] = useState(true);
   const [focusedLane, setFocusedLane] = useState<string | null>(null);
 
@@ -140,11 +142,20 @@ export function RequestFlowDiagram({
     if (total === 0) return 0;
     const baseline = 14 + Math.min(40, Math.round(total / 8));
     const rateBoost = Math.round(requestRate * 2.4);
-    return Math.max(6, Math.min(MAX_FLOW_PARTICLES, baseline + rateBoost));
-  }, [total, requestRate]);
+    const raw = Math.max(6, Math.min(MAX_FLOW_PARTICLES, baseline + rateBoost));
+    return Math.max(4, Math.min(MAX_FLOW_PARTICLES, Math.round(raw * budget.particleScale)));
+  }, [total, requestRate, budget.particleScale]);
+
+  const flowAllowed = useRegisterAnimation(
+    "request-flow",
+    !reducedMotion && visible && inView && total > 0 && !budget.saveData,
+    { priority: 60, heavyCanvas: true },
+  );
 
   useEffect(() => {
-    if (reducedMotion || !visible || !inView || total === 0) return;
+    if (reducedMotion || !visible || !inView || total === 0 || budget.saveData || !flowAllowed) {
+      return;
+    }
     const canvas = canvasRef.current;
     const stage = stageRef.current;
     if (!canvas || !stage) return;
@@ -286,6 +297,8 @@ export function RequestFlowDiagram({
     targetCount,
     focusedLane,
     activeTheme,
+    budget.saveData,
+    flowAllowed,
   ]);
 
   if (loading) {

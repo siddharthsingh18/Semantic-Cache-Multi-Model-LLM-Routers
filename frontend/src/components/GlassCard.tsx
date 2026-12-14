@@ -15,6 +15,7 @@ export type GlassCardTint = "violet" | "teal" | "indigo";
 
 interface GlassCardBaseProps {
   tint?: GlassCardTint;
+  blur?: boolean;
   pressable?: boolean;
   enterIndex?: number;
   className?: string;
@@ -40,7 +41,7 @@ function isInteractive(props: GlassCardProps): props is InteractiveGlassCardProp
 }
 
 export function GlassCard(props: GlassCardProps) {
-  const { tint, pressable = false, enterIndex, className, children } = props;
+  const { tint, blur = false, pressable = false, enterIndex, className, children } = props;
   const reducedMotion = useReducedMotion();
   const interactive = isInteractive(props);
   const shouldStagger = typeof enterIndex === "number" && !reducedMotion;
@@ -52,6 +53,7 @@ export function GlassCard(props: GlassCardProps) {
 
   const classes = [
     styles.card,
+    blur ? styles.blurred : "",
     tint ? styles[`tint-${tint}`] : "",
     interactive ? styles.interactive : "",
     pressable ? styles.pressable : "",
@@ -69,6 +71,7 @@ export function GlassCard(props: GlassCardProps) {
     const {
       as: _as,
       tint: _tint,
+      blur: _blur,
       pressable: _pressable,
       enterIndex: _enterIndex,
       className: _className,
@@ -78,6 +81,7 @@ export function GlassCard(props: GlassCardProps) {
     } = props;
     void _as;
     void _tint;
+    void _blur;
     void _pressable;
     void _enterIndex;
     void _className;
@@ -102,6 +106,7 @@ export function GlassCard(props: GlassCardProps) {
   const {
     as: Tag = "div",
     tint: _tint,
+    blur: _blur,
     pressable: _pressable,
     enterIndex: _enterIndex,
     className: _className,
@@ -111,6 +116,7 @@ export function GlassCard(props: GlassCardProps) {
     ...elementProps
   } = props;
   void _tint;
+  void _blur;
   void _pressable;
   void _enterIndex;
   void _className;

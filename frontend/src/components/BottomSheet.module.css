@@ -35,6 +35,9 @@
   padding: var(--space-2) var(--space-4) max(var(--space-6), env(safe-area-inset-bottom, 0px));
   overscroll-behavior: contain;
   overflow: hidden;
+}
+
+.sheet[data-dragging="true"] {
   will-change: transform;
 }
 

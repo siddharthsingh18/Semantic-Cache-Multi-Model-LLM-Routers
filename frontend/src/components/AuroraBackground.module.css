@@ -21,7 +21,6 @@
   position: absolute;
   border-radius: 50%;
   filter: blur(var(--blur-aurora));
-  will-change: transform;
   transform: translate3d(0, 0, 0);
 }
 

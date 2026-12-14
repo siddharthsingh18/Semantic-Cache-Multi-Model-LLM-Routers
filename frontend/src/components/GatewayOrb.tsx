@@ -1,4 +1,5 @@
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useFrameBudget, useRegisterAnimation } from "../lib/frameBudget";
 import { useDocumentVisible } from "../lib/useDocumentVisible";
 import { useReducedMotion } from "../lib/useMediaQuery";
 import type { OrbQualityTier, OrbWebGlHandle } from "./gatewayOrbShader";
@@ -89,9 +90,14 @@ export function GatewayOrb({
   const webglHandleRef = useRef<OrbWebGlHandle | null>(null);
   const reducedMotion = useReducedMotion();
   const visible = useDocumentVisible();
+  const budget = useFrameBudget();
   const [inView, setInView] = useState(true);
   const [webglFailed, setWebglFailed] = useState(false);
   const [qualityTier, setQualityTier] = useState<OrbQualityTier>("medium");
+  const orbAllowed = useRegisterAnimation("gateway-orb", visible && inView && !reducedMotion, {
+    priority: 100,
+    heavyCanvas: true,
+  });
 
   const canUseWebGl = useMemo(
     () => !reducedMotion && !webglFailed && probeWebGlCapability(),
@@ -197,12 +203,23 @@ export function GatewayOrb({
   useEffect(() => {
     const handle = webglHandleRef.current;
     if (!handle) return;
-    if (visible && inView && !reducedMotion) {
+    if (budget.qualityTier > 0) {
+      handle.setQualityTier(budget.orbTierCap);
+    }
+    if (visible && inView && !reducedMotion && !budget.saveData && orbAllowed) {
       handle.resume();
     } else {
       handle.pause();
     }
-  }, [visible, inView, reducedMotion]);
+  }, [
+    visible,
+    inView,
+    reducedMotion,
+    budget.qualityTier,
+    budget.orbTierCap,
+    budget.saveData,
+    orbAllowed,
+  ]);
 
   // Synchronous Canvas 2D fallback (and static reduced-motion renderer)
   useEffect(() => {

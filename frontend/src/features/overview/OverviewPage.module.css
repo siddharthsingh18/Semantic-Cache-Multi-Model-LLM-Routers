@@ -77,6 +77,11 @@
   }
 }
 
+:global(:root[data-parallax="off"]) .heroOrbSlot {
+  animation: none !important;
+  transform: none !important;
+}
+
 @media (min-width: 680px) {
   .page {
     gap: var(--space-6);

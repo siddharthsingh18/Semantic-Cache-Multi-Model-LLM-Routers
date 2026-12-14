@@ -18,6 +18,11 @@ const SettingsPage = lazy(() =>
 const DevDesignPage = import.meta.env.DEV
   ? lazy(() => import("../features/design/DesignPage").then((m) => ({ default: m.DesignPage })))
   : null;
+const DevPerfOverlay = import.meta.env.DEV
+  ? lazy(() =>
+      import("../features/dev/PerfDebugOverlay").then((m) => ({ default: m.PerfDebugOverlay })),
+    )
+  : null;
 
 function RouteFallback() {
   return (
@@ -80,6 +85,11 @@ export function App({ queryClient }: AppProps) {
     <QueryClientProvider client={resolvedClient}>
       <MoodThemeSync />
       <AuroraBackground />
+      {DevPerfOverlay && (
+        <Suspense fallback={null}>
+          <DevPerfOverlay />
+        </Suspense>
+      )}
       <BrowserRouter
         future={{
           v7_startTransition: true,
