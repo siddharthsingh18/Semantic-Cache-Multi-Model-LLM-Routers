@@ -1,6 +1,6 @@
 import { formatUsd } from "../../lib/format";
 import type { GatewayRecord } from "../../lib/types";
-import { Badge, type BadgeTone, Button, GlassCard, type GlassCardTint } from "../../components";
+import { Badge, type BadgeTone, Button, GlassCard, type GlassCardTint, PrismIcon } from "../../components";
 import styles from "./DecisionTrace.module.css";
 
 export interface DecisionTraceProps {
@@ -245,7 +245,8 @@ export function DecisionTrace({
                     }}
                     variant="ghost"
                   >
-                    ↑ Helpful
+                    <PrismIcon interactive name="thumbsUp" size={16} />
+                    <span>Helpful</span>
                   </Button>
                   <Button
                     aria-label="Thumbs down"
@@ -256,7 +257,8 @@ export function DecisionTrace({
                     }}
                     variant="ghost"
                   >
-                    ↓ Report bad hit
+                    <PrismIcon interactive name="thumbsDown" size={16} />
+                    <span>Report bad hit</span>
                   </Button>
                 </div>
               </div>

@@ -67,7 +67,7 @@
   min-height: 112px;
   padding: var(--space-4);
   border-radius: var(--radius-md);
-  border: 1px solid var(--elev-base-border);
+  border: var(--border-subtle);
   background: var(--elev-base-fill);
   color: var(--color-text-primary);
   resize: vertical;
@@ -84,7 +84,7 @@
 .textarea:focus-visible {
   outline: none;
   box-shadow: var(--shadow-focus-glow);
-  border-color: var(--color-border-strong);
+  border: var(--border-emphasis);
 }
 
 .composerFooter {

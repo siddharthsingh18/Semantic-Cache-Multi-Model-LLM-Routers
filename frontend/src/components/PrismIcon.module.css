@@ -1,0 +1,33 @@
+.icon {
+  display: inline-block;
+  flex-shrink: 0;
+  color: currentColor;
+  transition:
+    transform var(--duration-tap) var(--ease-out-expo),
+    opacity var(--duration-tap) var(--ease-out-expo);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :global(button:hover:not(:disabled)) .interactive,
+  :global(a:hover) .interactive {
+    transform: translate3d(0, -1px, 0);
+  }
+}
+
+:global(button:active:not(:disabled)) .interactive,
+:global(a:active) .interactive {
+  transform: scale(0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon {
+    transition: none;
+  }
+
+  :global(button:hover:not(:disabled)) .interactive,
+  :global(a:hover) .interactive,
+  :global(button:active:not(:disabled)) .interactive,
+  :global(a:active) .interactive {
+    transform: none;
+  }
+}

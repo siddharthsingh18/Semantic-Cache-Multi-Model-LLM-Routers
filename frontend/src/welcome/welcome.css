@@ -7,7 +7,7 @@
   align-items: center;
   min-height: var(--touch-min);
   padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   background: var(--comp-pill-bg);
   color: var(--color-text-inverse);
   font-weight: var(--font-weight-semibold);
@@ -144,7 +144,7 @@
   align-items: center;
   min-height: var(--touch-min);
   padding: 0 var(--space-3);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   font-size: var(--type-label);
   color: var(--color-text-muted);
   transition: color var(--duration-tap) var(--ease-out-expo);
@@ -171,7 +171,7 @@
   justify-content: center;
   min-height: var(--touch-min);
   padding: 0 var(--space-5);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   font-size: var(--type-label);
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
@@ -337,7 +337,7 @@
   aspect-ratio: 1 / 0.88;
   display: grid;
   place-items: center;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-lg);
   background: var(--elev-raised-fill);
   border: 1px solid var(--color-border-violet);
   box-shadow: var(--elev-raised-shadow), var(--elev-raised-highlight);
@@ -398,7 +398,7 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border-glass);
   font-size: var(--type-caption);
@@ -477,7 +477,7 @@
 
 .glassCard,
 .storyStageCard {
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-lg);
   padding: var(--space-6);
   background: var(--elev-raised-fill);
   border: 1px solid var(--elev-raised-border);
@@ -555,7 +555,7 @@
 
 .branchPill {
   padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--color-border-glass);
   font-size: var(--type-caption);
   color: var(--color-text-muted);
@@ -587,7 +587,7 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-5);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-lg);
   background: var(--elev-raised-fill);
   border: 1px solid var(--elev-raised-border);
   transition:
@@ -647,7 +647,7 @@
 .cardTag {
   align-self: flex-start;
   padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   font-size: var(--type-caption);
   font-weight: var(--font-weight-medium);
 }
@@ -692,7 +692,7 @@
 
 .simBadge {
   padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--color-border-amber);
   background: rgba(251, 191, 36, 0.14);
   color: #fde68a;
@@ -790,7 +790,7 @@
   align-self: flex-end;
   min-height: var(--touch-min);
   padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--color-border-glass);
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
@@ -877,7 +877,7 @@
   align-items: center;
   min-height: var(--touch-min);
   padding: 0 var(--space-3);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   font-size: var(--type-caption);
   color: var(--color-text-muted);
 }

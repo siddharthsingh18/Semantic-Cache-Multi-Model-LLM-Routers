@@ -45,20 +45,47 @@
   gap: var(--space-3);
 }
 
+.filterGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.filterIcon {
+  display: inline-flex;
+  color: var(--color-text-muted);
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 
-.searchInput {
+.searchWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
   min-width: min(100%, 280px);
   flex: 1 1 260px;
   max-width: 400px;
+}
+
+.searchIcon {
+  position: absolute;
+  left: var(--space-3);
+  display: inline-flex;
+  color: var(--color-text-subtle);
+  pointer-events: none;
+}
+
+.searchInput {
+  width: 100%;
   min-height: var(--touch-min);
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--elev-base-border);
+  padding: var(--space-2) var(--space-4) var(--space-2) calc(var(--space-8) + var(--space-1));
+  border-radius: var(--radius-lg);
+  border: var(--border-subtle);
   background: var(--elev-base-fill);
   color: var(--color-text-primary);
   font-size: var(--type-body);
@@ -74,7 +101,7 @@
 .searchInput:focus-visible {
   outline: none;
   box-shadow: var(--shadow-focus-glow);
-  border-color: var(--color-border-strong);
+  border: var(--border-emphasis);
 }
 
 .logWorkspace {
@@ -113,7 +140,7 @@
   overflow-y: auto;
   overscroll-behavior-y: contain;
   touch-action: pan-y;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-lg);
 }
 
 .listCard {

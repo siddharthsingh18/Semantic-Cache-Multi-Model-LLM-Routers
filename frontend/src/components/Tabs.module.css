@@ -10,7 +10,7 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   padding: var(--space-1);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border-glass);
   align-self: flex-start;
@@ -21,7 +21,7 @@
   top: 0;
   left: 0;
   z-index: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   background: var(--color-accent-violet-soft);
   border: 1px solid var(--color-border-violet);
   pointer-events: none;
@@ -36,7 +36,7 @@
   min-height: var(--touch-min);
   padding: 0 var(--space-4);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   background: transparent;
   color: var(--color-text-muted);
   font-size: var(--type-label);

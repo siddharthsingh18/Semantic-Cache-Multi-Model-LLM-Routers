@@ -11,7 +11,7 @@
   top: 0;
   left: 0;
   z-index: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   background: var(--color-accent-violet-soft);
   border: 1px solid var(--color-border-violet);
   box-shadow: var(--elev-raised-highlight);

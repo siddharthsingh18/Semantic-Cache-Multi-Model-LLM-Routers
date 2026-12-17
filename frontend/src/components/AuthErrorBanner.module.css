@@ -37,7 +37,7 @@
   align-items: center;
   min-height: var(--touch-min);
   padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--color-border-teal);
   background: var(--color-accent-teal-soft);
   color: var(--color-accent-teal);

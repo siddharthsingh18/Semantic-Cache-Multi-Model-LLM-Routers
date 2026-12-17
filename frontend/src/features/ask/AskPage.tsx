@@ -7,6 +7,7 @@ import {
   EmptyState,
   GlassCard,
   HeadlineReveal,
+  PrismIcon,
   SendMorphButton,
   Skeleton,
   Spinner,
@@ -299,7 +300,7 @@ export function AskPage() {
           {!pending && !record && error === null && (
             <EmptyState
               description="Enter a prompt or tap an example to trace cache, guard, and routing steps."
-              icon="✦"
+              icon={<PrismIcon name="ask" size={22} />}
               title="No trace yet"
             />
           )}

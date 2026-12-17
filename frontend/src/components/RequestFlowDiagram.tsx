@@ -8,6 +8,7 @@ import { useDocumentVisible } from "../lib/useDocumentVisible";
 import { useReducedMotion } from "../lib/useMediaQuery";
 import { EmptyState } from "./EmptyState";
 import { GlassCard } from "./GlassCard";
+import { PrismIcon } from "./PrismIcon";
 import styles from "./RequestFlowDiagram.module.css";
 import { SemanticShape } from "./SemanticShape";
 import { Skeleton } from "./Skeleton";
@@ -334,8 +335,17 @@ export function RequestFlowDiagram({
       <div className={styles.header}>
         <h3 className={styles.title}>Request flow</h3>
         <span className={styles.summary} data-testid="request-flow-summary">
-          ✓ Cache hits · ⛨ {blocked.toLocaleString()} guard blocks · {total.toLocaleString()} routed
-          ({lanes.length} lanes · max {targetCount}/{MAX_FLOW_PARTICLES} particles)
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+            <PrismIcon name="cache" size={13} />
+            Cache hits
+          </span>{" "}
+          ·{" "}
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+            <PrismIcon name="guard" size={13} />
+            {blocked.toLocaleString()} guard blocks
+          </span>{" "}
+          · {total.toLocaleString()} routed ({lanes.length} lanes · max {targetCount}/
+          {MAX_FLOW_PARTICLES} particles)
         </span>
       </div>
 

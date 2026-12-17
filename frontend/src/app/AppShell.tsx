@@ -5,6 +5,7 @@ import { Badge } from "../components/Badge";
 import { BrandLockup } from "../components/BrandLockup";
 import { BrandMark } from "../components/BrandMark";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { PrismIcon, type PrismIconName } from "../components/PrismIcon";
 import { useAuthCredentials } from "../lib/authStore";
 import { useConnectionStatus } from "../lib/connectionStore";
 import { getTimeGreeting } from "../lib/format";
@@ -18,15 +19,15 @@ import styles from "./AppShell.module.css";
 interface NavSpec {
   to: string;
   label: string;
-  icon: string;
+  icon: PrismIconName;
   end?: boolean;
 }
 
 const NAV_ITEMS: NavSpec[] = [
-  { to: "/", label: "Overview", icon: "◈", end: true },
-  { to: "/ask", label: "Ask", icon: "✦" },
-  { to: "/log", label: "Log", icon: "☰" },
-  { to: "/settings", label: "Settings", icon: "⚙" },
+  { to: "/", label: "Overview", icon: "overview", end: true },
+  { to: "/ask", label: "Ask", icon: "ask" },
+  { to: "/log", label: "Log", icon: "log" },
+  { to: "/settings", label: "Settings", icon: "settings" },
 ];
 
 export function AppShell() {
@@ -269,7 +270,7 @@ export function AppShell() {
               to={item.to}
             >
               <span aria-hidden="true" className={styles.navIcon}>
-                {item.icon}
+                <PrismIcon interactive name={item.icon} size={16} />
               </span>
               <span>{item.label}</span>
             </NavLink>

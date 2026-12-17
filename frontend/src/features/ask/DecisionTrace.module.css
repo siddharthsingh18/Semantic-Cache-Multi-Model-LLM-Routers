@@ -128,7 +128,7 @@
 .barTrack {
   width: 100%;
   height: 8px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   background: var(--elev-base-fill);
   border: 1px solid var(--elev-base-border);
   overflow: hidden;
@@ -136,7 +136,7 @@
 
 .barFill {
   height: 100%;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   background: linear-gradient(90deg, var(--color-accent-violet), var(--color-accent-magenta));
   transform-origin: left center;
 }

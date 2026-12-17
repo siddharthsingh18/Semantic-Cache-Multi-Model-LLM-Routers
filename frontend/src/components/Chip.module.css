@@ -6,7 +6,7 @@
   max-width: 100%;
   min-height: var(--touch-min);
   padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--elev-base-border);
   background: var(--elev-base-fill);
   color: var(--color-text-muted);

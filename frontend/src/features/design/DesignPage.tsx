@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  ALL_PRISM_ICONS,
   Badge,
   BrandIllustration,
   BrandLockup,
@@ -13,6 +14,7 @@ import {
   ErrorState,
   GlassCard,
   OdometerCounter,
+  PrismIcon,
   SendMorphButton,
   Skeleton,
   Spinner,
@@ -77,10 +79,11 @@ const SPACING_TOKENS: TokenSpec[] = [
 ];
 
 const RADIUS_TOKENS: TokenSpec[] = [
-  { name: "--radius-sm", label: "Small Control", value: "10px" },
-  { name: "--radius-md", label: "Inner Tile", value: "16px" },
-  { name: "--radius-card", label: "Glass Card", value: "24px" },
-  { name: "--radius-pill", label: "Pill", value: "9999px" },
+  { name: "--radius-sm", label: "Small (Tooltips / Cells)", value: "8px" },
+  { name: "--radius-md", label: "Medium (Inputs / Tiles)", value: "16px" },
+  { name: "--radius-lg", label: "Large (Cards & Pills)", value: "24px" },
+  { name: "--border-subtle", label: "Subtle Border (1 of 2)", value: "1px hairline" },
+  { name: "--border-emphasis", label: "Emphasis Border (2 of 2)", value: "1px active/focus" },
 ];
 
 const BLUR_AND_SHADOW_TOKENS: TokenSpec[] = [
@@ -131,7 +134,8 @@ export function DesignPage() {
           </p>
         </div>
         <Link className={styles.backLink} to="/">
-          ← Back to Overview
+          <PrismIcon interactive name="back" size={16} />
+          <span>Back to Overview</span>
         </Link>
       </header>
 
@@ -566,7 +570,7 @@ export function DesignPage() {
             Disabled
           </Button>
           <Button aria-label="Show toast" onClick={() => setToastOpen(true)} variant="icon">
-            ✦
+            <PrismIcon interactive name="ask" size={18} />
           </Button>
           <Chip
             onClick={() => {
@@ -619,6 +623,21 @@ export function DesignPage() {
             title="No traffic yet"
           />
           <ErrorState message="Sample gateway timeout error." onRetry={() => {}} />
+        </div>
+
+        <h3 style={{ fontSize: "var(--type-title)", marginTop: "var(--space-2)" }}>
+          Prism Icon System (24 px Grid · 1.75 px Stroke)
+        </h3>
+        <div className={styles.tokenGrid} data-testid="design-prism-icons">
+          {ALL_PRISM_ICONS.map((iconName) => (
+            <div className={styles.tokenCard} key={iconName}>
+              <PrismIcon interactive label={iconName} name={iconName} size={20} />
+              <div className={styles.tokenMeta}>
+                <span className={styles.tokenName}>{iconName}</span>
+                <span className={styles.tokenValue}>24px prism stroke</span>
+              </div>
+            </div>
+          ))}
         </div>
 
         <h3 style={{ fontSize: "var(--type-title)", marginTop: "var(--space-2)" }}>

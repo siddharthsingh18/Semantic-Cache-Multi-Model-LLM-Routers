@@ -29,6 +29,12 @@ export { HeadlineReveal, type HeadlineRevealProps } from "./HeadlineReveal";
 export { LatencyHistogram, type LatencyHistogramProps } from "./LatencyHistogram";
 export { OdometerCounter, type OdometerCounterProps } from "./OdometerCounter";
 export {
+  ALL_PRISM_ICONS,
+  PrismIcon,
+  type PrismIconName,
+  type PrismIconProps,
+} from "./PrismIcon";
+export {
   MAX_FLOW_PARTICLES,
   RequestFlowDiagram,
   type RequestFlowDiagramProps,

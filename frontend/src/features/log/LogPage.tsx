@@ -12,6 +12,7 @@ import {
   GlassCard,
   type GlassCardTint,
   HeadlineReveal,
+  PrismIcon,
   Skeleton,
 } from "../../components";
 import { isAuthError } from "../../lib/api";
@@ -103,16 +104,7 @@ function ResultIndicator({ row }: { row: GatewayRecord }) {
   if (row.error || row.finish_reason === "error") {
     return (
       <span className={styles.resultCell}>
-        <svg
-          aria-hidden="true"
-          className={`${styles.resultIcon} ${styles.iconDanger}`}
-          height="16"
-          viewBox="0 0 16 16"
-          width="16"
-        >
-          <circle cx="8" cy="8" fill="none" r="6.5" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M5.5 5.5l5 5m0-5l-5 5" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
+        <PrismIcon className={`${styles.resultIcon} ${styles.iconDanger}`} name="error" size={16} />
         <span>Error</span>
       </span>
     );
@@ -120,23 +112,7 @@ function ResultIndicator({ row }: { row: GatewayRecord }) {
   if (row.wrong_cache_hit === true || row.correct === false) {
     return (
       <span className={styles.resultCell}>
-        <svg
-          aria-hidden="true"
-          className={`${styles.resultIcon} ${styles.iconDanger}`}
-          height="16"
-          viewBox="0 0 16 16"
-          width="16"
-        >
-          <path
-            d="M8 2L14.5 13.5H1.5L8 2Z"
-            fill="none"
-            stroke="currentColor"
-            strokeLinejoin="round"
-            strokeWidth="1.5"
-          />
-          <path d="M8 6.5v3" stroke="currentColor" strokeWidth="1.5" />
-          <circle cx="8" cy="11.5" fill="currentColor" r="0.8" />
-        </svg>
+        <PrismIcon className={`${styles.resultIcon} ${styles.iconDanger}`} name="error" size={16} />
         <span>{row.wrong_cache_hit ? "Wrong hit" : "Incorrect"}</span>
       </span>
     );
@@ -144,21 +120,11 @@ function ResultIndicator({ row }: { row: GatewayRecord }) {
   if (isBlockedRecord(row)) {
     return (
       <span className={styles.resultCell}>
-        <svg
-          aria-hidden="true"
+        <PrismIcon
           className={`${styles.resultIcon} ${styles.iconWarning}`}
-          height="16"
-          viewBox="0 0 16 16"
-          width="16"
-        >
-          <path
-            d="M8 1.5L13 3.5V7.5C13 11 10.8 13.3 8 14.5C5.2 13.3 3 11 3 7.5V3.5L8 1.5Z"
-            fill="none"
-            stroke="currentColor"
-            strokeLinejoin="round"
-            strokeWidth="1.5"
-          />
-        </svg>
+          name="guard"
+          size={16}
+        />
         <span>Guarded</span>
       </span>
     );
@@ -166,38 +132,18 @@ function ResultIndicator({ row }: { row: GatewayRecord }) {
   if (row.correct === true || row.cache_hit) {
     return (
       <span className={styles.resultCell}>
-        <svg
-          aria-hidden="true"
+        <PrismIcon
           className={`${styles.resultIcon} ${styles.iconSuccess}`}
-          height="16"
-          viewBox="0 0 16 16"
-          width="16"
-        >
-          <circle cx="8" cy="8" fill="none" r="6.5" stroke="currentColor" strokeWidth="1.5" />
-          <path
-            d="M5 8.2L7.1 10.3L11.2 6"
-            fill="none"
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="1.5"
-          />
-        </svg>
+          name="success"
+          size={16}
+        />
         <span>{row.correct === true ? "Correct" : "Served"}</span>
       </span>
     );
   }
   return (
     <span className={styles.resultCell}>
-      <svg
-        aria-hidden="true"
-        className={`${styles.resultIcon} ${styles.iconMuted}`}
-        height="16"
-        viewBox="0 0 16 16"
-        width="16"
-      >
-        <circle cx="8" cy="8" fill="currentColor" r="3" />
-      </svg>
+      <PrismIcon className={`${styles.resultIcon} ${styles.iconMuted}`} name="model" size={16} />
       <span>OK</span>
     </span>
   );
@@ -427,31 +373,41 @@ export function LogPage() {
 
       <section aria-label="Log filters" className={styles.controls}>
         <div className={styles.toolbar}>
-          <ChipGroup
-            ariaLabel="Filter by outcome"
-            className={styles.chips}
-            onChange={setFilter}
-            options={filters.map((item) => ({
-              value: item.key,
-              label: item.label,
-              count:
-                item.key === "all"
-                  ? orderedRows.length
-                  : orderedRows.filter((r) => matchesFilter(r, item.key)).length,
-            }))}
-            value={filter}
-          />
+          <div className={styles.filterGroup}>
+            <span aria-hidden="true" className={styles.filterIcon}>
+              <PrismIcon name="filter" size={15} />
+            </span>
+            <ChipGroup
+              ariaLabel="Filter by outcome"
+              className={styles.chips}
+              onChange={setFilter}
+              options={filters.map((item) => ({
+                value: item.key,
+                label: item.label,
+                count:
+                  item.key === "all"
+                    ? orderedRows.length
+                    : orderedRows.filter((r) => matchesFilter(r, item.key)).length,
+              }))}
+              value={filter}
+            />
+          </div>
 
-          <input
-            aria-label="Search request log"
-            className={styles.searchInput}
-            onChange={(event) => {
-              setSearch(event.target.value);
-            }}
-            placeholder="Search questions, answers, or IDs…"
-            type="search"
-            value={search}
-          />
+          <div className={styles.searchWrap}>
+            <span aria-hidden="true" className={styles.searchIcon}>
+              <PrismIcon name="search" size={16} />
+            </span>
+            <input
+              aria-label="Search request log"
+              className={styles.searchInput}
+              onChange={(event) => {
+                setSearch(event.target.value);
+              }}
+              placeholder="Search questions, answers, or IDs…"
+              type="search"
+              value={search}
+            />
+          </div>
         </div>
       </section>
 

@@ -5,7 +5,7 @@
   --edge-top: var(--light-edge-top);
   --edge-mid: var(--light-edge-mid);
   --edge-bottom: var(--light-edge-bottom);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-lg);
   padding: var(--space-6);
   background: var(--elev-raised-fill);
   border: 1px solid transparent;

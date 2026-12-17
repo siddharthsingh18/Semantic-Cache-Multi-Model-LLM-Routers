@@ -169,7 +169,7 @@
   view-transition-name: detail-expand-card;
   background: var(--elev-raised-fill);
   border: 1px solid var(--elev-raised-border);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-lg);
   box-shadow: var(--elev-raised-shadow), var(--elev-raised-highlight);
   -webkit-backdrop-filter: blur(var(--elev-raised-blur));
   backdrop-filter: blur(var(--elev-raised-blur));

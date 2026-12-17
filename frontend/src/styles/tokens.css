@@ -185,11 +185,10 @@
   --space-10: 2.5rem;
   --space-12: 3rem;
 
-  /* Radii Primitives */
-  --radius-sm: 10px;
+  /* 3 Unified Radii (8px, 16px, 24px cover controls, tiles, cards, pills) */
+  --radius-sm: 8px;
   --radius-md: 16px;
-  --radius-card: 24px;
-  --radius-pill: 9999px;
+  --radius-lg: 24px;
 
   /* Blur Primitives */
   --blur-glow: 36px;
@@ -228,9 +227,11 @@
   --color-text-subtle: #b0a8cc;
   --color-text-inverse: var(--p-midnight-950);
 
-  /* Borders & Focus */
+  /* 2 Border Treatments (subtle structural hairline vs emphasis perimeter) */
   --color-border-glass: rgba(255, 255, 255, 0.12);
   --color-border-strong: rgba(255, 255, 255, 0.22);
+  --border-subtle: 1px solid var(--elev-base-border);
+  --border-emphasis: 1px solid var(--elev-overlay-border);
   --color-border-violet: rgba(124, 92, 255, 0.44);
   --color-border-teal: rgba(45, 212, 191, 0.44);
   --color-border-indigo: rgba(91, 108, 255, 0.44);

@@ -8,6 +8,7 @@ import {
 } from "react";
 import { triggerHaptic } from "../lib/haptics";
 import { Button } from "./Button";
+import { PrismIcon } from "./PrismIcon";
 import styles from "./Toast.module.css";
 
 export type ToastTone = "info" | "success" | "warning" | "error";
@@ -134,7 +135,7 @@ export function Toast({
           onClick={onDismiss}
           type="button"
         >
-          ✕
+          <PrismIcon interactive name="close" size={16} />
         </button>
       </div>
     </div>

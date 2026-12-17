@@ -7,7 +7,7 @@ import { GlassCard } from "./GlassCard";
 export interface EmptyStateProps {
   title: string;
   description: string;
-  icon?: string;
+  icon?: ReactNode;
   illustration?: BrandIllustrationVariant;
   action?: ReactNode;
   headingLevel?: "h2" | "h3";

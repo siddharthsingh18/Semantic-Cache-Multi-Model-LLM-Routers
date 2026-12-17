@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Badge, BottomSheet, Button } from "../../components";
+import { Badge, BottomSheet, Button, PrismIcon } from "../../components";
 import { useFeedback } from "../../lib/queries";
 import type { GatewayRecord } from "../../lib/types";
 import { DecisionTrace } from "../ask/DecisionTrace";
@@ -120,7 +120,8 @@ export function LogDrawer({
         </div>
 
         <Button aria-label="Close detail drawer" onClick={onClose} variant="ghost">
-          Close
+          <PrismIcon interactive name="close" size={15} />
+          <span>Close</span>
         </Button>
       </header>
 

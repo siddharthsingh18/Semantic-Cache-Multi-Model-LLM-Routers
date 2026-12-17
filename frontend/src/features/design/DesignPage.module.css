@@ -40,7 +40,7 @@
   align-items: center;
   min-height: var(--touch-min);
   padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--elev-base-border);
   background: var(--elev-base-fill);
   color: var(--color-text-primary);
@@ -52,7 +52,7 @@
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-6);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-lg);
   background: var(--elev-raised-fill);
   border: 1px solid var(--elev-raised-border);
   box-shadow: var(--elev-raised-shadow), var(--elev-raised-highlight);
@@ -137,7 +137,7 @@
 
 .spacingBar {
   height: 12px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   background: linear-gradient(90deg, var(--color-accent-violet), var(--color-accent-teal));
 }
 
