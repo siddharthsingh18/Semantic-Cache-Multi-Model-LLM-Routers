@@ -1,4 +1,11 @@
-/* Registered CSS custom properties (@property) enabling smooth 700 ms color transitions across mood themes */
+/*
+ * Oriel Design System Tokens V2
+ * Layer 1: Primitives (--p-* palette & foundational scales)
+ * Layer 2: Semantic (surface, text, border, accent, status, tier, 3 elevations)
+ * Layer 3: Component Aliases (lights, pills, navigation shell dimensions)
+ */
+
+/* Registered color custom properties (@property) for 700 ms mood transitions */
 @property --color-bg-base {
   syntax: "<color>";
   inherits: true;
@@ -9,25 +16,25 @@
   inherits: true;
   initial-value: #120c26;
 }
-@property --color-bg-surface-raised {
+@property --elev-base-fill {
   syntax: "<color>";
   inherits: true;
-  initial-value: #191233;
+  initial-value: #120c26;
 }
-@property --color-bg-glass {
+@property --elev-raised-fill {
   syntax: "<color>";
   inherits: true;
   initial-value: rgba(14, 10, 28, 0.74);
 }
-@property --color-bg-glass-hover {
+@property --elev-raised-fill-hover {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(24, 17, 46, 0.82);
+  initial-value: rgba(24, 17, 46, 0.84);
 }
-@property --color-bg-solid-fallback {
+@property --elev-overlay-fill {
   syntax: "<color>";
   inherits: true;
-  initial-value: #140f2a;
+  initial-value: rgba(20, 14, 38, 0.9);
 }
 @property --color-accent-violet {
   syntax: "<color>";
@@ -79,16 +86,6 @@
   inherits: true;
   initial-value: #07050f;
 }
-@property --color-pill-bg {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #f4f0ff;
-}
-@property --color-pill-hover {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #ffffff;
-}
 @property --color-border-glass {
   syntax: "<color>";
   inherits: true;
@@ -104,52 +101,49 @@
   inherits: true;
   initial-value: #2dd4bf;
 }
+@property --comp-pill-bg {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f4f0ff;
+}
+@property --comp-pill-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
 
 :root {
   color-scheme: dark;
 
-  /* Core Brand & Surface Colors (Calm — Default Violet Midnight Glass Palette) */
-  --color-bg-base: #07050f;
-  --color-bg-surface: #120c26;
-  --color-bg-surface-raised: #191233;
-  --color-bg-glass: rgba(14, 10, 28, 0.74);
-  --color-bg-glass-hover: rgba(24, 17, 46, 0.82);
-  --color-bg-glass-active: rgba(34, 24, 62, 0.88);
-  --color-bg-solid-fallback: #140f2a;
-  --color-bg-scrim: rgba(7, 5, 15, 0.82);
+  /* =====================================================================
+     LAYER 1: PRIMITIVES (raw palette, type metrics, scales, motion curves)
+     ===================================================================== */
+  --p-midnight-950: #07050f;
+  --p-midnight-900: #120c26;
+  --p-tealdeep-950: #041016;
+  --p-tealdeep-900: #0a1f28;
+  --p-crimson-950: #14070e;
+  --p-crimson-900: #240f1b;
+  --p-dawn-peach-50: #fff3eb;
+  --p-dawn-lavender-100: #f7ecf8;
+  --p-dawn-ink-950: #1a102b;
+  --p-dawn-plum-700: #4b3b66;
+  --p-dawn-plum-600: #5a4875;
 
-  /* Accents & Tiers */
-  --color-accent-violet: #7c5cff;
-  --color-accent-violet-soft: rgba(124, 92, 255, 0.24);
-  --color-accent-magenta: #c15cff;
-  --color-accent-magenta-soft: rgba(193, 92, 255, 0.22);
-  --color-accent-teal: #2dd4bf;
-  --color-accent-teal-soft: rgba(45, 212, 191, 0.22);
-  --color-accent-indigo: #5b6cff;
-  --color-accent-indigo-soft: rgba(91, 108, 255, 0.24);
-  --color-accent-amber: #fbbf24;
-  --color-accent-amber-soft: rgba(251, 191, 36, 0.22);
-  --color-accent-danger: #fb7185;
-  --color-accent-danger-soft: rgba(251, 113, 133, 0.22);
+  --p-violet-500: #7c5cff;
+  --p-magenta-500: #c15cff;
+  --p-teal-400: #2dd4bf;
+  --p-emerald-400: #34d399;
+  --p-sky-400: #38bdf8;
+  --p-indigo-500: #5b6cff;
+  --p-amber-400: #fbbf24;
+  --p-amber-500: #f59e0b;
+  --p-rose-400: #fb7185;
+  --p-rose-500: #f43f5e;
+  --p-snow-50: #f4f0ff;
+  --p-white: #ffffff;
 
-  /* Text Hierarchy (checked >= 4.5:1 over brightest aurora + frosted glass) */
-  --color-text-primary: #f4f0ff;
-  --color-text-muted: #c4bddb;
-  --color-text-subtle: #b0a8cc;
-  --color-text-inverse: #07050f;
-  --color-pill-bg: #f4f0ff;
-  --color-pill-hover: #ffffff;
-
-  /* Borders & Focus */
-  --color-border-glass: rgba(255, 255, 255, 0.12);
-  --color-border-strong: rgba(255, 255, 255, 0.22);
-  --color-border-violet: rgba(124, 92, 255, 0.42);
-  --color-border-teal: rgba(45, 212, 191, 0.42);
-  --color-border-indigo: rgba(91, 108, 255, 0.44);
-  --color-border-amber: rgba(251, 191, 36, 0.46);
-  --color-focus-ring: #2dd4bf;
-
-  /* Typography (Fraunces Variable opsz/SOFT/WONK + Inter + 4 px baseline rhythm) */
+  /* Typography Primitives */
   --font-serif: "Fraunces Variable", Georgia, serif;
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
@@ -181,7 +175,7 @@
   --tracking-tight: -0.024em;
   --tracking-caps: 0.09em;
 
-  /* Spacing Scale (4 px base rhythm) */
+  /* Spatial Primitives (8 px rhythm anchored on 4 px grid) */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -192,58 +186,28 @@
   --space-10: 2.5rem;
   --space-12: 3rem;
 
-  /* Sizing & Touch Targets */
-  --touch-min: 44px;
-  --rail-width: 232px;
-  --container-max: 1180px;
-
-  /* Radii */
+  /* Radii Primitives */
   --radius-sm: 10px;
   --radius-md: 16px;
   --radius-card: 24px;
   --radius-pill: 9999px;
 
-  /* Blurs, Shadows & Directional Light Model */
-  --blur-glass: 24px;
+  /* Blur Primitives */
   --blur-glow: 36px;
   --blur-aurora: 96px;
-  --light-ambient-top: rgba(255, 255, 255, 0.085);
-  --light-edge-top: rgba(244, 240, 255, 0.28);
-  --light-edge-mid: rgba(255, 255, 255, 0.12);
-  --light-edge-bottom: rgba(255, 255, 255, 0.04);
-  --light-edge-violet-top: rgba(167, 139, 250, 0.46);
-  --light-edge-teal-top: rgba(94, 234, 212, 0.46);
-  --light-edge-indigo-top: rgba(129, 140, 248, 0.46);
-  --light-spot-neutral: rgba(244, 240, 255, 0.11);
-  --light-spot-violet: rgba(124, 92, 255, 0.19);
-  --light-spot-teal: rgba(45, 212, 191, 0.18);
-  --light-spot-indigo: rgba(91, 108, 255, 0.19);
-  --light-halo-primary: 0 0 28px rgba(124, 92, 255, 0.48), 0 0 12px rgba(45, 212, 191, 0.28);
-  --light-halo-primary-bright: 0 0 36px rgba(124, 92, 255, 0.68), 0 0 18px rgba(45, 212, 191, 0.42);
-  --shadow-touch-press: 0 0 0 1px rgba(124, 92, 255, 0.42), 0 0 24px rgba(124, 92, 255, 0.34);
-  --shadow-card: 0 20px 44px -12px rgba(4, 2, 12, 0.65);
-  --shadow-card-violet: 0 22px 48px -14px rgba(124, 92, 255, 0.28), var(--shadow-card);
-  --shadow-card-teal: 0 22px 48px -14px rgba(45, 212, 191, 0.24), var(--shadow-card);
-  --shadow-card-indigo: 0 22px 48px -14px rgba(91, 108, 255, 0.28), var(--shadow-card);
-  --shadow-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  --shadow-focus: 0 0 0 2px var(--color-bg-base), 0 0 0 4px var(--color-focus-ring);
-  --shadow-focus-glow:
-    0 0 0 2px var(--color-bg-base), 0 0 0 4px var(--color-focus-ring),
-    0 0 18px rgba(45, 212, 191, 0.34);
 
-  /* Motion */
+  /* Motion Primitives */
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --duration-tap: 150ms;
   --duration-change: 300ms;
   --duration-hero: 700ms;
-  --duration-theme: 700ms;
   --duration-stagger: 60ms;
   --duration-aurora-a: 64s;
   --duration-aurora-b: 76s;
   --duration-aurora-c: 88s;
 
-  /* Z-index layers */
+  /* Z-index Scale */
   --z-aurora: -1;
   --z-content: 1;
   --z-sticky: 20;
@@ -251,87 +215,194 @@
   --z-overlay: 40;
   --z-toast: 60;
 
+  /* =====================================================================
+     LAYER 2: SEMANTIC TOKENS (Surface, Text, Border, Accent, Status, Tier, 3 Elevations)
+     ===================================================================== */
+  /* Surfaces */
+  --color-bg-base: var(--p-midnight-950);
+  --color-bg-surface: var(--p-midnight-900);
+  --color-bg-scrim: rgba(7, 5, 15, 0.82);
+
+  /* Text Hierarchy (checked >= 4.5:1 across base/raised/overlay + bright aurora) */
+  --color-text-primary: var(--p-snow-50);
+  --color-text-muted: #c4bddb;
+  --color-text-subtle: #b0a8cc;
+  --color-text-inverse: var(--p-midnight-950);
+
+  /* Borders & Focus */
+  --color-border-glass: rgba(255, 255, 255, 0.12);
+  --color-border-strong: rgba(255, 255, 255, 0.22);
+  --color-border-violet: rgba(124, 92, 255, 0.44);
+  --color-border-teal: rgba(45, 212, 191, 0.44);
+  --color-border-indigo: rgba(91, 108, 255, 0.44);
+  --color-border-amber: rgba(251, 191, 36, 0.46);
+  --color-focus-ring: var(--p-teal-400);
+
+  /* Mood Accents */
+  --color-accent-violet: var(--p-violet-500);
+  --color-accent-violet-soft: rgba(124, 92, 255, 0.24);
+  --color-accent-magenta: var(--p-magenta-500);
+  --color-accent-magenta-soft: rgba(193, 92, 255, 0.22);
+
+  /* Semantic Status & Tier Tokens */
+  --color-tier-cache: var(--p-teal-400);
+  --color-tier-cache-soft: rgba(45, 212, 191, 0.22);
+  --color-tier-small: var(--p-violet-500);
+  --color-tier-small-soft: rgba(124, 92, 255, 0.24);
+  --color-tier-large: var(--p-indigo-500);
+  --color-tier-large-soft: rgba(91, 108, 255, 0.24);
+  --color-status-guard: var(--p-amber-400);
+  --color-status-guard-soft: rgba(251, 191, 36, 0.22);
+  --color-status-danger: var(--p-rose-400);
+  --color-status-danger-soft: rgba(251, 113, 133, 0.22);
+
+  /* Accent aliases mapped cleanly to semantic status/tier */
+  --color-accent-teal: var(--color-tier-cache);
+  --color-accent-teal-soft: var(--color-tier-cache-soft);
+  --color-accent-indigo: var(--color-tier-large);
+  --color-accent-indigo-soft: var(--color-tier-large-soft);
+  --color-accent-amber: var(--color-status-guard);
+  --color-accent-amber-soft: var(--color-status-guard-soft);
+  --color-accent-danger: var(--color-status-danger);
+  --color-accent-danger-soft: var(--color-status-danger-soft);
+
+  /* Three Unified Elevations: base, raised, overlay (each with fill, blur, border, highlight, shadow) */
+  --elev-base-fill: var(--color-bg-surface);
+  --elev-base-blur: 0px;
+  --elev-base-border: var(--color-border-glass);
+  --elev-base-highlight: none;
+  --elev-base-shadow: none;
+
+  --elev-raised-fill: rgba(14, 10, 28, 0.74);
+  --elev-raised-fill-hover: rgba(24, 17, 46, 0.84);
+  --elev-raised-blur: 24px;
+  --elev-raised-border: rgba(255, 255, 255, 0.14);
+  --elev-raised-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --elev-raised-shadow: 0 20px 44px -12px rgba(4, 2, 12, 0.64);
+
+  --elev-overlay-fill: rgba(20, 14, 38, 0.9);
+  --elev-overlay-blur: 28px;
+  --elev-overlay-border: rgba(255, 255, 255, 0.24);
+  --elev-overlay-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --elev-overlay-shadow: 0 28px 56px -12px rgba(4, 2, 12, 0.78);
+
+  /* =====================================================================
+     LAYER 3: COMPONENT ALIASES (Navigation, Pills, Interactive Light)
+     ===================================================================== */
+  --touch-min: 44px;
+  --rail-width: 232px;
+  --container-max: 1200px;
+
+  --comp-pill-bg: var(--p-snow-50);
+  --comp-pill-hover: var(--p-white);
+
+  --light-ambient-top: rgba(255, 255, 255, 0.085);
+  --light-edge-top: rgba(244, 240, 255, 0.28);
+  --light-edge-mid: rgba(255, 255, 255, 0.12);
+  --light-edge-bottom: rgba(255, 255, 255, 0.04);
+  --light-spot-neutral: rgba(244, 240, 255, 0.11);
+  --light-halo-primary: 0 0 28px rgba(124, 92, 255, 0.48), 0 0 12px rgba(45, 212, 191, 0.28);
+  --light-halo-primary-bright:
+    0 0 36px rgba(124, 92, 255, 0.68), 0 0 18px rgba(45, 212, 191, 0.42);
+
+  --shadow-touch-press: 0 0 0 1px rgba(124, 92, 255, 0.42), 0 0 24px rgba(124, 92, 255, 0.34);
+  --shadow-focus: 0 0 0 2px var(--color-bg-base), 0 0 0 4px var(--color-focus-ring);
+  --shadow-focus-glow:
+    0 0 0 2px var(--color-bg-base), 0 0 0 4px var(--color-focus-ring),
+    0 0 18px rgba(45, 212, 191, 0.34);
+
   transition:
-    --color-bg-base var(--duration-theme) var(--ease-out-expo),
-    --color-bg-surface var(--duration-theme) var(--ease-out-expo),
-    --color-bg-surface-raised var(--duration-theme) var(--ease-out-expo),
-    --color-bg-glass var(--duration-theme) var(--ease-out-expo),
-    --color-bg-glass-hover var(--duration-theme) var(--ease-out-expo),
-    --color-accent-violet var(--duration-theme) var(--ease-out-expo),
-    --color-accent-magenta var(--duration-theme) var(--ease-out-expo),
-    --color-accent-teal var(--duration-theme) var(--ease-out-expo),
-    --color-accent-indigo var(--duration-theme) var(--ease-out-expo),
-    --color-accent-amber var(--duration-theme) var(--ease-out-expo),
-    --color-text-primary var(--duration-theme) var(--ease-out-expo),
-    --color-text-muted var(--duration-theme) var(--ease-out-expo),
-    --color-text-subtle var(--duration-theme) var(--ease-out-expo),
-    --color-border-glass var(--duration-theme) var(--ease-out-expo),
-    --color-border-strong var(--duration-theme) var(--ease-out-expo);
+    --color-bg-base var(--duration-hero) var(--ease-out-expo),
+    --color-bg-surface var(--duration-hero) var(--ease-out-expo),
+    --elev-base-fill var(--duration-hero) var(--ease-out-expo),
+    --elev-raised-fill var(--duration-hero) var(--ease-out-expo),
+    --elev-raised-fill-hover var(--duration-hero) var(--ease-out-expo),
+    --elev-overlay-fill var(--duration-hero) var(--ease-out-expo),
+    --color-accent-violet var(--duration-hero) var(--ease-out-expo),
+    --color-accent-magenta var(--duration-hero) var(--ease-out-expo),
+    --color-accent-teal var(--duration-hero) var(--ease-out-expo),
+    --color-accent-indigo var(--duration-hero) var(--ease-out-expo),
+    --color-accent-amber var(--duration-hero) var(--ease-out-expo),
+    --color-text-primary var(--duration-hero) var(--ease-out-expo),
+    --color-text-muted var(--duration-hero) var(--ease-out-expo),
+    --color-text-subtle var(--duration-hero) var(--ease-out-expo),
+    --color-border-glass var(--duration-hero) var(--ease-out-expo),
+    --color-border-strong var(--duration-hero) var(--ease-out-expo);
 }
 
 /* Hit Streak Theme: teal-leaning luminescence when cache hits sustain >= 75% */
 :root[data-theme="hit-streak"] {
   color-scheme: dark;
-  --color-bg-base: #041016;
-  --color-bg-surface: #0a1f28;
-  --color-bg-surface-raised: #0f2c38;
-  --color-bg-glass: rgba(8, 25, 32, 0.78);
-  --color-bg-glass-hover: rgba(14, 38, 48, 0.86);
-  --color-bg-solid-fallback: #0b212a;
-  --color-accent-violet: #2dd4bf;
+  --color-bg-base: var(--p-tealdeep-950);
+  --color-bg-surface: var(--p-tealdeep-900);
+  --elev-base-fill: var(--color-bg-surface);
+  --elev-raised-fill: rgba(8, 25, 32, 0.78);
+  --elev-raised-fill-hover: rgba(14, 38, 48, 0.86);
+  --elev-overlay-fill: rgba(11, 34, 43, 0.92);
+  --color-accent-violet: var(--p-teal-400);
   --color-accent-violet-soft: rgba(45, 212, 191, 0.24);
-  --color-accent-magenta: #38bdf8;
+  --color-accent-magenta: var(--p-sky-400);
   --color-accent-magenta-soft: rgba(56, 189, 248, 0.22);
-  --color-accent-teal: #34d399;
+  --color-accent-teal: var(--p-emerald-400);
   --color-accent-teal-soft: rgba(52, 211, 153, 0.24);
   --color-accent-indigo: #5eead4;
   --color-text-primary: #ecfeff;
   --color-text-muted: #b6d8df;
   --color-text-subtle: #9cc6d0;
-  --color-pill-bg: #ecfeff;
-  --color-pill-hover: #ffffff;
-  --color-text-inverse: #041016;
+  --comp-pill-bg: #ecfeff;
+  --comp-pill-hover: var(--p-white);
+  --color-text-inverse: var(--p-tealdeep-950);
   --color-border-violet: rgba(45, 212, 191, 0.44);
   --light-halo-primary: 0 0 28px rgba(45, 212, 191, 0.52), 0 0 12px rgba(56, 189, 248, 0.3);
 }
 
-/* Alert Theme: warm amber-magenta signal when cache errors or slot-guard block spikes happen */
+/* Alert Theme: warm amber-magenta signal when cache errors or slot-guard spikes occur */
 :root[data-theme="alert"] {
   color-scheme: dark;
-  --color-bg-base: #14070e;
-  --color-bg-surface: #240f1b;
-  --color-bg-surface-raised: #301424;
-  --color-bg-glass: rgba(34, 12, 24, 0.8);
-  --color-bg-glass-hover: rgba(48, 18, 34, 0.88);
-  --color-bg-solid-fallback: #26101d;
-  --color-accent-violet: #f59e0b;
+  --color-bg-base: var(--p-crimson-950);
+  --color-bg-surface: var(--p-crimson-900);
+  --elev-base-fill: var(--color-bg-surface);
+  --elev-raised-fill: rgba(34, 12, 24, 0.8);
+  --elev-raised-fill-hover: rgba(48, 18, 34, 0.88);
+  --elev-overlay-fill: rgba(44, 16, 30, 0.92);
+  --color-accent-violet: var(--p-amber-500);
   --color-accent-violet-soft: rgba(245, 158, 11, 0.24);
-  --color-accent-magenta: #f43f5e;
+  --color-accent-magenta: var(--p-rose-500);
   --color-accent-magenta-soft: rgba(244, 63, 94, 0.24);
-  --color-accent-teal: #fbbf24;
+  --color-accent-teal: var(--p-amber-400);
   --color-accent-teal-soft: rgba(251, 191, 36, 0.22);
-  --color-accent-indigo: #fb7185;
+  --color-accent-indigo: var(--p-rose-400);
   --color-text-primary: #fff7ed;
   --color-text-muted: #f2c4cf;
   --color-text-subtle: #e0b0be;
-  --color-pill-bg: #fff7ed;
-  --color-pill-hover: #ffffff;
-  --color-text-inverse: #14070e;
+  --comp-pill-bg: #fff7ed;
+  --comp-pill-hover: var(--p-white);
+  --color-text-inverse: var(--p-crimson-950);
   --color-border-violet: rgba(245, 158, 11, 0.46);
   --light-halo-primary: 0 0 28px rgba(245, 158, 11, 0.5), 0 0 12px rgba(244, 63, 94, 0.34);
 }
 
-/* Dawn Theme: light peach and lavender aurora keeping >= 4.5:1 text contrast everywhere */
+/* Dawn Theme: warm light peach and lavender surfaces keeping >= 4.5:1 text contrast */
 :root[data-theme="dawn"] {
   color-scheme: light;
-  --color-bg-base: #fff3eb;
-  --color-bg-surface: #f7ecf8;
-  --color-bg-surface-raised: #ffffff;
-  --color-bg-glass: rgba(255, 248, 253, 0.86);
-  --color-bg-glass-hover: rgba(255, 252, 255, 0.94);
-  --color-bg-glass-active: rgba(246, 234, 248, 0.96);
-  --color-bg-solid-fallback: #fbf2f9;
+  --color-bg-base: var(--p-dawn-peach-50);
+  --color-bg-surface: var(--p-dawn-lavender-100);
   --color-bg-scrim: rgba(255, 243, 235, 0.86);
+
+  --elev-base-fill: var(--color-bg-surface);
+  --elev-base-border: rgba(45, 24, 79, 0.14);
+
+  --elev-raised-fill: rgba(255, 248, 253, 0.88);
+  --elev-raised-fill-hover: rgba(255, 252, 255, 0.96);
+  --elev-raised-border: rgba(45, 24, 79, 0.16);
+  --elev-raised-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --elev-raised-shadow: 0 16px 36px -12px rgba(64, 34, 92, 0.14);
+
+  --elev-overlay-fill: rgba(255, 252, 255, 0.96);
+  --elev-overlay-border: rgba(45, 24, 79, 0.24);
+  --elev-overlay-highlight: inset 0 1px 0 rgba(255, 255, 255, 1);
+  --elev-overlay-shadow: 0 24px 48px -12px rgba(64, 34, 92, 0.22);
+
   --color-accent-violet: #6d28d9;
   --color-accent-violet-soft: rgba(109, 40, 217, 0.14);
   --color-accent-magenta: #db2777;
@@ -344,12 +415,14 @@
   --color-accent-amber-soft: rgba(180, 83, 9, 0.14);
   --color-accent-danger: #be123c;
   --color-accent-danger-soft: rgba(190, 18, 60, 0.14);
-  --color-text-primary: #1a102b;
-  --color-text-muted: #4b3b66;
-  --color-text-subtle: #5a4875;
-  --color-pill-bg: #1a102b;
-  --color-pill-hover: #2d1c47;
+
+  --color-text-primary: var(--p-dawn-ink-950);
+  --color-text-muted: var(--p-dawn-plum-700);
+  --color-text-subtle: var(--p-dawn-plum-600);
   --color-text-inverse: #fffaf7;
+  --comp-pill-bg: var(--p-dawn-ink-950);
+  --comp-pill-hover: #2d1c47;
+
   --color-border-glass: rgba(45, 24, 79, 0.14);
   --color-border-strong: rgba(45, 24, 79, 0.28);
   --color-border-violet: rgba(109, 40, 217, 0.36);
@@ -357,15 +430,15 @@
   --color-border-indigo: rgba(67, 56, 202, 0.36);
   --color-border-amber: rgba(180, 83, 9, 0.36);
   --color-focus-ring: #6d28d9;
+
   --light-ambient-top: rgba(255, 255, 255, 0.65);
   --light-edge-top: rgba(255, 255, 255, 0.92);
   --light-edge-mid: rgba(109, 40, 217, 0.16);
   --light-edge-bottom: rgba(45, 24, 79, 0.08);
   --light-spot-neutral: rgba(109, 40, 217, 0.09);
   --light-halo-primary: 0 0 26px rgba(109, 40, 217, 0.28), 0 0 12px rgba(219, 39, 119, 0.2);
-  --light-halo-primary-bright: 0 0 34px rgba(109, 40, 217, 0.42), 0 0 16px rgba(219, 39, 119, 0.3);
-  --shadow-card: 0 18px 38px -12px rgba(64, 34, 92, 0.16);
-  --shadow-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --light-halo-primary-bright:
+    0 0 34px rgba(109, 40, 217, 0.42), 0 0 16px rgba(219, 39, 119, 0.3);
 }
 
 :root[data-motion="reduced"],
@@ -374,7 +447,6 @@
   --duration-tap: 0ms;
   --duration-change: 0ms;
   --duration-hero: 0ms;
-  --duration-theme: 0ms;
   --duration-stagger: 0ms;
 }
 
@@ -384,7 +456,6 @@
     --duration-tap: 0ms;
     --duration-change: 0ms;
     --duration-hero: 0ms;
-    --duration-theme: 0ms;
     --duration-stagger: 0ms;
   }
 }

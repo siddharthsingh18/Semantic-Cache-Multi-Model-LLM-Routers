@@ -419,9 +419,9 @@ export function RequestFlowDiagram({
           <circle
             cx={LENS_X}
             cy={LENS_Y}
-            fill="var(--color-bg-glass-hover)"
+            fill="var(--elev-overlay-fill)"
             r={18}
-            stroke="var(--color-border-strong)"
+            stroke="var(--elev-overlay-border)"
             strokeWidth={1.5}
           />
           <text className={styles.laneMeta} textAnchor="middle" x={LENS_X} y={LENS_Y + 32}>

@@ -3,8 +3,8 @@ import path from "node:path";
 
 /**
  * Verifies every mood theme in src/styles/tokens.css satisfies WCAG 2.1 AA
- * (>= 4.5:1) body contrast across base surface, surface-raised, and translucent
- * glass composited over the brightest aurora background point.
+ * (>= 4.5:1) body contrast across base surface, raised elevation, and overlay
+ * elevation composited over the brightest aurora background point.
  */
 
 const tokensPath = path.resolve(process.cwd(), "src/styles/tokens.css");
@@ -24,8 +24,24 @@ function parseBlockVars(selectorRegex) {
   return vars;
 }
 
-function parseColor(raw) {
-  const val = raw.trim();
+function resolveVar(vars, name, seen = new Set()) {
+  if (seen.has(name)) {
+    throw new Error(`Circular token reference: ${name}`);
+  }
+  const raw = vars[name];
+  if (!raw) {
+    throw new Error(`Missing CSS token: ${name}`);
+  }
+  const refMatch = raw.match(/^var\(\s*(--[a-z0-9-]+)\s*\)$/i);
+  if (refMatch) {
+    seen.add(name);
+    return resolveVar(vars, refMatch[1], seen);
+  }
+  return raw;
+}
+
+function parseColor(vars, tokenName) {
+  const val = resolveVar(vars, tokenName).trim();
   if (val.startsWith("#")) {
     const hex = val.slice(1);
     const full =
@@ -53,7 +69,7 @@ function parseColor(raw) {
       rgba[4] !== undefined ? Number(rgba[4]) : 1,
     ];
   }
-  throw new Error(`Unsupported color token value: ${raw}`);
+  throw new Error(`Unsupported color token value for ${tokenName}: ${val}`);
 }
 
 function compositeOver(fg, bg) {
@@ -102,49 +118,41 @@ let failures = 0;
 
 for (const theme of themeDefs) {
   const v = theme.vars;
-  const base = parseColor(v["--color-bg-base"]);
-  const surface = parseColor(v["--color-bg-surface"]);
-  const glass = parseColor(v["--color-bg-glass"]);
-  const violet = parseColor(v["--color-accent-violet"]);
-  const magenta = parseColor(v["--color-accent-magenta"]);
-  const teal = parseColor(v["--color-accent-teal"]);
+  const base = parseColor(v, "--color-bg-base");
+  const baseElev = parseColor(v, "--elev-base-fill");
+  const raisedElev = parseColor(v, "--elev-raised-fill");
+  const overlayElev = parseColor(v, "--elev-overlay-fill");
+  const violet = parseColor(v, "--color-accent-violet");
+  const magenta = parseColor(v, "--color-accent-magenta");
+  const teal = parseColor(v, "--color-accent-teal");
 
-  // Brightest aurora ribbon peak from auroraShader weights
   let brightestAurora = mixRgb(base, violet, 0.24);
   brightestAurora = mixRgb(brightestAurora, magenta, 0.17);
   brightestAurora = mixRgb(brightestAurora, teal, 0.13);
 
-  const glassOverBase = compositeOver(glass, base);
-  const glassOverBrightAurora = compositeOver(glass, brightestAurora);
+  const raisedOverBase = compositeOver(raisedElev, base);
+  const raisedOverBright = compositeOver(raisedElev, brightestAurora);
+  const overlayOverBright = compositeOver(overlayElev, brightestAurora);
+
+  const primary = parseColor(v, "--color-text-primary");
+  const muted = parseColor(v, "--color-text-muted");
+  const subtle = parseColor(v, "--color-text-subtle");
 
   const checks = [
-    ["primary on surface", parseColor(v["--color-text-primary"]), surface, 4.5],
-    ["muted on surface", parseColor(v["--color-text-muted"]), surface, 4.5],
-    ["subtle on surface", parseColor(v["--color-text-subtle"]), surface, 4.5],
-    ["primary on glass/base", parseColor(v["--color-text-primary"]), glassOverBase, 4.5],
-    ["muted on glass/base", parseColor(v["--color-text-muted"]), glassOverBase, 4.5],
+    ["primary on elev-base", primary, baseElev, 4.5],
+    ["muted on elev-base", muted, baseElev, 4.5],
+    ["subtle on elev-base", subtle, baseElev, 4.5],
+    ["primary on elev-raised/base", primary, raisedOverBase, 4.5],
+    ["muted on elev-raised/base", muted, raisedOverBase, 4.5],
+    ["primary on elev-raised/bright-aurora", primary, raisedOverBright, 4.5],
+    ["muted on elev-raised/bright-aurora", muted, raisedOverBright, 4.5],
+    ["subtle on elev-raised/bright-aurora", subtle, raisedOverBright, 4.5],
+    ["primary on elev-overlay/bright-aurora", primary, overlayOverBright, 4.5],
+    ["muted on elev-overlay/bright-aurora", muted, overlayOverBright, 4.5],
     [
-      "primary on glass/bright-aurora",
-      parseColor(v["--color-text-primary"]),
-      glassOverBrightAurora,
-      4.5,
-    ],
-    [
-      "muted on glass/bright-aurora",
-      parseColor(v["--color-text-muted"]),
-      glassOverBrightAurora,
-      4.5,
-    ],
-    [
-      "subtle on glass/bright-aurora",
-      parseColor(v["--color-text-subtle"]),
-      glassOverBrightAurora,
-      4.5,
-    ],
-    [
-      "pill inverse on pill-bg",
-      parseColor(v["--color-text-inverse"]),
-      parseColor(v["--color-pill-bg"]),
+      "pill inverse on comp-pill-bg",
+      parseColor(v, "--color-text-inverse"),
+      parseColor(v, "--comp-pill-bg"),
       4.5,
     ],
   ];
@@ -161,4 +169,4 @@ if (failures > 0) {
   console.error(`\nContrast check FAILED: ${failures} pair(s) below 4.5:1.`);
   process.exit(1);
 }
-console.log("\nAll 4 themes pass >= 4.5:1 body text contrast over brightest aurora + glass.");
+console.log("\nAll 4 themes pass >= 4.5:1 body text contrast across all 3 elevations.");

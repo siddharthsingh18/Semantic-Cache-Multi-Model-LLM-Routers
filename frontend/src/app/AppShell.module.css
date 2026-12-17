@@ -15,7 +15,7 @@
   min-height: var(--touch-min);
   padding: 0 var(--space-4);
   border-radius: var(--radius-pill);
-  background: var(--color-pill-bg);
+  background: var(--comp-pill-bg);
   color: var(--color-text-inverse);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
@@ -36,16 +36,16 @@
   justify-content: space-between;
   padding: var(--space-2);
   border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--color-bg-base) 76%, var(--color-bg-glass));
-  border: 1px solid var(--color-border-glass);
-  box-shadow: var(--shadow-card), var(--shadow-inset-highlight);
-  -webkit-backdrop-filter: blur(var(--blur-glass));
-  backdrop-filter: blur(var(--blur-glass));
+  background: var(--elev-overlay-fill);
+  border: 1px solid var(--elev-overlay-border);
+  box-shadow: var(--elev-overlay-shadow), var(--elev-overlay-highlight);
+  -webkit-backdrop-filter: blur(var(--elev-overlay-blur));
+  backdrop-filter: blur(var(--elev-overlay-blur));
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .rail {
-    background: var(--color-bg-solid-fallback);
+    background: var(--elev-base-fill);
   }
 }
 
@@ -97,7 +97,7 @@
 
 .navItem:hover {
   color: var(--color-text-primary);
-  background: var(--color-bg-glass);
+  background: var(--elev-raised-fill-hover);
 }
 
 .navItemActive {
@@ -140,9 +140,9 @@
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-pill);
-  background: var(--color-bg-glass-hover);
-  border: 1px solid var(--color-border-strong);
-  box-shadow: var(--shadow-card-violet);
+  background: var(--elev-overlay-fill);
+  border: 1px solid var(--elev-overlay-border);
+  box-shadow: var(--elev-overlay-shadow), var(--elev-overlay-highlight);
   pointer-events: none;
   color: var(--color-text-primary);
   font-size: var(--font-size-xs);
@@ -174,9 +174,9 @@
   gap: var(--space-3);
   padding: max(var(--space-4), env(safe-area-inset-top, 0px)) var(--space-5) var(--space-4);
   background: var(--color-bg-scrim);
-  -webkit-backdrop-filter: blur(var(--blur-glass));
-  backdrop-filter: blur(var(--blur-glass));
-  border-bottom: 1px solid var(--color-border-glass);
+  -webkit-backdrop-filter: blur(var(--elev-raised-blur));
+  backdrop-filter: blur(var(--elev-raised-blur));
+  border-bottom: 1px solid var(--elev-raised-border);
 }
 
 .greetingBlock {
@@ -257,8 +257,8 @@
   gap: var(--space-2);
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
-  border: 1px solid var(--color-border-glass);
-  background: var(--color-bg-glass);
+  border: 1px solid var(--elev-base-border);
+  background: var(--elev-base-fill);
   font-size: var(--font-size-xs);
   color: var(--color-text-primary);
 }
@@ -350,7 +350,11 @@
     justify-content: flex-start;
     gap: var(--space-6);
     padding: var(--space-6) var(--space-4);
-    background: var(--color-bg-glass);
+    background: var(--elev-raised-fill);
+    border: 1px solid var(--elev-raised-border);
+    box-shadow: var(--elev-raised-shadow), var(--elev-raised-highlight);
+    -webkit-backdrop-filter: blur(var(--elev-raised-blur));
+    backdrop-filter: blur(var(--elev-raised-blur));
     border-radius: 0;
     border-top: 0;
     border-bottom: 0;
@@ -447,9 +451,9 @@
   gap: var(--space-3);
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-bg-surface-raised);
-  box-shadow: var(--shadow-card-violet);
+  border: 1px solid var(--elev-overlay-border);
+  background: var(--elev-overlay-fill);
+  box-shadow: var(--elev-overlay-shadow), var(--elev-overlay-highlight);
   color: var(--color-text-primary);
   font-size: var(--font-size-xs);
   pointer-events: none;
@@ -461,15 +465,15 @@
   min-height: var(--touch-min);
   padding: 0 var(--space-3);
   border-radius: var(--radius-pill);
-  border: 1px solid var(--color-border-glass);
-  background: var(--color-bg-glass);
+  border: 1px solid var(--elev-base-border);
+  background: var(--elev-base-fill);
   color: var(--color-text-primary);
   font-size: var(--font-size-xs);
   cursor: pointer;
 }
 
 .startupSkip:hover {
-  background: var(--color-bg-glass-hover);
+  background: var(--elev-raised-fill-hover);
   border-color: var(--color-border-strong);
 }
 

@@ -29,9 +29,9 @@
 }
 
 .primary {
-  background-color: var(--color-pill-bg);
+  background-color: var(--comp-pill-bg);
   color: var(--color-text-inverse);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--elev-raised-shadow);
 }
 
 .primary::after {
@@ -54,8 +54,8 @@
 }
 
 .ghost {
-  background: var(--color-bg-glass);
-  border-color: var(--color-border-glass);
+  background: var(--elev-base-fill);
+  border-color: var(--elev-base-border);
   color: var(--color-text-primary);
 }
 
@@ -63,14 +63,14 @@
   width: var(--touch-min);
   min-width: var(--touch-min);
   padding: 0;
-  background: var(--color-bg-glass);
-  border-color: var(--color-border-glass);
+  background: var(--elev-base-fill);
+  border-color: var(--elev-base-border);
   color: var(--color-text-primary);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .primary:hover:not(:disabled) {
-    background-color: var(--color-pill-hover);
+    background-color: var(--comp-pill-hover);
   }
 
   .primary:hover:not(:disabled)::after {
@@ -80,14 +80,14 @@
 
   .ghost:hover:not(:disabled),
   .icon:hover:not(:disabled) {
-    background: var(--color-bg-glass-hover);
+    background: var(--elev-raised-fill-hover);
     border-color: var(--color-border-strong);
-    box-shadow: var(--shadow-card-violet);
+    box-shadow: var(--elev-raised-shadow);
   }
 }
 
 .previewHover.primary {
-  background-color: var(--color-pill-hover);
+  background-color: var(--comp-pill-hover);
 }
 
 .previewHover.primary::after {
@@ -97,9 +97,9 @@
 
 .previewHover.ghost,
 .previewHover.icon {
-  background: var(--color-bg-glass-hover);
+  background: var(--elev-raised-fill-hover);
   border-color: var(--color-border-strong);
-  box-shadow: var(--shadow-card-violet);
+  box-shadow: var(--elev-raised-shadow);
 }
 
 .previewPressed {

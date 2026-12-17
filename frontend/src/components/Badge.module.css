@@ -7,31 +7,33 @@
   font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-medium);
   line-height: 1.4;
-  border: 1px solid var(--color-border-glass);
-  background: var(--color-bg-glass);
+  border: 1px solid var(--elev-base-border);
+  background: var(--elev-base-fill);
+  box-shadow: var(--elev-base-shadow), var(--elev-base-highlight);
+  backdrop-filter: blur(var(--elev-base-blur));
   color: var(--color-text-primary);
   white-space: nowrap;
 }
 
 .neutral {
-  background: var(--color-bg-glass);
+  background: var(--elev-base-fill);
   color: var(--color-text-muted);
 }
 
 .cache {
-  background: var(--color-accent-teal-soft);
+  background: var(--color-tier-cache-soft);
   border-color: var(--color-border-teal);
-  color: var(--color-accent-teal);
+  color: var(--color-tier-cache);
 }
 
 .small {
-  background: var(--color-accent-violet-soft);
+  background: var(--color-tier-small-soft);
   border-color: var(--color-border-violet);
   color: var(--color-text-primary);
 }
 
 .large {
-  background: var(--color-accent-indigo-soft);
+  background: var(--color-tier-large-soft);
   border-color: var(--color-border-indigo);
   color: var(--color-text-primary);
 }

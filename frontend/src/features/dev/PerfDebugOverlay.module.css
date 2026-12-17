@@ -6,10 +6,12 @@
   min-width: 220px;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-bg-surface-raised);
+  border: 1px solid var(--elev-overlay-border);
+  background: var(--elev-overlay-fill);
+  backdrop-filter: blur(var(--elev-overlay-blur));
+  -webkit-backdrop-filter: blur(var(--elev-overlay-blur));
   color: var(--color-text-primary);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--elev-overlay-shadow), var(--elev-overlay-highlight);
   font-family: var(--font-mono);
   font-size: var(--font-size-2xs);
   line-height: 1.5;

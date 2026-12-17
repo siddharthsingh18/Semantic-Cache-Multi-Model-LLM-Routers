@@ -143,7 +143,8 @@ class FrameBudgetService {
     const root = document.documentElement;
     root.dataset.qualityTier = String(snap.qualityTier);
     root.dataset.parallax = snap.parallax ? "on" : "off";
-    root.style.setProperty("--blur-glass", `${String(snap.blurPx)}px`);
+    root.style.setProperty("--elev-raised-blur", `${String(snap.blurPx)}px`);
+    root.style.setProperty("--elev-overlay-blur", `${String(Math.max(snap.blurPx, 12))}px`);
     root.style.setProperty("--blur-glow", `${String(snap.glowBlurPx)}px`);
   }
 

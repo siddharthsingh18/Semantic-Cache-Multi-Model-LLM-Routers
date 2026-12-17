@@ -7,9 +7,9 @@
   --edge-bottom: var(--light-edge-bottom);
   border-radius: var(--radius-card);
   padding: var(--space-6);
-  background: var(--color-bg-glass);
+  background: var(--elev-raised-fill);
   border: 1px solid transparent;
-  box-shadow: var(--shadow-card), var(--shadow-inset-highlight);
+  box-shadow: var(--elev-raised-shadow), var(--elev-raised-highlight);
   color: var(--color-text-primary);
   text-align: left;
   transition:
@@ -19,8 +19,8 @@
 }
 
 .blurred {
-  -webkit-backdrop-filter: blur(var(--blur-glass));
-  backdrop-filter: blur(var(--blur-glass));
+  -webkit-backdrop-filter: blur(var(--elev-raised-blur));
+  backdrop-filter: blur(var(--elev-raised-blur));
 }
 
 /* Top ambient wash + anti-banding fractal noise + pointer spotlight */
@@ -71,26 +71,23 @@
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .blurred {
-    background: var(--color-bg-solid-fallback);
+    background: var(--elev-base-fill);
   }
 }
 
 .tint-violet {
-  --edge-top: var(--light-edge-violet-top);
-  --spot-color: var(--light-spot-violet);
-  box-shadow: var(--shadow-card-violet), var(--shadow-inset-highlight);
+  --edge-top: var(--color-border-violet);
+  --spot-color: var(--color-accent-violet-soft);
 }
 
 .tint-teal {
-  --edge-top: var(--light-edge-teal-top);
-  --spot-color: var(--light-spot-teal);
-  box-shadow: var(--shadow-card-teal), var(--shadow-inset-highlight);
+  --edge-top: var(--color-border-teal);
+  --spot-color: var(--color-accent-teal-soft);
 }
 
 .tint-indigo {
-  --edge-top: var(--light-edge-indigo-top);
-  --spot-color: var(--light-spot-indigo);
-  box-shadow: var(--shadow-card-indigo), var(--shadow-inset-highlight);
+  --edge-top: var(--color-border-indigo);
+  --spot-color: var(--color-accent-indigo-soft);
 }
 
 .interactive {
@@ -102,14 +99,14 @@
 
 @media (hover: hover) and (pointer: fine) {
   .interactive:hover:not(:disabled) {
-    background: var(--color-bg-glass-hover);
+    background: var(--elev-raised-fill-hover);
   }
 }
 
 @media (hover: none) {
   .pressable:active:not(:disabled),
   .interactive:active:not(:disabled) {
-    box-shadow: var(--shadow-touch-press), var(--shadow-inset-highlight);
+    box-shadow: var(--shadow-touch-press), var(--elev-raised-highlight);
   }
 }
 

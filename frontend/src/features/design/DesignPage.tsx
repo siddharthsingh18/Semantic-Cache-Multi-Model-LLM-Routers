@@ -31,9 +31,9 @@ interface TokenSpec {
 
 const COLOR_TOKENS: TokenSpec[] = [
   { name: "--color-bg-base", label: "Midnight Base", value: "#07050f" },
-  { name: "--color-bg-surface", label: "Surface", value: "#120c26" },
-  { name: "--color-bg-glass", label: "Frosted Glass", value: "rgba(255,255,255,0.06)" },
-  { name: "--color-border-glass", label: "Glass Border", value: "rgba(255,255,255,0.12)" },
+  { name: "--elev-base-fill", label: "Base Surface", value: "#120c26" },
+  { name: "--elev-raised-fill", label: "Raised Glass", value: "rgba(14,10,28,0.74)" },
+  { name: "--elev-overlay-fill", label: "Overlay Glass", value: "rgba(20,14,38,0.90)" },
   { name: "--color-accent-violet", label: "Violet (Small Tier)", value: "#7c5cff" },
   { name: "--color-accent-magenta", label: "Magenta Aurora", value: "#c15cff" },
   { name: "--color-accent-teal", label: "Teal (Cache Hit)", value: "#2dd4bf" },
@@ -79,11 +79,10 @@ const RADIUS_TOKENS: TokenSpec[] = [
 ];
 
 const BLUR_AND_SHADOW_TOKENS: TokenSpec[] = [
-  { name: "--blur-glass", label: "Glass Backdrop Blur", value: "24px" },
+  { name: "--elev-base-border", label: "Base Elevation (0)", value: "matte · 0px blur" },
+  { name: "--elev-raised-blur", label: "Raised Elevation (1)", value: "24px blur + top light" },
+  { name: "--elev-overlay-blur", label: "Overlay Elevation (2)", value: "28px blur + deep shadow" },
   { name: "--blur-aurora", label: "Aurora Orb Blur", value: "96px" },
-  { name: "--shadow-card", label: "Card Elevation", value: "0 20px 44px -12px rgba(4,2,12,0.65)" },
-  { name: "--shadow-card-violet", label: "Violet Tint Shadow", value: "violet glow + card" },
-  { name: "--shadow-card-teal", label: "Teal Tint Shadow", value: "teal glow + card" },
 ];
 
 const DURATION_TOKENS: TokenSpec[] = [

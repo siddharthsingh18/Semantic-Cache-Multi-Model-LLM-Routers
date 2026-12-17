@@ -21,8 +21,8 @@
 .metricItem {
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-glass);
-  background: var(--color-bg-surface);
+  border: 1px solid var(--elev-base-border);
+  background: var(--elev-base-fill);
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -129,8 +129,8 @@
   width: 100%;
   height: 8px;
   border-radius: var(--radius-pill);
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-glass);
+  background: var(--elev-base-fill);
+  border: 1px solid var(--elev-base-border);
   overflow: hidden;
 }
 

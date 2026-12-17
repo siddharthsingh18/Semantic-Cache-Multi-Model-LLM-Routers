@@ -15,9 +15,9 @@
   display: flex;
   flex-direction: column;
   view-transition-name: detail-expand-card;
-  background: var(--color-bg-surface);
-  border-left: 1px solid var(--color-border-glass);
-  box-shadow: var(--shadow-card);
+  background: var(--elev-base-fill);
+  border-left: 1px solid var(--elev-overlay-border);
+  box-shadow: var(--elev-overlay-shadow);
   padding: max(var(--space-5), env(safe-area-inset-top)) var(--space-5)
     max(var(--space-6), env(safe-area-inset-bottom));
   overflow-y: auto;
@@ -33,9 +33,9 @@
 
 @supports (backdrop-filter: blur(24px)) {
   .panel {
-    background: var(--color-bg-glass);
-    backdrop-filter: blur(var(--blur-glass));
-    -webkit-backdrop-filter: blur(var(--blur-glass));
+    background: var(--elev-overlay-fill);
+    backdrop-filter: blur(var(--elev-overlay-blur));
+    -webkit-backdrop-filter: blur(var(--elev-overlay-blur));
   }
 }
 
@@ -58,17 +58,14 @@
 
 .tint-violet {
   border-left-color: var(--color-border-violet);
-  box-shadow: var(--shadow-card-violet);
 }
 
 .tint-teal {
   border-left-color: var(--color-border-teal);
-  box-shadow: var(--shadow-card-teal);
 }
 
 .tint-indigo {
   border-left-color: var(--color-border-indigo);
-  box-shadow: var(--shadow-card-indigo);
 }
 
 .title {
@@ -115,7 +112,7 @@
 }
 
 .rawToggle:hover {
-  background: var(--color-bg-glass-hover);
+  background: var(--elev-raised-fill-hover);
   border-color: var(--color-border-strong);
 }
 
@@ -170,12 +167,12 @@
   display: flex;
   flex-direction: column;
   view-transition-name: detail-expand-card;
-  background: var(--color-bg-glass);
-  border: 1px solid var(--color-border-glass);
+  background: var(--elev-raised-fill);
+  border: 1px solid var(--elev-raised-border);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card), var(--shadow-inset-highlight);
-  -webkit-backdrop-filter: blur(var(--blur-glass));
-  backdrop-filter: blur(var(--blur-glass));
+  box-shadow: var(--elev-raised-shadow), var(--elev-raised-highlight);
+  -webkit-backdrop-filter: blur(var(--elev-raised-blur));
+  backdrop-filter: blur(var(--elev-raised-blur));
   padding: var(--space-5);
   max-height: 76vh;
   overflow-y: auto;
@@ -185,15 +182,12 @@
 
 .dockTint-violet {
   border-color: var(--color-border-violet);
-  box-shadow: var(--shadow-card-violet), var(--shadow-inset-highlight);
 }
 
 .dockTint-teal {
   border-color: var(--color-border-teal);
-  box-shadow: var(--shadow-card-teal), var(--shadow-inset-highlight);
 }
 
 .dockTint-indigo {
   border-color: var(--color-border-indigo);
-  box-shadow: var(--shadow-card-indigo), var(--shadow-inset-highlight);
 }
