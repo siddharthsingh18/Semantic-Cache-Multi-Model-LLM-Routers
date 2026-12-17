@@ -39,13 +39,13 @@
 }
 
 .warning {
-  background: var(--color-accent-amber-soft);
+  background: var(--color-status-guard-soft);
   border-color: var(--color-border-amber);
-  color: var(--color-accent-amber);
+  color: var(--color-status-guard);
 }
 
 .danger {
-  background: var(--color-accent-danger-soft);
-  border-color: var(--color-accent-danger);
-  color: var(--color-accent-danger);
+  background: var(--color-status-danger-soft);
+  border-color: var(--color-status-danger);
+  color: var(--color-status-danger);
 }

@@ -6,6 +6,7 @@ import styles from "./Charts.module.css";
 import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
 import { GlassCard } from "./GlassCard";
+import { SemanticShape } from "./SemanticShape";
 import { Skeleton } from "./Skeleton";
 
 export interface TierDonutProps {
@@ -28,7 +29,7 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
 
   if (loading) {
     return (
-      <GlassCard className={styles.chartCard} tint="teal">
+      <GlassCard className={styles.chartCard} tint="neutral">
         <Skeleton height="1.25rem" width="10rem" />
         <Skeleton height="12rem" variant="rect" />
       </GlassCard>
@@ -54,7 +55,7 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
 
   if (total === 0) {
     return (
-      <GlassCard className={styles.chartCard} tint="teal">
+      <GlassCard className={styles.chartCard} tint="neutral">
         <div className={styles.header}>
           <h3 className={styles.title}>Tier split</h3>
         </div>
@@ -92,7 +93,7 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
   const centerSub = activeSeg ? activeSeg.key : "requests";
 
   return (
-    <GlassCard className={styles.chartCard} tint="teal">
+    <GlassCard className={styles.chartCard} tint="neutral">
       <div className={styles.header}>
         <h3 className={styles.title}>Tier split</h3>
         <span className={styles.summary} data-testid="tier-donut-summary">
@@ -209,10 +210,23 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
                 type="button"
               >
                 <span
-                  aria-hidden="true"
-                  className={styles.dot}
-                  style={{ background: seg.colorCssVar }}
-                />
+                  style={{
+                    color: seg.colorCssVar,
+                    display: "inline-flex",
+                    alignItems: "center",
+                  }}
+                >
+                  <SemanticShape
+                    kind={
+                      seg.key === "cache"
+                        ? "cache"
+                        : seg.key === "small"
+                          ? "small"
+                          : "large"
+                    }
+                    size={12}
+                  />
+                </span>
                 <span>
                   {seg.key}: {seg.count.toLocaleString()} ({formatPercent(seg.fraction)})
                 </span>

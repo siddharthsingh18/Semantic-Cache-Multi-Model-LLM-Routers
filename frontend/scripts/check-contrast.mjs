@@ -122,13 +122,13 @@ for (const theme of themeDefs) {
   const baseElev = parseColor(v, "--elev-base-fill");
   const raisedElev = parseColor(v, "--elev-raised-fill");
   const overlayElev = parseColor(v, "--elev-overlay-fill");
-  const violet = parseColor(v, "--color-accent-violet");
-  const magenta = parseColor(v, "--color-accent-magenta");
-  const teal = parseColor(v, "--color-accent-teal");
+  const violet = parseColor(v, "--color-aurora-primary");
+  const magenta = parseColor(v, "--color-aurora-secondary");
+  const teal = parseColor(v, "--color-aurora-tertiary");
 
-  let brightestAurora = mixRgb(base, violet, 0.24);
-  brightestAurora = mixRgb(brightestAurora, magenta, 0.17);
-  brightestAurora = mixRgb(brightestAurora, teal, 0.13);
+  let brightestAurora = mixRgb(base, violet, 0.18);
+  brightestAurora = mixRgb(brightestAurora, magenta, 0.12);
+  brightestAurora = mixRgb(brightestAurora, teal, 0.08);
 
   const raisedOverBase = compositeOver(raisedElev, base);
   const raisedOverBright = compositeOver(raisedElev, brightestAurora);

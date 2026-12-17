@@ -12,10 +12,10 @@ export interface SparklineProps {
 }
 
 const STROKE_MAP: Record<SparklineTone, string> = {
-  teal: "var(--color-accent-teal)",
-  violet: "var(--color-accent-violet)",
-  indigo: "var(--color-accent-indigo)",
-  amber: "var(--color-accent-amber)",
+  teal: "var(--color-tier-cache)",
+  violet: "var(--color-tier-small)",
+  indigo: "var(--color-tier-large)",
+  amber: "var(--color-status-guard)",
 };
 
 function downsample(values: number[], maxPoints = 24): number[] {

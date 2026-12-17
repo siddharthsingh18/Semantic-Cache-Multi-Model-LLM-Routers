@@ -5,6 +5,7 @@ import styles from "./Charts.module.css";
 import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
 import { GlassCard } from "./GlassCard";
+import { SemanticShape } from "./SemanticShape";
 import { Skeleton } from "./Skeleton";
 
 export interface LatencyHistogramProps {
@@ -69,7 +70,7 @@ export function LatencyHistogram({
 
   if (loading) {
     return (
-      <GlassCard className={styles.chartCard} tint="indigo">
+      <GlassCard className={styles.chartCard} tint="neutral">
         <Skeleton height="1.25rem" width="12rem" />
         <Skeleton height="13rem" variant="rect" />
       </GlassCard>
@@ -117,7 +118,7 @@ export function LatencyHistogram({
   const p95X = markerX(p95, PAD.left, plotW);
 
   return (
-    <GlassCard className={styles.chartCard} tint="indigo">
+    <GlassCard className={styles.chartCard} tint="neutral">
       <div className={styles.header}>
         <h3 className={styles.title}>Latency distribution</h3>
         <span className={styles.summary} data-testid="latency-histogram-summary">
@@ -139,16 +140,16 @@ export function LatencyHistogram({
         >
           <defs>
             <linearGradient id={`${uid}-cache`} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-accent-teal)" stopOpacity="0.95" />
-              <stop offset="100%" stopColor="var(--color-accent-teal)" stopOpacity="0.32" />
+              <stop offset="0%" stopColor="var(--color-tier-cache)" stopOpacity="0.88" />
+              <stop offset="100%" stopColor="var(--color-tier-cache)" stopOpacity="0.24" />
             </linearGradient>
             <linearGradient id={`${uid}-mid`} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-accent-violet)" stopOpacity="0.95" />
-              <stop offset="100%" stopColor="var(--color-accent-violet)" stopOpacity="0.34" />
+              <stop offset="0%" stopColor="var(--color-tier-small)" stopOpacity="0.88" />
+              <stop offset="100%" stopColor="var(--color-tier-small)" stopOpacity="0.26" />
             </linearGradient>
             <linearGradient id={`${uid}-tail`} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-accent-indigo)" stopOpacity="0.95" />
-              <stop offset="100%" stopColor="var(--color-accent-indigo)" stopOpacity="0.34" />
+              <stop offset="0%" stopColor="var(--color-tier-large)" stopOpacity="0.88" />
+              <stop offset="100%" stopColor="var(--color-tier-large)" stopOpacity="0.26" />
             </linearGradient>
           </defs>
           {counts.map((count, idx) => {
@@ -279,7 +280,9 @@ export function LatencyHistogram({
           }}
           type="button"
         >
-          <span aria-hidden="true" className={`${styles.dot} ${styles.dotCache}`} />
+          <span style={{ color: "var(--color-tier-cache)", display: "inline-flex" }}>
+            <SemanticShape kind="cache" size={12} />
+          </span>
           <span>p50 ({Math.round(p50)} ms)</span>
         </button>
         <button
@@ -300,11 +303,9 @@ export function LatencyHistogram({
           }}
           type="button"
         >
-          <span
-            aria-hidden="true"
-            className={styles.dot}
-            style={{ background: "var(--color-accent-amber)" }}
-          />
+          <span style={{ color: "var(--color-status-guard)", display: "inline-flex" }}>
+            <SemanticShape kind="guard" size={12} />
+          </span>
           <span>p95 ({Math.round(p95)} ms)</span>
         </button>
       </div>

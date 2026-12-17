@@ -497,7 +497,7 @@ export function OverviewPage() {
                   ? { viewTransitionName: "detail-expand-card" }
                   : undefined
               }
-              tint="violet"
+              tint="neutral"
             >
               <div className={styles.kpiTop}>
                 <span
@@ -533,7 +533,7 @@ export function OverviewPage() {
                   ? { viewTransitionName: "detail-expand-card" }
                   : undefined
               }
-              tint="teal"
+              tint="neutral"
             >
               <div className={styles.kpiTop}>
                 <span
@@ -569,7 +569,7 @@ export function OverviewPage() {
                   ? { viewTransitionName: "detail-expand-card" }
                   : undefined
               }
-              tint="violet"
+              tint="neutral"
             >
               <div className={styles.kpiTop}>
                 <span
@@ -609,7 +609,7 @@ export function OverviewPage() {
                   ? { viewTransitionName: "detail-expand-card" }
                   : undefined
               }
-              tint="indigo"
+              tint="neutral"
             >
               <div className={styles.kpiTop}>
                 <span

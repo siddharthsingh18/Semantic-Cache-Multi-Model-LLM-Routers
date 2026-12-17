@@ -9,6 +9,7 @@ import { useReducedMotion } from "../lib/useMediaQuery";
 import { EmptyState } from "./EmptyState";
 import { GlassCard } from "./GlassCard";
 import styles from "./RequestFlowDiagram.module.css";
+import { SemanticShape } from "./SemanticShape";
 import { Skeleton } from "./Skeleton";
 
 export const MAX_FLOW_PARTICLES = 200;
@@ -303,7 +304,7 @@ export function RequestFlowDiagram({
 
   if (loading) {
     return (
-      <GlassCard className={styles.card} tint="violet">
+      <GlassCard className={styles.card} tint="neutral">
         <Skeleton height="1.25rem" width="12rem" />
         <Skeleton height="14rem" variant="rect" />
       </GlassCard>
@@ -312,7 +313,7 @@ export function RequestFlowDiagram({
 
   if (total === 0) {
     return (
-      <GlassCard className={styles.card} tint="violet">
+      <GlassCard className={styles.card} tint="neutral">
         <div className={styles.header}>
           <h3 className={styles.title}>Request flow</h3>
         </div>
@@ -329,7 +330,7 @@ export function RequestFlowDiagram({
   const activeLane = lanes.find((l) => l.key === focusedLane) ?? null;
 
   return (
-    <GlassCard className={styles.card} tint="violet">
+    <GlassCard className={styles.card} tint="neutral">
       <div className={styles.header}>
         <h3 className={styles.title}>Request flow</h3>
         <span className={styles.summary} data-testid="request-flow-summary">
@@ -456,11 +457,23 @@ export function RequestFlowDiagram({
               type="button"
             >
               <span
-                aria-hidden="true"
-                className={styles.dot}
-                style={{ background: lane.colorCssVar }}
-              />
-              <span aria-hidden="true">{lane.key === "cache" ? "✓" : "↗"}</span>
+                style={{
+                  color: lane.colorCssVar,
+                  display: "inline-flex",
+                  alignItems: "center",
+                }}
+              >
+                <SemanticShape
+                  kind={
+                    lane.key === "cache"
+                      ? "cache"
+                      : lane.key === "small"
+                        ? "small"
+                        : "large"
+                  }
+                  size={12}
+                />
+              </span>
               <span>
                 {lane.label}: {lane.count.toLocaleString()} ({formatPercent(lane.fraction)})
               </span>

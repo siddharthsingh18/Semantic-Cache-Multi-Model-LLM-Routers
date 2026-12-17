@@ -14,18 +14,17 @@ function cellAppearance(rate: number): { background: string; boxShadow?: string 
   if (clamped >= 0.75) {
     const alpha = (0.52 + clamped * 0.44).toFixed(2);
     return {
-      background: `color-mix(in srgb, var(--color-accent-teal) ${String(Math.round(Number(alpha) * 100))}%, transparent)`,
-      boxShadow: "0 0 12px rgba(45, 212, 191, 0.36)",
+      background: `color-mix(in srgb, var(--color-tier-cache) ${String(Math.round(Number(alpha) * 100))}%, transparent)`,
+      boxShadow: "0 0 8px rgba(45, 212, 191, 0.24)",
     };
   }
   if (clamped >= 0.35) {
     return {
-      background: "var(--color-accent-violet-soft)",
-      boxShadow: "0 0 10px rgba(124, 92, 255, 0.25)",
+      background: "var(--color-tier-small-soft)",
     };
   }
   if (clamped > 0) {
-    return { background: "var(--color-accent-indigo-soft)" };
+    return { background: "var(--color-tier-large-soft)" };
   }
   return {
     background: "color-mix(in srgb, var(--color-text-muted) 16%, var(--color-bg-surface))",
@@ -42,7 +41,7 @@ export function CacheHeatStrip({ hitSeries, fallbackHitRate }: CacheHeatStripPro
 
   if (series.length === 0) {
     return (
-      <GlassCard className={styles.card} tint="teal">
+      <GlassCard className={styles.card} tint="neutral">
         <EmptyState
           description="Hit-rate windows appear as traffic flows through cache."
           headingLevel="h3"

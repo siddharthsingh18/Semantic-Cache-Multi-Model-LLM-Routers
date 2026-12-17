@@ -11,7 +11,7 @@ import { useReducedMotion } from "../lib/useMediaQuery";
 import { useScrollReveal } from "../lib/useTransition";
 import styles from "./GlassCard.module.css";
 
-export type GlassCardTint = "violet" | "teal" | "indigo";
+export type GlassCardTint = "neutral" | "violet" | "teal" | "indigo";
 
 interface GlassCardBaseProps {
   tint?: GlassCardTint;

@@ -33,6 +33,11 @@ export {
   RequestFlowDiagram,
   type RequestFlowDiagramProps,
 } from "./RequestFlowDiagram";
+export {
+  SemanticShape,
+  type SemanticKind,
+  type SemanticShapeProps,
+} from "./SemanticShape";
 export { SendMorphButton, type SendMorphButtonProps } from "./SendMorphButton";
 export { Skeleton, type SkeletonProps, type SkeletonVariant } from "./Skeleton";
 export { Sparkline, type SparklineProps, type SparklineTone } from "./Sparkline";

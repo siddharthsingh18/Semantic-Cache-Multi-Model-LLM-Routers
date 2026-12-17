@@ -33,8 +33,8 @@
   max-height: 780px;
   min-width: 340px;
   min-height: 340px;
-  background: radial-gradient(circle at 40% 40%, var(--color-accent-violet), transparent 68%);
-  opacity: 0.34;
+  background: radial-gradient(circle at 40% 40%, var(--color-aurora-primary), transparent 68%);
+  opacity: 0.24;
   animation: driftViolet var(--duration-aurora-a) var(--ease-out-expo) infinite alternate;
 }
 
@@ -47,8 +47,8 @@
   max-height: 720px;
   min-width: 300px;
   min-height: 300px;
-  background: radial-gradient(circle at 55% 45%, var(--color-accent-magenta), transparent 70%);
-  opacity: 0.24;
+  background: radial-gradient(circle at 55% 45%, var(--color-aurora-secondary), transparent 70%);
+  opacity: 0.16;
   animation: driftMagenta var(--duration-aurora-b) var(--ease-out-expo) infinite alternate;
 }
 
@@ -61,8 +61,8 @@
   max-height: 740px;
   min-width: 320px;
   min-height: 320px;
-  background: radial-gradient(circle at 50% 50%, var(--color-accent-teal), transparent 70%);
-  opacity: 0.18;
+  background: radial-gradient(circle at 50% 50%, var(--color-aurora-tertiary), transparent 70%);
+  opacity: 0.12;
   animation: driftTeal var(--duration-aurora-c) var(--ease-out-expo) infinite alternate;
 }
 

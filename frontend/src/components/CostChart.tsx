@@ -6,6 +6,7 @@ import styles from "./Charts.module.css";
 import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
 import { GlassCard } from "./GlassCard";
+import { SemanticShape } from "./SemanticShape";
 import { Skeleton } from "./Skeleton";
 
 export interface CostChartProps {
@@ -52,7 +53,7 @@ export function CostChart({
 
   if (loading) {
     return (
-      <GlassCard className={styles.chartCard} tint="violet">
+      <GlassCard className={styles.chartCard} tint="neutral">
         <Skeleton height="1.25rem" width="12rem" />
         <Skeleton height="13rem" variant="rect" />
       </GlassCard>
@@ -72,7 +73,7 @@ export function CostChart({
 
   if (count === 0) {
     return (
-      <GlassCard className={styles.chartCard} tint="violet">
+      <GlassCard className={styles.chartCard} tint="neutral">
         <div className={styles.header}>
           <h3 className={styles.title}>Cumulative spend</h3>
         </div>
@@ -136,7 +137,7 @@ export function CostChart({
   };
 
   return (
-    <GlassCard className={styles.chartCard} tint="violet">
+    <GlassCard className={styles.chartCard} tint="neutral">
       <div className={styles.header}>
         <h3 className={styles.title}>Cumulative spend</h3>
         <span className={styles.summary} data-testid="cost-chart-summary">
@@ -170,16 +171,15 @@ export function CostChart({
         >
           <defs>
             <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-accent-teal)" stopOpacity="0.34" />
-              <stop offset="100%" stopColor="var(--color-accent-teal)" stopOpacity="0" />
+              <stop offset="0%" stopColor="var(--color-tier-cache)" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="var(--color-tier-cache)" stopOpacity="0" />
             </linearGradient>
             <linearGradient id={strokeGradId} x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0%" stopColor="var(--color-accent-teal)" />
-              <stop offset="55%" stopColor="var(--color-accent-violet)" />
-              <stop offset="100%" stopColor="var(--color-accent-magenta)" />
+              <stop offset="0%" stopColor="var(--color-tier-cache)" />
+              <stop offset="100%" stopColor="var(--color-tier-small)" />
             </linearGradient>
             <filter height="140%" id={glowFilterId} width="120%" x="-10%" y="-20%">
-              <feGaussianBlur stdDeviation="3.5" />
+              <feGaussianBlur stdDeviation="2.5" />
             </filter>
           </defs>
 
@@ -279,7 +279,9 @@ export function CostChart({
           }}
           type="button"
         >
-          <span aria-hidden="true" className={`${styles.dot} ${styles.dotCache}`} />
+          <span style={{ color: "var(--color-tier-cache)", display: "inline-flex" }}>
+            <SemanticShape kind="cache" size={12} />
+          </span>
           <span>Gateway ({formatUsd(finalCost)})</span>
         </button>
         <button
@@ -300,11 +302,9 @@ export function CostChart({
           }}
           type="button"
         >
-          <span
-            aria-hidden="true"
-            className={styles.dot}
-            style={{ background: "var(--color-text-muted)" }}
-          />
+          <span style={{ color: "var(--color-text-muted)", display: "inline-flex" }}>
+            <SemanticShape kind="baseline" size={12} />
+          </span>
           <span>Baseline ({formatUsd(finalBase)})</span>
         </button>
       </div>

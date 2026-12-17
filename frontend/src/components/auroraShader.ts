@@ -30,6 +30,7 @@ uniform vec3 uBase;
 uniform vec3 uViolet;
 uniform vec3 uMagenta;
 uniform vec3 uTeal;
+uniform vec3 uVignette;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -63,13 +64,13 @@ void main() {
                      smoothstep(-0.6, 0.55, -uv.y + 0.15);
 
   vec3 col = uBase;
-  col = mix(col, uViolet, ribbonViolet * 0.24);
-  col = mix(col, uMagenta, ribbonMagenta * 0.17);
-  col = mix(col, uTeal, ribbonTeal * 0.13);
+  col = mix(col, uViolet, ribbonViolet * 0.18);
+  col = mix(col, uMagenta, ribbonMagenta * 0.12);
+  col = mix(col, uTeal, ribbonTeal * 0.08);
 
   float dist = length((vUv - 0.5) * vec2(1.25, 1.1));
-  float vignette = smoothstep(1.05, 0.22, dist);
-  col = mix(uBase * 0.94, col, vignette);
+  float vignette = smoothstep(1.08, 0.18, dist);
+  col = mix(uVignette, col, vignette);
 
   float grain = (hash21(gl_FragCoord.xy + vec2(fract(uTime) * 64.0, 11.0)) - 0.5) * 0.015;
   col = clamp(col + grain, 0.0, 1.0);
@@ -129,23 +130,32 @@ function readPaletteUniforms(): {
   violet: [number, number, number];
   magenta: [number, number, number];
   teal: [number, number, number];
+  vignette: [number, number, number];
 } {
   const styles =
     typeof window !== "undefined" ? window.getComputedStyle(document.documentElement) : null;
+  const base = parseCssColor(styles?.getPropertyValue("--color-bg-base") ?? "", [0.027, 0.02, 0.059]);
   return {
-    base: parseCssColor(styles?.getPropertyValue("--color-bg-base") ?? "", [0.027, 0.02, 0.059]),
+    base,
     violet: parseCssColor(
-      styles?.getPropertyValue("--color-accent-violet") ?? "",
-      [0.486, 0.361, 1.0],
+      styles?.getPropertyValue("--color-aurora-primary") ||
+        styles?.getPropertyValue("--color-accent-violet") ||
+        "",
+      [0.23, 0.176, 0.48],
     ),
     magenta: parseCssColor(
-      styles?.getPropertyValue("--color-accent-magenta") ?? "",
-      [0.757, 0.361, 1.0],
+      styles?.getPropertyValue("--color-aurora-secondary") ||
+        styles?.getPropertyValue("--color-accent-magenta") ||
+        "",
+      [0.36, 0.145, 0.435],
     ),
     teal: parseCssColor(
-      styles?.getPropertyValue("--color-accent-teal") ?? "",
-      [0.176, 0.831, 0.749],
+      styles?.getPropertyValue("--color-aurora-tertiary") ||
+        styles?.getPropertyValue("--color-accent-teal") ||
+        "",
+      [0.067, 0.306, 0.306],
     ),
+    vignette: parseCssColor(styles?.getPropertyValue("--color-aurora-vignette") ?? "", base),
   };
 }
 
@@ -233,6 +243,7 @@ export function createAuroraShader(
   const uViolet = gl.getUniformLocation(program, "uViolet");
   const uMagenta = gl.getUniformLocation(program, "uMagenta");
   const uTeal = gl.getUniformLocation(program, "uTeal");
+  const uVignette = gl.getUniformLocation(program, "uVignette");
 
   const applyColors = () => {
     if (!gl) return;
@@ -242,6 +253,7 @@ export function createAuroraShader(
     gl.uniform3f(uViolet, p.violet[0], p.violet[1], p.violet[2]);
     gl.uniform3f(uMagenta, p.magenta[0], p.magenta[1], p.magenta[2]);
     gl.uniform3f(uTeal, p.teal[0], p.teal[1], p.teal[2]);
+    gl.uniform3f(uVignette, p.vignette[0], p.vignette[1], p.vignette[2]);
   };
 
   applyColors();
@@ -353,7 +365,10 @@ export function createAuroraShader(
       paused = false;
       scheduleLoop();
     },
-    refreshColors: applyColors,
+    refreshColors: () => {
+      applyColors();
+      drawSingle(Math.max(0, lastDrawTime));
+    },
     setResolutionScale: (scale: number) => {
       const clamped = Math.max(0.25, Math.min(0.6, scale));
       if (Math.abs(clamped - resFactor) > 0.02) {

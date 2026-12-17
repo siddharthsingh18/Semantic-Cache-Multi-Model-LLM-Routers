@@ -13,17 +13,17 @@ export interface ResolvedTierMeta {
 }
 
 const MODEL_COLORS = [
-  "var(--color-accent-violet)",
-  "var(--color-accent-indigo)",
+  "var(--color-tier-small)",
+  "var(--color-tier-large)",
   "var(--color-accent-magenta)",
-  "var(--color-accent-amber)",
+  "var(--color-status-guard)",
 ];
 
 const MODEL_SOFT_COLORS = [
-  "var(--color-accent-violet-soft)",
-  "var(--color-accent-indigo-soft)",
+  "var(--color-tier-small-soft)",
+  "var(--color-tier-large-soft)",
   "var(--color-accent-magenta-soft)",
-  "var(--color-accent-amber-soft)",
+  "var(--color-status-guard-soft)",
 ];
 
 const MODEL_TINTS: GlassCardTint[] = ["violet", "indigo", "violet", "indigo"];
@@ -61,8 +61,8 @@ export function resolveOrderedTiers(
     {
       key: "cache",
       label: "Cache",
-      colorCssVar: "var(--color-accent-teal)",
-      softCssVar: "var(--color-accent-teal-soft)",
+      colorCssVar: "var(--color-tier-cache)",
+      softCssVar: "var(--color-tier-cache-soft)",
       tint: "teal",
       badgeTone: "cache",
     },
