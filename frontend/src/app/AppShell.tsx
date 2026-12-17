@@ -1,20 +1,31 @@
-import { type MouseEvent, type TouchEvent, useRef, useState } from "react";
+import { lazy, Suspense, type MouseEvent, type TouchEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "../components/Badge";
 import { BrandLockup } from "../components/BrandLockup";
 import { BrandMark } from "../components/BrandMark";
+import type { PaletteCommand } from "../components/CommandPalette";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { PrismIcon, type PrismIconName } from "../components/PrismIcon";
-import { useAuthCredentials } from "../lib/authStore";
+import { clearAuthCredentials, useAuthCredentials } from "../lib/authStore";
 import { useConnectionStatus } from "../lib/connectionStore";
+import { toggleDensityMode, toggleRailCollapsed, useDensityMode, useRailCollapsed } from "../lib/densityStore";
 import { getTimeGreeting } from "../lib/format";
 import { triggerHaptic } from "../lib/haptics";
+import { setMoodPreferences } from "../lib/moodStore";
+import { setMotionOverride } from "../lib/motionStore";
 import { useHealth } from "../lib/queries";
 import { useStartupSequence } from "../lib/startupSequence";
 import { useGlidingIndicator } from "../lib/useGlidingIndicator";
 import { useTransition } from "../lib/useTransition";
 import styles from "./AppShell.module.css";
+
+const CommandPalette = lazy(() =>
+  import("../components/CommandPalette").then((m) => ({ default: m.CommandPalette })),
+);
+const ShortcutsModal = lazy(() =>
+  import("../components/ShortcutsModal").then((m) => ({ default: m.ShortcutsModal })),
+);
 
 interface NavSpec {
   to: string;
@@ -42,6 +53,347 @@ export function AppShell() {
   const navListRef = useRef<HTMLElement | null>(null);
   const navItemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const hasCreds = Boolean(creds.apiKey.trim() || creds.adminToken.trim());
+  const densityMode = useDensityMode();
+  const railCollapsed = useRailCollapsed();
+
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const modalRestoreElRef = useRef<HTMLElement | null>(null);
+  const gChordTimerRef = useRef<number | null>(null);
+  const gChordArmedRef = useRef(false);
+
+  const openPalette = (trigger?: HTMLElement | null) => {
+    modalRestoreElRef.current = trigger ?? (document.activeElement as HTMLElement | null);
+    setShortcutsOpen(false);
+    setPaletteOpen(true);
+  };
+
+  const openShortcuts = (trigger?: HTMLElement | null) => {
+    modalRestoreElRef.current = trigger ?? (document.activeElement as HTMLElement | null);
+    setPaletteOpen(false);
+    setShortcutsOpen(true);
+  };
+
+  useEffect(() => {
+    const goTo = (path: string) => {
+      startTransition(() => {
+        navigate(path);
+      });
+    };
+
+    const disarmChord = () => {
+      gChordArmedRef.current = false;
+      if (gChordTimerRef.current !== null) {
+        window.clearTimeout(gChordTimerRef.current);
+        gChordTimerRef.current = null;
+      }
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        if (paletteOpen) {
+          setPaletteOpen(false);
+        } else {
+          openPalette();
+        }
+        return;
+      }
+
+      const target = event.target as HTMLElement | null;
+      const inEditable =
+        target !== null &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      if (inEditable || event.metaKey || event.ctrlKey || event.altKey) {
+        disarmChord();
+        return;
+      }
+
+      if (event.key === "?" && !paletteOpen) {
+        event.preventDefault();
+        disarmChord();
+        setShortcutsOpen((prev) => {
+          if (!prev) {
+            modalRestoreElRef.current = document.activeElement as HTMLElement | null;
+          }
+          return !prev;
+        });
+        return;
+      }
+
+      if (paletteOpen || shortcutsOpen) {
+        disarmChord();
+        return;
+      }
+
+      if (event.key === "[") {
+        event.preventDefault();
+        disarmChord();
+        toggleRailCollapsed();
+        return;
+      }
+
+      const lower = event.key.toLowerCase();
+      if (gChordArmedRef.current) {
+        disarmChord();
+        if (lower === "o") {
+          event.preventDefault();
+          goTo("/");
+        } else if (lower === "a") {
+          event.preventDefault();
+          goTo("/ask");
+        } else if (lower === "l") {
+          event.preventDefault();
+          goTo("/log");
+        } else if (lower === "s") {
+          event.preventDefault();
+          goTo("/settings");
+        }
+        return;
+      }
+
+      if (lower === "g") {
+        gChordArmedRef.current = true;
+        gChordTimerRef.current = window.setTimeout(() => {
+          gChordArmedRef.current = false;
+          gChordTimerRef.current = null;
+        }, 800);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      disarmChord();
+    };
+  }, [navigate, paletteOpen, shortcutsOpen, startTransition]);
+
+  const paletteCommands: PaletteCommand[] = useMemo(
+    () => [
+      {
+        id: "nav-overview",
+        group: "Navigate",
+        title: "Overview",
+        description: "Hero savings, prism lens, KPIs, and insights",
+        keywords: "home dashboard stats",
+        shortcut: "G O",
+        icon: "overview",
+        run: () => {
+          startTransition(() => {
+            navigate("/");
+          });
+        },
+      },
+      {
+        id: "nav-ask",
+        group: "Navigate",
+        title: "Ask",
+        description: "Send a prompt and trace cache, guard, and router",
+        keywords: "prompt test playground",
+        shortcut: "G A",
+        icon: "ask",
+        run: () => {
+          startTransition(() => {
+            navigate("/ask");
+          });
+        },
+      },
+      {
+        id: "nav-log",
+        group: "Navigate",
+        title: "Request Log",
+        description: "Inspect individual cached and routed requests",
+        keywords: "table history trace",
+        shortcut: "G L",
+        icon: "log",
+        run: () => {
+          startTransition(() => {
+            navigate("/log");
+          });
+        },
+      },
+      {
+        id: "nav-settings",
+        group: "Navigate",
+        title: "Gateway Settings",
+        description: "Session credentials, mood, density, and admin actions",
+        keywords: "auth token api key theme",
+        shortcut: "G S",
+        icon: "settings",
+        run: () => {
+          startTransition(() => {
+            navigate("/settings");
+          });
+        },
+      },
+      {
+        id: "log-hits",
+        group: "Filter Log",
+        title: "Log: Cache hits",
+        description: "Show requests resolved from semantic cache",
+        keywords: "filter semantic hit",
+        icon: "cache",
+        run: () => {
+          startTransition(() => {
+            navigate("/log?filter=hits");
+          });
+        },
+      },
+      {
+        id: "log-blocked",
+        group: "Filter Log",
+        title: "Log: Near-misses blocked",
+        description: "Show requests stopped by Slot Guard",
+        keywords: "filter guard near-miss",
+        icon: "guard",
+        run: () => {
+          startTransition(() => {
+            navigate("/log?filter=blocked");
+          });
+        },
+      },
+      {
+        id: "log-errors",
+        group: "Filter Log",
+        title: "Log: Errors & anomalies",
+        description: "Show wrong cache hits and handler failures",
+        keywords: "filter error anomaly wrong",
+        icon: "error",
+        run: () => {
+          startTransition(() => {
+            navigate("/log?filter=errors");
+          });
+        },
+      },
+      {
+        id: "theme-auto",
+        group: "Theme & Mode",
+        title: "Appearance: Live mood (Auto)",
+        description: "Adapt palette dynamically to gateway performance",
+        keywords: "theme dark light auto",
+        icon: "router",
+        run: () => {
+          setMoodPreferences({ appearance: "auto-mood", mood: "auto" });
+        },
+      },
+      {
+        id: "theme-calm",
+        group: "Theme & Mode",
+        title: "Theme: Calm (Dark purple)",
+        keywords: "mood violet dark",
+        icon: "overview",
+        run: () => {
+          setMoodPreferences({ appearance: "dark", mood: "calm" });
+        },
+      },
+      {
+        id: "theme-dawn",
+        group: "Theme & Mode",
+        title: "Theme: Dawn (Light mode)",
+        keywords: "mood light peach lavender",
+        icon: "ask",
+        run: () => {
+          setMoodPreferences({ appearance: "light", mood: "dawn" });
+        },
+      },
+      {
+        id: "theme-hit-streak",
+        group: "Theme & Mode",
+        title: "Theme: Hit streak (Teal)",
+        keywords: "mood teal cache",
+        icon: "cache",
+        run: () => {
+          setMoodPreferences({ appearance: "dark", mood: "hit-streak" });
+        },
+      },
+      {
+        id: "motion-full",
+        group: "Theme & Mode",
+        title: "Motion: Full",
+        keywords: "animation motion webgl",
+        icon: "tiers",
+        run: () => {
+          setMotionOverride("full");
+        },
+      },
+      {
+        id: "motion-reduced",
+        group: "Theme & Mode",
+        title: "Motion: Reduced",
+        keywords: "animation reduced accessibility",
+        icon: "tiers",
+        run: () => {
+          setMotionOverride("reduced");
+        },
+      },
+      {
+        id: "ws-density",
+        group: "Workspace",
+        title:
+          densityMode === "compact"
+            ? "Switch to Comfortable density"
+            : "Switch to Compact density",
+        description: "Scales global spacing tokens while keeping 44 px touch targets",
+        keywords: "compact comfortable spacing layout",
+        icon: "filter",
+        run: () => {
+          toggleDensityMode();
+        },
+      },
+      {
+        id: "ws-rail",
+        group: "Workspace",
+        title: railCollapsed ? "Expand navigation rail" : "Collapse rail to icons",
+        description: "Switch desktop navigation between wide labels and compact icons",
+        keywords: "sidebar collapse icons ultra-wide",
+        shortcut: "[",
+        icon: "back",
+        run: () => {
+          toggleRailCollapsed();
+        },
+      },
+      {
+        id: "act-refresh",
+        group: "Actions",
+        title: "Refresh gateway telemetry",
+        description: "Re-fetch stats, log, health, and config now",
+        keywords: "reload stats poll",
+        icon: "router",
+        run: () => {
+          void qc.invalidateQueries();
+        },
+      },
+      {
+        id: "act-shortcuts",
+        group: "Actions",
+        title: "Open keyboard shortcuts",
+        keywords: "help keys",
+        shortcut: "?",
+        icon: "info",
+        run: () => {
+          setShortcutsOpen(true);
+        },
+      },
+      ...(hasCreds
+        ? [
+            {
+              id: "act-clear-creds",
+              group: "Actions" as const,
+              title: "Clear session credentials",
+              keywords: "logout api key admin token",
+              icon: "close" as const,
+              run: () => {
+                clearAuthCredentials();
+              },
+            },
+          ]
+        : []),
+    ],
+    [densityMode, hasCreds, navigate, qc, railCollapsed, startTransition],
+  );
 
   const [pullPx, setPullPx] = useState(0);
   const [refreshingPull, setRefreshingPull] = useState(false);
@@ -177,6 +529,7 @@ export function AppShell() {
   );
   const navIndicator = useGlidingIndicator(navItemRefs, navListRef, activeNavIndex, [
     location.pathname,
+    railCollapsed,
   ]);
 
   const handleNavClick = (event: MouseEvent<HTMLAnchorElement>, to: string) => {
@@ -239,7 +592,13 @@ export function AppShell() {
 
       <aside aria-label="Primary navigation" className={styles.rail}>
         <div className={styles.brandBlock}>
-          <BrandLockup animate={false} size="sm" tagline="Cache · Guard · Router" />
+          {railCollapsed ? (
+            <div className={styles.brandCollapsed}>
+              <BrandMark animate={false} label="Oriel" size={26} />
+            </div>
+          ) : (
+            <BrandLockup animate={false} size="sm" tagline="Cache · Guard · Router" />
+          )}
         </div>
 
         <nav aria-label="Gateway routes" className={styles.navList} ref={navListRef}>
@@ -256,6 +615,7 @@ export function AppShell() {
           />
           {NAV_ITEMS.map((item, idx) => (
             <NavLink
+              aria-label={item.label}
               className={({ isActive }) =>
                 [styles.navItem, isActive ? styles.navItemActive : ""].filter(Boolean).join(" ")
               }
@@ -267,23 +627,46 @@ export function AppShell() {
               ref={(el) => {
                 navItemRefs.current[idx] = el;
               }}
+              title={item.label}
               to={item.to}
             >
               <span aria-hidden="true" className={styles.navIcon}>
                 <PrismIcon interactive name={item.icon} size={16} />
               </span>
-              <span>{item.label}</span>
+              <span className={styles.navLabel}>{item.label}</span>
             </NavLink>
           ))}
         </nav>
 
-        {import.meta.env.DEV && (
-          <div className={styles.designFooter}>
-            <Link className={styles.designLink} to="/design">
-              Design tokens →
-            </Link>
-          </div>
-        )}
+        <div className={styles.railFooter}>
+          {import.meta.env.DEV && !railCollapsed && (
+            <div className={styles.designFooter}>
+              <Link className={styles.designLink} to="/design">
+                Design tokens →
+              </Link>
+            </div>
+          )}
+          <button
+            aria-expanded={!railCollapsed}
+            aria-label={railCollapsed ? "Expand rail" : "Collapse rail"}
+            className={styles.railToggle}
+            data-testid="rail-collapse-btn"
+            onClick={() => {
+              toggleRailCollapsed();
+            }}
+            title={railCollapsed ? "Expand rail ([)" : "Collapse rail ([)"}
+            type="button"
+          >
+            <PrismIcon
+              className={railCollapsed ? styles.railToggleFlipped : undefined}
+              name="back"
+              size={16}
+            />
+            <span className={styles.navLabel}>
+              {railCollapsed ? "Expand rail" : "Collapse rail"}
+            </span>
+          </button>
+        </div>
       </aside>
 
       <div
@@ -335,6 +718,34 @@ export function AppShell() {
           </div>
 
           <div className={styles.statusRow}>
+            <button
+              className={styles.cmdBtn}
+              data-testid="command-palette-trigger"
+              onClick={(e) => {
+                openPalette(e.currentTarget);
+              }}
+              title="Command palette (Cmd or Ctrl + K)"
+              type="button"
+            >
+              <PrismIcon name="search" size={14} />
+              <span className={styles.cmdLabel}>Command palette</span>
+              <span aria-hidden="true" className={styles.cmdKbd}>
+                ⌘K
+              </span>
+            </button>
+            <button
+              aria-label="Keyboard shortcuts (?)"
+              className={styles.helpBtn}
+              data-testid="shortcuts-trigger"
+              onClick={(e) => {
+                openShortcuts(e.currentTarget);
+              }}
+              type="button"
+            >
+              <span aria-hidden="true" className={styles.helpGlyph}>
+                ?
+              </span>
+            </button>
             <span
               aria-label={`Gateway connection: ${healthStatus}`}
               className={styles.healthPill}
@@ -364,6 +775,31 @@ export function AppShell() {
           </ErrorBoundary>
         </main>
       </div>
+
+      {paletteOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette
+            commands={paletteCommands}
+            onClose={() => {
+              setPaletteOpen(false);
+            }}
+            open={paletteOpen}
+            restoreFocusEl={modalRestoreElRef.current}
+          />
+        </Suspense>
+      )}
+
+      {shortcutsOpen && (
+        <Suspense fallback={null}>
+          <ShortcutsModal
+            onClose={() => {
+              setShortcutsOpen(false);
+            }}
+            open={shortcutsOpen}
+            restoreFocusEl={modalRestoreElRef.current}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

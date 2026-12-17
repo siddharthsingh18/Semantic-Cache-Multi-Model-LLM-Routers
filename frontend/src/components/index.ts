@@ -18,6 +18,11 @@ export { Button, type ButtonProps, type ButtonVariant, type ControlPreviewState 
 export { CacheHeatStrip, type CacheHeatStripProps } from "./CacheHeatStrip";
 export { Chip, type ChipProps } from "./Chip";
 export { ChipGroup, type ChipGroupOption, type ChipGroupProps } from "./ChipGroup";
+export {
+  CommandPalette,
+  type CommandPaletteProps,
+  type PaletteCommand,
+} from "./CommandPalette";
 export { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog";
 export { CostChart, type CostChartProps } from "./CostChart";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
@@ -45,6 +50,7 @@ export {
   type SemanticShapeProps,
 } from "./SemanticShape";
 export { SendMorphButton, type SendMorphButtonProps } from "./SendMorphButton";
+export { ShortcutsModal, type ShortcutsModalProps } from "./ShortcutsModal";
 export { Skeleton, type SkeletonProps, type SkeletonVariant } from "./Skeleton";
 export { Sparkline, type SparklineProps, type SparklineTone } from "./Sparkline";
 export { Spinner, type SpinnerProps, type SpinnerSize } from "./Spinner";

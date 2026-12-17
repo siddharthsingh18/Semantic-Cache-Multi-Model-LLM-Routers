@@ -115,6 +115,98 @@
   font-size: var(--type-label);
 }
 
+.navLabel {
+  display: inline;
+}
+
+.brandCollapsed {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-1) 0;
+}
+
+.railFooter {
+  display: none;
+}
+
+.railToggle,
+.cmdBtn,
+.helpBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--elev-base-border);
+  background: var(--elev-base-fill);
+  color: var(--color-text-muted);
+  font-size: var(--type-caption);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-feedback) var(--ease-out-expo),
+    color var(--duration-feedback) var(--ease-out-expo),
+    border-color var(--duration-feedback) var(--ease-out-expo);
+}
+
+.helpBtn {
+  padding: 0;
+}
+
+.helpGlyph {
+  font-family: var(--font-mono);
+  font-size: var(--type-label);
+  font-weight: var(--font-weight-semibold);
+}
+
+.cmdLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.cmdKbd {
+  display: none;
+}
+
+@media (min-width: 580px) {
+  .cmdLabel {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+
+  .cmdKbd {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    font-size: var(--type-mono);
+    color: var(--color-text-subtle);
+  }
+}
+
+.railToggle:hover,
+.cmdBtn:hover,
+.helpBtn:hover {
+  background: var(--elev-raised-fill-hover);
+  border-color: var(--border-emphasis);
+  color: var(--color-text-primary);
+}
+
+.railToggleFlipped {
+  transform: rotate(180deg);
+}
+
 .designFooter {
   display: none;
 }
@@ -353,11 +445,42 @@
     font-size: var(--type-label);
   }
 
-  .designFooter {
+  .railFooter {
     margin-top: auto;
-    display: block;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
     padding-top: var(--space-4);
     border-top: 1px solid var(--color-border-glass);
+  }
+
+  .railToggle {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 0 var(--space-4);
+  }
+
+  :global(:root[data-rail-collapsed="true"]) .navItem {
+    justify-content: center;
+    padding: 0;
+  }
+
+  :global(:root[data-rail-collapsed="true"]) .navLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  :global(:root[data-rail-collapsed="true"]) .railToggle {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .designFooter {
+    display: block;
   }
 
   .designLink {

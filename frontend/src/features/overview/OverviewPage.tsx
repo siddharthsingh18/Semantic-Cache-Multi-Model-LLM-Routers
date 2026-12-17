@@ -574,18 +574,23 @@ export function OverviewPage() {
           </GlassCard>
 
           <section aria-label="Gateway KPIs" className={styles.kpiGrid}>
-            <GlassCard
-              className={styles.kpiTile}
-              pressable
-              style={
-                !reducedMotion && sharedKpi === "requests" && activeKpi === null
-                  ? { viewTransitionName: "detail-expand-card" }
-                  : undefined
-              }
-              tint="neutral"
-            >
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiLabelWrap}>
+            <div className={styles.kpiCardWrap}>
+              <GlassCard
+                as="button"
+                className={styles.kpiTile}
+                data-testid="kpi-card-requests"
+                onClick={(event) => {
+                  openKpi("requests", event.currentTarget);
+                }}
+                pressable
+                style={
+                  !reducedMotion && sharedKpi === "requests" && activeKpi === null
+                    ? { viewTransitionName: "detail-expand-card" }
+                    : undefined
+                }
+                tint="neutral"
+              >
+                <div className={styles.kpiTop}>
                   <span
                     className={styles.kpiLabel}
                     style={
@@ -596,46 +601,44 @@ export function OverviewPage() {
                   >
                     Requests
                   </span>
-                  <Tooltip content="Total requests resolved by semantic cache hits, fast tiers, and large tiers.">
-                    <button
-                      aria-label="How Requests is calculated"
-                      className={styles.kpiInfoBtn}
-                      type="button"
-                    >
-                      <PrismIcon name="info" size={14} />
-                    </button>
-                  </Tooltip>
-                </span>
-                <Sparkline height={20} tone="violet" values={trends.requestSeries} width={64} />
-              </div>
-              <button
-                className={styles.kpiTrigger}
-                data-testid="kpi-card-requests"
-                onClick={(event) => {
-                  openKpi("requests", event.currentTarget);
-                }}
-                type="button"
-              >
+                  <Sparkline height={20} tone="violet" values={trends.requestSeries} width={64} />
+                </div>
                 <span className={styles.kpiValue} data-testid="kpi-requests">
                   <OdometerCounter value={Math.round(populated.n).toLocaleString()} />
                   <span className={styles.kpiUnit}>req</span>
                 </span>
                 <span className={styles.kpiSub}>{splitSummary || "all resolved from cache"}</span>
-              </button>
-            </GlassCard>
+              </GlassCard>
+              <span className={styles.kpiInfoOverlay}>
+                <Tooltip content="Total requests resolved by semantic cache hits, fast tiers, and large tiers.">
+                  <button
+                    aria-label="How Requests is calculated"
+                    className={styles.kpiInfoBtn}
+                    type="button"
+                  >
+                    <PrismIcon name="info" size={14} />
+                  </button>
+                </Tooltip>
+              </span>
+            </div>
 
-            <GlassCard
-              className={styles.kpiTile}
-              pressable
-              style={
-                !reducedMotion && sharedKpi === "hit_rate" && activeKpi === null
-                  ? { viewTransitionName: "detail-expand-card" }
-                  : undefined
-              }
-              tint="neutral"
-            >
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiLabelWrap}>
+            <div className={styles.kpiCardWrap}>
+              <GlassCard
+                as="button"
+                className={styles.kpiTile}
+                data-testid="kpi-card-hit-rate"
+                onClick={(event) => {
+                  openKpi("hit_rate", event.currentTarget);
+                }}
+                pressable
+                style={
+                  !reducedMotion && sharedKpi === "hit_rate" && activeKpi === null
+                    ? { viewTransitionName: "detail-expand-card" }
+                    : undefined
+                }
+                tint="neutral"
+              >
+                <div className={styles.kpiTop}>
                   <span
                     className={styles.kpiLabel}
                     style={
@@ -646,26 +649,8 @@ export function OverviewPage() {
                   >
                     Cache hit rate
                   </span>
-                  <Tooltip content="Share of total requests served directly from the semantic cache (cache hits / total requests).">
-                    <button
-                      aria-label="How Cache hit rate is calculated"
-                      className={styles.kpiInfoBtn}
-                      type="button"
-                    >
-                      <PrismIcon name="info" size={14} />
-                    </button>
-                  </Tooltip>
-                </span>
-                <Sparkline height={20} tone="teal" values={trends.hitSeries} width={64} />
-              </div>
-              <button
-                className={styles.kpiTrigger}
-                data-testid="kpi-card-hit-rate"
-                onClick={(event) => {
-                  openKpi("hit_rate", event.currentTarget);
-                }}
-                type="button"
-              >
+                  <Sparkline height={20} tone="teal" values={trends.hitSeries} width={64} />
+                </div>
                 <span className={styles.kpiValue} data-testid="kpi-hit-rate">
                   <OdometerCounter value={(populated.hit_rate * 100).toFixed(1)} />
                   <span className={styles.kpiUnit}>%</span>
@@ -675,21 +660,37 @@ export function OverviewPage() {
                   judgment={trends.hitJudgment}
                   text={trends.hitDeltaLabel}
                 />
-              </button>
-            </GlassCard>
+              </GlassCard>
+              <span className={styles.kpiInfoOverlay}>
+                <Tooltip content="Share of total requests served directly from the semantic cache (cache hits / total requests).">
+                  <button
+                    aria-label="How Cache hit rate is calculated"
+                    className={styles.kpiInfoBtn}
+                    type="button"
+                  >
+                    <PrismIcon name="info" size={14} />
+                  </button>
+                </Tooltip>
+              </span>
+            </div>
 
-            <GlassCard
-              className={styles.kpiTile}
-              pressable
-              style={
-                !reducedMotion && sharedKpi === "blocked" && activeKpi === null
-                  ? { viewTransitionName: "detail-expand-card" }
-                  : undefined
-              }
-              tint="neutral"
-            >
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiLabelWrap}>
+            <div className={styles.kpiCardWrap}>
+              <GlassCard
+                as="button"
+                className={styles.kpiTile}
+                data-testid="kpi-card-blocked"
+                onClick={(event) => {
+                  openKpi("blocked", event.currentTarget);
+                }}
+                pressable
+                style={
+                  !reducedMotion && sharedKpi === "blocked" && activeKpi === null
+                    ? { viewTransitionName: "detail-expand-card" }
+                    : undefined
+                }
+                tint="neutral"
+              >
+                <div className={styles.kpiTop}>
                   <span
                     className={styles.kpiLabel}
                     style={
@@ -700,26 +701,8 @@ export function OverviewPage() {
                   >
                     Near-misses blocked
                   </span>
-                  <Tooltip content="Count of semantically close prompts rejected by Slot Guard because numbers, entities, or negations differed.">
-                    <button
-                      aria-label="How Near-misses blocked is calculated"
-                      className={styles.kpiInfoBtn}
-                      type="button"
-                    >
-                      <PrismIcon name="info" size={14} />
-                    </button>
-                  </Tooltip>
-                </span>
-                <Sparkline height={20} tone="amber" values={blockSeries} width={64} />
-              </div>
-              <button
-                className={styles.kpiTrigger}
-                data-testid="kpi-card-blocked"
-                onClick={(event) => {
-                  openKpi("blocked", event.currentTarget);
-                }}
-                type="button"
-              >
+                  <Sparkline height={20} tone="amber" values={blockSeries} width={64} />
+                </div>
                 <span className={styles.kpiValue} data-testid="kpi-blocked">
                   <OdometerCounter value={Math.round(populated.blocked).toLocaleString()} />
                   <span className={styles.kpiUnit}>blocks</span>
@@ -729,21 +712,37 @@ export function OverviewPage() {
                     ? `${((populated.blocked / Math.max(1, populated.n)) * 100).toFixed(1)}% guarded`
                     : "slot guard off"}
                 </span>
-              </button>
-            </GlassCard>
+              </GlassCard>
+              <span className={styles.kpiInfoOverlay}>
+                <Tooltip content="Count of semantically close prompts rejected by Slot Guard because numbers, entities, or negations differed.">
+                  <button
+                    aria-label="How Near-misses blocked is calculated"
+                    className={styles.kpiInfoBtn}
+                    type="button"
+                  >
+                    <PrismIcon name="info" size={14} />
+                  </button>
+                </Tooltip>
+              </span>
+            </div>
 
-            <GlassCard
-              className={styles.kpiTile}
-              pressable
-              style={
-                !reducedMotion && sharedKpi === "latency" && activeKpi === null
-                  ? { viewTransitionName: "detail-expand-card" }
-                  : undefined
-              }
-              tint="neutral"
-            >
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiLabelWrap}>
+            <div className={styles.kpiCardWrap}>
+              <GlassCard
+                as="button"
+                className={styles.kpiTile}
+                data-testid="kpi-card-latency"
+                onClick={(event) => {
+                  openKpi("latency", event.currentTarget);
+                }}
+                pressable
+                style={
+                  !reducedMotion && sharedKpi === "latency" && activeKpi === null
+                    ? { viewTransitionName: "detail-expand-card" }
+                    : undefined
+                }
+                tint="neutral"
+              >
+                <div className={styles.kpiTop}>
                   <span
                     className={styles.kpiLabel}
                     style={
@@ -754,26 +753,8 @@ export function OverviewPage() {
                   >
                     Latency p50 / p95
                   </span>
-                  <Tooltip content="50th and 95th percentile gateway turnaround durations across recorded samples.">
-                    <button
-                      aria-label="How Latency p50 / p95 is calculated"
-                      className={styles.kpiInfoBtn}
-                      type="button"
-                    >
-                      <PrismIcon name="info" size={14} />
-                    </button>
-                  </Tooltip>
-                </span>
-                <Sparkline height={20} tone="indigo" values={trends.latencySeries} width={64} />
-              </div>
-              <button
-                className={styles.kpiTrigger}
-                data-testid="kpi-card-latency"
-                onClick={(event) => {
-                  openKpi("latency", event.currentTarget);
-                }}
-                type="button"
-              >
+                  <Sparkline height={20} tone="indigo" values={trends.latencySeries} width={64} />
+                </div>
                 <span className={styles.kpiValue} data-testid="kpi-latency">
                   {populated.p50 < 1000 && populated.p95 < 1000 ? (
                     <>
@@ -793,8 +774,19 @@ export function OverviewPage() {
                   judgment={trends.latencyJudgment}
                   text={trends.latencyDeltaLabel}
                 />
-              </button>
-            </GlassCard>
+              </GlassCard>
+              <span className={styles.kpiInfoOverlay}>
+                <Tooltip content="50th and 95th percentile gateway turnaround durations across recorded samples.">
+                  <button
+                    aria-label="How Latency p50 / p95 is calculated"
+                    className={styles.kpiInfoBtn}
+                    type="button"
+                  >
+                    <PrismIcon name="info" size={14} />
+                  </button>
+                </Tooltip>
+              </span>
+            </div>
           </section>
 
           {insights.length > 0 && (

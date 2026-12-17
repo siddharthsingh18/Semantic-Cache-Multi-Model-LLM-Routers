@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "./App";
 import { clearAuthCredentials, getAuthCredentials } from "../lib/authStore";
+import { setDensityMode, setRailCollapsed } from "../lib/densityStore";
 import { createQueryClient } from "../lib/queryClient";
 
 function renderApp(initialPath = "/") {
@@ -28,6 +29,8 @@ describe("AppShell & routes", () => {
   afterEach(() => {
     cleanup();
     clearAuthCredentials();
+    setDensityMode("comfortable");
+    setRailCollapsed(false);
     vi.restoreAllMocks();
   });
 
@@ -86,5 +89,57 @@ describe("AppShell & routes", () => {
 
     expect(getAuthCredentials().apiKey).toBe("secret-token");
     expect(setItemSpy).not.toHaveBeenCalled();
+  });
+
+  it("opens Command Palette (Cmd/Ctrl+K), Shortcuts Help (?), and collapses desktop rail ([)", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        if (url === "/healthz") {
+          return Promise.resolve(
+            new Response(JSON.stringify({ status: "ok" }), {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            }),
+          );
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify({ n: 0 }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }),
+    );
+
+    renderApp("/");
+    await waitFor(() => {
+      expect(screen.getByTestId("health-pill")).toHaveTextContent("live");
+    });
+
+    // Ctrl+K opens accessible Command Palette
+    await user.keyboard("{Control>}k{/Control}");
+    const input = await screen.findByTestId("command-palette-input");
+    expect(input).toHaveAttribute("role", "combobox");
+
+    await user.type(input, "Compact");
+    await user.keyboard("{Enter}");
+    expect(document.documentElement.dataset.density).toBe("compact");
+    await waitFor(() => {
+      expect(screen.queryByTestId("command-palette")).not.toBeInTheDocument();
+    });
+
+    // ? opens Shortcuts Help and Esc closes
+    await user.keyboard("?");
+    expect(await screen.findByTestId("shortcuts-modal")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByTestId("shortcuts-modal")).not.toBeInTheDocument();
+    });
+
+    // [ toggles rail collapse attribute (escaped as '[[' in userEvent.keyboard)
+    await user.keyboard("[[");
+    expect(document.documentElement.dataset.railCollapsed).toBe("true");
   });
 });

@@ -11,6 +11,7 @@ import {
 } from "../../components";
 import { GatewayApiError } from "../../lib/api";
 import { clearAuthCredentials, setAuthCredentials, useAuthCredentials } from "../../lib/authStore";
+import { type DensityMode, setDensityMode, useDensityMode } from "../../lib/densityStore";
 import { setHapticsEnabled, useHapticsEnabled } from "../../lib/haptics";
 import {
   type AppearanceMode,
@@ -55,6 +56,7 @@ export function SettingsPage() {
   const moodPrefs = useMoodPreferences();
   const activeTheme = useActiveMoodTheme();
   const motionMode = useMotionMode();
+  const densityMode = useDensityMode();
   const motionOverride = getMotionOverride();
   const stats = useStats();
   const config = useGatewayConfig();
@@ -564,6 +566,30 @@ export function SettingsPage() {
           <span className={styles.hint} data-testid="motion-mode-hint">
             Overrides the system reduced-motion setting across CSS transitions, View Transitions,
             canvases, and WebGL shaders.
+          </span>
+        </div>
+
+        <div className={styles.divider} />
+
+        <div className={styles.field}>
+          <div className={styles.cardHead}>
+            <span className={styles.label}>Interface density</span>
+            <Badge tone="neutral">{densityMode === "compact" ? "Compact" : "Comfortable"}</Badge>
+          </div>
+          <ChipGroup<DensityMode>
+            ariaLabel="Interface density"
+            onChange={(nextDensity) => {
+              setDensityMode(nextDensity);
+            }}
+            options={[
+              { value: "comfortable", label: "Comfortable" },
+              { value: "compact", label: "Compact" },
+            ]}
+            value={densityMode}
+          />
+          <span className={styles.hint} data-testid="density-mode-hint">
+            Adjusts global spacing tokens across cards, tables, and controls while keeping 44 px
+            touch targets.
           </span>
         </div>
       </GlassCard>

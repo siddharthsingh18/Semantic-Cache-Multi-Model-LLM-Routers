@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearAuthCredentials } from "../../lib/authStore";
+import { setDensityMode } from "../../lib/densityStore";
 import { createQueryClient } from "../../lib/queryClient";
 import { SettingsPage } from "./SettingsPage";
 
@@ -42,6 +43,7 @@ describe("SettingsPage (Step 12)", () => {
   afterEach(() => {
     cleanup();
     clearAuthCredentials();
+    setDensityMode("comfortable");
     try {
       window.sessionStorage.clear();
     } catch {
@@ -114,6 +116,10 @@ describe("SettingsPage (Step 12)", () => {
     // Clear removes from sessionStorage too
     await user.click(screen.getByRole("button", { name: "Clear" }));
     expect(window.sessionStorage.getItem("oriel.gateway.tab_auth.v1")).toBeNull();
+
+    // Density toggle switches root spacing token state cleanly
+    await user.click(screen.getByRole("button", { name: "Compact" }));
+    expect(document.documentElement.dataset.density).toBe("compact");
   });
 
   it("renders live mode banner and gates Replay, Reset, and Purge behind ConfirmDialog with 401/403 clarity", async () => {
