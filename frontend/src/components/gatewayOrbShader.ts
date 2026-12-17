@@ -497,17 +497,35 @@ export function createOrbWebGlShader(
     gl.drawArrays(gl.POINTS, 0, TIER_COUNTS[tier]);
   };
 
+  let lastDrawMs = performance.now();
+
   const loop = (now: number) => {
     if (destroyed || paused) {
       rafId = 0;
       return;
     }
+    const sim = options.simRef.current;
+    const isActiveMotion =
+      sim.requestRate > 0.05 ||
+      sim.hitPulse > 0.02 ||
+      sim.blockPulse > 0.02 ||
+      sim.largePulse > 0.02 ||
+      Math.abs(sim.targetX - spring.tiltX) > 0.005 ||
+      Math.abs(sim.targetY - spring.tiltY) > 0.005;
+
+    const minIntervalMs = isActiveMotion ? 0 : 66;
+    if (now - lastDrawMs < minIntervalMs) {
+      rafId = window.requestAnimationFrame(loop);
+      return;
+    }
+    lastDrawMs = now;
+
     const rawDeltaMs = now - lastTime;
     const dt = Math.min(0.05, Math.max(0.001, rawDeltaMs / 1000));
     lastTime = now;
 
-    // Auto-adapt quality tier from real frame cadence without visible jumps
-    if (rawDeltaMs > 24) {
+    // Auto-adapt quality tier only under active 60 fps load so intentional idle pacing never downgrades
+    if (isActiveMotion && rawDeltaMs > 24) {
       slowFrames += 1;
       calmFrames = 0;
       if (slowFrames >= 30) {
@@ -515,7 +533,7 @@ export function createOrbWebGlShader(
         if (tier === "high") setTier("medium");
         else if (tier === "medium") setTier("low");
       }
-    } else if (rawDeltaMs < 18) {
+    } else if (isActiveMotion && rawDeltaMs < 18) {
       calmFrames += 1;
       slowFrames = 0;
       if (calmFrames >= 240) {

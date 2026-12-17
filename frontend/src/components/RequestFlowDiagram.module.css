@@ -4,6 +4,29 @@
   gap: var(--space-4);
 }
 
+.heroEmbed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+.heroHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.heroTitle {
+  font-size: var(--type-label);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps);
+  color: var(--color-text-muted);
+}
+
 .header {
   display: flex;
   flex-wrap: wrap;
@@ -30,6 +53,24 @@
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border-glass);
   overflow: hidden;
+}
+
+.stageHero {
+  min-height: 0;
+  aspect-ratio: 560 / 228;
+  border-color: var(--border-subtle);
+  background: color-mix(in srgb, var(--elev-base-fill) 78%, transparent);
+}
+
+.lensOrbAnchor {
+  position: absolute;
+  width: 15.5%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  z-index: 2;
+  display: grid;
+  place-items: center;
 }
 
 .svg {

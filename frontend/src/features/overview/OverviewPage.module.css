@@ -30,10 +30,10 @@
 }
 
 .heroLayout {
-  display: flex;
-  flex-direction: column-reverse;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
 .heroMain {
@@ -44,45 +44,11 @@
   min-width: 0;
 }
 
-.heroOrbSlot {
+.heroLensSlot {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  opacity: 0.44;
-  transform: scale(0.8);
-  margin: calc(-1 * var(--space-4)) 0;
-  pointer-events: none;
-}
-
-@supports (animation-timeline: view()) {
-  @media (min-width: 680px) {
-    .heroOrbSlot {
-      animation: orbParallax linear both;
-      animation-timeline: view();
-      animation-range: exit 0% exit 100%;
-    }
-
-    @keyframes orbParallax {
-      from {
-        transform: translate3d(0, 0, 0);
-      }
-      to {
-        transform: translate3d(0, -16px, 0);
-      }
-    }
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .heroOrbSlot {
-    animation: none !important;
-  }
-}
-
-:global(:root[data-parallax="off"]) .heroOrbSlot {
-  animation: none !important;
-  transform: none !important;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
 }
 
 .milestoneBurst {
@@ -120,15 +86,8 @@
   }
 
   .heroLayout {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     gap: var(--space-5);
-  }
-
-  .heroOrbSlot {
-    transform: none;
-    margin: 0;
   }
 }
 

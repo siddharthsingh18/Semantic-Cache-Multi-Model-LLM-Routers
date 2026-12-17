@@ -22,6 +22,7 @@ import { formatPercent, formatUsd } from "../../lib/format";
 import { recordGatewayEvent } from "../../lib/gatewayEvents";
 import { detectNewMilestone, type MilestoneEvent } from "../../lib/milestones";
 import { queryKeys, useGatewayConfig, useReplay, useReset, useStats } from "../../lib/queries";
+import type { RequestFlowBurst } from "../../components/RequestFlowDiagram";
 import { type GatewayRecord, isPopulatedStats } from "../../lib/types";
 import { useTransition } from "../../lib/useTransition";
 import type { KpiDetailKey } from "./KpiDetailModal";
@@ -156,6 +157,11 @@ export function OverviewPage() {
     blockSignal: 0,
     largeSignal: 0,
   });
+  const [flowDelta, setFlowDelta] = useState<RequestFlowBurst>({
+    seq: 0,
+    counts: {},
+    blocked: 0,
+  });
   const prevSnapshotRef = useRef<{
     ts: number;
     n: number;
@@ -163,6 +169,7 @@ export function OverviewPage() {
     blocked: number;
     large: number;
     errors: number;
+    split: Record<string, number>;
     saved: number;
     hitRate: number;
   } | null>(null);
@@ -194,6 +201,7 @@ export function OverviewPage() {
         blocked: curBlocked,
         large: curLarge,
         errors: curErrors,
+        split: populated.split,
         saved: savedTarget,
         hitRate: populated.hit_rate,
       };
@@ -216,6 +224,19 @@ export function OverviewPage() {
           detail: `${String(curErrors)} total cache or wrong-hit anomalies`,
         });
       }
+      const countsDelta: Record<string, number> = {};
+      for (const [tierKey, totalTier] of Object.entries(populated.split)) {
+        const prevTier = prev.split[tierKey] ?? 0;
+        if (totalTier > prevTier) {
+          countsDelta[tierKey] = totalTier - prevTier;
+        }
+      }
+      const blockedDelta = Math.max(0, curBlocked - prev.blocked);
+      setFlowDelta((d) => ({
+        seq: d.seq + 1,
+        counts: countsDelta,
+        blocked: blockedDelta,
+      }));
       setOrbTelemetry((s) => ({
         requestRate: rate,
         hitSignal: s.hitSignal + (curCache > prev.cache ? 1 : 0),
@@ -229,6 +250,7 @@ export function OverviewPage() {
         blocked: curBlocked,
         large: curLarge,
         errors: curErrors,
+        split: populated.split,
         saved: savedTarget,
         hitRate: populated.hit_rate,
       };
@@ -513,14 +535,26 @@ export function OverviewPage() {
                 </div>
               </div>
 
-              <div aria-hidden="true" className={styles.heroOrbSlot}>
-                <Suspense fallback={<Skeleton height="164px" variant="circle" width="164px" />}>
-                  <GatewayOrb
-                    blockSignal={orbTelemetry.blockSignal}
-                    hitSignal={orbTelemetry.hitSignal}
-                    largeSignal={orbTelemetry.largeSignal}
+              <div className={styles.heroLensSlot}>
+                <Suspense fallback={<Skeleton height="12rem" variant="rect" />}>
+                  <RequestFlowDiagram
+                    blocked={populated.blocked}
+                    burstDelta={flowDelta}
+                    lensCenterNode={
+                      <Suspense fallback={<Skeleton height="92px" variant="circle" width="92px" />}>
+                        <GatewayOrb
+                          blockSignal={orbTelemetry.blockSignal}
+                          hitSignal={orbTelemetry.hitSignal}
+                          largeSignal={orbTelemetry.largeSignal}
+                          requestRate={orbTelemetry.requestRate}
+                          size={92}
+                        />
+                      </Suspense>
+                    }
                     requestRate={orbTelemetry.requestRate}
-                    size={164}
+                    split={populated.split}
+                    tiers={config.data?.tiers}
+                    variant="hero"
                   />
                 </Suspense>
               </div>
@@ -761,25 +795,6 @@ export function OverviewPage() {
                     latencies={populated.latencies}
                     p50={populated.p50}
                     p95={populated.p95}
-                  />
-                </Suspense>
-              </ErrorBoundary>
-            </div>
-
-            <div className={styles.chartWide}>
-              <ErrorBoundary
-                compact
-                fallbackTitle="Request flow unavailable"
-                onRetry={() => {
-                  void stats.refetch();
-                }}
-              >
-                <Suspense fallback={<Skeleton height="12rem" variant="rect" />}>
-                  <RequestFlowDiagram
-                    blocked={populated.blocked}
-                    requestRate={orbTelemetry.requestRate}
-                    split={populated.split}
-                    tiers={config.data?.tiers}
                   />
                 </Suspense>
               </ErrorBoundary>

@@ -10,7 +10,6 @@
   border: 1px solid var(--elev-base-border);
   background: var(--elev-base-fill);
   box-shadow: var(--elev-base-shadow), var(--elev-base-highlight);
-  backdrop-filter: blur(var(--elev-base-blur));
   color: var(--color-text-primary);
   white-space: nowrap;
 }

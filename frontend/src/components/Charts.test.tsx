@@ -167,6 +167,22 @@ describe("Charts suite", () => {
       />,
     );
     expect(screen.getByTestId("request-flow-diagram")).toHaveAttribute("data-flow-mode", "static");
+    unmount();
+
+    mockMotion(false);
+    render(
+      <RequestFlowDiagram
+        blocked={2}
+        burstDelta={{ seq: 1, counts: { cache: 5, fast: 2, reasoner: 1 }, blocked: 2 }}
+        lensCenterNode={<span data-testid="custom-lens-core">Orb</span>}
+        requestRate={0}
+        split={{ cache: 70, fast: 20, reasoner: 10 }}
+        tiers={customTiers}
+        variant="hero"
+      />,
+    );
+    expect(screen.getByTestId("custom-lens-core")).toBeInTheDocument();
+    expect(screen.getByText("2 blocked")).toBeInTheDocument();
   });
 
   it("CacheHeatStrip exposes time-window heat cells and keyboard inspection", () => {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatPercent } from "../lib/format";
 import { useFrameBudget, useRegisterAnimation } from "../lib/frameBudget";
 import { useActiveMoodTheme } from "../lib/moodStore";
@@ -15,12 +15,21 @@ import { Skeleton } from "./Skeleton";
 
 export const MAX_FLOW_PARTICLES = 200;
 
+export interface RequestFlowBurst {
+  seq: number;
+  counts: Record<string, number>;
+  blocked: number;
+}
+
 export interface RequestFlowDiagramProps {
   split: Record<string, number>;
   blocked: number;
   requestRate: number;
   tiers?: ReadonlyArray<GatewayTierConfig>;
   loading?: boolean;
+  variant?: "standalone" | "hero";
+  lensCenterNode?: ReactNode;
+  burstDelta?: RequestFlowBurst;
 }
 
 interface LaneGeometry {
@@ -76,8 +85,8 @@ function resolveCssColor(varNameOrExpr: string, fallback: string): string {
 }
 
 /**
- * Interactive request-flow diagram showing a single prompt stream entering the
- * Oriel lens and splitting dynamically across cache + configured router tiers.
+ * Optical lens diagram showing live requests entering the Oriel prism and splitting
+ * accurately across cache, guard deflections, and configured model tiers.
  */
 export function RequestFlowDiagram({
   split,
@@ -85,6 +94,9 @@ export function RequestFlowDiagram({
   requestRate,
   tiers,
   loading = false,
+  variant = "standalone",
+  lensCenterNode,
+  burstDelta,
 }: RequestFlowDiagramProps) {
   const uid = useId();
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -95,6 +107,8 @@ export function RequestFlowDiagram({
   const budget = useFrameBudget();
   const [inView, setInView] = useState(true);
   const [focusedLane, setFocusedLane] = useState<string | null>(null);
+  const pendingBurstsRef = useRef<Array<{ laneKey: string; isBlock: boolean }>>([]);
+  const lastBurstSeqRef = useRef(0);
 
   const orderedMeta = useMemo(() => resolveOrderedTiers(tiers, split), [tiers, split]);
   const total = useMemo(
@@ -125,6 +139,31 @@ export function RequestFlowDiagram({
     });
   }, [orderedMeta, split, total]);
 
+  // Queue real delta requests whenever live traffic completes
+  useEffect(() => {
+    if (!burstDelta || burstDelta.seq === lastBurstSeqRef.current) return;
+    lastBurstSeqRef.current = burstDelta.seq;
+
+    const queued: Array<{ laneKey: string; isBlock: boolean }> = [];
+    const totalDelta =
+      Object.values(burstDelta.counts).reduce((a, b) => a + Math.max(0, b), 0) +
+      Math.max(0, burstDelta.blocked);
+    const scale = totalDelta > MAX_FLOW_PARTICLES ? MAX_FLOW_PARTICLES / totalDelta : 1;
+
+    for (const [key, cnt] of Object.entries(burstDelta.counts)) {
+      const n = cnt > 0 ? Math.max(1, Math.round(cnt * scale)) : 0;
+      for (let i = 0; i < n; i += 1) {
+        queued.push({ laneKey: key, isBlock: false });
+      }
+    }
+    const blockN = burstDelta.blocked > 0 ? Math.max(1, Math.round(burstDelta.blocked * scale)) : 0;
+    for (let i = 0; i < blockN; i += 1) {
+      queued.push({ laneKey: "small", isBlock: true });
+    }
+
+    pendingBurstsRef.current.push(...queued.slice(0, MAX_FLOW_PARTICLES));
+  }, [burstDelta]);
+
   useEffect(() => {
     const el = stageRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
@@ -142,27 +181,44 @@ export function RequestFlowDiagram({
 
   const targetCount = useMemo(() => {
     if (total === 0) return 0;
-    const baseline = 14 + Math.min(40, Math.round(total / 8));
+    if (requestRate <= 0.08 && focusedLane === null) {
+      return Math.min(MAX_FLOW_PARTICLES, pendingBurstsRef.current.length);
+    }
+    const baseline = 10 + Math.min(30, Math.round(total / 10));
     const rateBoost = Math.round(requestRate * 2.4);
     const raw = Math.max(6, Math.min(MAX_FLOW_PARTICLES, baseline + rateBoost));
     return Math.max(4, Math.min(MAX_FLOW_PARTICLES, Math.round(raw * budget.particleScale)));
-  }, [total, requestRate, budget.particleScale]);
+  }, [total, requestRate, focusedLane, budget.particleScale]);
+
+  const hasLiveWork =
+    requestRate > 0.08 ||
+    focusedLane !== null ||
+    pendingBurstsRef.current.length > 0;
 
   const flowAllowed = useRegisterAnimation(
     "request-flow",
-    !reducedMotion && visible && inView && total > 0 && !budget.saveData,
-    { priority: 60, heavyCanvas: true },
+    !reducedMotion && visible && inView && total > 0 && !budget.saveData && hasLiveWork,
+    { priority: variant === "hero" ? 95 : 60, heavyCanvas: true },
   );
 
   useEffect(() => {
-    if (reducedMotion || !visible || !inView || total === 0 || budget.saveData || !flowAllowed) {
-      return;
-    }
     const canvas = canvasRef.current;
     const stage = stageRef.current;
     if (!canvas || !stage) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+
+    if (
+      reducedMotion ||
+      !visible ||
+      !inView ||
+      total === 0 ||
+      budget.saveData ||
+      !flowAllowed
+    ) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
 
     const palette = lanes.map((l) => resolveCssColor(l.colorCssVar, "#7c5cff"));
     const amber = resolveCssColor("--color-accent-amber", "#fbbf24");
@@ -186,22 +242,41 @@ export function RequestFlowDiagram({
     const blockShare = total > 0 ? Math.min(0.35, blocked / total) : 0;
     const particles: Particle[] = [];
 
-    const spawn = (randomT = false): Particle => {
-      const laneIdx = pickLane();
-      const isCache = lanes[laneIdx]?.key === "cache";
-      const isBlocked = !isCache && Math.random() < blockShare;
+    const spawnFromSpec = (laneIdx: number, isBlocked: boolean, randomT: boolean): Particle => {
+      const isCache = lanes[laneIdx]?.key === "cache" && !isBlocked;
       return {
         t: randomT ? Math.random() : 0,
-        speed: isCache ? 0.52 + Math.random() * 0.25 : 0.36 + Math.random() * 0.2,
+        speed: isCache ? 0.62 + Math.random() * 0.2 : 0.44 + Math.random() * 0.18,
         laneIdx,
         kind: isCache ? "cache" : isBlocked ? "block" : "model",
-        color: isBlocked ? amber : palette[laneIdx],
+        color: isBlocked ? amber : palette[laneIdx] ?? whiteGlow,
         size: isCache ? 2.8 : isBlocked ? 3.2 : 2.5,
       };
     };
 
-    for (let i = 0; i < targetCount; i += 1) {
-      particles.push(spawn(true));
+    // Drain any real queued delta photons first
+    while (pendingBurstsRef.current.length > 0 && particles.length < MAX_FLOW_PARTICLES) {
+      const next = pendingBurstsRef.current.shift();
+      if (!next) break;
+      const matchedIdx = Math.max(
+        0,
+        lanes.findIndex((l) => l.key === next.laneKey),
+      );
+      const p = spawnFromSpec(matchedIdx, next.isBlock, false);
+      p.t = -(particles.length * 0.018);
+      particles.push(p);
+    }
+
+    const steadyTarget = requestRate > 0.08 || focusedLane !== null ? targetCount : 0;
+    while (particles.length < steadyTarget && particles.length < MAX_FLOW_PARTICLES) {
+      const laneIdx = pickLane();
+      const isBlocked = lanes[laneIdx]?.key !== "cache" && Math.random() < blockShare;
+      particles.push(spawnFromSpec(laneIdx, isBlocked, true));
+    }
+
+    if (particles.length === 0) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
     }
 
     let rafId = 0;
@@ -226,18 +301,29 @@ export function RequestFlowDiagram({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, rect.width, rect.height);
 
-      while (particles.length < targetCount && particles.length < MAX_FLOW_PARTICLES) {
-        particles.push(spawn(false));
-      }
-      if (particles.length > targetCount) {
-        particles.length = targetCount;
+      while (pendingBurstsRef.current.length > 0 && particles.length < MAX_FLOW_PARTICLES) {
+        const next = pendingBurstsRef.current.shift();
+        if (!next) break;
+        const matchedIdx = Math.max(
+          0,
+          lanes.findIndex((l) => l.key === next.laneKey),
+        );
+        particles.push(spawnFromSpec(matchedIdx, next.isBlock, false));
       }
 
-      for (let i = 0; i < particles.length; i += 1) {
+      const wantContinuous = requestRate > 0.08 || focusedLane !== null;
+      for (let i = particles.length - 1; i >= 0; i -= 1) {
         const p = particles[i];
         p.t += dt * p.speed;
+        if (p.t < 0) continue;
         if (p.t >= 1) {
-          particles[i] = spawn(false);
+          if (wantContinuous && particles.length <= steadyTarget) {
+            const laneIdx = pickLane();
+            const isBlocked = lanes[laneIdx]?.key !== "cache" && Math.random() < blockShare;
+            particles[i] = spawnFromSpec(laneIdx, isBlocked, false);
+          } else {
+            particles.splice(i, 1);
+          }
           continue;
         }
 
@@ -282,7 +368,12 @@ export function RequestFlowDiagram({
         }
       }
 
-      rafId = window.requestAnimationFrame(frame);
+      if (particles.length > 0 || pendingBurstsRef.current.length > 0 || wantContinuous) {
+        rafId = window.requestAnimationFrame(frame);
+      } else {
+        ctx.clearRect(0, 0, rect.width, rect.height);
+        rafId = 0;
+      }
     };
 
     rafId = window.requestAnimationFrame(frame);
@@ -296,11 +387,13 @@ export function RequestFlowDiagram({
     total,
     lanes,
     blocked,
+    requestRate,
     targetCount,
     focusedLane,
     activeTheme,
     budget.saveData,
     flowAllowed,
+    burstDelta?.seq,
   ]);
 
   if (loading) {
@@ -313,16 +406,20 @@ export function RequestFlowDiagram({
   }
 
   if (total === 0) {
+    const emptyGuide = (
+      <ChartEmptyGuide
+        description="Live traffic splits here into semantic cache and configured model tiers."
+        subTitle="No flow data"
+        variant="flow"
+      />
+    );
+    if (variant === "hero") return emptyGuide;
     return (
       <GlassCard className={styles.card} tint="neutral">
         <div className={styles.header}>
           <h3 className={styles.title}>Request flow</h3>
         </div>
-        <ChartEmptyGuide
-          description="Live traffic splits here into semantic cache and configured model tiers."
-          subTitle="No flow data"
-          variant="flow"
-        />
+        {emptyGuide}
       </GlassCard>
     );
   }
@@ -330,10 +427,14 @@ export function RequestFlowDiagram({
   const flowMode = reducedMotion ? "static" : visible && inView ? "active" : "paused";
   const activeLane = lanes.find((l) => l.key === focusedLane) ?? null;
 
-  return (
-    <GlassCard className={styles.card} tint="neutral">
-      <div className={styles.header}>
-        <h3 className={styles.title}>Request flow</h3>
+  const content = (
+    <>
+      <div className={variant === "hero" ? styles.heroHeader : styles.header}>
+        {variant === "hero" ? (
+          <h2 className={styles.heroTitle}>Live prism lens</h2>
+        ) : (
+          <h3 className={styles.title}>Request flow</h3>
+        )}
         <span className={styles.summary} data-testid="request-flow-summary">
           <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
             <PrismIcon name="cache" size={13} />
@@ -350,7 +451,7 @@ export function RequestFlowDiagram({
       </div>
 
       <div
-        className={styles.stage}
+        className={[styles.stage, variant === "hero" ? styles.stageHero : ""].filter(Boolean).join(" ")}
         data-flow-mode={flowMode}
         data-particle-cap={MAX_FLOW_PARTICLES}
         data-testid="request-flow-diagram"
@@ -426,19 +527,66 @@ export function RequestFlowDiagram({
             );
           })}
 
-          <circle cx={LENS_X} cy={LENS_Y} fill={`url(#${uid}-lens)`} r={34} />
-          <circle
-            cx={LENS_X}
-            cy={LENS_Y}
-            fill="var(--elev-overlay-fill)"
-            r={18}
-            stroke="var(--elev-overlay-border)"
-            strokeWidth={1.5}
-          />
-          <text className={styles.laneMeta} textAnchor="middle" x={LENS_X} y={LENS_Y + 32}>
+          {blocked > 0 && (
+            <g>
+              <line
+                stroke="var(--color-status-guard)"
+                strokeDasharray="2 2"
+                strokeWidth={1.5}
+                x1={LENS_X}
+                x2={LENS_X + 16}
+                y1={LENS_Y - 20}
+                y2={LENS_Y - 46}
+              />
+              <polygon
+                fill="var(--color-status-guard)"
+                points={`${String(LENS_X + 16)},${String(LENS_Y - 52)} ${String(LENS_X + 21)},${String(LENS_Y - 46)} ${String(LENS_X + 16)},${String(LENS_Y - 40)} ${String(LENS_X + 11)},${String(LENS_Y - 46)}`}
+              />
+              <text
+                className={styles.laneMeta}
+                fill="var(--color-status-guard)"
+                x={LENS_X + 26}
+                y={LENS_Y - 43}
+              >
+                {blocked} blocked
+              </text>
+            </g>
+          )}
+
+          {!lensCenterNode && (
+            <>
+              <circle cx={LENS_X} cy={LENS_Y} fill={`url(#${uid}-lens)`} r={34} />
+              <circle
+                cx={LENS_X}
+                cy={LENS_Y}
+                fill="var(--elev-overlay-fill)"
+                r={18}
+                stroke="var(--elev-overlay-border)"
+                strokeWidth={1.5}
+              />
+            </>
+          )}
+          <text
+            className={styles.laneMeta}
+            textAnchor="middle"
+            x={LENS_X}
+            y={lensCenterNode ? LENS_Y + 52 : LENS_Y + 32}
+          >
             Lens + Guard
           </text>
         </svg>
+
+        {lensCenterNode && (
+          <div
+            className={styles.lensOrbAnchor}
+            style={{
+              left: `${((LENS_X / VB_W) * 100).toFixed(2)}%`,
+              top: `${((LENS_Y / VB_H) * 100).toFixed(2)}%`,
+            }}
+          >
+            {lensCenterNode}
+          </div>
+        )}
 
         {!reducedMotion && <canvas aria-hidden="true" className={styles.canvas} ref={canvasRef} />}
       </div>
@@ -475,11 +623,7 @@ export function RequestFlowDiagram({
               >
                 <SemanticShape
                   kind={
-                    lane.key === "cache"
-                      ? "cache"
-                      : lane.key === "small"
-                        ? "small"
-                        : "large"
+                    lane.key === "cache" ? "cache" : lane.key === "small" ? "small" : "large"
                   }
                   size={12}
                 />
@@ -502,15 +646,25 @@ export function RequestFlowDiagram({
           </tr>
         </thead>
         <tbody>
-          {lanes.map((l) => (
-            <tr key={l.key}>
-              <td>{l.label}</td>
-              <td>{l.count}</td>
-              <td>{formatPercent(l.fraction)}</td>
+          {lanes.map((lane) => (
+            <tr key={lane.key}>
+              <td>{lane.label}</td>
+              <td>{lane.count}</td>
+              <td>{formatPercent(lane.fraction)}</td>
             </tr>
           ))}
         </tbody>
       </table>
+    </>
+  );
+
+  if (variant === "hero") {
+    return <div className={styles.heroEmbed}>{content}</div>;
+  }
+
+  return (
+    <GlassCard className={styles.card} tint="neutral">
+      {content}
     </GlassCard>
   );
 }
