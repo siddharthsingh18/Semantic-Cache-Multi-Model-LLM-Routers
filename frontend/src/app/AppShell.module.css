@@ -286,7 +286,53 @@
   width: 100%;
   max-width: var(--container-max);
   margin: 0 auto;
-  padding: var(--space-6);
+  padding: var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .content {
+    padding: var(--space-6);
+  }
+}
+
+@media (min-width: 768px) and (max-width: 899px) {
+  .layout {
+    flex-direction: column;
+  }
+
+  .rail {
+    position: sticky;
+    top: 0;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    z-index: var(--z-nav);
+    width: 100%;
+    padding: var(--space-2) var(--space-4);
+    border-radius: 0;
+    border-top: 0;
+    border-left: 0;
+    border-right: 0;
+    box-shadow: none;
+  }
+
+  .navList {
+    max-width: 560px;
+    margin: 0 auto;
+  }
+
+  .navItem {
+    font-size: var(--font-size-xs);
+    gap: var(--space-2);
+  }
+
+  .workspace {
+    padding-bottom: var(--space-8);
+  }
+
+  .topBar {
+    position: static;
+  }
 }
 
 @media (min-width: 900px) {

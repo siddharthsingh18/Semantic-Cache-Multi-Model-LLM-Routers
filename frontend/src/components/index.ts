@@ -35,6 +35,7 @@ export {
 } from "./RequestFlowDiagram";
 export { SendMorphButton, type SendMorphButtonProps } from "./SendMorphButton";
 export { Skeleton, type SkeletonProps, type SkeletonVariant } from "./Skeleton";
+export { Sparkline, type SparklineProps, type SparklineTone } from "./Sparkline";
 export { Spinner, type SpinnerProps, type SpinnerSize } from "./Spinner";
 export { Switch, type SwitchProps } from "./Switch";
 export { Tabs, type TabItem, type TabsProps } from "./Tabs";
