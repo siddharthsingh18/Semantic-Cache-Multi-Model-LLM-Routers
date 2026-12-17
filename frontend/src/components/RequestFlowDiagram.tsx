@@ -6,7 +6,7 @@ import { resolveOrderedTiers } from "../lib/tiers";
 import type { GatewayTierConfig } from "../lib/types";
 import { useDocumentVisible } from "../lib/useDocumentVisible";
 import { useReducedMotion } from "../lib/useMediaQuery";
-import { EmptyState } from "./EmptyState";
+import { ChartEmptyGuide } from "./ChartEmptyGuide";
 import { GlassCard } from "./GlassCard";
 import { PrismIcon } from "./PrismIcon";
 import styles from "./RequestFlowDiagram.module.css";
@@ -318,10 +318,10 @@ export function RequestFlowDiagram({
         <div className={styles.header}>
           <h3 className={styles.title}>Request flow</h3>
         </div>
-        <EmptyState
+        <ChartEmptyGuide
           description="Live traffic splits here into semantic cache and configured model tiers."
-          headingLevel="h3"
-          title="No flow data"
+          subTitle="No flow data"
+          variant="flow"
         />
       </GlassCard>
     );

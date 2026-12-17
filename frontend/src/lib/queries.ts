@@ -12,12 +12,15 @@ import {
   sendFeedback,
 } from "./api";
 import { computePollIntervalMs, useConnectionStatus } from "./connectionStore";
-import type {
-  AdminPurgeRequest,
-  AskRequest,
-  FeedbackRequest,
-  ReplayRequest,
-  ResetRequest,
+import { recordGatewayEvent } from "./gatewayEvents";
+import {
+  type AdminPurgeRequest,
+  type AskRequest,
+  type FeedbackRequest,
+  isPopulatedStats,
+  type ReplayRequest,
+  type ResetRequest,
+  type StatsResponse,
 } from "./types";
 import { useDocumentVisible } from "./useDocumentVisible";
 
@@ -101,6 +104,16 @@ export function useReplay() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (req: ReplayRequest = { n: 300 }) => replayTraffic(req),
+    onMutate: (req) => {
+      const prevStats = qc.getQueryData<StatsResponse>(queryKeys.stats);
+      const count = isPopulatedStats(prevStats) ? prevStats.cum_cost.length : 1;
+      recordGatewayEvent({
+        kind: "replay",
+        sampleIndex: Math.max(1, count),
+        label: `Replay +${String(req.n ?? 300)} started`,
+        detail: `Queued ${String(req.n ?? 300)} benchmark prompts`,
+      });
+    },
     onSuccess: async () => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: queryKeys.stats }),
@@ -114,7 +127,22 @@ export function useReset() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (req: ResetRequest) => resetGateway(req),
-    onSuccess: async () => {
+    onSuccess: async (_data, req) => {
+      if (typeof req.guard === "boolean") {
+        recordGatewayEvent({
+          kind: "guard",
+          sampleIndex: 1,
+          label: req.guard ? "Slot guard on" : "Slot guard off",
+          detail: `Gateway reset with slot guard ${req.guard ? "enabled" : "disabled"}`,
+        });
+      } else {
+        recordGatewayEvent({
+          kind: "reset",
+          sampleIndex: 1,
+          label: "Gateway reset",
+          detail: "Cleared cache and telemetry window",
+        });
+      }
       await Promise.all([
         qc.invalidateQueries({ queryKey: queryKeys.stats }),
         qc.invalidateQueries({ queryKey: queryKeys.log }),

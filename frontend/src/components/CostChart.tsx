@@ -1,44 +1,62 @@
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatUsd } from "../lib/format";
+import { type GatewayChartEvent, useGatewayEvents } from "../lib/gatewayEvents";
 import { useContainerWidth } from "../lib/useContainerWidth";
 import { useReducedMotion } from "../lib/useMediaQuery";
+import { ChartEmptyGuide } from "./ChartEmptyGuide";
 import styles from "./Charts.module.css";
-import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
 import { GlassCard } from "./GlassCard";
-import { SemanticShape } from "./SemanticShape";
 import { Skeleton } from "./Skeleton";
 
 export interface CostChartProps {
   cumCost: number[];
   cumBase: number[];
   baselineEstimated?: boolean;
+  events?: ReadonlyArray<GatewayChartEvent>;
   loading?: boolean;
   error?: unknown;
   onRetry?: () => void;
 }
 
-const HEIGHT = 220;
-const PAD = { top: 20, right: 16, bottom: 28, left: 52 };
+const HEIGHT = 232;
+const PAD = { top: 24, right: 112, bottom: 32, left: 56 };
+
+function eventColor(kind: GatewayChartEvent["kind"]): string {
+  switch (kind) {
+    case "replay":
+      return "var(--color-accent-violet)";
+    case "guard":
+      return "var(--color-status-guard)";
+    case "error_spike":
+      return "var(--color-status-danger)";
+    case "reset":
+    default:
+      return "var(--color-text-muted)";
+  }
+}
 
 export function CostChart({
   cumCost,
   cumBase,
   baselineEstimated = false,
+  events,
   loading = false,
   error,
   onRetry,
 }: CostChartProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const width = useContainerWidth(wrapRef, 520);
+  const width = useContainerWidth(wrapRef, 560);
   const reducedMotion = useReducedMotion();
+  const storeEvents = useGatewayEvents();
   const uid = useId();
   const gradId = `${uid}-area`;
   const strokeGradId = `${uid}-stroke`;
   const glowFilterId = `${uid}-glow`;
 
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
-  const [hoveredLegend, setHoveredLegend] = useState<"gateway" | "baseline" | null>(null);
+  const [hoveredSeries, setHoveredSeries] = useState<"gateway" | "baseline" | null>(null);
+  const [activeEventId, setActiveEventId] = useState<string | null>(null);
   const [pulseSeq, setPulseSeq] = useState(0);
   const prevLenRef = useRef(0);
 
@@ -50,6 +68,18 @@ export function CostChart({
     }
     prevLenRef.current = count;
   }, [count, reducedMotion]);
+
+  const visibleEvents = useMemo(() => {
+    if (count === 0) return [];
+    const source = events ?? storeEvents;
+    return source
+      .filter((ev) => ev.sampleIndex <= count + 1)
+      .slice(-6)
+      .map((ev) => ({
+        ...ev,
+        clampedIdx: Math.min(count - 1, Math.max(0, ev.sampleIndex - 1)),
+      }));
+  }, [count, events, storeEvents]);
 
   if (loading) {
     return (
@@ -77,10 +107,10 @@ export function CostChart({
         <div className={styles.header}>
           <h3 className={styles.title}>Cumulative spend</h3>
         </div>
-        <EmptyState
+        <ChartEmptyGuide
           description="Compare gateway spend against the always-large baseline once requests run."
-          headingLevel="h3"
-          title="No spend data"
+          subTitle="No spend data"
+          variant="line"
         />
       </GlassCard>
     );
@@ -116,8 +146,18 @@ export function CostChart({
   const displayIdx = activeIdx !== null ? Math.min(count - 1, activeIdx) : count - 1;
   const finalCost = cumCost[count - 1];
   const finalBase = cumBase[count - 1];
-  const dimGateway = hoveredLegend === "baseline";
-  const dimBaseline = hoveredLegend === "gateway";
+  const dimGateway = hoveredSeries === "baseline";
+  const dimBaseline = hoveredSeries === "gateway";
+
+  const endX = xAt(count - 1);
+  let baseLabelY = yAt(finalBase);
+  let costLabelY = yAt(finalCost);
+  if (Math.abs(costLabelY - baseLabelY) < 18) {
+    baseLabelY = Math.max(PAD.top + 10, baseLabelY - 9);
+    costLabelY = Math.min(PAD.top + plotH - 4, baseLabelY + 18);
+  }
+
+  const activeEvent = visibleEvents.find((ev) => ev.id === activeEventId) ?? null;
 
   const handleKeyDown = (event: KeyboardEvent<SVGSVGElement>) => {
     const cur = activeIdx ?? count - 1;
@@ -147,10 +187,16 @@ export function CostChart({
       </div>
 
       <div className={styles.wrap} ref={wrapRef}>
-        {activeIdx !== null && (
+        {activeEvent ? (
           <div className={styles.frostedTooltip} role="presentation">
-            #{displayIdx + 1}: {formatUsd(cumCost[displayIdx])} vs {formatUsd(cumBase[displayIdx])}
+            {activeEvent.label} · {activeEvent.detail} (#{activeEvent.clampedIdx + 1})
           </div>
+        ) : (
+          activeIdx !== null && (
+            <div className={styles.frostedTooltip} role="presentation">
+              #{displayIdx + 1}: {formatUsd(cumCost[displayIdx])} vs {formatUsd(cumBase[displayIdx])}
+            </div>
+          )
         )}
         <svg
           aria-label={`Cumulative spend chart: Gateway ${formatUsd(finalCost)} vs always-large baseline ${formatUsd(finalBase)}. Use left and right arrow keys to inspect samples.`}
@@ -171,7 +217,7 @@ export function CostChart({
         >
           <defs>
             <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-tier-cache)" stopOpacity="0.24" />
+              <stop offset="0%" stopColor="var(--color-tier-cache)" stopOpacity="0.22" />
               <stop offset="100%" stopColor="var(--color-tier-cache)" stopOpacity="0" />
             </linearGradient>
             <linearGradient id={strokeGradId} x1="0" x2="1" y1="0" y2="0">
@@ -182,6 +228,13 @@ export function CostChart({
               <feGaussianBlur stdDeviation="2.5" />
             </filter>
           </defs>
+
+          <text className={styles.axisUnit} x={PAD.left} y={13}>
+            USD ($)
+          </text>
+          <text className={styles.axisUnit} textAnchor="end" x={PAD.left + plotW} y={HEIGHT - 6}>
+            Requests (1–{count.toLocaleString()})
+          </text>
 
           {[0, 0.5, 1].map((frac) => {
             const y = PAD.top + plotH * (1 - frac);
@@ -239,7 +292,7 @@ export function CostChart({
           {!reducedMotion && pulseSeq > 0 && (
             <circle
               className={`${styles.liveHeadRing} ${styles.liveHeadPulse}`}
-              cx={xAt(count - 1)}
+              cx={endX}
               cy={yAt(finalCost)}
               key={pulseSeq}
               r={7}
@@ -257,61 +310,95 @@ export function CostChart({
             fill="var(--color-text-muted)"
             r={3.5}
           />
-        </svg>
-      </div>
 
-      <div aria-label="Spend chart series legend" className={styles.legend} role="group">
-        <button
-          className={[styles.legendBtn, hoveredLegend === "gateway" ? styles.legendBtnActive : ""]
-            .filter(Boolean)
-            .join(" ")}
-          onBlur={() => {
-            setHoveredLegend(null);
-          }}
-          onFocus={() => {
-            setHoveredLegend("gateway");
-          }}
-          onMouseEnter={() => {
-            setHoveredLegend("gateway");
-          }}
-          onMouseLeave={() => {
-            setHoveredLegend(null);
-          }}
-          type="button"
-        >
-          <span style={{ color: "var(--color-tier-cache)", display: "inline-flex" }}>
-            <SemanticShape kind="cache" size={12} />
-          </span>
-          <span>Gateway ({formatUsd(finalCost)})</span>
-        </button>
-        <button
-          className={[styles.legendBtn, hoveredLegend === "baseline" ? styles.legendBtnActive : ""]
-            .filter(Boolean)
-            .join(" ")}
-          onBlur={() => {
-            setHoveredLegend(null);
-          }}
-          onFocus={() => {
-            setHoveredLegend("baseline");
-          }}
-          onMouseEnter={() => {
-            setHoveredLegend("baseline");
-          }}
-          onMouseLeave={() => {
-            setHoveredLegend(null);
-          }}
-          type="button"
-        >
-          <span style={{ color: "var(--color-text-muted)", display: "inline-flex" }}>
-            <SemanticShape kind="baseline" size={12} />
-          </span>
-          <span>Baseline ({formatUsd(finalBase)})</span>
-        </button>
+          {visibleEvents.map((ev) => {
+            const ex = xAt(ev.clampedIdx);
+            const ey = yAt(cumCost[ev.clampedIdx]);
+            const col = eventColor(ev.kind);
+            return (
+              <g
+                aria-label={`Event at request ${String(ev.clampedIdx + 1)}: ${ev.label}`}
+                className={styles.eventPin}
+                data-testid={`cost-event-${ev.kind}`}
+                key={ev.id}
+                onBlur={() => {
+                  setActiveEventId(null);
+                }}
+                onFocus={() => {
+                  setActiveEventId(ev.id);
+                }}
+                onMouseEnter={() => {
+                  setActiveEventId(ev.id);
+                }}
+                onMouseLeave={() => {
+                  setActiveEventId(null);
+                }}
+                role="button"
+                tabIndex={0}
+              >
+                <line
+                  stroke={col}
+                  strokeDasharray="2 2"
+                  strokeOpacity="0.65"
+                  strokeWidth="1"
+                  x1={ex}
+                  x2={ex}
+                  y1={ey}
+                  y2={PAD.top + plotH}
+                />
+                <polygon
+                  fill={col}
+                  points={`${ex.toFixed(1)},${(ey - 6).toFixed(1)} ${(ex + 5).toFixed(1)},${ey.toFixed(1)} ${ex.toFixed(1)},${(ey + 6).toFixed(1)} ${(ex - 5).toFixed(1)},${ey.toFixed(1)}`}
+                />
+              </g>
+            );
+          })}
+
+          <g
+            onMouseEnter={() => {
+              setHoveredSeries("baseline");
+            }}
+            onMouseLeave={() => {
+              setHoveredSeries(null);
+            }}
+            opacity={dimBaseline ? 0.35 : 1}
+          >
+            <text
+              className={styles.directLabel}
+              dominantBaseline="middle"
+              fill="var(--color-text-muted)"
+              x={endX + 8}
+              y={baseLabelY}
+            >
+              Base {formatUsd(finalBase)}
+            </text>
+          </g>
+          <g
+            onMouseEnter={() => {
+              setHoveredSeries("gateway");
+            }}
+            onMouseLeave={() => {
+              setHoveredSeries(null);
+            }}
+            opacity={dimGateway ? 0.35 : 1}
+          >
+            <text
+              className={styles.directLabel}
+              dominantBaseline="middle"
+              fill="var(--color-tier-cache)"
+              x={endX + 8}
+              y={costLabelY}
+            >
+              Oriel {formatUsd(finalCost)}
+            </text>
+          </g>
+        </svg>
       </div>
 
       <div aria-live="polite" className={styles.readout}>
         Sample {displayIdx + 1}/{count}: Gateway {formatUsd(cumCost[displayIdx])} · Baseline{" "}
         {formatUsd(cumBase[displayIdx])}
+        {activeEvent ? ` · ${activeEvent.label}` : ""}
       </div>
 
       <table className="srOnly">

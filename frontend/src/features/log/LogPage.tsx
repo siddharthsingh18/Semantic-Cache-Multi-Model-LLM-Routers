@@ -170,7 +170,23 @@ export function LogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const [filter, setFilter] = useState<LogFilter>("all");
+  const urlFilter = searchParams.get("filter") ?? "all";
+  const [filter, setFilterState] = useState<LogFilter>(urlFilter);
+  useEffect(() => {
+    setFilterState(urlFilter);
+  }, [urlFilter]);
+  const setFilter = (next: LogFilter) => {
+    setFilterState(next);
+    setSearchParams(
+      (prev) => {
+        const updated = new URLSearchParams(prev);
+        if (next === "all") updated.delete("filter");
+        else updated.set("filter", next);
+        return updated;
+      },
+      { replace: true },
+    );
+  };
   const [search, setSearch] = useState("");
   const selectedId = searchParams.get("row");
   const [sharedRowId, setSharedRowId] = useState<string | null>(selectedId);

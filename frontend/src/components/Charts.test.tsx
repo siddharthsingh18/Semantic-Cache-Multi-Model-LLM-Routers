@@ -30,14 +30,29 @@ describe("Charts suite", () => {
     mockMotion(true);
     const onRetry = vi.fn();
 
+    const events = [
+      {
+        id: "ev-1",
+        ts: 1700000000000,
+        kind: "replay" as const,
+        sampleIndex: 2,
+        label: "Replay +300 started",
+        detail: "Queued 300 benchmark prompts",
+      },
+    ];
     const { rerender } = render(
-      <CostChart cumBase={[1, 2.5, 5.23]} cumCost={[0.1, 0.3, 0.53]} baselineEstimated />,
+      <CostChart cumBase={[1, 2.5, 5.23]} cumCost={[0.1, 0.3, 0.53]} baselineEstimated events={events} />,
     );
     expect(screen.getByTestId("cost-chart-summary")).toHaveTextContent(
       "Gateway $0.53 vs Baseline $5.23 (est.)",
     );
     expect(screen.getByText("Sample 3/3: Gateway $0.53 · Baseline $5.23")).toBeInTheDocument();
     expect(screen.getByRole("table", { name: "Cumulative spend series" })).toBeInTheDocument();
+
+    const eventPin = screen.getByTestId("cost-event-replay");
+    fireEvent.focus(eventPin);
+    expect(screen.getByText(/Queued 300 benchmark prompts/)).toBeInTheDocument();
+    fireEvent.blur(eventPin);
 
     const svg = screen.getByRole("img", { name: /Cumulative spend chart/ });
     svg.focus();
@@ -49,6 +64,7 @@ describe("Charts suite", () => {
     expect(screen.getByText("Sample 3/3: Gateway $0.53 · Baseline $5.23")).toBeInTheDocument();
 
     rerender(<CostChart cumBase={[]} cumCost={[]} />);
+    expect(screen.getByText("No data yet")).toBeInTheDocument();
     expect(screen.getByText("No spend data")).toBeInTheDocument();
 
     rerender(

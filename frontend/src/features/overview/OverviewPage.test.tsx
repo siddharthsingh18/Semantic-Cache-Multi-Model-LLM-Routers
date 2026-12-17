@@ -164,6 +164,13 @@ describe("OverviewPage", () => {
       "p50 4 ms · p95 280 ms (2 samples)",
     );
 
+    const insightsRegion = screen.getByTestId("overview-insights");
+    expect(insightsRegion).toHaveTextContent("14 near-misses blocked");
+    expect(screen.getByRole("link", { name: /14 near-misses blocked/i })).toHaveAttribute(
+      "href",
+      "/log?filter=blocked",
+    );
+
     await user.click(screen.getByRole("button", { name: "Guard on" }));
     await waitFor(() => {
       expect(resetBody).toBe(JSON.stringify({ guard: false }));

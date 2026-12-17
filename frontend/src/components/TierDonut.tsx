@@ -2,8 +2,8 @@ import { useId, useState } from "react";
 import { formatPercent } from "../lib/format";
 import { resolveOrderedTiers } from "../lib/tiers";
 import type { GatewayTierConfig } from "../lib/types";
+import { ChartEmptyGuide } from "./ChartEmptyGuide";
 import styles from "./Charts.module.css";
-import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
 import { GlassCard } from "./GlassCard";
 import { SemanticShape } from "./SemanticShape";
@@ -17,8 +17,11 @@ export interface TierDonutProps {
   onRetry?: () => void;
 }
 
-const SIZE = 180;
-const RADIUS = 66;
+const SIZE = 216;
+const CX = SIZE / 2;
+const CY = SIZE / 2;
+const RADIUS = 58;
+const LABEL_RADIUS = 85;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 export function TierDonut({ split, tiers, loading = false, error, onRetry }: TierDonutProps) {
@@ -59,10 +62,10 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
         <div className={styles.header}>
           <h3 className={styles.title}>Tier split</h3>
         </div>
-        <EmptyState
+        <ChartEmptyGuide
           description="Tier split appears once traffic reaches cache or configured model endpoints."
-          headingLevel="h3"
-          title="No tier data"
+          subTitle="No tier data"
+          variant="donut"
         />
       </GlassCard>
     );
@@ -72,6 +75,7 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
   const segments = entries.map(([key, count]) => {
     const fraction = count / total;
     const len = fraction * CIRCUMFERENCE;
+    const midAngleRad = ((cumulativeOffset + len / 2) / CIRCUMFERENCE) * 2 * Math.PI - Math.PI / 2;
     const meta = metaMap.get(key);
     const seg = {
       key,
@@ -82,6 +86,8 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
       fraction,
       len,
       offset: cumulativeOffset,
+      labelX: CX + Math.cos(midAngleRad) * LABEL_RADIUS,
+      labelY: CY + Math.sin(midAngleRad) * LABEL_RADIUS,
     };
     cumulativeOffset += len;
     return seg;
@@ -122,41 +128,53 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
             </filter>
           </defs>
           <circle
-            cx={SIZE / 2}
-            cy={SIZE / 2}
+            cx={CX}
+            cy={CY}
             fill="none"
             r={RADIUS}
             stroke="var(--color-border-glass)"
-            strokeWidth={18}
+            strokeWidth={16}
           />
           {segments.map((seg) => {
             const dimmed = focusTier !== null && focusTier !== seg.key;
             return (
               <g key={seg.key} opacity={dimmed ? 0.28 : 1}>
                 <circle
-                  cx={SIZE / 2}
-                  cy={SIZE / 2}
+                  cx={CX}
+                  cy={CY}
                   fill="none"
                   filter={`url(#${glowId})`}
-                  opacity={0.42}
-                  r={RADIUS}
-                  stroke={seg.colorCssVar}
-                  strokeDasharray={`${String(seg.len)} ${String(CIRCUMFERENCE - seg.len)}`}
-                  strokeDashoffset={-seg.offset}
-                  strokeWidth={20}
-                  transform={`rotate(-90 ${String(SIZE / 2)} ${String(SIZE / 2)})`}
-                />
-                <circle
-                  cx={SIZE / 2}
-                  cy={SIZE / 2}
-                  fill="none"
+                  opacity={0.38}
                   r={RADIUS}
                   stroke={seg.colorCssVar}
                   strokeDasharray={`${String(seg.len)} ${String(CIRCUMFERENCE - seg.len)}`}
                   strokeDashoffset={-seg.offset}
                   strokeWidth={18}
-                  transform={`rotate(-90 ${String(SIZE / 2)} ${String(SIZE / 2)})`}
+                  transform={`rotate(-90 ${String(CX)} ${String(CY)})`}
                 />
+                <circle
+                  cx={CX}
+                  cy={CY}
+                  fill="none"
+                  r={RADIUS}
+                  stroke={seg.colorCssVar}
+                  strokeDasharray={`${String(seg.len)} ${String(CIRCUMFERENCE - seg.len)}`}
+                  strokeDashoffset={-seg.offset}
+                  strokeWidth={16}
+                  transform={`rotate(-90 ${String(CX)} ${String(CY)})`}
+                />
+                {seg.fraction >= 0.06 && (
+                  <text
+                    className={styles.directLabel}
+                    dominantBaseline="middle"
+                    fill={seg.colorCssVar}
+                    textAnchor="middle"
+                    x={seg.labelX}
+                    y={seg.labelY}
+                  >
+                    {formatPercent(seg.fraction)}
+                  </text>
+                )}
               </g>
             );
           })}
@@ -164,8 +182,8 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
             className={styles.donutCenterNum}
             dominantBaseline="middle"
             textAnchor="middle"
-            x={SIZE / 2}
-            y={SIZE / 2 - 6}
+            x={CX}
+            y={CY - 6}
           >
             {centerMain}
           </text>
@@ -173,14 +191,14 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
             className={styles.donutCenterLabel}
             dominantBaseline="middle"
             textAnchor="middle"
-            x={SIZE / 2}
-            y={SIZE / 2 + 16}
+            x={CX}
+            y={CY + 16}
           >
             {centerSub}
           </text>
         </svg>
 
-        <div aria-label="Tier split legend" className={styles.legend} role="group">
+        <div aria-label="Tier split breakdown" className={styles.legend} role="group">
           {segments.map((seg) => {
             const isSelected = selectedTier === seg.key;
             const dimmed = hoveredTier !== null && hoveredTier !== seg.key;
@@ -218,11 +236,7 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
                 >
                   <SemanticShape
                     kind={
-                      seg.key === "cache"
-                        ? "cache"
-                        : seg.key === "small"
-                          ? "small"
-                          : "large"
+                      seg.key === "cache" ? "cache" : seg.key === "small" ? "small" : "large"
                     }
                     size={12}
                   />

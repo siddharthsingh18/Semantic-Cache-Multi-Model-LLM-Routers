@@ -321,9 +321,120 @@
 }
 
 .kpiSub {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
   font-size: var(--type-caption);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
+}
+
+.kpiDeltaIcon {
+  flex-shrink: 0;
+}
+
+.kpiJudgeTag {
+  font-family: var(--font-mono);
+  font-size: var(--type-mono);
+  opacity: 0.88;
+}
+
+.judge_favorable {
+  color: var(--color-tier-cache);
+}
+
+.judge_watch {
+  color: var(--color-status-guard);
+}
+
+.judge_neutral {
+  color: var(--color-text-muted);
+}
+
+.insightsGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+@media (min-width: 760px) {
+  .insightsGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.insightLink {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: var(--touch-min);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--elev-base-fill);
+  box-shadow: var(--elev-base-shadow);
+  text-decoration: none;
+  color: var(--color-text-primary);
+  transition:
+    border-color var(--duration-tap) var(--ease-out-expo),
+    background-color var(--duration-tap) var(--ease-out-expo);
+}
+
+.insightLink:hover {
+  border-color: var(--border-emphasis);
+  background: var(--elev-raised-fill-hover);
+}
+
+.insightLink:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.insightHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.insightIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+.insightPos {
+  color: var(--color-tier-cache);
+  background: color-mix(in srgb, var(--color-tier-cache) 14%, transparent);
+}
+
+.insightWarn {
+  color: var(--color-status-guard);
+  background: color-mix(in srgb, var(--color-status-guard) 16%, transparent);
+}
+
+.insightHeadline {
+  font-size: var(--type-label);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.insightDetail {
+  margin: 0;
+  font-size: var(--type-caption);
+  color: var(--color-text-muted);
+}
+
+.insightAction {
+  margin-top: auto;
+  padding-top: var(--space-1);
+  font-size: var(--type-caption);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-accent-teal);
 }
 
 .ctaLink {

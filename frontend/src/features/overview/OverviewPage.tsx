@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -12,18 +13,25 @@ import { ErrorState } from "../../components/ErrorState";
 import { GlassCard } from "../../components/GlassCard";
 import { HeadlineReveal } from "../../components/HeadlineReveal";
 import { OdometerCounter } from "../../components/OdometerCounter";
+import { PrismIcon } from "../../components/PrismIcon";
 import { Skeleton } from "../../components/Skeleton";
 import { Sparkline } from "../../components/Sparkline";
 import type { ToastAction, ToastTone } from "../../components/Toast";
 import { useConnectionStatus } from "../../lib/connectionStore";
 import { formatPercent, formatUsd } from "../../lib/format";
+import { recordGatewayEvent } from "../../lib/gatewayEvents";
 import { detectNewMilestone, type MilestoneEvent } from "../../lib/milestones";
-import { useGatewayConfig, useReplay, useReset, useStats } from "../../lib/queries";
-import { isPopulatedStats } from "../../lib/types";
+import { queryKeys, useGatewayConfig, useReplay, useReset, useStats } from "../../lib/queries";
+import { type GatewayRecord, isPopulatedStats } from "../../lib/types";
 import { useTransition } from "../../lib/useTransition";
 import type { KpiDetailKey } from "./KpiDetailModal";
 import styles from "./OverviewPage.module.css";
-import { computeOverviewTrends } from "./overviewTrends";
+import {
+  computeOverviewInsights,
+  computeOverviewTrends,
+  type DeltaDirection,
+  type DeltaJudgment,
+} from "./overviewTrends";
 
 const GatewayOrb = lazy(() =>
   import("../../components/GatewayOrb").then((m) => ({ default: m.GatewayOrb })),
@@ -57,7 +65,30 @@ interface OverviewToastState {
 
 const KPI_KEYS = new Set<KpiDetailKey>(["requests", "hit_rate", "blocked", "latency", "accuracy"]);
 
+function KpiDelta({
+  direction,
+  judgment,
+  text,
+}: {
+  direction: DeltaDirection;
+  judgment: DeltaJudgment;
+  text: string;
+}) {
+  const iconName =
+    direction === "up" ? "chevronUp" : direction === "down" ? "chevronDown" : "router";
+  const statusWord =
+    judgment === "favorable" ? "good" : judgment === "watch" ? "watch" : "steady";
+  return (
+    <span className={`${styles.kpiSub} ${styles[`judge_${judgment}`]}`}>
+      <PrismIcon className={styles.kpiDeltaIcon} name={iconName} size={13} />
+      <span>{text}</span>
+      {judgment !== "neutral" && <span className={styles.kpiJudgeTag}>({statusWord})</span>}
+    </span>
+  );
+}
+
 export function OverviewPage() {
+  const qc = useQueryClient();
   const stats = useStats();
   const config = useGatewayConfig();
   const conn = useConnectionStatus();
@@ -131,6 +162,7 @@ export function OverviewPage() {
     cache: number;
     blocked: number;
     large: number;
+    errors: number;
     saved: number;
     hitRate: number;
   } | null>(null);
@@ -142,6 +174,7 @@ export function OverviewPage() {
   const curCache = populated?.split.cache ?? 0;
   const curBlocked = populated?.blocked ?? 0;
   const curLarge = populated?.split.large ?? 0;
+  const curErrors = (populated?.wrong_cache_hits ?? 0) + (populated?.cache_errors ?? 0);
 
   useEffect(() => {
     const now = Date.now();
@@ -160,6 +193,7 @@ export function OverviewPage() {
         cache: curCache,
         blocked: curBlocked,
         large: curLarge,
+        errors: curErrors,
         saved: savedTarget,
         hitRate: populated.hit_rate,
       };
@@ -174,6 +208,14 @@ export function OverviewPage() {
         setMilestoneToast(crossed);
         setMilestoneBurst(true);
       }
+      if (curErrors > prev.errors) {
+        recordGatewayEvent({
+          kind: "error_spike",
+          sampleIndex: Math.max(1, populated.cum_cost.length),
+          label: `Error spike (+${String(curErrors - prev.errors)})`,
+          detail: `${String(curErrors)} total cache or wrong-hit anomalies`,
+        });
+      }
       setOrbTelemetry((s) => ({
         requestRate: rate,
         hitSignal: s.hitSignal + (curCache > prev.cache ? 1 : 0),
@@ -186,6 +228,7 @@ export function OverviewPage() {
         cache: curCache,
         blocked: curBlocked,
         large: curLarge,
+        errors: curErrors,
         saved: savedTarget,
         hitRate: populated.hit_rate,
       };
@@ -196,7 +239,7 @@ export function OverviewPage() {
           : { ...s, requestRate: 0 },
       );
     }
-  }, [populated, curN, curCache, curBlocked, curLarge, savedTarget, reducedMotion]);
+  }, [populated, curN, curCache, curBlocked, curLarge, curErrors, savedTarget, reducedMotion]);
 
   const guardEnabled = populated?.guard ?? true;
 
@@ -286,6 +329,8 @@ export function OverviewPage() {
     : "Cache hits, guard checks, and routed spend in one view.";
 
   const trends = populated ? computeOverviewTrends(populated) : null;
+  const cachedLogRows = qc.getQueryData<GatewayRecord[]>(queryKeys.log);
+  const insights = populated ? computeOverviewInsights(populated, cachedLogRows) : [];
   const blockSeries =
     populated && trends
       ? trends.requestSeries.map((_reqPoint, idx, arr) =>
@@ -552,7 +597,11 @@ export function OverviewPage() {
                 <OdometerCounter value={String(Math.round(populated.hit_rate * 100))} />
                 <span className={styles.kpiUnit}>%</span>
               </span>
-              <span className={styles.kpiSub}>{trends.hitDeltaLabel}</span>
+              <KpiDelta
+                direction={trends.hitDeltaDirection}
+                judgment={trends.hitJudgment}
+                text={trends.hitDeltaLabel}
+              />
             </GlassCard>
 
             <GlassCard
@@ -630,9 +679,38 @@ export function OverviewPage() {
                 </span>
                 <span className={styles.kpiUnit}> ms</span>
               </span>
-              <span className={styles.kpiSub}>{trends.latencyDeltaLabel}</span>
+              <KpiDelta
+                direction={trends.latencyDeltaDirection}
+                judgment={trends.latencyJudgment}
+                text={trends.latencyDeltaLabel}
+              />
             </GlassCard>
           </section>
+
+          {insights.length > 0 && (
+            <section
+              aria-label="Gateway insights"
+              className={styles.insightsGrid}
+              data-testid="overview-insights"
+            >
+              {insights.map((ins) => (
+                <Link className={styles.insightLink} key={ins.id} to={ins.to}>
+                  <div className={styles.insightHead}>
+                    <span
+                      className={`${styles.insightIcon} ${
+                        ins.tone === "warning" ? styles.insightWarn : styles.insightPos
+                      }`}
+                    >
+                      <PrismIcon name={ins.icon} size={15} />
+                    </span>
+                    <span className={styles.insightHeadline}>{ins.headline}</span>
+                  </div>
+                  <p className={styles.insightDetail}>{ins.detail}</p>
+                  <span className={styles.insightAction}>{ins.actionLabel} →</span>
+                </Link>
+              ))}
+            </section>
+          )}
 
           <section aria-labelledby="charts-section-heading" className={styles.chartsGrid}>
             <h2 className="srOnly" id="charts-section-heading">

@@ -33,32 +33,6 @@ export interface PrismIconProps {
   className?: string;
 }
 
-export const ALL_PRISM_ICONS: readonly PrismIconName[] = [
-  "overview",
-  "ask",
-  "log",
-  "settings",
-  "cache",
-  "tiers",
-  "guard",
-  "router",
-  "model",
-  "success",
-  "error",
-  "copy",
-  "export",
-  "filter",
-  "search",
-  "info",
-  "close",
-  "thumbsUp",
-  "thumbsDown",
-  "back",
-  "chevronUp",
-  "chevronDown",
-  "plus",
-];
-
 function renderPrismGlyph(name: PrismIconName) {
   switch (name) {
     case "overview":

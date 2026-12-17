@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type PointerEvent, useState } from "react";
 import { formatPercent } from "../lib/format";
 import styles from "./CacheHeatStrip.module.css";
-import { EmptyState } from "./EmptyState";
+import { ChartEmptyGuide } from "./ChartEmptyGuide";
 import { GlassCard } from "./GlassCard";
 
 export interface CacheHeatStripProps {
@@ -42,10 +42,13 @@ export function CacheHeatStrip({ hitSeries, fallbackHitRate }: CacheHeatStripPro
   if (series.length === 0) {
     return (
       <GlassCard className={styles.card} tint="neutral">
-        <EmptyState
+        <div className={styles.header}>
+          <h3 className={styles.title}>Cache hit strip</h3>
+        </div>
+        <ChartEmptyGuide
           description="Hit-rate windows appear as traffic flows through cache."
-          headingLevel="h3"
-          title="No cache window data"
+          subTitle="No cache window data"
+          variant="strip"
         />
       </GlassCard>
     );

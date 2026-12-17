@@ -1,8 +1,8 @@
 import { useId, useRef, useState } from "react";
 import { useContainerWidth } from "../lib/useContainerWidth";
 import { useReducedMotion } from "../lib/useMediaQuery";
+import { ChartEmptyGuide } from "./ChartEmptyGuide";
 import styles from "./Charts.module.css";
-import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
 import { GlassCard } from "./GlassCard";
 import { SemanticShape } from "./SemanticShape";
@@ -28,8 +28,18 @@ const LABELS = [
   "1–3s",
   "3–10s",
 ] as const;
-const HEIGHT = 220;
-const PAD = { top: 34, right: 16, bottom: 32, left: 32 };
+const COMPACT_LABELS = [
+  "1–3",
+  "3–10",
+  "10–30",
+  "30–100",
+  ".1–.3s",
+  ".3–1s",
+  "1–3s",
+  "3–10s",
+] as const;
+const HEIGHT = 232;
+const PAD = { top: 40, right: 16, bottom: 42, left: 42 };
 
 function bucketIndexForMs(ms: number): number {
   const clamped = Math.max(EDGES[0], Math.min(EDGES[EDGES.length - 1] - 0.001, ms));
@@ -90,14 +100,14 @@ export function LatencyHistogram({
 
   if (latencies.length === 0) {
     return (
-      <GlassCard className={styles.chartCard} tint="indigo">
+      <GlassCard className={styles.chartCard} tint="neutral">
         <div className={styles.header}>
           <h3 className={styles.title}>Latency distribution</h3>
         </div>
-        <EmptyState
+        <ChartEmptyGuide
           description="Log-scale buckets (1 ms to 10 s) fill as requests complete."
-          headingLevel="h3"
-          title="No latency samples"
+          subTitle="No latency samples"
+          variant="histogram"
         />
       </GlassCard>
     );
@@ -152,6 +162,33 @@ export function LatencyHistogram({
               <stop offset="100%" stopColor="var(--color-tier-large)" stopOpacity="0.26" />
             </linearGradient>
           </defs>
+
+          <text className={styles.axisUnit} x={PAD.left} y={13}>
+            Requests
+          </text>
+          <text className={styles.axisUnit} textAnchor="end" x={PAD.left + plotW} y={HEIGHT - 4}>
+            Latency (ms / s · log scale)
+          </text>
+
+          {[0, 0.5, 1].map((frac) => {
+            const y = PAD.top + plotH * (1 - frac);
+            const tickVal = Math.round(maxCount * frac);
+            return (
+              <g key={frac}>
+                <line
+                  className={styles.gridLine}
+                  x1={PAD.left}
+                  x2={PAD.left + plotW}
+                  y1={y}
+                  y2={y}
+                />
+                <text className={styles.axisLabel} textAnchor="end" x={PAD.left - 8} y={y + 4}>
+                  {tickVal}
+                </text>
+              </g>
+            );
+          })}
+
           {counts.map((count, idx) => {
             const barH = (count / maxCount) * plotH;
             const x = PAD.left + idx * bucketW + gap / 2;
@@ -192,9 +229,11 @@ export function LatencyHistogram({
                   x={x}
                   y={barH > 0 ? y : PAD.top + plotH - 2}
                 />
-                <text className={styles.axisLabel} textAnchor="middle" x={x + w / 2} y={HEIGHT - 8}>
-                  {LABELS[idx]}
-                </text>
+                {(bucketW >= 42 || idx % 2 === 1) && (
+                  <text className={styles.axisLabel} textAnchor="middle" x={x + w / 2} y={HEIGHT - 18}>
+                    {bucketW < 52 ? COMPACT_LABELS[idx] : LABELS[idx]}
+                  </text>
+                )}
               </g>
             );
           })}
