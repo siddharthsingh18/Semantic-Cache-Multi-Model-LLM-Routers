@@ -13,6 +13,7 @@ import { GlassCard } from "../../components/GlassCard";
 import { HeadlineReveal } from "../../components/HeadlineReveal";
 import { OdometerCounter } from "../../components/OdometerCounter";
 import { Skeleton } from "../../components/Skeleton";
+import { Sparkline } from "../../components/Sparkline";
 import type { ToastAction, ToastTone } from "../../components/Toast";
 import { useConnectionStatus } from "../../lib/connectionStore";
 import { formatPercent, formatUsd } from "../../lib/format";
@@ -22,6 +23,7 @@ import { isPopulatedStats } from "../../lib/types";
 import { useTransition } from "../../lib/useTransition";
 import type { KpiDetailKey } from "./KpiDetailModal";
 import styles from "./OverviewPage.module.css";
+import { computeOverviewTrends } from "./overviewTrends";
 
 const GatewayOrb = lazy(() =>
   import("../../components/GatewayOrb").then((m) => ({ default: m.GatewayOrb })),
@@ -283,6 +285,14 @@ export function OverviewPage() {
     ? `Saving ${formatPercent(populated.savings)} (${formatUsd(savedTarget)}) against the always-large baseline across ${populated.n.toLocaleString()} ${populated.n === 1 ? "request" : "requests"}${populated.baseline_cost_estimated ? " (baseline estimated)" : ""}.`
     : "Cache hits, guard checks, and routed spend in one view.";
 
+  const trends = populated ? computeOverviewTrends(populated) : null;
+  const blockSeries =
+    populated && trends
+      ? trends.requestSeries.map((_reqPoint, idx, arr) =>
+          idx === arr.length - 1 ? populated.blocked : (populated.blocked * (idx + 1)) / arr.length,
+        )
+      : [];
+
   const splitSummary = populated
     ? Object.entries(populated.split)
         .filter(([tier]) => tier !== "cache")
@@ -349,7 +359,7 @@ export function OverviewPage() {
             <Skeleton height="2.25rem" width="20rem" />
           </GlassCard>
           <div className={styles.kpiGrid}>
-            {Array.from({ length: 5 }, (_, idx) => (
+            {Array.from({ length: 4 }, (_, idx) => (
               <GlassCard className={styles.kpiTile} key={idx}>
                 <Skeleton height="0.875rem" width="6rem" />
                 <Skeleton height="2rem" width="5rem" />
@@ -373,7 +383,7 @@ export function OverviewPage() {
         />
       )}
 
-      {populated && (
+      {populated && trends && (
         <>
           <GlassCard
             blur
@@ -392,6 +402,7 @@ export function OverviewPage() {
                   <span className={styles.heroEyebrow}>Money saved vs always-large</span>
                   <div className={styles.heroBadges}>
                     <Badge tone="cache">{formatPercent(populated.savings)} cheaper</Badge>
+                    <Badge tone="neutral">{trends.savingsDeltaLabel}</Badge>
                   </div>
                 </div>
 
@@ -400,10 +411,41 @@ export function OverviewPage() {
                     <OdometerCounter value={formatUsd(savedTarget)} />
                   </span>
                   <span className={styles.heroUnit}>saved</span>
+                  <div className={styles.heroSpark}>
+                    <Sparkline
+                      height={32}
+                      tone="teal"
+                      values={trends.savingsSeries}
+                      width={116}
+                    />
+                  </div>
+                </div>
+
+                <div className={styles.heroMetaRow}>
                   <span className={styles.heroDetail}>
                     {formatUsd(populated.cost)} spent · {formatUsd(populated.baseline)} baseline
                     {populated.baseline_cost_estimated ? " (est.)" : ""}
                   </span>
+                  <button
+                    className={styles.accuracyPill}
+                    data-testid="kpi-card-accuracy"
+                    onClick={(event) => {
+                      openKpi("accuracy", event.currentTarget);
+                    }}
+                    style={
+                      !reducedMotion && sharedKpi === "accuracy" && activeKpi === null
+                        ? { viewTransitionName: "detail-expand-card" }
+                        : undefined
+                    }
+                    type="button"
+                  >
+                    <span className={styles.accuracyLabel}>Accuracy</span>
+                    <span className={styles.accuracyValue} data-testid="kpi-accuracy">
+                      {populated.accuracy === null
+                        ? "not measured"
+                        : `${(populated.accuracy * 100).toFixed(1)}%`}
+                    </span>
+                  </button>
                 </div>
 
                 <div className={styles.actionChips}>
@@ -426,14 +468,14 @@ export function OverviewPage() {
                 </div>
               </div>
 
-              <div className={styles.heroOrbSlot}>
-                <Suspense fallback={<Skeleton height="188px" variant="circle" width="188px" />}>
+              <div aria-hidden="true" className={styles.heroOrbSlot}>
+                <Suspense fallback={<Skeleton height="164px" variant="circle" width="164px" />}>
                   <GatewayOrb
                     blockSignal={orbTelemetry.blockSignal}
                     hitSignal={orbTelemetry.hitSignal}
                     largeSignal={orbTelemetry.largeSignal}
                     requestRate={orbTelemetry.requestRate}
-                    size={188}
+                    size={164}
                   />
                 </Suspense>
               </div>
@@ -457,16 +499,19 @@ export function OverviewPage() {
               }
               tint="violet"
             >
-              <span
-                className={styles.kpiLabel}
-                style={
-                  !reducedMotion && sharedKpi === "requests" && activeKpi === null
-                    ? { viewTransitionName: "detail-expand-title" }
-                    : undefined
-                }
-              >
-                Requests
-              </span>
+              <div className={styles.kpiTop}>
+                <span
+                  className={styles.kpiLabel}
+                  style={
+                    !reducedMotion && sharedKpi === "requests" && activeKpi === null
+                      ? { viewTransitionName: "detail-expand-title" }
+                      : undefined
+                  }
+                >
+                  Requests
+                </span>
+                <Sparkline height={20} tone="violet" values={trends.requestSeries} width={64} />
+              </div>
               <span className={styles.kpiValue} data-testid="kpi-requests">
                 <OdometerCounter value={Math.round(populated.n).toLocaleString()} />
                 <span className={styles.kpiUnit}>req</span>
@@ -490,23 +535,24 @@ export function OverviewPage() {
               }
               tint="teal"
             >
-              <span
-                className={styles.kpiLabel}
-                style={
-                  !reducedMotion && sharedKpi === "hit_rate" && activeKpi === null
-                    ? { viewTransitionName: "detail-expand-title" }
-                    : undefined
-                }
-              >
-                Cache hit rate
-              </span>
+              <div className={styles.kpiTop}>
+                <span
+                  className={styles.kpiLabel}
+                  style={
+                    !reducedMotion && sharedKpi === "hit_rate" && activeKpi === null
+                      ? { viewTransitionName: "detail-expand-title" }
+                      : undefined
+                  }
+                >
+                  Cache hit rate
+                </span>
+                <Sparkline height={20} tone="teal" values={trends.hitSeries} width={64} />
+              </div>
               <span className={styles.kpiValue} data-testid="kpi-hit-rate">
                 <OdometerCounter value={String(Math.round(populated.hit_rate * 100))} />
                 <span className={styles.kpiUnit}>%</span>
               </span>
-              <span className={styles.kpiSub}>
-                {(populated.split.cache ?? 0).toLocaleString()} cache hits
-              </span>
+              <span className={styles.kpiSub}>{trends.hitDeltaLabel}</span>
             </GlassCard>
 
             <GlassCard
@@ -525,22 +571,27 @@ export function OverviewPage() {
               }
               tint="violet"
             >
-              <span
-                className={styles.kpiLabel}
-                style={
-                  !reducedMotion && sharedKpi === "blocked" && activeKpi === null
-                    ? { viewTransitionName: "detail-expand-title" }
-                    : undefined
-                }
-              >
-                Near-misses blocked
-              </span>
+              <div className={styles.kpiTop}>
+                <span
+                  className={styles.kpiLabel}
+                  style={
+                    !reducedMotion && sharedKpi === "blocked" && activeKpi === null
+                      ? { viewTransitionName: "detail-expand-title" }
+                      : undefined
+                  }
+                >
+                  Near-misses blocked
+                </span>
+                <Sparkline height={20} tone="amber" values={blockSeries} width={64} />
+              </div>
               <span className={styles.kpiValue} data-testid="kpi-blocked">
                 <OdometerCounter value={Math.round(populated.blocked).toLocaleString()} />
                 <span className={styles.kpiUnit}>blocks</span>
               </span>
               <span className={styles.kpiSub}>
-                {guardEnabled ? "by slot guard" : "slot guard off"}
+                {guardEnabled
+                  ? `${((populated.blocked / Math.max(1, populated.n)) * 100).toFixed(1)}% guarded`
+                  : "slot guard off"}
               </span>
             </GlassCard>
 
@@ -560,66 +611,26 @@ export function OverviewPage() {
               }
               tint="indigo"
             >
-              <span
-                className={styles.kpiLabel}
-                style={
-                  !reducedMotion && sharedKpi === "latency" && activeKpi === null
-                    ? { viewTransitionName: "detail-expand-title" }
-                    : undefined
-                }
-              >
-                Latency p50 / p95
-              </span>
+              <div className={styles.kpiTop}>
+                <span
+                  className={styles.kpiLabel}
+                  style={
+                    !reducedMotion && sharedKpi === "latency" && activeKpi === null
+                      ? { viewTransitionName: "detail-expand-title" }
+                      : undefined
+                  }
+                >
+                  Latency p50 / p95
+                </span>
+                <Sparkline height={20} tone="indigo" values={trends.latencySeries} width={64} />
+              </div>
               <span className={styles.kpiValue} data-testid="kpi-latency">
                 <span style={{ whiteSpace: "nowrap" }}>
                   {Math.round(populated.p50)} / {Math.round(populated.p95)}
                 </span>
                 <span className={styles.kpiUnit}> ms</span>
               </span>
-              <span className={styles.kpiSub}>median / 95th percentile</span>
-            </GlassCard>
-
-            <GlassCard
-              as="button"
-              className={styles.kpiTile}
-              data-testid="kpi-card-accuracy"
-              enterIndex={5}
-              onClick={(event) => {
-                openKpi("accuracy", event.currentTarget);
-              }}
-              pressable
-              style={
-                !reducedMotion && sharedKpi === "accuracy" && activeKpi === null
-                  ? { viewTransitionName: "detail-expand-card" }
-                  : undefined
-              }
-              tint="teal"
-            >
-              <span
-                className={styles.kpiLabel}
-                style={
-                  !reducedMotion && sharedKpi === "accuracy" && activeKpi === null
-                    ? { viewTransitionName: "detail-expand-title" }
-                    : undefined
-                }
-              >
-                Accuracy
-              </span>
-              <span className={styles.kpiValue} data-testid="kpi-accuracy">
-                {populated.accuracy === null ? (
-                  "not measured"
-                ) : (
-                  <>
-                    <span>{(populated.accuracy * 100).toFixed(1)}</span>
-                    <span className={styles.kpiUnit}>%</span>
-                  </>
-                )}
-              </span>
-              <span className={styles.kpiSub}>
-                {populated.accuracy === null
-                  ? "live traffic (no gold labels)"
-                  : `${String(populated.wrong_cache_hits ?? 0)} wrong cache hits`}
-              </span>
+              <span className={styles.kpiSub}>{trends.latencyDeltaLabel}</span>
             </GlassCard>
           </section>
 
@@ -630,12 +641,62 @@ export function OverviewPage() {
             <div className={styles.chartWide}>
               <ErrorBoundary
                 compact
+                fallbackTitle="Cost chart unavailable"
+                onRetry={() => {
+                  void stats.refetch();
+                }}
+              >
+                <Suspense fallback={<Skeleton height="15rem" variant="rect" />}>
+                  <CostChart
+                    baselineEstimated={populated.baseline_cost_estimated}
+                    cumBase={populated.cum_base}
+                    cumCost={populated.cum_cost}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            </div>
+
+            <div className={styles.chartHalf}>
+              <ErrorBoundary
+                compact
+                fallbackTitle="Tier breakdown unavailable"
+                onRetry={() => {
+                  void stats.refetch();
+                }}
+              >
+                <Suspense fallback={<Skeleton height="12rem" variant="rect" />}>
+                  <TierDonut split={populated.split} tiers={config.data?.tiers} />
+                </Suspense>
+              </ErrorBoundary>
+            </div>
+
+            <div className={styles.chartHalf}>
+              <ErrorBoundary
+                compact
+                fallbackTitle="Latency histogram unavailable"
+                onRetry={() => {
+                  void stats.refetch();
+                }}
+              >
+                <Suspense fallback={<Skeleton height="13rem" variant="rect" />}>
+                  <LatencyHistogram
+                    latencies={populated.latencies}
+                    p50={populated.p50}
+                    p95={populated.p95}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            </div>
+
+            <div className={styles.chartWide}>
+              <ErrorBoundary
+                compact
                 fallbackTitle="Request flow unavailable"
                 onRetry={() => {
                   void stats.refetch();
                 }}
               >
-                <Suspense fallback={<Skeleton height="14rem" variant="rect" />}>
+                <Suspense fallback={<Skeleton height="12rem" variant="rect" />}>
                   <RequestFlowDiagram
                     blocked={populated.blocked}
                     requestRate={orbTelemetry.requestRate}
@@ -662,52 +723,6 @@ export function OverviewPage() {
                 </Suspense>
               </ErrorBoundary>
             </div>
-
-            <div className={styles.chartWide}>
-              <ErrorBoundary
-                compact
-                fallbackTitle="Cost chart unavailable"
-                onRetry={() => {
-                  void stats.refetch();
-                }}
-              >
-                <Suspense fallback={<Skeleton height="13rem" variant="rect" />}>
-                  <CostChart
-                    baselineEstimated={populated.baseline_cost_estimated}
-                    cumBase={populated.cum_base}
-                    cumCost={populated.cum_cost}
-                  />
-                </Suspense>
-              </ErrorBoundary>
-            </div>
-
-            <ErrorBoundary
-              compact
-              fallbackTitle="Tier breakdown unavailable"
-              onRetry={() => {
-                void stats.refetch();
-              }}
-            >
-              <Suspense fallback={<Skeleton height="12rem" variant="rect" />}>
-                <TierDonut split={populated.split} tiers={config.data?.tiers} />
-              </Suspense>
-            </ErrorBoundary>
-
-            <ErrorBoundary
-              compact
-              fallbackTitle="Latency histogram unavailable"
-              onRetry={() => {
-                void stats.refetch();
-              }}
-            >
-              <Suspense fallback={<Skeleton height="13rem" variant="rect" />}>
-                <LatencyHistogram
-                  latencies={populated.latencies}
-                  p50={populated.p50}
-                  p95={populated.p95}
-                />
-              </Suspense>
-            </ErrorBoundary>
           </section>
         </>
       )}

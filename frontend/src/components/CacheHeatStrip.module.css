@@ -31,8 +31,8 @@
 
 .cells {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8px, 1fr));
-  gap: 5px;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 3px;
   align-items: center;
   min-height: var(--touch-min);
   padding: var(--space-2) 0;
