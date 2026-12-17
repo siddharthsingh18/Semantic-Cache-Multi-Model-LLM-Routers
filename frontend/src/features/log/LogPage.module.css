@@ -77,8 +77,39 @@
   border-color: var(--color-border-strong);
 }
 
+.logWorkspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.logTableCol {
+  min-width: 0;
+}
+
+.logInspectorCol {
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .logSplit {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .logSplit .logTableCol {
+    grid-column: span 7;
+  }
+
+  .logSplit .logInspectorCol {
+    grid-column: span 5;
+    position: sticky;
+    top: calc(var(--space-12) + var(--space-4));
+  }
+}
+
 .virtualViewport {
-  max-height: 70vh;
+  max-height: 74vh;
   overflow-y: auto;
   overscroll-behavior-y: contain;
   touch-action: pan-y;
@@ -87,7 +118,7 @@
 
 .listCard {
   padding: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .tableWrap {
@@ -105,14 +136,23 @@
 }
 
 .table th {
-  padding: var(--space-3) var(--space-4);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: var(--space-3) var(--space-3);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
   text-transform: uppercase;
   letter-spacing: var(--tracking-caps);
   color: var(--color-text-muted);
-  border-bottom: 1px solid var(--color-border-glass);
+  background: var(--color-bg-solid-fallback);
+  border-bottom: 1px solid var(--color-border-strong);
   white-space: nowrap;
+}
+
+.numCol {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .row {
@@ -129,8 +169,13 @@
   background: var(--color-bg-glass-hover);
 }
 
+.rowSelected {
+  background: var(--color-bg-glass-active);
+  box-shadow: inset 3px 0 0 var(--color-accent-teal);
+}
+
 .table td {
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3);
   vertical-align: middle;
   color: var(--color-text-primary);
 }

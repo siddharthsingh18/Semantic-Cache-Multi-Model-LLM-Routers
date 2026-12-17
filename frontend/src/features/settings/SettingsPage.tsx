@@ -267,59 +267,61 @@ export function SettingsPage() {
         </p>
       </div>
 
-      {populated ? (
-        isSimulatedMode ? (
-          <GlassCard
-            className={styles.bannerCard}
-            data-testid="mode-banner-simulated"
-            enterIndex={0}
-            role="status"
-            tint="violet"
-          >
-            <div className={styles.bannerHeader}>
-              <h2 className={styles.bannerTitle}>Simulated mode</h2>
-              <Badge tone="warning">Simulated</Badge>
-            </div>
-            <p className={styles.bannerText}>
-              Simulated models: accuracy figures are not from real LLMs.
-            </p>
-          </GlassCard>
+      <div className={styles.settingsGrid}>
+        {populated ? (
+          isSimulatedMode ? (
+            <GlassCard
+              className={`${styles.bannerCard} ${styles.spanWide}`}
+              data-testid="mode-banner-simulated"
+              enterIndex={0}
+              role="status"
+              tint="violet"
+            >
+              <div className={styles.bannerHeader}>
+                <h2 className={styles.bannerTitle}>Simulated mode</h2>
+                <Badge tone="warning">Simulated</Badge>
+              </div>
+              <p className={styles.bannerText}>
+                Simulated models: accuracy figures are not from real LLMs.
+              </p>
+            </GlassCard>
+          ) : (
+            <GlassCard
+              className={`${styles.bannerCard} ${styles.spanWide}`}
+              data-testid="mode-banner-live"
+              enterIndex={0}
+              role="status"
+              tint="teal"
+            >
+              <div className={styles.bannerHeader}>
+                <h2 className={styles.bannerTitle}>Live provider mode</h2>
+                <Badge tone="cache">Live</Badge>
+              </div>
+              <p className={styles.bannerText}>
+                Baseline cost is an estimate calculated against the configured always-large model.
+              </p>
+            </GlassCard>
+          )
         ) : (
           <GlassCard
-            className={styles.bannerCard}
-            data-testid="mode-banner-live"
+            className={`${styles.bannerCard} ${styles.spanWide}`}
+            data-testid="mode-banner-idle"
             enterIndex={0}
             role="status"
-            tint="teal"
+            tint="indigo"
           >
             <div className={styles.bannerHeader}>
-              <h2 className={styles.bannerTitle}>Live provider mode</h2>
-              <Badge tone="cache">Live</Badge>
+              <h2 className={styles.bannerTitle}>Gateway mode standby</h2>
+              <Badge tone="neutral">No traffic</Badge>
             </div>
             <p className={styles.bannerText}>
-              Baseline cost is an estimate calculated against the configured always-large model.
+              Send a prompt or run Replay to display simulated vs. live telemetry notices.
             </p>
           </GlassCard>
-        )
-      ) : (
-        <GlassCard
-          className={styles.bannerCard}
-          data-testid="mode-banner-idle"
-          enterIndex={0}
-          role="status"
-          tint="indigo"
-        >
-          <div className={styles.bannerHeader}>
-            <h2 className={styles.bannerTitle}>Gateway mode standby</h2>
-            <Badge tone="neutral">No traffic</Badge>
-          </div>
-          <p className={styles.bannerText}>
-            Send a prompt or run Replay to display simulated vs. live telemetry notices.
-          </p>
-        </GlassCard>
-      )}
+        )}
 
-      <GlassCard className={styles.stack} enterIndex={1} tint="violet">
+        <div className={styles.colPrimary}>
+          <GlassCard className={styles.stack} enterIndex={1} tint="violet">
         <div className={styles.cardHead}>
           <h2 className={styles.sectionTitle}>Credentials &amp; Tenant</h2>
           <Badge
@@ -484,8 +486,10 @@ export function SettingsPage() {
           </span>
         </div>
       </GlassCard>
+      </div>
 
-      <GlassCard className={styles.stack} enterIndex={3} tint="violet">
+      <div className={styles.colSecondary}>
+        <GlassCard className={styles.stack} enterIndex={3} tint="violet">
         <div className={styles.cardHead}>
           <h2 className={styles.sectionTitle}>Theme &amp; Mood</h2>
           <Badge
@@ -655,6 +659,8 @@ export function SettingsPage() {
           </Button>
         </div>
       </GlassCard>
+      </div>
+      </div>
 
       <ConfirmDialog
         confirmLabel={dialogCopy.confirmLabel}

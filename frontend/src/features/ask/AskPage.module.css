@@ -19,6 +19,36 @@
   max-width: 60ch;
 }
 
+.askGrid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.askLeft,
+.askRight {
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .askGrid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-6);
+  }
+
+  .askLeft {
+    grid-column: span 5;
+    position: sticky;
+    top: calc(var(--space-12) + var(--space-4));
+  }
+
+  .askRight {
+    grid-column: span 7;
+  }
+}
+
 .composer {
   display: flex;
   flex-direction: column;

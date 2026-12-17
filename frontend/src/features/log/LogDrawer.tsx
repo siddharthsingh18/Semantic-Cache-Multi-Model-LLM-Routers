@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Badge, BottomSheet, Button } from "../../components";
 import { useFeedback } from "../../lib/queries";
 import type { GatewayRecord } from "../../lib/types";
@@ -10,6 +10,8 @@ export interface LogDrawerProps {
   restoreFocusEl: HTMLElement | null;
   sourceRect?: DOMRect | null;
   transitionMode?: "view-transition" | "transform" | "instant";
+  docked?: boolean;
+  className?: string;
   onClose: () => void;
 }
 
@@ -18,9 +20,13 @@ export function LogDrawer({
   restoreFocusEl,
   sourceRect = null,
   transitionMode = "transform",
+  docked = false,
+  className,
   onClose,
 }: LogDrawerProps) {
   const titleId = useId();
+  const dockedRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
   const feedback = useFeedback();
 
   const [rawOpen, setRawOpen] = useState(false);
@@ -34,6 +40,31 @@ export function LogDrawer({
     setFeedbackQuarantined(false);
     setFeedbackError(null);
   }, [record?.response_id]);
+
+  useEffect(() => {
+    if (!docked) {
+      wasOpenRef.current = record !== null;
+      return;
+    }
+
+    const isOpen = record !== null;
+    if (!isOpen && wasOpenRef.current && restoreFocusEl) {
+      restoreFocusEl.focus();
+    }
+    wasOpenRef.current = isOpen;
+
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [docked, record, restoreFocusEl, onClose]);
 
   const drawerTint =
     record?.model === "cache" ? "teal" : record?.model === "small" ? "violet" : "indigo";
@@ -60,6 +91,90 @@ export function LogDrawer({
     );
   };
 
+  const innerContent = record && (
+    <>
+      <header className={styles.header}>
+        <div className={styles.titleBlock}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
+            <Badge
+              tone={
+                record.model === "cache"
+                  ? "cache"
+                  : record.model === "small"
+                    ? "small"
+                    : record.model === "large"
+                      ? "large"
+                      : "neutral"
+              }
+            >
+              {record.model}
+            </Badge>
+            {record.qid && <Badge tone="neutral">{record.qid}</Badge>}
+          </div>
+          <h2 className={styles.title} id={titleId}>
+            {record.question}
+          </h2>
+          <span className={styles.meta}>
+            {new Date(record.ts * 1000).toLocaleString()} · ID {record.response_id}
+          </span>
+        </div>
+
+        <Button aria-label="Close detail drawer" onClick={onClose} variant="ghost">
+          Close
+        </Button>
+      </header>
+
+      <div className={styles.body}>
+        <DecisionTrace
+          feedbackError={feedbackError}
+          feedbackPending={feedback.isPending}
+          feedbackQuarantined={feedbackQuarantined}
+          feedbackSent={feedbackSent}
+          onFeedback={handleFeedback}
+          record={record}
+        />
+
+        <section aria-label="Raw JSON payload" className={styles.rawSection}>
+          <button
+            aria-expanded={rawOpen}
+            className={styles.rawToggle}
+            onClick={() => {
+              setRawOpen((prev) => !prev);
+            }}
+            type="button"
+          >
+            <span>Raw JSON payload</span>
+            <span>{rawOpen ? "Hide" : "Show"}</span>
+          </button>
+
+          {rawOpen && (
+            <pre className={styles.rawPre} data-testid="drawer-raw-json">
+              <code>{JSON.stringify(record, null, 2)}</code>
+            </pre>
+          )}
+        </section>
+      </div>
+    </>
+  );
+
+  if (docked) {
+    if (!record) return null;
+    return (
+      <aside
+        aria-labelledby={titleId}
+        className={[styles.dockedPanel, styles[`dockTint-${drawerTint}`], className ?? ""]
+          .filter(Boolean)
+          .join(" ")}
+        data-testid="log-drawer"
+        data-tint={drawerTint}
+        data-transition-mode={transitionMode}
+        ref={dockedRef}
+      >
+        {innerContent}
+      </aside>
+    );
+  }
+
   return (
     <BottomSheet
       ariaLabelledBy={titleId}
@@ -74,71 +189,7 @@ export function LogDrawer({
       tint={drawerTint}
       transitionMode={transitionMode}
     >
-      {record && (
-        <>
-          <header className={styles.header}>
-            <div className={styles.titleBlock}>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
-                <Badge
-                  tone={
-                    record.model === "cache"
-                      ? "cache"
-                      : record.model === "small"
-                        ? "small"
-                        : record.model === "large"
-                          ? "large"
-                          : "neutral"
-                  }
-                >
-                  {record.model}
-                </Badge>
-                {record.qid && <Badge tone="neutral">{record.qid}</Badge>}
-              </div>
-              <h2 className={styles.title} id={titleId}>
-                {record.question}
-              </h2>
-              <span className={styles.meta}>
-                {new Date(record.ts * 1000).toLocaleString()} · ID {record.response_id}
-              </span>
-            </div>
-
-            <Button aria-label="Close detail drawer" onClick={onClose} variant="ghost">
-              Close
-            </Button>
-          </header>
-
-          <div className={styles.body}>
-            <DecisionTrace
-              feedbackError={feedbackError}
-              feedbackPending={feedback.isPending}
-              feedbackQuarantined={feedbackQuarantined}
-              feedbackSent={feedbackSent}
-              onFeedback={handleFeedback}
-              record={record}
-            />
-
-            <section aria-label="Raw JSON payload" className={styles.rawSection}>
-              <button
-                aria-expanded={rawOpen}
-                className={styles.rawToggle}
-                onClick={() => {
-                  setRawOpen((prev) => !prev);
-                }}
-                type="button"
-              >
-                <span>Raw JSON payload</span>
-                <span>{rawOpen ? "Hide" : "Show"}</span>
-              </button>
-
-              {rawOpen && (
-                <pre className={styles.rawPre} data-testid="drawer-raw-json">
-                  <code>{JSON.stringify(record, null, 2)}</code>
-                </pre>
-              )}
-            </section>
-          </div>
-        </>
-      )}
+      {innerContent}
     </BottomSheet>
   );
 }

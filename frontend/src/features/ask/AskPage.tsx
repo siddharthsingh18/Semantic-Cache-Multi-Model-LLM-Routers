@@ -144,8 +144,10 @@ export function AskPage() {
         </p>
       </div>
 
-      <GlassCard enterIndex={0} tint="violet">
-        <form className={styles.composer} onSubmit={handleSubmit}>
+      <div className={styles.askGrid}>
+        <div className={styles.askLeft}>
+          <GlassCard enterIndex={0} tint="violet">
+            <form className={styles.composer} onSubmit={handleSubmit}>
           <label className={styles.label} htmlFor={textareaId}>
             Prompt
           </label>
@@ -250,55 +252,59 @@ export function AskPage() {
           </div>
         </form>
       </GlassCard>
+        </div>
 
-      {pending && (
-        <GlassCard className={styles.pendingCard} role="status" tint="teal">
-          <div className={styles.pendingCopy}>
-            <Spinner size="md" />
-            <div>
-              <strong>Running cache lookup and model routing</strong>
-              <p className={styles.hint}>
-                {slowReply
-                  ? "Still waiting upstream — cancel anytime."
-                  : "Checking cache and slot guard…"}
-              </p>
-            </div>
-          </div>
-          <Button onClick={handleCancel} variant="ghost">
-            Cancel
-          </Button>
-        </GlassCard>
-      )}
+        <div className={styles.askRight}>
+          {pending && (
+            <GlassCard className={styles.pendingCard} role="status" tint="teal">
+              <div className={styles.pendingCopy}>
+                <Spinner size="md" />
+                <div>
+                  <strong>Running cache lookup and model routing</strong>
+                  <p className={styles.hint}>
+                    {slowReply
+                      ? "Still waiting upstream — cancel anytime."
+                      : "Checking cache and slot guard…"}
+                  </p>
+                </div>
+              </div>
+              <Button onClick={handleCancel} variant="ghost">
+                Cancel
+              </Button>
+            </GlassCard>
+          )}
 
-      {error !== null && (
-        <AuthErrorBanner
-          error={error}
-          onRetry={() => {
-            void submitPrompt(question);
-          }}
-          retrying={pending}
-          title="Prompt failed"
-        />
-      )}
+          {error !== null && (
+            <AuthErrorBanner
+              error={error}
+              onRetry={() => {
+                void submitPrompt(question);
+              }}
+              retrying={pending}
+              title="Prompt failed"
+            />
+          )}
 
-      {!pending && record && (
-        <DecisionTrace
-          feedbackError={feedbackError}
-          feedbackPending={feedback.isPending}
-          feedbackQuarantined={feedbackQuarantined}
-          feedbackSent={feedbackSent}
-          onFeedback={handleFeedback}
-          record={record}
-        />
-      )}
+          {!pending && record && (
+            <DecisionTrace
+              feedbackError={feedbackError}
+              feedbackPending={feedback.isPending}
+              feedbackQuarantined={feedbackQuarantined}
+              feedbackSent={feedbackSent}
+              onFeedback={handleFeedback}
+              record={record}
+            />
+          )}
 
-      {!pending && !record && error === null && (
-        <EmptyState
-          description="Enter a prompt or tap an example to trace cache, guard, and routing steps."
-          icon="✦"
-          title="No trace yet"
-        />
-      )}
+          {!pending && !record && error === null && (
+            <EmptyState
+              description="Enter a prompt or tap an example to trace cache, guard, and routing steps."
+              icon="✦"
+              title="No trace yet"
+            />
+          )}
+        </div>
+      </div>
 
       <Toast
         action={toast?.action}

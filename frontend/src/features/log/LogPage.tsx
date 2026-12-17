@@ -515,104 +515,132 @@ export function LogPage() {
 
       {filteredRows.length > 0 && (
         <div
-          className={isVirtualized ? styles.virtualViewport : undefined}
-          data-testid="log-list-container"
-          data-total-count={String(filteredRows.length)}
-          data-virtualized={isVirtualized ? "true" : "false"}
-          onScroll={isVirtualized ? handleScroll : undefined}
-          ref={viewportRef}
+          className={[styles.logWorkspace, isDesktop && selectedRecord ? styles.logSplit : ""]
+            .filter(Boolean)
+            .join(" ")}
         >
-          {isDesktop ? (
-            <GlassCard className={styles.listCard} tint="indigo">
-              <div className={styles.tableWrap}>
-                <table aria-label="Gateway request log" className={styles.table}>
-                  <thead>
-                    <tr>
-                      <th scope="col">Question</th>
-                      <th scope="col">Tier</th>
-                      <th scope="col">P(hard)</th>
-                      <th scope="col">Cache</th>
-                      <th scope="col">Cost</th>
-                      <th scope="col">Latency</th>
-                      <th scope="col">Result</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {topSpacerHeight > 0 && (
-                      <tr aria-hidden="true">
-                        <td
-                          className={styles.spacerCell}
-                          colSpan={7}
-                          style={{ height: topSpacerHeight }}
-                        />
+          <div
+            className={[
+              styles.logTableCol,
+              isDesktop || isVirtualized ? styles.virtualViewport : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            data-testid="log-list-container"
+            data-total-count={String(filteredRows.length)}
+            data-virtualized={isVirtualized ? "true" : "false"}
+            onScroll={isVirtualized ? handleScroll : undefined}
+            ref={viewportRef}
+          >
+            {isDesktop ? (
+              <GlassCard className={styles.listCard} tint="indigo">
+                <div className={styles.tableWrap}>
+                  <table aria-label="Gateway request log" className={styles.table}>
+                    <thead>
+                      <tr>
+                        <th scope="col">Question</th>
+                        <th scope="col">Tier</th>
+                        <th className={styles.numCol} scope="col">
+                          P(hard)
+                        </th>
+                        <th scope="col">Cache</th>
+                        <th className={styles.numCol} scope="col">
+                          Cost
+                        </th>
+                        <th className={styles.numCol} scope="col">
+                          Latency
+                        </th>
+                        <th scope="col">Result</th>
                       </tr>
-                    )}
-
-                    {renderedRows.map((row) => {
-                      const isNew = Boolean(orderedState.newIds[row.response_id]);
-                      const isSharedRow =
-                        !reducedMotion && sharedRowId === row.response_id && selectedId === null;
-                      return (
-                        <tr
-                          className={[styles.row, isNew ? styles.newRow : ""]
-                            .filter(Boolean)
-                            .join(" ")}
-                          data-testid={`log-row-${row.response_id}`}
-                          key={row.response_id}
-                          onClick={() => {
-                            openRow(row);
-                          }}
-                          style={
-                            isSharedRow ? { viewTransitionName: "detail-expand-card" } : undefined
-                          }
-                        >
-                          <td>
-                            <button
-                              className={styles.rowTrigger}
-                              data-testid={`log-trigger-${row.response_id}`}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                openRow(row, event.currentTarget);
-                              }}
-                              ref={(el) => {
-                                if (el) {
-                                  rowBtnRefs.current.set(row.response_id, el);
-                                } else {
-                                  rowBtnRefs.current.delete(row.response_id);
-                                }
-                              }}
-                              type="button"
-                            >
-                              <span
-                                className={styles.questionText}
-                                style={
-                                  isSharedRow
-                                    ? { viewTransitionName: "detail-expand-title" }
-                                    : undefined
-                                }
-                              >
-                                {row.question}
-                              </span>
-                              <span className={styles.rowSub} title={row.response_id}>
-                                {row.response_id.length > 14
-                                  ? `ID ${row.response_id.slice(0, 8)}…`
-                                  : row.response_id}
-                              </span>
-                            </button>
-                          </td>
-                          <td>
-                            <Badge tone={tierBadgeTone(row.model)}>{row.model}</Badge>
-                          </td>
-                          <td className={styles.monoCell}>{formatPHard(row.p_hard)}</td>
-                          <td className={styles.monoCell}>{formatCacheStatus(row)}</td>
-                          <td className={styles.monoCell}>{formatUsd(row.cost_usd)}</td>
-                          <td className={styles.monoCell}>{Math.round(row.latency_ms)} ms</td>
-                          <td>
-                            <ResultIndicator row={row} />
-                          </td>
+                    </thead>
+                    <tbody>
+                      {topSpacerHeight > 0 && (
+                        <tr aria-hidden="true">
+                          <td
+                            className={styles.spacerCell}
+                            colSpan={7}
+                            style={{ height: topSpacerHeight }}
+                          />
                         </tr>
-                      );
-                    })}
+                      )}
+
+                      {renderedRows.map((row) => {
+                        const isNew = Boolean(orderedState.newIds[row.response_id]);
+                        const isSelected = selectedId === row.response_id;
+                        const isSharedRow =
+                          !reducedMotion && sharedRowId === row.response_id && selectedId === null;
+                        return (
+                          <tr
+                            className={[
+                              styles.row,
+                              isNew ? styles.newRow : "",
+                              isSelected ? styles.rowSelected : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" ")}
+                            data-selected={isSelected ? "true" : undefined}
+                            data-testid={`log-row-${row.response_id}`}
+                            key={row.response_id}
+                            onClick={() => {
+                              openRow(row);
+                            }}
+                            style={
+                              isSharedRow ? { viewTransitionName: "detail-expand-card" } : undefined
+                            }
+                          >
+                            <td>
+                              <button
+                                className={styles.rowTrigger}
+                                data-testid={`log-trigger-${row.response_id}`}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openRow(row, event.currentTarget);
+                                }}
+                                ref={(el) => {
+                                  if (el) {
+                                    rowBtnRefs.current.set(row.response_id, el);
+                                  } else {
+                                    rowBtnRefs.current.delete(row.response_id);
+                                  }
+                                }}
+                                type="button"
+                              >
+                                <span
+                                  className={styles.questionText}
+                                  style={
+                                    isSharedRow
+                                      ? { viewTransitionName: "detail-expand-title" }
+                                      : undefined
+                                  }
+                                >
+                                  {row.question}
+                                </span>
+                                <span className={styles.rowSub} title={row.response_id}>
+                                  {row.response_id.length > 14
+                                    ? `ID ${row.response_id.slice(0, 8)}…`
+                                    : row.response_id}
+                                </span>
+                              </button>
+                            </td>
+                            <td>
+                              <Badge tone={tierBadgeTone(row.model)}>{row.model}</Badge>
+                            </td>
+                            <td className={`${styles.monoCell} ${styles.numCol}`}>
+                              {formatPHard(row.p_hard)}
+                            </td>
+                            <td className={styles.monoCell}>{formatCacheStatus(row)}</td>
+                            <td className={`${styles.monoCell} ${styles.numCol}`}>
+                              {formatUsd(row.cost_usd)}
+                            </td>
+                            <td className={`${styles.monoCell} ${styles.numCol}`}>
+                              {Math.round(row.latency_ms)} ms
+                            </td>
+                            <td>
+                              <ResultIndicator row={row} />
+                            </td>
+                          </tr>
+                        );
+                      })}
 
                     {bottomSpacerHeight > 0 && (
                       <tr aria-hidden="true">
@@ -693,16 +721,31 @@ export function LogPage() {
               )}
             </ul>
           )}
+          </div>
+
+          {isDesktop && (
+            <LogDrawer
+              className={styles.logInspectorCol}
+              docked
+              onClose={closeRow}
+              record={selectedRecord}
+              restoreFocusEl={restoreEl}
+              sourceRect={sourceRect}
+              transitionMode={transitionMode}
+            />
+          )}
         </div>
       )}
 
-      <LogDrawer
-        onClose={closeRow}
-        record={selectedRecord}
-        restoreFocusEl={restoreEl}
-        sourceRect={sourceRect}
-        transitionMode={transitionMode}
-      />
+      {!isDesktop && (
+        <LogDrawer
+          onClose={closeRow}
+          record={selectedRecord}
+          restoreFocusEl={restoreEl}
+          sourceRect={sourceRect}
+          transitionMode={transitionMode}
+        />
+      )}
     </div>
   );
 }
