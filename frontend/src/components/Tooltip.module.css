@@ -22,5 +22,9 @@
   color: var(--color-text-primary);
   font-size: var(--type-caption);
   line-height: var(--leading-snug);
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+  text-align: left;
   pointer-events: none;
 }

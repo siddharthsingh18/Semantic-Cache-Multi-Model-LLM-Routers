@@ -2,7 +2,7 @@ import { useId } from "react";
 import { Badge } from "../../components/Badge";
 import { BottomSheet } from "../../components/BottomSheet";
 import { Button } from "../../components/Button";
-import { formatPercent, formatUsd } from "../../lib/format";
+import { formatDurationMs, formatPercent, formatUsd } from "../../lib/format";
 import type { StatsPopulatedResponse } from "../../lib/types";
 import styles from "./KpiDetailModal.module.css";
 
@@ -72,10 +72,10 @@ export function KpiDetailModal({
           tint: "indigo" as const,
           title: "Response Latency",
           badge: `${stats.latencies.length.toLocaleString()} samples`,
-          hero: `${Math.round(stats.p50)} / ${Math.round(stats.p95)} ms`,
+          hero: `${formatDurationMs(stats.p50)} / ${formatDurationMs(stats.p95)}`,
           rows: [
-            { label: "Median (p50)", value: `${Math.round(stats.p50)} ms` },
-            { label: "95th percentile (p95)", value: `${Math.round(stats.p95)} ms` },
+            { label: "Median (p50)", value: formatDurationMs(stats.p50) },
+            { label: "95th percentile (p95)", value: formatDurationMs(stats.p95) },
           ],
           note: "p50 stays in the single-digit ms range when traffic hits the in-memory semantic cache.",
         };

@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { formatDurationMs } from "../lib/format";
 import { useContainerWidth } from "../lib/useContainerWidth";
 import { useReducedMotion } from "../lib/useMediaQuery";
 import { ChartEmptyGuide } from "./ChartEmptyGuide";
@@ -132,7 +133,7 @@ export function LatencyHistogram({
       <div className={styles.header}>
         <h3 className={styles.title}>Latency distribution</h3>
         <span className={styles.summary} data-testid="latency-histogram-summary">
-          p50 {Math.round(p50)} ms · p95 {Math.round(p95)} ms ({latencies.length} samples)
+          p50 {formatDurationMs(p50)} · p95 {formatDurationMs(p95)} ({latencies.length} samples)
         </span>
       </div>
 
@@ -253,7 +254,7 @@ export function LatencyHistogram({
                 x={p50X}
                 y={16}
               >
-                p50 / p95 {Math.round(p50)}ms
+                p50 / p95 {formatDurationMs(p50)}
               </text>
             </g>
           ) : (
@@ -272,7 +273,7 @@ export function LatencyHistogram({
                   x={Math.abs(p95X - p50X) < 72 ? p50X - 4 : p50X}
                   y={16}
                 >
-                  p50 {Math.round(p50)}ms
+                  p50 {formatDurationMs(p50)}
                 </text>
               </g>
 
@@ -292,7 +293,7 @@ export function LatencyHistogram({
                   x={Math.abs(p95X - p50X) < 72 && p95X <= width - 88 ? p95X + 4 : p95X}
                   y={28}
                 >
-                  p95 {Math.round(p95)}ms
+                  p95 {formatDurationMs(p95)}
                 </text>
               </g>
             </>
@@ -322,7 +323,7 @@ export function LatencyHistogram({
           <span style={{ color: "var(--color-tier-cache)", display: "inline-flex" }}>
             <SemanticShape kind="cache" size={12} />
           </span>
-          <span>p50 ({Math.round(p50)} ms)</span>
+          <span>p50 ({formatDurationMs(p50)})</span>
         </button>
         <button
           className={[styles.legendBtn, hoveredMarker === "p95" ? styles.legendBtnActive : ""]
@@ -345,7 +346,7 @@ export function LatencyHistogram({
           <span style={{ color: "var(--color-status-guard)", display: "inline-flex" }}>
             <SemanticShape kind="guard" size={12} />
           </span>
-          <span>p95 ({Math.round(p95)} ms)</span>
+          <span>p95 ({formatDurationMs(p95)})</span>
         </button>
       </div>
 

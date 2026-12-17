@@ -137,18 +137,27 @@ async function requestJson<T>(
     });
   } catch (err) {
     if (timedOut) {
-      throw new GatewayApiError(`Request timed out after ${String(timeoutMs)} ms`, {
-        status: 408,
-        code: "timeout",
-      });
+      throw new GatewayApiError(
+        `Request timed out after ${String(Math.round(timeoutMs / 1000))} s. The gateway or upstream model did not reply in time. Retry or shorten the prompt.`,
+        {
+          status: 408,
+          code: "timeout",
+        },
+      );
     }
     if (err instanceof DOMException && err.name === "AbortError") {
-      throw new GatewayApiError("Request cancelled", { status: 0, code: "aborted" });
+      throw new GatewayApiError("Request cancelled by user before completion.", {
+        status: 0,
+        code: "aborted",
+      });
     }
-    throw new GatewayApiError("Unable to reach the gateway server", {
-      status: 0,
-      code: "network",
-    });
+    throw new GatewayApiError(
+      "Cannot reach the gateway server. Ensure uvicorn is running and check your connection, then retry.",
+      {
+        status: 0,
+        code: "network",
+      },
+    );
   } finally {
     window.clearTimeout(timerId);
     signal?.removeEventListener("abort", onExternalAbort);

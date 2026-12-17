@@ -141,7 +141,7 @@ export function AskPage() {
       <div className={styles.header}>
         <HeadlineReveal className={styles.title}>Ask</HeadlineReveal>
         <p className={styles.subtitle}>
-          Test a prompt across semantic cache, slot guard, and router.
+          Trace semantic cache lookup, near-miss slot guard checks, and cost-aware tier routing.
         </p>
       </div>
 
@@ -299,9 +299,9 @@ export function AskPage() {
 
           {!pending && !record && error === null && (
             <EmptyState
-              description="Enter a prompt or tap an example to trace cache, guard, and routing steps."
+              description="Submit a prompt or select a sample chip to inspect semantic cache hit similarity, slot guard checks, and tier spend."
               icon={<PrismIcon name="ask" size={22} />}
-              title="No trace yet"
+              title="Ready to trace"
             />
           )}
         </div>

@@ -229,14 +229,14 @@ export function SettingsPage() {
         return {
           title: "Confirm benchmark replay",
           description:
-            "Send 300 synthetic requests through the gateway to populate stats and cache entries. Requires X-Admin-Token.",
+            "Replays 300 evaluation prompts across semantic cache and router tiers to inspect baseline savings. Requires X-Admin-Token.",
           confirmLabel: "Run replay",
         };
       case "reset":
         return {
           title: "Confirm gateway reset",
           description:
-            "This clears all in-memory logs and cached entries on the running gateway instance. Requires X-Admin-Token.",
+            "Clears all in-memory request logs and semantic cache entries on this instance and cannot be undone. Requires X-Admin-Token.",
           confirmLabel: "Reset gateway",
         };
       case "guard":
@@ -260,10 +260,9 @@ export function SettingsPage() {
   return (
     <div className={styles.page}>
       <div className={styles.header}>
-        <HeadlineReveal className={styles.title}>Settings</HeadlineReveal>
+        <HeadlineReveal className={styles.title}>Gateway Settings</HeadlineReveal>
         <p className={styles.subtitle}>
-          Configure in-memory session credentials, inspect gateway mode, and execute confirmed admin
-          controls.
+          Manage in-memory session credentials, runtime mode notices, and confirmed cache/router controls.
         </p>
       </div>
 

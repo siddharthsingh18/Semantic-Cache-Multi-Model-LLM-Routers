@@ -1,4 +1,4 @@
-import { formatUsd } from "../../lib/format";
+import { formatDurationMs, formatUsd } from "../../lib/format";
 import type { GatewayRecord } from "../../lib/types";
 import { Badge, type BadgeTone, Button, GlassCard, type GlassCardTint, PrismIcon } from "../../components";
 import styles from "./DecisionTrace.module.css";
@@ -89,7 +89,7 @@ export function DecisionTrace({
         <div className={styles.metricItem}>
           <span className={styles.metricLabel}>Latency</span>
           <span className={styles.metricVal} data-testid="trace-latency">
-            {Math.round(record.latency_ms)} ms
+            {formatDurationMs(record.latency_ms)}
           </span>
         </div>
       </div>

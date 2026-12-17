@@ -105,6 +105,12 @@
   gap: var(--space-3);
 }
 
+.heroEyebrowWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .heroEyebrow {
   font-size: var(--type-label);
   text-transform: uppercase;
@@ -263,13 +269,67 @@
 
 .kpiLabel {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   min-height: 2.4em;
   font-size: var(--type-label);
   line-height: 1.25;
   color: var(--color-text-muted);
   text-transform: uppercase;
   letter-spacing: var(--tracking-caps);
+}
+
+.kpiLabelWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kpiInfoBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  margin: -11px -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-subtle);
+  cursor: pointer;
+  transition: color var(--duration-feedback) var(--ease-out-expo);
+}
+
+.kpiInfoBtn:hover,
+.kpiInfoBtn:focus-visible {
+  color: var(--color-text-primary);
+}
+
+.kpiInfoBtn:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.kpiTrigger {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.kpiTrigger:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-sm);
 }
 
 .kpiValue {

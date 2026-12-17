@@ -148,17 +148,20 @@ describe("OverviewPage", () => {
 
     expect(await screen.findByTestId("hero-saved")).toHaveTextContent("$4.70");
     expect(await screen.findByTestId("gateway-orb")).toBeInTheDocument();
-    expect(screen.getByTestId("overview-subhead")).toHaveTextContent("Saving 90% ($4.70)");
+    expect(screen.getByTestId("overview-subhead")).toHaveTextContent("Saving 89.9% ($4.70)");
     expect(screen.getByTestId("kpi-requests")).toHaveTextContent("300");
-    expect(screen.getByTestId("kpi-hit-rate")).toHaveTextContent("87%");
+    expect(screen.getByTestId("kpi-hit-rate")).toHaveTextContent("87.0%");
     expect(screen.getByTestId("kpi-blocked")).toHaveTextContent("14");
     expect(screen.getByTestId("kpi-latency")).toHaveTextContent("4 / 280 ms");
     expect(screen.getByTestId("kpi-accuracy")).toHaveTextContent("not measured");
+    expect(
+      screen.getByRole("button", { name: "How Cache hit rate is calculated" }),
+    ).toBeInTheDocument();
     expect(await screen.findByTestId("cost-chart-summary")).toHaveTextContent(
       "Gateway $0.53 vs Baseline $5.23 (est.)",
     );
     expect(await screen.findByTestId("tier-donut-summary")).toHaveTextContent(
-      "300 total · 87% cache",
+      "300 total · 87.0% cache",
     );
     expect(await screen.findByTestId("latency-histogram-summary")).toHaveTextContent(
       "p50 4 ms · p95 280 ms (2 samples)",

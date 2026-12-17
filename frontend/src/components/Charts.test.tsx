@@ -83,7 +83,7 @@ describe("Charts suite", () => {
     const user = userEvent.setup();
     render(<TierDonut split={{ cache: 261, small: 24, large: 15 }} />);
 
-    expect(screen.getByTestId("tier-donut-summary")).toHaveTextContent("300 total · 87% cache");
+    expect(screen.getByTestId("tier-donut-summary")).toHaveTextContent("300 total · 87.0% cache");
     expect(
       screen.getByRole("table", { name: "Request distribution by model tier" }),
     ).toBeInTheDocument();
@@ -103,7 +103,7 @@ describe("Charts suite", () => {
     );
 
     expect(screen.getByTestId("latency-histogram-summary")).toHaveTextContent(
-      "p50 18 ms · p95 1400 ms (5 samples)",
+      "p50 18 ms · p95 1.4 s (5 samples)",
     );
     expect(screen.getByRole("table", { name: "Latency histogram buckets" })).toBeInTheDocument();
 
@@ -189,13 +189,13 @@ describe("Charts suite", () => {
     mockMotion(false);
     render(<CacheHeatStrip fallbackHitRate={0.6} hitSeries={[0.2, 0.55, 0.9]} />);
     expect(screen.getByTestId("cache-heat-summary")).toHaveTextContent(
-      "Avg 55% · Peak 90% across 3 windows",
+      "Avg 55.0% · Peak 90.0% across 3 windows",
     );
     const slider = screen.getByRole("slider", { name: /Cache hit rate heat strip/i });
     fireEvent.focus(slider);
-    expect(screen.getByText("Window 1/3: 20% hits")).toBeInTheDocument();
+    expect(screen.getByText("Window 1/3: 20.0% hits")).toBeInTheDocument();
     fireEvent.keyDown(slider, { key: "ArrowRight" });
-    expect(screen.getByText("Window 2/3: 55% hits")).toBeInTheDocument();
+    expect(screen.getByText("Window 2/3: 55.0% hits")).toBeInTheDocument();
   });
 
   it("TierDonut renders custom configured tier names dynamically", () => {

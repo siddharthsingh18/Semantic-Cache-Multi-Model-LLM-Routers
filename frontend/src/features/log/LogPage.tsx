@@ -16,7 +16,7 @@ import {
   Skeleton,
 } from "../../components";
 import { isAuthError } from "../../lib/api";
-import { formatUsd } from "../../lib/format";
+import { formatDurationMs, formatUsd } from "../../lib/format";
 import { useGatewayConfig, useLog } from "../../lib/queries";
 import type { GatewayRecord } from "../../lib/types";
 import { useMediaQuery } from "../../lib/useMediaQuery";
@@ -374,10 +374,10 @@ export function LogPage() {
           <HeadlineReveal className={styles.headline}>Request Log</HeadlineReveal>
           <p className={styles.subhead} data-testid="log-count-summary">
             {orderedRows.length === 0
-              ? "Recent gateway decisions"
+              ? "Recent cache lookups, guard blocks, and model calls"
               : isVirtualized
-                ? `Showing ${String(renderedRows.length)} of ${String(filteredRows.length)} matching rows (virtualized)`
-                : `${String(filteredRows.length)} of ${String(orderedRows.length)} requests shown`}
+                ? `Showing ${String(renderedRows.length)} of ${String(filteredRows.length)} matching requests (virtualized)`
+                : `${String(filteredRows.length)} of ${String(orderedRows.length)} routed requests shown`}
           </p>
           <div aria-live="polite" className="srOnly" data-testid="log-live-region" role="status">
             {orderedState.lastAddedCount > 0
@@ -605,7 +605,7 @@ export function LogPage() {
                               {formatUsd(row.cost_usd)}
                             </td>
                             <td className={`${styles.monoCell} ${styles.numCol}`}>
-                              {Math.round(row.latency_ms)} ms
+                              {formatDurationMs(row.latency_ms)}
                             </td>
                             <td>
                               <ResultIndicator row={row} />
@@ -680,7 +680,7 @@ export function LogPage() {
                           <span>P(hard) {formatPHard(row.p_hard)}</span>
                           <span>Cache: {formatCacheStatus(row)}</span>
                           <span>{formatUsd(row.cost_usd)}</span>
-                          <span>{Math.round(row.latency_ms)} ms</span>
+                          <span>{formatDurationMs(row.latency_ms)}</span>
                         </div>
                       </button>
                     </GlassCard>
