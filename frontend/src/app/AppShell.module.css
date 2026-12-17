@@ -183,49 +183,6 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  transform-origin: left center;
-}
-
-@supports (animation-timeline: scroll()) {
-  .topBar {
-    animation: headerScrollTint linear both;
-    animation-timeline: scroll(root);
-    animation-range: 0px 140px;
-  }
-
-  .greetingBlock {
-    animation: headerTitleScale linear both;
-    animation-timeline: scroll(root);
-    animation-range: 0px 140px;
-  }
-
-  @keyframes headerScrollTint {
-    from {
-      opacity: 0.94;
-      transform: translate3d(0, 0, 0);
-    }
-    to {
-      opacity: 1;
-      transform: translate3d(0, -2px, 0);
-    }
-  }
-
-  @keyframes headerTitleScale {
-    from {
-      transform: scale(1);
-    }
-    to {
-      transform: scale(0.95);
-    }
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .topBar,
-  .greetingBlock {
-    animation: none !important;
-    transform: none !important;
-  }
 }
 
 .greeting {

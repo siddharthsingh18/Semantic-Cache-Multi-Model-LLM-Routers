@@ -20,9 +20,9 @@
   cursor: grab;
   transform: translate3d(var(--toast-drag-x, 0px), 0, 0);
   transition:
-    transform var(--duration-change) var(--ease-spring),
-    opacity var(--duration-tap) var(--ease-out-expo);
-  animation: toastSpringIn var(--duration-change) var(--ease-spring) 1;
+    transform var(--duration-state) var(--ease-out-expo),
+    opacity var(--duration-feedback) var(--ease-out-expo);
+  animation: toastSpringIn var(--duration-state) var(--ease-out-expo) 1;
 }
 
 .dragging {

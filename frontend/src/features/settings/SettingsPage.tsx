@@ -420,7 +420,7 @@ export function SettingsPage() {
         </form>
       </GlassCard>
 
-      <GlassCard className={styles.stack} enterIndex={2} tint="teal">
+      <GlassCard className={styles.stack} tint="teal">
         <div className={styles.cardHead}>
           <h2 className={styles.sectionTitle}>Routing &amp; Cache Policy</h2>
           <Badge tone={guardExposed ? (guardEnabled ? "cache" : "warning") : "neutral"}>
@@ -489,7 +489,7 @@ export function SettingsPage() {
       </div>
 
       <div className={styles.colSecondary}>
-        <GlassCard className={styles.stack} enterIndex={3} tint="violet">
+        <GlassCard className={styles.stack} tint="violet">
         <div className={styles.cardHead}>
           <h2 className={styles.sectionTitle}>Theme &amp; Mood</h2>
           <Badge
@@ -569,7 +569,7 @@ export function SettingsPage() {
         </div>
       </GlassCard>
 
-      <GlassCard className={styles.stack} enterIndex={3} tint="indigo">
+      <GlassCard className={styles.stack} tint="indigo">
         <div className={styles.cardHead}>
           <h2 className={styles.sectionTitle}>Admin Controls</h2>
           <Badge tone="warning">Confirmation required</Badge>

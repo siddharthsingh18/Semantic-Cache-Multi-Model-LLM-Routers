@@ -94,12 +94,12 @@ const BLUR_AND_SHADOW_TOKENS: TokenSpec[] = [
 ];
 
 const DURATION_TOKENS: TokenSpec[] = [
-  { name: "--duration-tap", label: "Tap Feedback", value: "150ms" },
-  { name: "--duration-change", label: "UI State Change", value: "300ms" },
-  { name: "--duration-hero", label: "Hero Entrance", value: "700ms" },
-  { name: "--ease-out-expo", label: "Standard Easing", value: "cubic-bezier(0.22, 1, 0.36, 1)" },
-  { name: "--ease-spring", label: "Spring Easing", value: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
-  { name: "--duration-aurora-a", label: "Aurora Drift", value: "64s / 76s / 88s" },
+  { name: "--duration-feedback", label: "Feedback (taps, hover, tooltip)", value: "150ms" },
+  { name: "--duration-state", label: "State Change (switch, pill, toast)", value: "300ms" },
+  { name: "--duration-orientation", label: "Orientation (routes, drawers)", value: "300ms" },
+  { name: "--duration-delight", label: "Delight (hero lens, charts, mark)", value: "700ms" },
+  { name: "--ease-out-expo", label: "Shared Purpose Curve", value: "cubic-bezier(0.22, 1, 0.36, 1)" },
+  { name: "--duration-aurora-a", label: "Ambient Aurora Drift", value: "64s / 76s / 88s" },
 ];
 
 const CONTROL_STATES: ControlPreviewState[] = [

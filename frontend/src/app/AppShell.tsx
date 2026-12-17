@@ -239,7 +239,7 @@ export function AppShell() {
 
       <aside aria-label="Primary navigation" className={styles.rail}>
         <div className={styles.brandBlock}>
-          <BrandLockup size="sm" tagline="Cache · Guard · Router" />
+          <BrandLockup animate={false} size="sm" tagline="Cache · Guard · Router" />
         </div>
 
         <nav aria-label="Gateway routes" className={styles.navList} ref={navListRef}>

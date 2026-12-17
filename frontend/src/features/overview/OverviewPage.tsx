@@ -566,7 +566,6 @@ export function OverviewPage() {
               as="button"
               className={styles.kpiTile}
               data-testid="kpi-card-requests"
-              enterIndex={1}
               onClick={(event) => {
                 openKpi("requests", event.currentTarget);
               }}
@@ -602,7 +601,6 @@ export function OverviewPage() {
               as="button"
               className={styles.kpiTile}
               data-testid="kpi-card-hit-rate"
-              enterIndex={2}
               onClick={(event) => {
                 openKpi("hit_rate", event.currentTarget);
               }}
@@ -642,7 +640,6 @@ export function OverviewPage() {
               as="button"
               className={styles.kpiTile}
               data-testid="kpi-card-blocked"
-              enterIndex={3}
               onClick={(event) => {
                 openKpi("blocked", event.currentTarget);
               }}
@@ -682,7 +679,6 @@ export function OverviewPage() {
               as="button"
               className={styles.kpiTile}
               data-testid="kpi-card-latency"
-              enterIndex={4}
               onClick={(event) => {
                 openKpi("latency", event.currentTarget);
               }}

@@ -365,7 +365,6 @@
 .streamLine {
   stroke-width: 2.2;
   stroke-dasharray: 7 7;
-  animation: streamDash 12s linear infinite;
 }
 
 .streamIn {
@@ -382,12 +381,6 @@
 
 .streamLarge {
   stroke: var(--color-accent-indigo);
-}
-
-@keyframes streamDash {
-  to {
-    stroke-dashoffset: -140;
-  }
 }
 
 .laneTag {

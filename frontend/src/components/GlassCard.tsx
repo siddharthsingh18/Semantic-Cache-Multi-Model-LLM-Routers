@@ -4,11 +4,9 @@ import {
   type HTMLAttributes,
   type ReactNode,
   useEffect,
-  useRef,
 } from "react";
 import { retainLightSurface } from "../lib/lightModel";
 import { useReducedMotion } from "../lib/useMediaQuery";
-import { useScrollReveal } from "../lib/useTransition";
 import styles from "./GlassCard.module.css";
 
 export type GlassCardTint = "neutral" | "violet" | "teal" | "indigo";
@@ -45,9 +43,6 @@ export function GlassCard(props: GlassCardProps) {
   const reducedMotion = useReducedMotion();
   const interactive = isInteractive(props);
   const shouldStagger = typeof enterIndex === "number" && !reducedMotion;
-  const revealRef = useRef<HTMLDivElement | null>(null);
-  const enableScrollReveal = !interactive && typeof enterIndex !== "number";
-  const scrollVisible = useScrollReveal(revealRef);
 
   useEffect(() => retainLightSurface(), []);
 
@@ -129,10 +124,7 @@ export function GlassCard(props: GlassCardProps) {
       data-enter-index={shouldStagger ? String(enterIndex) : undefined}
       data-light-surface="true"
       data-pressable={pressable ? "true" : "false"}
-      data-scroll-card={enableScrollReveal ? "true" : undefined}
-      data-scroll-visible={enableScrollReveal ? (scrollVisible ? "true" : "false") : undefined}
       data-tint={tint ?? "neutral"}
-      ref={enableScrollReveal ? revealRef : undefined}
       style={staggerStyle ? { ...staggerStyle, ...style } : style}
       {...elementProps}
     >

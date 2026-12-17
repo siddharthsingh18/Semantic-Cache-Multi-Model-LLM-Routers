@@ -39,8 +39,8 @@
   border-radius: 50%;
   background: var(--color-text-muted);
   transition:
-    transform var(--duration-change) var(--ease-spring),
-    background-color var(--duration-change) var(--ease-out-expo);
+    transform var(--duration-state) var(--ease-out-expo),
+    background-color var(--duration-state) var(--ease-out-expo);
 }
 
 .button:hover:not(:disabled) .track,

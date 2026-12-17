@@ -215,6 +215,24 @@
   display: grid;
   grid-template-columns: 1fr;
   gap: var(--space-4);
+  animation: kpiGroupReveal var(--duration-state) var(--ease-out-expo) var(--duration-stagger) both;
+}
+
+@keyframes kpiGroupReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kpiGrid {
+    animation: none;
+  }
 }
 
 @media (min-width: 540px) {

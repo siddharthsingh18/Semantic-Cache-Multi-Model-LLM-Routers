@@ -25,39 +25,13 @@
 .animated .strokeOutC {
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
-  animation: drawStroke var(--duration-hero) var(--ease-out-expo) forwards;
-}
-
-.animated .strokeIn {
-  animation-delay: 40ms;
-}
-
-.animated .strokeLens {
-  animation-delay: 120ms;
-}
-
-.animated .strokeOutA {
-  animation-delay: 180ms;
-}
-
-.animated .strokeOutB {
-  animation-delay: 240ms;
-}
-
-.animated .strokeOutC {
-  animation-delay: 300ms;
+  animation: drawStroke var(--duration-delight) var(--ease-out-expo) forwards;
 }
 
 .animated .nodeCore {
   transform-box: fill-box;
   transform-origin: center;
-  animation: popCore var(--duration-change) var(--ease-out-expo) 120ms both;
-}
-
-.lightSweep {
-  opacity: 0;
-  stroke-dasharray: 20 80;
-  animation: sweepBeam 1.6s ease-out 750ms 1;
+  animation: popCore var(--duration-state) var(--ease-out-expo) both;
 }
 
 .staticMark .strokeRing,
@@ -134,22 +108,6 @@
   }
 }
 
-@keyframes sweepBeam {
-  0%,
-  15% {
-    opacity: 0;
-    stroke-dashoffset: 30;
-  }
-  40% {
-    opacity: 0.9;
-  }
-  65%,
-  100% {
-    opacity: 0;
-    stroke-dashoffset: -75;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .animated .strokeRing,
   .animated .strokeLens,
@@ -157,16 +115,11 @@
   .animated .strokeOutA,
   .animated .strokeOutB,
   .animated .strokeOutC,
-  .animated .nodeCore,
-  .lightSweep {
+  .animated .nodeCore {
     animation: none !important;
     stroke-dasharray: none !important;
     stroke-dashoffset: 0 !important;
     opacity: 1 !important;
     transform: none !important;
-  }
-
-  .lightSweep {
-    display: none;
   }
 }

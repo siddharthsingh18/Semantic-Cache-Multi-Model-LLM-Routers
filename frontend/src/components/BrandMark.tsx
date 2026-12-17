@@ -30,7 +30,6 @@ export function BrandMark({
   const beamCacheId = `oriel-cache-${uid}`;
   const beamSmallId = `oriel-small-${uid}`;
   const beamLargeId = `oriel-large-${uid}`;
-  const sweepId = `oriel-sweep-${uid}`;
 
   const toneClass =
     tone === "mono" ? styles.monoLight : tone === "mono-dark" ? styles.monoDark : styles.toned;
@@ -112,11 +111,6 @@ export function BrandMark({
           <stop offset="0%" style={{ stopColor: "var(--color-accent-violet)" }} />
           <stop offset="100%" style={{ stopColor: "var(--color-accent-indigo)" }} />
         </linearGradient>
-        <linearGradient id={sweepId} x1="0%" x2="100%" y1="0%" y2="0%">
-          <stop offset="0%" stopColor="rgba(255,255,255,0)" />
-          <stop offset="50%" stopColor="rgba(255,255,255,0.42)" />
-          <stop offset="100%" stopColor="rgba(255,255,255,0)" />
-        </linearGradient>
       </defs>
 
       {variant === "facet" && (
@@ -177,15 +171,6 @@ export function BrandMark({
             fill={tone === "gradient" ? "var(--color-accent-teal)" : "currentColor"}
             r="3.2"
           />
-          {shouldAnimate && (
-            <path
-              className={styles.lightSweep}
-              d="M 5 24 L 42.5 24"
-              stroke={`url(#${sweepId})`}
-              strokeLinecap="round"
-              strokeWidth="3.6"
-            />
-          )}
         </>
       )}
 
