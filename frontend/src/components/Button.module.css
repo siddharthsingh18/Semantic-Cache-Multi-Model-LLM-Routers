@@ -8,7 +8,7 @@
   padding: 0 var(--space-5);
   border-radius: var(--radius-pill);
   border: 1px solid transparent;
-  font-size: var(--font-size-sm);
+  font-size: var(--type-label);
   font-weight: var(--font-weight-medium);
   cursor: pointer;
   white-space: nowrap;

@@ -46,19 +46,24 @@ const COLOR_TOKENS: TokenSpec[] = [
 
 const TYPE_TOKENS: TokenSpec[] = [
   {
-    name: "--font-size-4xl",
-    label: "Hero Display (Fraunces 300)",
-    value: "clamp(2.25rem..3.375rem)",
+    name: "--type-display",
+    label: "1 · Display (Fraunces 300)",
+    value: "clamp(2.125rem..2.875rem) · hero & page h1",
   },
   {
-    name: "--font-size-3xl",
-    label: "Page Heading (Fraunces 300)",
-    value: "clamp(1.875rem..2.625rem)",
+    name: "--type-metric",
+    label: "2 · Metric (Fraunces 300)",
+    value: "clamp(1.5rem..1.75rem) · KPIs & donut",
   },
-  { name: "--font-size-xl", label: "Section Title (Fraunces 300)", value: "1.375rem" },
-  { name: "--font-size-base", label: "Body Copy (Inter 400)", value: "1rem" },
-  { name: "--font-size-sm", label: "Control Label (Inter 500)", value: "0.875rem" },
-  { name: "--font-size-2xs", label: "Micro Label", value: "0.75rem" },
+  {
+    name: "--type-title",
+    label: "3 · Title (Fraunces 300)",
+    value: "clamp(1.1875rem..1.375rem) · cards & drawer",
+  },
+  { name: "--type-body", label: "4 · Body (Inter 400)", value: "15 px (0.9375rem) · 65ch measure" },
+  { name: "--type-label", label: "5 · Label (Inter 500)", value: "13 px (0.8125rem) · controls & units" },
+  { name: "--type-caption", label: "6 · Caption (Inter 400)", value: "12 px (0.75rem) · deltas & badges" },
+  { name: "--type-mono", label: "7 · Mono (Tabular)", value: "12 px (0.75rem) · IDs, tables, JSON" },
 ];
 
 const SPACING_TOKENS: TokenSpec[] = [
@@ -178,7 +183,7 @@ export function DesignPage() {
           </div>
         </div>
 
-        <h3 style={{ fontSize: "var(--font-size-lg)" }}>
+        <h3 style={{ fontSize: "var(--type-title)" }}>
           Backgrounds &amp; Scale Checks (16 px / 64 px / 400 px)
         </h3>
         <div className={styles.brandGrid}>
@@ -208,7 +213,7 @@ export function DesignPage() {
           <BrandMark label="Oriel 400 px hero mark" size={400} variant="facet" />
         </div>
 
-        <h3 style={{ fontSize: "var(--font-size-lg)" }}>
+        <h3 style={{ fontSize: "var(--type-title)" }}>
           Favicons, Manifest &amp; 1200x630 Social Card
         </h3>
         <div
@@ -250,7 +255,7 @@ export function DesignPage() {
           ))}
         </div>
 
-        <h3 style={{ fontSize: "var(--font-size-lg)", marginTop: "var(--space-2)" }}>
+        <h3 style={{ fontSize: "var(--type-title)", marginTop: "var(--space-2)" }}>
           Fraunces Variable Axes Comparison (Selected: SOFT 45 · WONK 1 on Display)
         </h3>
         <div className={styles.typeStack}>
@@ -273,7 +278,7 @@ export function DesignPage() {
                 style={{
                   fontFamily: "var(--font-serif)",
                   fontWeight: 300,
-                  fontSize: "var(--font-size-2xl)",
+                  fontSize: "var(--type-metric)",
                   fontVariationSettings: preset.axes,
                 }}
               >
@@ -314,7 +319,7 @@ export function DesignPage() {
           ))}
         </div>
 
-        <h3 style={{ fontSize: "var(--font-size-lg)", marginTop: "var(--space-2)" }}>
+        <h3 style={{ fontSize: "var(--type-title)", marginTop: "var(--space-2)" }}>
           Fraunces Variable Axes Comparison (Selected: SOFT 45 · WONK 1 on Display)
         </h3>
         <div className={styles.typeStack}>
@@ -337,7 +342,7 @@ export function DesignPage() {
                 style={{
                   fontFamily: "var(--font-serif)",
                   fontWeight: 300,
-                  fontSize: "var(--font-size-2xl)",
+                  fontSize: "var(--type-metric)",
                   fontVariationSettings: preset.axes,
                 }}
               >
@@ -363,7 +368,7 @@ export function DesignPage() {
           ))}
         </div>
 
-        <h3 style={{ fontSize: "var(--font-size-lg)", marginTop: "var(--space-2)" }}>
+        <h3 style={{ fontSize: "var(--type-title)", marginTop: "var(--space-2)" }}>
           Fraunces Variable Axes Comparison (Selected: SOFT 45 · WONK 1 on Display)
         </h3>
         <div className={styles.typeStack}>
@@ -386,7 +391,7 @@ export function DesignPage() {
                 style={{
                   fontFamily: "var(--font-serif)",
                   fontWeight: 300,
-                  fontSize: "var(--font-size-2xl)",
+                  fontSize: "var(--type-metric)",
                   fontVariationSettings: preset.axes,
                 }}
               >
@@ -443,7 +448,7 @@ export function DesignPage() {
           ))}
         </div>
 
-        <h3 style={{ fontSize: "var(--font-size-lg)", marginTop: "var(--space-2)" }}>
+        <h3 style={{ fontSize: "var(--type-title)", marginTop: "var(--space-2)" }}>
           Fraunces Variable Axes Comparison (Selected: SOFT 45 · WONK 1 on Display)
         </h3>
         <div className={styles.typeStack}>
@@ -466,7 +471,7 @@ export function DesignPage() {
                 style={{
                   fontFamily: "var(--font-serif)",
                   fontWeight: 300,
-                  fontSize: "var(--font-size-2xl)",
+                  fontSize: "var(--type-metric)",
                   fontVariationSettings: preset.axes,
                 }}
               >
@@ -495,7 +500,7 @@ export function DesignPage() {
           ))}
         </div>
 
-        <h3 style={{ fontSize: "var(--font-size-lg)", marginTop: "var(--space-2)" }}>
+        <h3 style={{ fontSize: "var(--type-title)", marginTop: "var(--space-2)" }}>
           Fraunces Variable Axes Comparison (Selected: SOFT 45 · WONK 1 on Display)
         </h3>
         <div className={styles.typeStack}>
@@ -518,7 +523,7 @@ export function DesignPage() {
                 style={{
                   fontFamily: "var(--font-serif)",
                   fontWeight: 300,
-                  fontSize: "var(--font-size-2xl)",
+                  fontSize: "var(--type-metric)",
                   fontVariationSettings: preset.axes,
                 }}
               >
@@ -616,7 +621,7 @@ export function DesignPage() {
           <ErrorState message="Sample gateway timeout error." onRetry={() => {}} />
         </div>
 
-        <h3 style={{ fontSize: "var(--font-size-lg)", marginTop: "var(--space-2)" }}>
+        <h3 style={{ fontSize: "var(--type-title)", marginTop: "var(--space-2)" }}>
           Original Brand Illustrations
         </h3>
         <div className={styles.brandGrid} data-testid="design-illustrations">
@@ -636,7 +641,7 @@ export function DesignPage() {
           ))}
         </div>
 
-        <h3 style={{ fontSize: "var(--font-size-lg)", marginTop: "var(--space-2)" }}>
+        <h3 style={{ fontSize: "var(--type-title)", marginTop: "var(--space-2)" }}>
           Interactive Control State Matrix &amp; Micro-Interactions
         </h3>
 

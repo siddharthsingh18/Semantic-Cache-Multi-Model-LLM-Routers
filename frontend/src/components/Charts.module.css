@@ -13,11 +13,11 @@
 }
 
 .title {
-  font-size: var(--font-size-xl);
+  font-size: var(--type-title);
 }
 
 .summary {
-  font-size: var(--font-size-xs);
+  font-size: var(--type-caption);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
 }
@@ -44,7 +44,7 @@
 .axisLabel {
   fill: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-mono);
 }
 
 .baseLine {
@@ -104,7 +104,7 @@
   box-shadow: var(--elev-overlay-shadow), var(--elev-overlay-highlight);
   color: var(--color-text-primary);
   font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
+  font-size: var(--type-mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   animation: tooltipFade var(--duration-tap) var(--ease-out-expo) 1;
@@ -175,13 +175,13 @@
 .markerLabelP50 {
   fill: var(--color-accent-teal);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-mono);
 }
 
 .markerLabelP95 {
   fill: var(--color-accent-amber);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-mono);
 }
 
 .legend {
@@ -200,7 +200,7 @@
   border: 1px solid var(--elev-base-border);
   background: var(--elev-base-fill);
   color: var(--color-text-primary);
-  font-size: var(--font-size-xs);
+  font-size: var(--type-caption);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
@@ -246,14 +246,14 @@
   fill: var(--color-text-primary);
   font-family: var(--font-serif);
   font-weight: var(--font-weight-light);
-  font-size: 26px;
+  font-size: var(--type-metric);
   font-variant-numeric: tabular-nums;
 }
 
 .donutCenterLabel {
   fill: var(--color-text-muted);
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: var(--type-caption);
 }
 
 .readout {
@@ -262,7 +262,7 @@
   border: 1px solid var(--color-border-glass);
   background: var(--color-bg-surface);
   font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
+  font-size: var(--type-mono);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
 }

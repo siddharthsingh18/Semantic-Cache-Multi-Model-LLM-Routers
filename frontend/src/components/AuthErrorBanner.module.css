@@ -16,12 +16,13 @@
 }
 
 .title {
-  font-size: var(--font-size-lg);
+  font-size: var(--type-title);
 }
 
 .message {
+  max-width: 65ch;
   color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
+  font-size: var(--type-body);
 }
 
 .actions {
@@ -40,6 +41,6 @@
   border: 1px solid var(--color-border-teal);
   background: var(--color-accent-teal-soft);
   color: var(--color-accent-teal);
-  font-size: var(--font-size-sm);
+  font-size: var(--type-label);
   font-weight: var(--font-weight-medium);
 }

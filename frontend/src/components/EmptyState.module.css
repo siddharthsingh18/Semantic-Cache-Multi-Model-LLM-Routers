@@ -17,17 +17,17 @@
   border: 1px solid var(--elev-base-border);
   background: var(--elev-base-fill);
   color: var(--color-accent-violet);
-  font-size: var(--font-size-lg);
+  font-size: var(--type-title);
 }
 
 .title {
-  font-size: var(--font-size-xl);
+  font-size: var(--type-title);
 }
 
 .description {
-  max-width: 44ch;
+  max-width: 50ch;
   color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
+  font-size: var(--type-body);
 }
 
 .action {

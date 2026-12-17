@@ -13,11 +13,11 @@
 }
 
 .title {
-  font-size: var(--font-size-xl);
+  font-size: var(--type-title);
 }
 
 .summary {
-  font-size: var(--font-size-xs);
+  font-size: var(--type-caption);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
 }
@@ -76,7 +76,7 @@
   box-shadow: var(--elev-overlay-shadow), var(--elev-overlay-highlight);
   color: var(--color-text-primary);
   font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
+  font-size: var(--type-mono);
   font-variant-numeric: tabular-nums;
 }
 

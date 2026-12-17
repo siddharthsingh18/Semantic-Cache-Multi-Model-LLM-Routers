@@ -13,7 +13,7 @@
   color: var(--color-text-primary);
   box-shadow: var(--elev-overlay-shadow), var(--elev-overlay-highlight);
   font-family: var(--font-mono);
-  font-size: var(--font-size-2xs);
+  font-size: var(--type-mono);
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }

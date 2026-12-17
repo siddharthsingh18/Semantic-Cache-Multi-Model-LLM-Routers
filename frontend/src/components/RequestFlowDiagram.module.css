@@ -13,11 +13,11 @@
 }
 
 .title {
-  font-size: var(--font-size-xl);
+  font-size: var(--type-title);
 }
 
 .summary {
-  font-size: var(--font-size-xs);
+  font-size: var(--type-caption);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
 }
@@ -54,14 +54,14 @@
 
 .laneLabel {
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: var(--type-caption);
   font-weight: 500;
   fill: var(--color-text-primary);
 }
 
 .laneMeta {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--type-mono);
   font-variant-numeric: tabular-nums;
   fill: var(--color-text-muted);
 }
@@ -82,7 +82,7 @@
   box-shadow: var(--elev-overlay-shadow), var(--elev-overlay-highlight);
   color: var(--color-text-primary);
   font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
+  font-size: var(--type-mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -103,7 +103,7 @@
   border: 1px solid var(--elev-base-border);
   background: var(--elev-base-fill);
   color: var(--color-text-primary);
-  font-size: var(--font-size-xs);
+  font-size: var(--type-caption);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition:

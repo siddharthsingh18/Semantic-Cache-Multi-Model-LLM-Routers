@@ -29,7 +29,7 @@
 }
 
 .metricLabel {
-  font-size: var(--font-size-2xs);
+  font-size: var(--type-caption);
   color: var(--color-text-muted);
   text-transform: uppercase;
   letter-spacing: var(--tracking-caps);
@@ -37,7 +37,7 @@
 
 .metricVal {
   font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
+  font-size: var(--type-mono);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
 }
@@ -111,17 +111,17 @@
 }
 
 .stepTitle {
-  font-size: var(--font-size-base);
+  font-size: var(--type-body);
 }
 
 .stepMeta {
-  font-size: var(--font-size-sm);
+  font-size: var(--type-label);
   color: var(--color-text-muted);
 }
 
 .mono {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
+  font-size: var(--type-mono);
   color: var(--color-text-primary);
 }
 
@@ -143,6 +143,7 @@
 
 .answerBody {
   white-space: pre-wrap;
+  max-width: 65ch;
   line-height: var(--leading-normal);
   color: var(--color-text-primary);
 }

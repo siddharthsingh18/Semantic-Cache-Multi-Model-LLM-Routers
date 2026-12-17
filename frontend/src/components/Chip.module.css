@@ -10,7 +10,7 @@
   border: 1px solid var(--elev-base-border);
   background: var(--elev-base-fill);
   color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
+  font-size: var(--type-label);
   font-weight: var(--font-weight-medium);
   text-align: left;
   cursor: pointer;

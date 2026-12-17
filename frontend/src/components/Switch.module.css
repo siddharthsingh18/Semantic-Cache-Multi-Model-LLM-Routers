@@ -79,7 +79,7 @@
 }
 
 .label {
-  font-size: var(--font-size-sm);
+  font-size: var(--type-label);
   color: var(--color-text-primary);
   cursor: pointer;
 }

@@ -25,10 +25,11 @@
 }
 
 .title {
-  font-size: var(--font-size-lg);
+  font-size: var(--type-title);
 }
 
 .message {
+  max-width: 65ch;
   color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
+  font-size: var(--type-body);
 }

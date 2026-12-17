@@ -17,7 +17,7 @@
   border-radius: var(--radius-pill);
   background: var(--comp-pill-bg);
   color: var(--color-text-inverse);
-  font-size: var(--font-size-sm);
+  font-size: var(--type-label);
   font-weight: var(--font-weight-semibold);
 }
 
@@ -86,7 +86,7 @@
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   color: var(--color-text-muted);
-  font-size: var(--font-size-2xs);
+  font-size: var(--type-caption);
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
   overflow: hidden;
@@ -112,7 +112,7 @@
 }
 
 .navIcon {
-  font-size: var(--font-size-sm);
+  font-size: var(--type-label);
 }
 
 .designFooter {
@@ -145,7 +145,7 @@
   box-shadow: var(--elev-overlay-shadow), var(--elev-overlay-highlight);
   pointer-events: none;
   color: var(--color-text-primary);
-  font-size: var(--font-size-xs);
+  font-size: var(--type-caption);
   transition: opacity var(--duration-tap) var(--ease-out-expo);
 }
 
@@ -231,7 +231,7 @@
 .greeting {
   font-family: var(--font-serif);
   font-weight: var(--font-weight-light);
-  font-size: var(--font-size-lg);
+  font-size: var(--type-title);
   color: var(--color-text-primary);
 }
 
@@ -239,7 +239,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--font-size-2xs);
+  font-size: var(--type-caption);
   color: var(--color-text-muted);
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
@@ -259,7 +259,7 @@
   border-radius: var(--radius-pill);
   border: 1px solid var(--elev-base-border);
   background: var(--elev-base-fill);
-  font-size: var(--font-size-xs);
+  font-size: var(--type-caption);
   color: var(--color-text-primary);
 }
 
@@ -322,7 +322,7 @@
   }
 
   .navItem {
-    font-size: var(--font-size-xs);
+    font-size: var(--type-label);
     gap: var(--space-2);
   }
 
@@ -372,14 +372,14 @@
   .brandTitle {
     font-family: var(--font-serif);
     font-weight: var(--font-weight-light);
-    font-size: var(--font-size-2xl);
+    font-size: var(--type-title);
     color: var(--color-text-primary);
   }
 
   .brandSub {
-    font-size: 0.625rem;
+    font-size: var(--type-caption);
     color: var(--color-text-muted);
-    letter-spacing: 0.09em;
+    letter-spacing: var(--tracking-caps);
     text-transform: uppercase;
     white-space: nowrap;
   }
@@ -393,7 +393,7 @@
   .navItem {
     justify-content: flex-start;
     padding: 0 var(--space-4);
-    font-size: var(--font-size-sm);
+    font-size: var(--type-label);
   }
 
   .designFooter {
@@ -408,7 +408,7 @@
     align-items: center;
     min-height: var(--touch-min);
     padding: 0 var(--space-2);
-    font-size: var(--font-size-xs);
+    font-size: var(--type-caption);
     color: var(--color-text-muted);
   }
 
@@ -455,7 +455,7 @@
   background: var(--elev-overlay-fill);
   box-shadow: var(--elev-overlay-shadow), var(--elev-overlay-highlight);
   color: var(--color-text-primary);
-  font-size: var(--font-size-xs);
+  font-size: var(--type-caption);
   pointer-events: none;
 }
 
@@ -468,7 +468,7 @@
   border: 1px solid var(--elev-base-border);
   background: var(--elev-base-fill);
   color: var(--color-text-primary);
-  font-size: var(--font-size-xs);
+  font-size: var(--type-caption);
   cursor: pointer;
 }
 

@@ -78,12 +78,12 @@
 }
 
 .title {
-  font-size: var(--font-size-sm);
+  font-size: var(--type-label);
   font-weight: var(--font-weight-semibold);
 }
 
 .desc {
-  font-size: var(--font-size-xs);
+  font-size: var(--type-caption);
   color: var(--color-text-muted);
 }
 

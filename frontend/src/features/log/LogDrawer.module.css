@@ -69,7 +69,7 @@
 }
 
 .title {
-  font-size: var(--font-size-2xl);
+  font-size: var(--type-title);
   color: var(--color-text-primary);
   overflow-wrap: anywhere;
   view-transition-name: detail-expand-title;
@@ -77,7 +77,7 @@
 
 .meta {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
+  font-size: var(--type-mono);
   color: var(--color-text-muted);
 }
 
@@ -106,7 +106,7 @@
   border: 1px solid var(--color-border-glass);
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
-  font-size: var(--font-size-sm);
+  font-size: var(--type-label);
   font-weight: var(--font-weight-medium);
   cursor: pointer;
 }
@@ -129,7 +129,7 @@
   background: var(--color-bg-base);
   color: var(--color-text-primary);
   font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
+  font-size: var(--type-mono);
   line-height: var(--leading-normal);
   overflow-x: auto;
   max-height: 360px;

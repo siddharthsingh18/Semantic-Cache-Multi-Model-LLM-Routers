@@ -20,7 +20,7 @@
   -webkit-backdrop-filter: blur(var(--elev-overlay-blur));
   box-shadow: var(--elev-overlay-shadow), var(--elev-overlay-highlight);
   color: var(--color-text-primary);
-  font-size: var(--font-size-2xs);
+  font-size: var(--type-caption);
   line-height: var(--leading-snug);
   pointer-events: none;
 }
