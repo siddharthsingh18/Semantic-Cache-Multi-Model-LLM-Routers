@@ -26,7 +26,8 @@ import {
 } from "../../components";
 import { isAuthError } from "../../lib/api";
 import { formatDurationMs, formatUsd } from "../../lib/format";
-import { useGatewayConfig, useLog } from "../../lib/queries";
+import { useGatewayConfig } from "../../lib/queries";
+import { useLog } from "../../lib/routeQueries";
 import type { GatewayRecord } from "../../lib/types";
 import { useMediaQuery } from "../../lib/useMediaQuery";
 import { useTransition } from "../../lib/useTransition";
@@ -283,7 +284,10 @@ export function LogPage() {
   useEffect(() => {
     const incoming = log.data;
     if (!incoming) return;
-    if (hoveredRowIdRef.current !== null && orderedState.orderedIds.includes(hoveredRowIdRef.current)) {
+    if (
+      hoveredRowIdRef.current !== null &&
+      orderedState.orderedIds.includes(hoveredRowIdRef.current)
+    ) {
       pendingIncomingRef.current = incoming;
       return;
     }
@@ -827,101 +831,103 @@ export function LogPage() {
                             </td>
                           </tr>
                         ))}
-                  </tbody>
-                </table>
-              </div>
-            </GlassCard>
-          ) : (
-            <ul
-              aria-label="Gateway request log"
-              className={styles.mobileList}
-              style={isVirtualized ? { height: totalTrackHeight, position: "relative" } : undefined}
-            >
-              {renderedRows.map((row, sliceIdx) => {
-                const isNew = Boolean(orderedState.newIds[row.response_id]);
-                const isSharedMobile =
-                  !reducedMotion && sharedRowId === row.response_id && selectedId === null;
-                const absOffsetPx = (startIdx + sliceIdx) * rowHeight;
-                const liStyle = isVirtualized
-                  ? {
-                      position: "absolute" as const,
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      transform: `translate3d(0, ${String(absOffsetPx)}px, 0)`,
-                      ...(isSharedMobile ? { viewTransitionName: "detail-expand-card" } : {}),
-                    }
-                  : isSharedMobile
-                    ? { viewTransitionName: "detail-expand-card" }
-                    : undefined;
-                return (
-                  <li
-                    className={isNew ? styles.newRow : undefined}
-                    data-testid={`log-row-${row.response_id}`}
-                    key={row.response_id}
-                    onBlur={() => {
-                      handleRowHoverEnd(row.response_id);
-                    }}
-                    onFocus={() => {
-                      handleRowHoverStart(row.response_id);
-                    }}
-                    onMouseEnter={() => {
-                      handleRowHoverStart(row.response_id);
-                    }}
-                    onMouseLeave={() => {
-                      handleRowHoverEnd(row.response_id);
-                    }}
-                    ref={(el) => {
-                      if (el) rowElMapRef.current.set(row.response_id, el);
-                      else rowElMapRef.current.delete(row.response_id);
-                    }}
-                    style={liStyle}
-                  >
-                    <GlassCard className={styles.mobileCard} tint={tierTint(row.model)}>
-                      <button
-                        className={styles.mobileTrigger}
-                        data-testid={`log-trigger-${row.response_id}`}
-                        onClick={(event) => {
-                          openRow(row, event.currentTarget);
-                        }}
-                        ref={(el) => {
-                          if (el) {
-                            rowBtnRefs.current.set(row.response_id, el);
-                          } else {
-                            rowBtnRefs.current.delete(row.response_id);
-                          }
-                        }}
-                        type="button"
-                      >
-                        <div className={styles.mobileTop}>
-                          <Badge tone={tierBadgeTone(row.model)}>{row.model}</Badge>
-                          <ResultIndicator row={row} />
-                        </div>
-
-                        <span
-                          className={styles.questionText}
-                          style={
-                            isSharedMobile
-                              ? { viewTransitionName: "detail-expand-title" }
-                              : undefined
-                          }
+                    </tbody>
+                  </table>
+                </div>
+              </GlassCard>
+            ) : (
+              <ul
+                aria-label="Gateway request log"
+                className={styles.mobileList}
+                style={
+                  isVirtualized ? { height: totalTrackHeight, position: "relative" } : undefined
+                }
+              >
+                {renderedRows.map((row, sliceIdx) => {
+                  const isNew = Boolean(orderedState.newIds[row.response_id]);
+                  const isSharedMobile =
+                    !reducedMotion && sharedRowId === row.response_id && selectedId === null;
+                  const absOffsetPx = (startIdx + sliceIdx) * rowHeight;
+                  const liStyle = isVirtualized
+                    ? {
+                        position: "absolute" as const,
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        transform: `translate3d(0, ${String(absOffsetPx)}px, 0)`,
+                        ...(isSharedMobile ? { viewTransitionName: "detail-expand-card" } : {}),
+                      }
+                    : isSharedMobile
+                      ? { viewTransitionName: "detail-expand-card" }
+                      : undefined;
+                  return (
+                    <li
+                      className={isNew ? styles.newRow : undefined}
+                      data-testid={`log-row-${row.response_id}`}
+                      key={row.response_id}
+                      onBlur={() => {
+                        handleRowHoverEnd(row.response_id);
+                      }}
+                      onFocus={() => {
+                        handleRowHoverStart(row.response_id);
+                      }}
+                      onMouseEnter={() => {
+                        handleRowHoverStart(row.response_id);
+                      }}
+                      onMouseLeave={() => {
+                        handleRowHoverEnd(row.response_id);
+                      }}
+                      ref={(el) => {
+                        if (el) rowElMapRef.current.set(row.response_id, el);
+                        else rowElMapRef.current.delete(row.response_id);
+                      }}
+                      style={liStyle}
+                    >
+                      <GlassCard className={styles.mobileCard} tint={tierTint(row.model)}>
+                        <button
+                          className={styles.mobileTrigger}
+                          data-testid={`log-trigger-${row.response_id}`}
+                          onClick={(event) => {
+                            openRow(row, event.currentTarget);
+                          }}
+                          ref={(el) => {
+                            if (el) {
+                              rowBtnRefs.current.set(row.response_id, el);
+                            } else {
+                              rowBtnRefs.current.delete(row.response_id);
+                            }
+                          }}
+                          type="button"
                         >
-                          {row.question}
-                        </span>
+                          <div className={styles.mobileTop}>
+                            <Badge tone={tierBadgeTone(row.model)}>{row.model}</Badge>
+                            <ResultIndicator row={row} />
+                          </div>
 
-                        <div className={styles.mobileStats}>
-                          <span>P(hard) {formatPHard(row.p_hard)}</span>
-                          <span>Cache: {formatCacheStatus(row)}</span>
-                          <span>{formatUsd(row.cost_usd)}</span>
-                          <span>{formatDurationMs(row.latency_ms)}</span>
-                        </div>
-                      </button>
-                    </GlassCard>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+                          <span
+                            className={styles.questionText}
+                            style={
+                              isSharedMobile
+                                ? { viewTransitionName: "detail-expand-title" }
+                                : undefined
+                            }
+                          >
+                            {row.question}
+                          </span>
+
+                          <div className={styles.mobileStats}>
+                            <span>P(hard) {formatPHard(row.p_hard)}</span>
+                            <span>Cache: {formatCacheStatus(row)}</span>
+                            <span>{formatUsd(row.cost_usd)}</span>
+                            <span>{formatDurationMs(row.latency_ms)}</span>
+                          </div>
+                        </button>
+                      </GlassCard>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
 
           {isDesktop && (

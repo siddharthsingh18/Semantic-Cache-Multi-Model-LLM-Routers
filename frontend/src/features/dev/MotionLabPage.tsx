@@ -121,7 +121,11 @@ export function MotionLabPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targets, presets, reducedMotion]);
 
-  const updateField = (key: SpringPresetKey, field: "stiffness" | "damping" | "mass", v: number) => {
+  const updateField = (
+    key: SpringPresetKey,
+    field: "stiffness" | "damping" | "mass",
+    v: number,
+  ) => {
     setPresets((prev) => ({
       ...prev,
       [key]: { ...prev[key], [field]: v },

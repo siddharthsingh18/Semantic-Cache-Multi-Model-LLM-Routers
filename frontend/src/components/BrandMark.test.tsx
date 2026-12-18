@@ -24,7 +24,10 @@ describe("BrandMark & BrandLockup", () => {
   it("renders all 3 prism/lens options statically without decorative entrance animation", () => {
     setReducedMotion(false);
     const { rerender } = render(<BrandMark label="Oriel lens" variant="facet" />);
-    expect(screen.getByRole("img", { name: "Oriel lens" })).toHaveAttribute("data-animate", "false");
+    expect(screen.getByRole("img", { name: "Oriel lens" })).toHaveAttribute(
+      "data-animate",
+      "false",
+    );
     expect(screen.getByRole("img", { name: "Oriel lens" })).toHaveAttribute(
       "data-variant",
       "facet",

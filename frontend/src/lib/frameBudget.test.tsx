@@ -40,13 +40,25 @@ describe("frameBudget", () => {
       frameBudget.pushSample(25);
     }
     expect(frameBudget.getSnapshot().qualityTier).toBe(1);
+    expect(frameBudget.getSnapshot().adaptiveDprScale).toBeLessThan(1);
     expect(frameBudget.getSnapshot().particleScale).toBe(0.5);
 
-    // Sustained slow frames lower shader resolution & blur tiers too
-    for (let i = 0; i < 200; i += 1) {
-      frameBudget.pushSample(26);
+    // Step-down cascade: shader/prism res -> particles -> refraction -> parallax -> glow blur
+    for (let step = 2; step <= 5; step += 1) {
+      for (let i = 0; i < 100; i += 1) {
+        frameBudget.pushSample(26);
+      }
+      expect(frameBudget.getSnapshot().qualityTier).toBe(step);
     }
-    expect(frameBudget.getSnapshot().qualityTier).toBeGreaterThanOrEqual(2);
+    expect(frameBudget.getSnapshot().refraction).toBe(false);
+    expect(frameBudget.getSnapshot().parallax).toBe(false);
+    expect(frameBudget.getSnapshot().glowBlurPx).toBe(8);
+
+    // Hysteresis band (16.5..20 ms): 18 ms frames must NOT flicker or recover prematurely
+    for (let i = 0; i < 120; i += 1) {
+      frameBudget.pushSample(18);
+    }
+    expect(frameBudget.getSnapshot().qualityTier).toBe(5);
 
     // 850 samples of 16 ms (> 10 s calm after draining window) triggers recovery step-up
     const prevTier = frameBudget.getSnapshot().qualityTier;

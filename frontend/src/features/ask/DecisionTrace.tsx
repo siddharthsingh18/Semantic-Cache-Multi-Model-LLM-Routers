@@ -1,6 +1,13 @@
 import { formatDurationMs, formatUsd } from "../../lib/format";
 import type { GatewayRecord } from "../../lib/types";
-import { Badge, type BadgeTone, Button, GlassCard, type GlassCardTint, PrismIcon } from "../../components";
+import {
+  Badge,
+  type BadgeTone,
+  Button,
+  GlassCard,
+  type GlassCardTint,
+  PrismIcon,
+} from "../../components";
 import styles from "./DecisionTrace.module.css";
 
 export interface DecisionTraceProps {

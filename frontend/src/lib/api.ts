@@ -2,21 +2,10 @@ import type { ZodType } from "zod";
 import { getAuthCredentials } from "./authStore";
 import { markConnectionFailure, markConnectionSuccess } from "./connectionStore";
 import {
-  type AdminPurgeRequest,
-  adminPurgeResponseSchema,
-  type AdminPurgeResponse,
-  type AskRequest,
-  examplesResponseSchema,
-  type FeedbackRequest,
-  feedbackResponseSchema,
-  type FeedbackResponse,
   gatewayConfigSchema,
   type GatewayConfigResponse,
-  type GatewayRecord,
-  gatewayRecordSchema,
   healthResponseSchema,
   type HealthResponse,
-  logResponseSchema,
   type ReplayRequest,
   replayResponseSchema,
   type ReplayResponse,
@@ -79,7 +68,7 @@ async function readErrorMessage(response: Response): Promise<string> {
   return response.statusText || `HTTP ${String(response.status)}`;
 }
 
-async function requestJson<T>(
+export async function requestJson<T>(
   url: string,
   schema: ZodType<T>,
   options: RequestOptions = {},
@@ -204,7 +193,7 @@ async function requestJson<T>(
   return parsed.data;
 }
 
-async function trackPolling<T>(promise: Promise<T>): Promise<T> {
+export async function trackPolling<T>(promise: Promise<T>): Promise<T> {
   try {
     const result = await promise;
     markConnectionSuccess();
@@ -256,25 +245,8 @@ export async function fetchStats(signal?: AbortSignal): Promise<StatsResponse> {
   );
 }
 
-export function fetchLog(signal?: AbortSignal): Promise<GatewayRecord[]> {
-  return trackPolling(requestJson("/api/log", logResponseSchema, { signal }));
-}
-
-export function fetchExamples(signal?: AbortSignal): Promise<string[]> {
-  return requestJson("/api/examples", examplesResponseSchema, { signal });
-}
-
 export function fetchConfig(signal?: AbortSignal): Promise<GatewayConfigResponse> {
   return requestJson("/api/config", gatewayConfigSchema, { signal });
-}
-
-export function askGateway(req: AskRequest, signal?: AbortSignal): Promise<GatewayRecord> {
-  return requestJson("/api/ask", gatewayRecordSchema, {
-    method: "POST",
-    body: req,
-    signal,
-    timeoutMs: 30_000,
-  });
 }
 
 export function replayTraffic(req: ReplayRequest = { n: 300 }): Promise<ReplayResponse> {
@@ -288,22 +260,6 @@ export function replayTraffic(req: ReplayRequest = { n: 300 }): Promise<ReplayRe
 
 export function resetGateway(req: ResetRequest): Promise<ResetResponse> {
   return requestJson("/api/reset", resetResponseSchema, {
-    method: "POST",
-    body: req,
-    includeAdminToken: true,
-  });
-}
-
-export function sendFeedback(req: FeedbackRequest): Promise<FeedbackResponse> {
-  return requestJson("/api/feedback", feedbackResponseSchema, {
-    method: "POST",
-    body: req,
-    includeAdminToken: Boolean(getAuthCredentials().adminToken.trim()),
-  });
-}
-
-export function purgeAdminCache(req: AdminPurgeRequest): Promise<AdminPurgeResponse> {
-  return requestJson("/api/admin/purge", adminPurgeResponseSchema, {
     method: "POST",
     body: req,
     includeAdminToken: true,

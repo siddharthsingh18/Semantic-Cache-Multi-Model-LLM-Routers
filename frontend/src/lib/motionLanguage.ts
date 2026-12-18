@@ -63,7 +63,9 @@ export const FIXED_TIMINGS = {
   cubicBezier: [0.22, 1, 0.36, 1] as const,
 } as const;
 
-export function computeDampingRatio(spec: Pick<SpringSpec, "stiffness" | "damping" | "mass">): number {
+export function computeDampingRatio(
+  spec: Pick<SpringSpec, "stiffness" | "damping" | "mass">,
+): number {
   const critical = 2 * Math.sqrt(Math.max(1, spec.stiffness) * Math.max(0.05, spec.mass));
   return Number((spec.damping / critical).toFixed(3));
 }

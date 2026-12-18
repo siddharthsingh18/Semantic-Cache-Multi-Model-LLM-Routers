@@ -117,7 +117,10 @@ export function useMorphNumbers(
           const nextState = stepSpringValue(stateRef.current[i], goal[i], spec, dtSec);
           stateRef.current[i] = nextState;
           steppedArr[i] = nextState.value;
-          if (Math.abs(nextState.value - goal[i]) > 0.0004 || Math.abs(nextState.velocity) > 0.001) {
+          if (
+            Math.abs(nextState.value - goal[i]) > 0.0004 ||
+            Math.abs(nextState.velocity) > 0.001
+          ) {
             moving = true;
           }
         }

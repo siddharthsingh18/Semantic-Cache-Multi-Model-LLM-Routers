@@ -1,4 +1,12 @@
-import { lazy, Suspense, type MouseEvent, type TouchEvent, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  type MouseEvent,
+  type TouchEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "../components/Badge";
@@ -368,11 +376,7 @@ export function AppShell() {
         : styles.dotOffline;
 
   const tabState =
-    healthStatus === "offline"
-      ? "offline"
-      : activeMood === "alert"
-        ? "alert"
-        : "live";
+    healthStatus === "offline" ? "offline" : activeMood === "alert" ? "alert" : "live";
 
   useEffect(() => {
     let active = true;
@@ -402,7 +406,11 @@ export function AppShell() {
               <BrandMark animate={startup.phase === "logo"} label="Oriel" size={26} />
             </div>
           ) : (
-            <BrandLockup animate={startup.phase === "logo"} size="sm" tagline="Cache · Guard · Router" />
+            <BrandLockup
+              animate={startup.phase === "logo"}
+              size="sm"
+              tagline="Cache · Guard · Router"
+            />
           )}
         </div>
 

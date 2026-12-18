@@ -33,7 +33,9 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
 
   const orderedMeta = resolveOrderedTiers(tiers, split);
   const orderedKeys = orderedMeta.map((m) => m.key);
-  const rawEntries = orderedKeys.filter((k) => (split[k] ?? 0) > 0).map((k) => [k, split[k]] as const);
+  const rawEntries = orderedKeys
+    .filter((k) => (split[k] ?? 0) > 0)
+    .map((k) => [k, split[k]] as const);
   const rawTotal = rawEntries.reduce((sum, [, count]) => sum + count, 0);
   const targetFractions = useMemo(
     () => (rawTotal > 0 ? rawEntries.map(([, c]) => c / rawTotal) : []),
@@ -82,7 +84,10 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
     );
   }
 
-  const mSum = Math.max(0.0001, morphedFractions.reduce((s, f) => s + Math.max(0, f), 0));
+  const mSum = Math.max(
+    0.0001,
+    morphedFractions.reduce((s, f) => s + Math.max(0, f), 0),
+  );
   let cumulativeOffset = 0;
   const segments = entries.map(([key, count], idx) => {
     const exactFraction = count / total;
@@ -232,9 +237,7 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
                   }}
                 >
                   <SemanticShape
-                    kind={
-                      seg.key === "cache" ? "cache" : seg.key === "small" ? "small" : "large"
-                    }
+                    kind={seg.key === "cache" ? "cache" : seg.key === "small" ? "small" : "large"}
                     size={12}
                   />
                 </span>

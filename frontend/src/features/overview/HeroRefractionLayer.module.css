@@ -21,6 +21,8 @@
   right: 6%;
   height: 54px;
   border-radius: 50%;
+  contain: strict;
+  transform: translate3d(0, 0, 0);
   background: radial-gradient(
     ellipse 80% 100% at var(--light-gx, 50%) 0%,
     color-mix(in srgb, rgb(var(--prism-cast-rgb, 124 92 255)) 22%, transparent),

@@ -1,12 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  askGateway,
-  fetchHealth,
-  fetchStats,
-  GatewayApiError,
-  isAuthError,
-  replayTraffic,
-} from "./api";
+import { fetchHealth, fetchStats, GatewayApiError, isAuthError, replayTraffic } from "./api";
+import { askGateway } from "./routeApi";
 import { clearAuthCredentials, setAuthCredentials } from "./authStore";
 
 function jsonResponse(body: unknown, status = 200, headers?: HeadersInit): Response {

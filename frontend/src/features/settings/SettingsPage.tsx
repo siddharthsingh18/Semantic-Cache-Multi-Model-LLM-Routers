@@ -30,7 +30,8 @@ import {
   setMotionOverride,
   useMotionMode,
 } from "../../lib/motionStore";
-import { useGatewayConfig, usePurgeCache, useReplay, useReset, useStats } from "../../lib/queries";
+import { useGatewayConfig, useReplay, useReset, useStats } from "../../lib/queries";
+import { usePurgeCache } from "../../lib/routeQueries";
 import { isPopulatedStats } from "../../lib/types";
 import styles from "./SettingsPage.module.css";
 
@@ -283,7 +284,8 @@ export function SettingsPage() {
       <div className={styles.header}>
         <HeadlineReveal className={styles.title}>Gateway Settings</HeadlineReveal>
         <p className={styles.subtitle}>
-          Manage in-memory session credentials, runtime mode notices, and confirmed cache/router controls.
+          Manage in-memory session credentials, runtime mode notices, and confirmed cache/router
+          controls.
         </p>
       </div>
 
@@ -339,382 +341,391 @@ export function SettingsPage() {
 
         <div className={styles.colPrimary}>
           <GlassCard className={styles.stack} tint="violet">
-        <div className={styles.cardHead}>
-          <h2 className={styles.sectionTitle}>Credentials &amp; Tenant</h2>
-          <Badge
-            tone={rememberTab ? "small" : creds.apiKey || creds.adminToken ? "cache" : "neutral"}
-          >
-            {rememberTab ? "tab sessionStorage" : "memory only"}
-          </Badge>
+            <div className={styles.cardHead}>
+              <h2 className={styles.sectionTitle}>Credentials &amp; Tenant</h2>
+              <Badge
+                tone={
+                  rememberTab ? "small" : creds.apiKey || creds.adminToken ? "cache" : "neutral"
+                }
+              >
+                {rememberTab ? "tab sessionStorage" : "memory only"}
+              </Badge>
+            </div>
+
+            <form className={styles.stack} onSubmit={handleSubmit}>
+              <div className={styles.fieldGrid}>
+                <div className={styles.field}>
+                  <label className={styles.label} htmlFor={apiKeyId}>
+                    API Key (X-API-Key)
+                  </label>
+                  <input
+                    autoComplete="off"
+                    className={styles.input}
+                    id={apiKeyId}
+                    onChange={(e) => {
+                      setApiKey(e.target.value);
+                    }}
+                    placeholder="Optional tenant API key"
+                    type="password"
+                    value={apiKey}
+                  />
+                </div>
+
+                <div className={styles.field}>
+                  <label className={styles.label} htmlFor={adminId}>
+                    Admin Token (X-Admin-Token)
+                  </label>
+                  <input
+                    autoComplete="off"
+                    className={styles.input}
+                    id={adminId}
+                    onChange={(e) => {
+                      setAdminToken(e.target.value);
+                    }}
+                    placeholder="GATEWAY_ADMIN_TOKEN"
+                    type="password"
+                    value={adminToken}
+                  />
+                </div>
+              </div>
+
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor={tenantIdField}>
+                  Tenant ID (X-Tenant-ID)
+                </label>
+                <input
+                  aria-invalid={tenantInvalid ? "true" : undefined}
+                  autoComplete="off"
+                  className={styles.input}
+                  data-invalid={tenantInvalid ? "true" : undefined}
+                  id={tenantIdField}
+                  onAnimationEnd={() => {
+                    setTenantInvalid(false);
+                  }}
+                  onChange={(e) => {
+                    setTenantInvalid(false);
+                    setTenantId(e.target.value);
+                  }}
+                  placeholder="default"
+                  type="text"
+                  value={tenantId}
+                />
+                <span className={styles.hint}>
+                  Used when key auth is disabled to isolate tenant logs, cache namespace, and
+                  feedback.
+                </span>
+              </div>
+
+              <div className={styles.field}>
+                <Switch
+                  checked={rememberTab}
+                  label="Remember for this tab"
+                  onCheckedChange={(nextChecked) => {
+                    setRememberTab(nextChecked);
+                    setAuthCredentials({ apiKey, adminToken, tenantId, rememberTab: nextChecked });
+                  }}
+                />
+                <span className={styles.hint}>
+                  Persists to sessionStorage for reloads in this browser tab only; never touches
+                  localStorage.
+                </span>
+              </div>
+
+              <div className={styles.actions}>
+                <Button success={saveSuccess} type="submit" variant="primary">
+                  {saveSuccess ? "Saved" : "Save"}
+                </Button>
+                <Button onClick={handleClear} variant="ghost">
+                  Clear
+                </Button>
+              </div>
+            </form>
+          </GlassCard>
+
+          <GlassCard className={styles.stack} tint="indigo">
+            <div className={styles.cardHead}>
+              <h2 className={styles.sectionTitle}>Admin Controls</h2>
+              <Badge tone="warning">Confirmation required</Badge>
+            </div>
+
+            {adminError !== null && (
+              <div className={styles.adminAlert} data-testid="admin-error-alert" role="alert">
+                {adminError}
+              </div>
+            )}
+
+            <div className={styles.actions}>
+              <Button
+                disabled={actionBusy}
+                onClick={(e) => {
+                  openConfirmation({ kind: "replay" }, e.currentTarget);
+                }}
+                variant="ghost"
+              >
+                Replay 300
+              </Button>
+              <Button
+                disabled={actionBusy}
+                onClick={(e) => {
+                  openConfirmation({ kind: "reset", guard: guardEnabled }, e.currentTarget);
+                }}
+                variant="ghost"
+              >
+                Reset gateway
+              </Button>
+            </div>
+
+            <div className={styles.divider} />
+
+            <div className={styles.fieldGrid}>
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor={entryIdField}>
+                  Cache Entry ID (optional)
+                </label>
+                <input
+                  autoComplete="off"
+                  className={styles.input}
+                  id={entryIdField}
+                  onChange={(e) => {
+                    setPurgeEntryId(e.target.value);
+                  }}
+                  placeholder="entry-..."
+                  type="text"
+                  value={purgeEntryId}
+                />
+              </div>
+
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor={namespaceField}>
+                  Cache Namespace (optional)
+                </label>
+                <input
+                  autoComplete="off"
+                  className={styles.input}
+                  id={namespaceField}
+                  onChange={(e) => {
+                    setPurgeNamespace(e.target.value);
+                  }}
+                  placeholder="32-char namespace hex"
+                  type="text"
+                  value={purgeNamespace}
+                />
+              </div>
+            </div>
+
+            <div className={styles.actions}>
+              <Button
+                disabled={actionBusy || (!purgeEntryId.trim() && !purgeNamespace.trim())}
+                onClick={(e) => {
+                  openConfirmation(
+                    {
+                      kind: "purge",
+                      entryId: purgeEntryId.trim() || undefined,
+                      namespace: purgeNamespace.trim() || undefined,
+                    },
+                    e.currentTarget,
+                  );
+                }}
+                variant="ghost"
+              >
+                Purge cache
+              </Button>
+            </div>
+          </GlassCard>
         </div>
 
-        <form className={styles.stack} onSubmit={handleSubmit}>
-          <div className={styles.fieldGrid}>
+        <div className={styles.colSecondary}>
+          <GlassCard className={styles.stack} tint="violet">
+            <div className={styles.cardHead}>
+              <h2 className={styles.sectionTitle}>Theme &amp; Mood</h2>
+              <Badge
+                tone={
+                  activeTheme === "alert"
+                    ? "warning"
+                    : activeTheme === "hit-streak"
+                      ? "cache"
+                      : "small"
+                }
+              >
+                {THEME_LABELS[activeTheme]}
+              </Badge>
+            </div>
+
             <div className={styles.field}>
-              <label className={styles.label} htmlFor={apiKeyId}>
-                API Key (X-API-Key)
-              </label>
-              <input
-                autoComplete="off"
-                className={styles.input}
-                id={apiKeyId}
-                onChange={(e) => {
-                  setApiKey(e.target.value);
+              <span className={styles.label}>Appearance mode</span>
+              <ChipGroup<AppearanceMode>
+                ariaLabel="Appearance mode"
+                onChange={(appearance) => {
+                  setMoodPreferences({ appearance });
                 }}
-                placeholder="Optional tenant API key"
-                type="password"
-                value={apiKey}
+                options={[
+                  { value: "auto-mood", label: "Live mood" },
+                  { value: "system", label: "System" },
+                  { value: "time-of-day", label: "Time of day" },
+                  { value: "dark", label: "Dark" },
+                  { value: "light", label: "Dawn light" },
+                ]}
+                value={moodPrefs.appearance}
               />
             </div>
 
             <div className={styles.field}>
-              <label className={styles.label} htmlFor={adminId}>
-                Admin Token (X-Admin-Token)
-              </label>
-              <input
-                autoComplete="off"
-                className={styles.input}
-                id={adminId}
-                onChange={(e) => {
-                  setAdminToken(e.target.value);
+              <span className={styles.label}>Pinned mood theme</span>
+              <ChipGroup<MoodPin>
+                ariaLabel="Pinned mood theme"
+                onChange={(mood) => {
+                  setMoodPreferences({ mood });
                 }}
-                placeholder="GATEWAY_ADMIN_TOKEN"
-                type="password"
-                value={adminToken}
+                options={[
+                  { value: "auto", label: "Auto" },
+                  { value: "calm", label: "Calm" },
+                  { value: "hit-streak", label: "Hit streak" },
+                  { value: "alert", label: "Alert" },
+                  { value: "dawn", label: "Dawn" },
+                ]}
+                value={moodPrefs.mood}
               />
+              <span className={styles.hint}>
+                Transitions surfaces, backdrop hues, and chart accents smoothly over 700 ms.
+              </span>
             </div>
-          </div>
 
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor={tenantIdField}>
-              Tenant ID (X-Tenant-ID)
-            </label>
-            <input
-              aria-invalid={tenantInvalid ? "true" : undefined}
-              autoComplete="off"
-              className={styles.input}
-              data-invalid={tenantInvalid ? "true" : undefined}
-              id={tenantIdField}
-              onAnimationEnd={() => {
-                setTenantInvalid(false);
-              }}
-              onChange={(e) => {
-                setTenantInvalid(false);
-                setTenantId(e.target.value);
-              }}
-              placeholder="default"
-              type="text"
-              value={tenantId}
-            />
-            <span className={styles.hint}>
-              Used when key auth is disabled to isolate tenant logs, cache namespace, and feedback.
-            </span>
-          </div>
+            <div className={styles.divider} />
 
-          <div className={styles.field}>
-            <Switch
-              checked={rememberTab}
-              label="Remember for this tab"
-              onCheckedChange={(nextChecked) => {
-                setRememberTab(nextChecked);
-                setAuthCredentials({ apiKey, adminToken, tenantId, rememberTab: nextChecked });
-              }}
-            />
-            <span className={styles.hint}>
-              Persists to sessionStorage for reloads in this browser tab only; never touches
-              localStorage.
-            </span>
-          </div>
+            <div className={styles.field}>
+              <div className={styles.cardHead}>
+                <span className={styles.label}>Effects &amp; Motion</span>
+                <Badge tone="neutral">
+                  {motionOverride ? `Override: ${motionMode}` : `OS: ${motionMode}`}
+                </Badge>
+              </div>
+              <ChipGroup<MotionMode>
+                ariaLabel="Motion preference"
+                onChange={(mode) => {
+                  setMotionOverride(mode);
+                }}
+                options={[
+                  { value: "full", label: "Full" },
+                  { value: "reduced", label: "Reduced" },
+                  { value: "off", label: "Off" },
+                ]}
+                value={motionMode}
+              />
+              <span className={styles.hint} data-testid="motion-mode-hint">
+                Overrides the system reduced-motion setting across CSS transitions and charts.
+              </span>
+            </div>
 
-          <div className={styles.actions}>
-            <Button success={saveSuccess} type="submit" variant="primary">
-              {saveSuccess ? "Saved" : "Save"}
-            </Button>
-            <Button onClick={handleClear} variant="ghost">
-              Clear
-            </Button>
-          </div>
-        </form>
-      </GlassCard>
+            <div className={styles.divider} />
 
-      <GlassCard className={styles.stack} tint="indigo">
-        <div className={styles.cardHead}>
-          <h2 className={styles.sectionTitle}>Admin Controls</h2>
-          <Badge tone="warning">Confirmation required</Badge>
+            <div className={styles.field}>
+              <div className={styles.cardHead}>
+                <span className={styles.label}>Interface density</span>
+                <Badge tone="neutral">
+                  {densityMode === "compact" ? "Compact" : "Comfortable"}
+                </Badge>
+              </div>
+              <ChipGroup<DensityMode>
+                ariaLabel="Interface density"
+                onChange={(nextDensity) => {
+                  setDensityMode(nextDensity);
+                }}
+                options={[
+                  { value: "comfortable", label: "Comfortable" },
+                  { value: "compact", label: "Compact" },
+                ]}
+                value={densityMode}
+              />
+              <span className={styles.hint} data-testid="density-mode-hint">
+                Adjusts global spacing tokens across cards, tables, and controls while keeping 44 px
+                touch targets.
+              </span>
+            </div>
+          </GlassCard>
+
+          <GlassCard className={styles.stack} tint="teal">
+            <div className={styles.cardHead}>
+              <h2 className={styles.sectionTitle}>Routing &amp; Cache Policy</h2>
+              <Badge tone={guardExposed ? (guardEnabled ? "cache" : "warning") : "neutral"}>
+                {guardExposed ? (guardEnabled ? "Guard on" : "Guard off") : "Read-only"}
+              </Badge>
+            </div>
+
+            <div className={styles.field}>
+              <Switch
+                checked={guardEnabled}
+                disabled={!guardExposed || actionBusy}
+                label="Slot guard protection"
+                onCheckedChange={(nextGuard) => {
+                  openConfirmation(
+                    { kind: "guard", nextGuard },
+                    document.activeElement as HTMLElement | null,
+                  );
+                }}
+              />
+              <span className={styles.hint}>
+                {guardExposed
+                  ? "Toggling applies immediately and clears cached telemetry metrics."
+                  : "Unavailable until gateway telemetry reports an active guard state."}
+              </span>
+            </div>
+
+            <div className={styles.divider} />
+
+            <div className={styles.field}>
+              <div className={styles.fieldHead}>
+                <label className={styles.label} htmlFor={thresholdId}>
+                  Similarity threshold (server-configured)
+                </label>
+                <Badge tone="neutral">{(config.data?.cache_threshold ?? 0.8).toFixed(2)}</Badge>
+              </div>
+              <Slider
+                descriptionId={`${thresholdId}-note`}
+                disabled
+                id={thresholdId}
+                label="Similarity threshold (server-configured)"
+                max={1}
+                min={0.5}
+                step={0.01}
+                value={config.data?.cache_threshold ?? 0.8}
+              />
+              <span
+                className={styles.hint}
+                data-testid="threshold-disabled-reason"
+                id={`${thresholdId}-note`}
+              >
+                Configured statically in config.json; read-only over HTTP.
+              </span>
+            </div>
+
+            <div className={styles.divider} />
+
+            <div className={styles.field}>
+              <Switch
+                checked={hapticsOn}
+                label="Haptic feedback (mobile)"
+                onCheckedChange={setHapticsEnabled}
+              />
+              <span className={styles.hint}>
+                Triggers a subtle 10 ms vibration pulse via navigator.vibrate on key actions.
+              </span>
+            </div>
+
+            <div className={styles.field}>
+              <Checkbox
+                checked={soundsOn}
+                label="Quiet UI sounds (after interaction)"
+                onCheckedChange={(next) => {
+                  setSoundFxEnabled(next);
+                  if (next) playUiSound("toggle", true);
+                }}
+              />
+              <span className={styles.hint}>
+                Soft Web Audio cues on confirmation and toggle actions; off by default.
+              </span>
+            </div>
+          </GlassCard>
         </div>
-
-        {adminError !== null && (
-          <div className={styles.adminAlert} data-testid="admin-error-alert" role="alert">
-            {adminError}
-          </div>
-        )}
-
-        <div className={styles.actions}>
-          <Button
-            disabled={actionBusy}
-            onClick={(e) => {
-              openConfirmation({ kind: "replay" }, e.currentTarget);
-            }}
-            variant="ghost"
-          >
-            Replay 300
-          </Button>
-          <Button
-            disabled={actionBusy}
-            onClick={(e) => {
-              openConfirmation({ kind: "reset", guard: guardEnabled }, e.currentTarget);
-            }}
-            variant="ghost"
-          >
-            Reset gateway
-          </Button>
-        </div>
-
-        <div className={styles.divider} />
-
-        <div className={styles.fieldGrid}>
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor={entryIdField}>
-              Cache Entry ID (optional)
-            </label>
-            <input
-              autoComplete="off"
-              className={styles.input}
-              id={entryIdField}
-              onChange={(e) => {
-                setPurgeEntryId(e.target.value);
-              }}
-              placeholder="entry-..."
-              type="text"
-              value={purgeEntryId}
-            />
-          </div>
-
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor={namespaceField}>
-              Cache Namespace (optional)
-            </label>
-            <input
-              autoComplete="off"
-              className={styles.input}
-              id={namespaceField}
-              onChange={(e) => {
-                setPurgeNamespace(e.target.value);
-              }}
-              placeholder="32-char namespace hex"
-              type="text"
-              value={purgeNamespace}
-            />
-          </div>
-        </div>
-
-        <div className={styles.actions}>
-          <Button
-            disabled={actionBusy || (!purgeEntryId.trim() && !purgeNamespace.trim())}
-            onClick={(e) => {
-              openConfirmation(
-                {
-                  kind: "purge",
-                  entryId: purgeEntryId.trim() || undefined,
-                  namespace: purgeNamespace.trim() || undefined,
-                },
-                e.currentTarget,
-              );
-            }}
-            variant="ghost"
-          >
-            Purge cache
-          </Button>
-        </div>
-      </GlassCard>
-      </div>
-
-      <div className={styles.colSecondary}>
-        <GlassCard className={styles.stack} tint="violet">
-        <div className={styles.cardHead}>
-          <h2 className={styles.sectionTitle}>Theme &amp; Mood</h2>
-          <Badge
-            tone={
-              activeTheme === "alert" ? "warning" : activeTheme === "hit-streak" ? "cache" : "small"
-            }
-          >
-            {THEME_LABELS[activeTheme]}
-          </Badge>
-        </div>
-
-        <div className={styles.field}>
-          <span className={styles.label}>Appearance mode</span>
-          <ChipGroup<AppearanceMode>
-            ariaLabel="Appearance mode"
-            onChange={(appearance) => {
-              setMoodPreferences({ appearance });
-            }}
-            options={[
-              { value: "auto-mood", label: "Live mood" },
-              { value: "system", label: "System" },
-              { value: "time-of-day", label: "Time of day" },
-              { value: "dark", label: "Dark" },
-              { value: "light", label: "Dawn light" },
-            ]}
-            value={moodPrefs.appearance}
-          />
-        </div>
-
-        <div className={styles.field}>
-          <span className={styles.label}>Pinned mood theme</span>
-          <ChipGroup<MoodPin>
-            ariaLabel="Pinned mood theme"
-            onChange={(mood) => {
-              setMoodPreferences({ mood });
-            }}
-            options={[
-              { value: "auto", label: "Auto" },
-              { value: "calm", label: "Calm" },
-              { value: "hit-streak", label: "Hit streak" },
-              { value: "alert", label: "Alert" },
-              { value: "dawn", label: "Dawn" },
-            ]}
-            value={moodPrefs.mood}
-          />
-          <span className={styles.hint}>
-            Transitions surfaces, backdrop hues, and chart accents smoothly over 700 ms.
-          </span>
-        </div>
-
-        <div className={styles.divider} />
-
-        <div className={styles.field}>
-          <div className={styles.cardHead}>
-            <span className={styles.label}>Effects &amp; Motion</span>
-            <Badge tone="neutral">
-              {motionOverride ? `Override: ${motionMode}` : `OS: ${motionMode}`}
-            </Badge>
-          </div>
-          <ChipGroup<MotionMode>
-            ariaLabel="Motion preference"
-            onChange={(mode) => {
-              setMotionOverride(mode);
-            }}
-            options={[
-              { value: "full", label: "Full" },
-              { value: "reduced", label: "Reduced" },
-              { value: "off", label: "Off" },
-            ]}
-            value={motionMode}
-          />
-          <span className={styles.hint} data-testid="motion-mode-hint">
-            Overrides the system reduced-motion setting across CSS transitions and charts.
-          </span>
-        </div>
-
-        <div className={styles.divider} />
-
-        <div className={styles.field}>
-          <div className={styles.cardHead}>
-            <span className={styles.label}>Interface density</span>
-            <Badge tone="neutral">{densityMode === "compact" ? "Compact" : "Comfortable"}</Badge>
-          </div>
-          <ChipGroup<DensityMode>
-            ariaLabel="Interface density"
-            onChange={(nextDensity) => {
-              setDensityMode(nextDensity);
-            }}
-            options={[
-              { value: "comfortable", label: "Comfortable" },
-              { value: "compact", label: "Compact" },
-            ]}
-            value={densityMode}
-          />
-          <span className={styles.hint} data-testid="density-mode-hint">
-            Adjusts global spacing tokens across cards, tables, and controls while keeping 44 px
-            touch targets.
-          </span>
-        </div>
-      </GlassCard>
-
-      <GlassCard className={styles.stack} tint="teal">
-        <div className={styles.cardHead}>
-          <h2 className={styles.sectionTitle}>Routing &amp; Cache Policy</h2>
-          <Badge tone={guardExposed ? (guardEnabled ? "cache" : "warning") : "neutral"}>
-            {guardExposed ? (guardEnabled ? "Guard on" : "Guard off") : "Read-only"}
-          </Badge>
-        </div>
-
-        <div className={styles.field}>
-          <Switch
-            checked={guardEnabled}
-            disabled={!guardExposed || actionBusy}
-            label="Slot guard protection"
-            onCheckedChange={(nextGuard) => {
-              openConfirmation(
-                { kind: "guard", nextGuard },
-                document.activeElement as HTMLElement | null,
-              );
-            }}
-          />
-          <span className={styles.hint}>
-            {guardExposed
-              ? "Toggling applies immediately and clears cached telemetry metrics."
-              : "Unavailable until gateway telemetry reports an active guard state."}
-          </span>
-        </div>
-
-        <div className={styles.divider} />
-
-        <div className={styles.field}>
-          <div className={styles.fieldHead}>
-            <label className={styles.label} htmlFor={thresholdId}>
-              Similarity threshold (server-configured)
-            </label>
-            <Badge tone="neutral">{(config.data?.cache_threshold ?? 0.8).toFixed(2)}</Badge>
-          </div>
-          <Slider
-            descriptionId={`${thresholdId}-note`}
-            disabled
-            id={thresholdId}
-            label="Similarity threshold (server-configured)"
-            max={1}
-            min={0.5}
-            step={0.01}
-            value={config.data?.cache_threshold ?? 0.8}
-          />
-          <span
-            className={styles.hint}
-            data-testid="threshold-disabled-reason"
-            id={`${thresholdId}-note`}
-          >
-            Configured statically in config.json; read-only over HTTP.
-          </span>
-        </div>
-
-        <div className={styles.divider} />
-
-        <div className={styles.field}>
-          <Switch
-            checked={hapticsOn}
-            label="Haptic feedback (mobile)"
-            onCheckedChange={setHapticsEnabled}
-          />
-          <span className={styles.hint}>
-            Triggers a subtle 10 ms vibration pulse via navigator.vibrate on key actions.
-          </span>
-        </div>
-
-        <div className={styles.field}>
-          <Checkbox
-            checked={soundsOn}
-            label="Quiet UI sounds (after interaction)"
-            onCheckedChange={(next) => {
-              setSoundFxEnabled(next);
-              if (next) playUiSound("toggle", true);
-            }}
-          />
-          <span className={styles.hint}>
-            Soft Web Audio cues on confirmation and toggle actions; off by default.
-          </span>
-        </div>
-      </GlassCard>
-      </div>
       </div>
 
       <ConfirmDialog

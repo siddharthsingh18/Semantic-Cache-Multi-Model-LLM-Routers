@@ -77,11 +77,7 @@ export function CostChart({
     [cumBase, count],
   );
 
-  const rawMax = Math.max(
-    0.0001,
-    ...cumBase.slice(0, count),
-    ...cumCost.slice(0, count),
-  );
+  const rawMax = Math.max(0.0001, ...cumBase.slice(0, count), ...cumCost.slice(0, count));
   const morphedCostCurve = useMorphNumbers("cost-chart-cost", resampledCost, reducedMotion, {
     minRelChange: 0.01,
     valueToPxScale: plotH / rawMax,
@@ -177,8 +173,12 @@ export function CostChart({
   const xNorm = (normIdx: number) => PAD.left + (normIdx / Math.max(1, curveLen - 1)) * plotW;
   const yAt = (val: number) => PAD.top + plotH - (val / maxVal) * plotH;
 
-  const costPoints = costCurve.map((v, i) => `${xNorm(i).toFixed(1)},${yAt(Math.max(0, v)).toFixed(1)}`);
-  const basePoints = baseCurve.map((v, i) => `${xNorm(i).toFixed(1)},${yAt(Math.max(0, v)).toFixed(1)}`);
+  const costPoints = costCurve.map(
+    (v, i) => `${xNorm(i).toFixed(1)},${yAt(Math.max(0, v)).toFixed(1)}`,
+  );
+  const basePoints = baseCurve.map(
+    (v, i) => `${xNorm(i).toFixed(1)},${yAt(Math.max(0, v)).toFixed(1)}`,
+  );
   const costPath =
     count === 1
       ? `M ${PAD.left.toFixed(1)},${yAt(0).toFixed(1)} L ${costPoints[curveLen - 1]}`
@@ -187,15 +187,15 @@ export function CostChart({
     count === 1
       ? `M ${PAD.left.toFixed(1)},${yAt(0).toFixed(1)} L ${basePoints[curveLen - 1]}`
       : `M ${basePoints.join(" L ")}`;
-  const trailPath =
-    curveLen >= 5 ? `M ${costPoints.slice(curveLen - 5).join(" L ")}` : costPath;
+  const trailPath = curveLen >= 5 ? `M ${costPoints.slice(curveLen - 5).join(" L ")}` : costPath;
   const areaPath =
     count === 1
       ? `${costPath} L ${(PAD.left + plotW).toFixed(1)},${(PAD.top + plotH).toFixed(1)} L ${PAD.left.toFixed(1)},${(PAD.top + plotH).toFixed(1)} Z`
       : `${costPath} L ${(PAD.left + plotW).toFixed(1)},${(PAD.top + plotH).toFixed(1)} L ${PAD.left.toFixed(1)},${(PAD.top + plotH).toFixed(1)} Z`;
 
   const displayIdx = activeIdx !== null ? Math.min(count - 1, activeIdx) : count - 1;
-  const xhairX = activeIdx !== null ? PAD.left + (morphedXhairNorm ?? targetXhairNorm) * plotW : xAt(displayIdx);
+  const xhairX =
+    activeIdx !== null ? PAD.left + (morphedXhairNorm ?? targetXhairNorm) * plotW : xAt(displayIdx);
   const finalCost = cumCost[count - 1];
   const finalBase = cumBase[count - 1];
   const liveEndVal = costCurve[curveLen - 1] ?? finalCost;
@@ -247,7 +247,8 @@ export function CostChart({
         ) : (
           activeIdx !== null && (
             <div className={styles.frostedTooltip} role="presentation">
-              #{displayIdx + 1}: {formatUsd(cumCost[displayIdx])} vs {formatUsd(cumBase[displayIdx])}
+              #{displayIdx + 1}: {formatUsd(cumCost[displayIdx])} vs{" "}
+              {formatUsd(cumBase[displayIdx])}
             </div>
           )
         )}
@@ -335,22 +336,14 @@ export function CostChart({
           />
           {!reducedMotion && freshArriveActive && pulseSeq > 0 && (
             <g className={styles.liveHeadTrail} key={pulseSeq}>
-              <path
-                className={styles.liveTrailPath}
-                d={trailPath}
-              />
+              <path className={styles.liveTrailPath} d={trailPath} />
               <circle
                 className={`${styles.liveHeadRing} ${styles.liveHeadPulse}`}
                 cx={endX}
                 cy={yAt(liveEndVal)}
                 r={7}
               />
-              <circle
-                cx={endX}
-                cy={yAt(liveEndVal)}
-                fill="var(--color-accent-teal)"
-                r={5.2}
-              />
+              <circle cx={endX} cy={yAt(liveEndVal)} fill="var(--color-accent-teal)" r={5.2} />
             </g>
           )}
           <circle

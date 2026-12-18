@@ -47,7 +47,10 @@ export function parseCssColor(
 function readPaletteUniforms(): AuroraPaletteUniforms {
   const styles =
     typeof window !== "undefined" ? window.getComputedStyle(document.documentElement) : null;
-  const base = parseCssColor(styles?.getPropertyValue("--color-bg-base") ?? "", [0.027, 0.02, 0.059]);
+  const base = parseCssColor(
+    styles?.getPropertyValue("--color-bg-base") ?? "",
+    [0.027, 0.02, 0.059],
+  );
   return {
     base,
     violet: parseCssColor(
@@ -106,10 +109,7 @@ function createWorkerAuroraShader(
   canvas: HTMLCanvasElement,
   options: AuroraShaderOptions,
 ): AuroraShaderHandle | null {
-  if (
-    typeof Worker === "undefined" ||
-    typeof canvas.transferControlToOffscreen !== "function"
-  ) {
+  if (typeof Worker === "undefined" || typeof canvas.transferControlToOffscreen !== "function") {
     return null;
   }
 

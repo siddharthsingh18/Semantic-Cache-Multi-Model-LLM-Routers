@@ -100,9 +100,17 @@ function getSnapshot(): LayoutPrefsSnapshot {
 }
 
 export function useDensityMode(): DensityMode {
-  return useSyncExternalStore(subscribe, () => getSnapshot().density, () => "comfortable");
+  return useSyncExternalStore(
+    subscribe,
+    () => getSnapshot().density,
+    () => "comfortable",
+  );
 }
 
 export function useRailCollapsed(): boolean {
-  return useSyncExternalStore(subscribe, () => getSnapshot().railCollapsed, () => false);
+  return useSyncExternalStore(
+    subscribe,
+    () => getSnapshot().railCollapsed,
+    () => false,
+  );
 }

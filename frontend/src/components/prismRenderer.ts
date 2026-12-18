@@ -91,7 +91,13 @@ function linkProgram(
   return { program, vert, frag };
 }
 
-function writePerspective(out: Float32Array, fovyRad: number, aspect: number, near: number, far: number): void {
+function writePerspective(
+  out: Float32Array,
+  fovyRad: number,
+  aspect: number,
+  near: number,
+  far: number,
+): void {
   const f = 1.0 / Math.tan(fovyRad * 0.5);
   const nf = 1 / (near - far);
   out.fill(0);
@@ -157,7 +163,11 @@ export function createPrismWebGlPipeline(
 
   const quadBuffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+    gl.STATIC_DRAW,
+  );
 
   const crystalBuffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, crystalBuffer);

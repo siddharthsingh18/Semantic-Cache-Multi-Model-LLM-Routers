@@ -24,7 +24,12 @@ export interface PrismControllerOptions {
 
 export interface PrismControllerHandle {
   draw: (uniforms: PrismFrameUniforms) => void;
-  resize: (logicalWidth: number, logicalHeight: number, dprScale: number, uniforms: PrismFrameUniforms) => void;
+  resize: (
+    logicalWidth: number,
+    logicalHeight: number,
+    dprScale: number,
+    uniforms: PrismFrameUniforms,
+  ) => void;
   refreshColors: (uniforms: PrismFrameUniforms) => void;
   setQualityTier: (tier: PrismQualityTier) => void;
   getQualityTier: () => PrismQualityTier;
@@ -36,12 +41,30 @@ export function readPrismPalette(): PrismPaletteUniforms {
   const styles =
     typeof window !== "undefined" ? window.getComputedStyle(document.documentElement) : null;
   return {
-    base: parseCssColor(styles?.getPropertyValue("--color-bg-surface") ?? "", [0.047, 0.035, 0.094]),
-    teal: parseCssColor(styles?.getPropertyValue("--color-tier-cache") ?? "", [0.176, 0.831, 0.749]),
-    violet: parseCssColor(styles?.getPropertyValue("--color-tier-small") ?? "", [0.486, 0.361, 1.0]),
-    indigo: parseCssColor(styles?.getPropertyValue("--color-tier-large") ?? "", [0.612, 0.58, 0.722]),
-    amber: parseCssColor(styles?.getPropertyValue("--color-status-guard") ?? "", [0.984, 0.749, 0.141]),
-    rose: parseCssColor(styles?.getPropertyValue("--color-status-danger") ?? "", [0.984, 0.443, 0.522]),
+    base: parseCssColor(
+      styles?.getPropertyValue("--color-bg-surface") ?? "",
+      [0.047, 0.035, 0.094],
+    ),
+    teal: parseCssColor(
+      styles?.getPropertyValue("--color-tier-cache") ?? "",
+      [0.176, 0.831, 0.749],
+    ),
+    violet: parseCssColor(
+      styles?.getPropertyValue("--color-tier-small") ?? "",
+      [0.486, 0.361, 1.0],
+    ),
+    indigo: parseCssColor(
+      styles?.getPropertyValue("--color-tier-large") ?? "",
+      [0.612, 0.58, 0.722],
+    ),
+    amber: parseCssColor(
+      styles?.getPropertyValue("--color-status-guard") ?? "",
+      [0.984, 0.749, 0.141],
+    ),
+    rose: parseCssColor(
+      styles?.getPropertyValue("--color-status-danger") ?? "",
+      [0.984, 0.443, 0.522],
+    ),
   };
 }
 

@@ -1,4 +1,10 @@
-import { type ButtonHTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode, useState } from "react";
+import {
+  type ButtonHTMLAttributes,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+  useState,
+} from "react";
 import { triggerHaptic } from "../lib/haptics";
 import styles from "./Button.module.css";
 import { Spinner } from "./Spinner";

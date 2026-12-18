@@ -191,9 +191,7 @@ export function CommandPalette({
         id: "ws-density",
         group: "Workspace",
         title:
-          densityMode === "compact"
-            ? "Switch to Comfortable density"
-            : "Switch to Compact density",
+          densityMode === "compact" ? "Switch to Comfortable density" : "Switch to Compact density",
         description: "Scales global spacing tokens while keeping 44 px touch targets",
         keywords: "compact comfortable spacing layout",
         icon: "filter",
@@ -252,7 +250,16 @@ export function CommandPalette({
           ]
         : []),
     ];
-  }, [densityMode, hasCreds, location.pathname, navigate, onOpenShortcuts, qc, railCollapsed, startTransition]);
+  }, [
+    densityMode,
+    hasCreds,
+    location.pathname,
+    navigate,
+    onOpenShortcuts,
+    qc,
+    railCollapsed,
+    startTransition,
+  ]);
 
   const commands = externalCommands ?? defaultCommands;
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -287,7 +294,8 @@ export function CommandPalette({
     const q = query.trim().toLowerCase();
     if (!q) return commands;
     return commands.filter((cmd) => {
-      const hay = `${cmd.group} ${cmd.title} ${cmd.description ?? ""} ${cmd.keywords ?? ""}`.toLowerCase();
+      const hay =
+        `${cmd.group} ${cmd.title} ${cmd.description ?? ""} ${cmd.keywords ?? ""}`.toLowerCase();
       return hay.includes(q);
     });
   }, [commands, query]);
@@ -307,7 +315,8 @@ export function CommandPalette({
     cmd.run();
   };
 
-  const groups: Array<{ label: string; items: Array<{ cmd: PaletteCommand; flatIdx: number }> }> = [];
+  const groups: Array<{ label: string; items: Array<{ cmd: PaletteCommand; flatIdx: number }> }> =
+    [];
   let runningIdx = 0;
   for (const cmd of filtered) {
     let grp = groups.find((g) => g.label === cmd.group);
@@ -381,12 +390,7 @@ export function CommandPalette({
           <span className={styles.escBadge}>Esc</span>
         </div>
 
-        <ul
-          aria-label="Available commands"
-          className={styles.list}
-          id={listboxId}
-          role="listbox"
-        >
+        <ul aria-label="Available commands" className={styles.list} id={listboxId} role="listbox">
           {filtered.length === 0 ? (
             <li className={styles.empty}>No matching commands for &ldquo;{query}&rdquo;.</li>
           ) : (

@@ -42,7 +42,12 @@ describe("Charts suite", () => {
       },
     ];
     const { rerender } = render(
-      <CostChart cumBase={[1, 2.5, 5.23]} cumCost={[0.1, 0.3, 0.53]} baselineEstimated events={events} />,
+      <CostChart
+        cumBase={[1, 2.5, 5.23]}
+        cumCost={[0.1, 0.3, 0.53]}
+        baselineEstimated
+        events={events}
+      />,
     );
     expect(screen.getByTestId("cost-chart-summary")).toHaveTextContent(
       "Gateway $0.53 vs Baseline $5.23 (est.)",

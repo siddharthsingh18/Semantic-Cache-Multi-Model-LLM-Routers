@@ -148,7 +148,7 @@ describe("GatewayPrism 3D Crystal Engine", () => {
     expect(selectInitialPrismTier("medium")).toBe("medium");
   });
 
-  it("disposes every buffer, texture, framebuffer, shader, and program with zero leaks across 10 mount/unmount cycles", () => {
+  it("disposes every buffer, texture, framebuffer, shader, and program with zero leaks across 50 mount/unmount cycles", () => {
     const { fakeGl, counts } = createTrackedFakeGl();
     const palette = {
       base: [0.05, 0.04, 0.1] as [number, number, number],
@@ -159,7 +159,7 @@ describe("GatewayPrism 3D Crystal Engine", () => {
       rose: [0.98, 0.44, 0.52] as [number, number, number],
     };
 
-    for (let i = 0; i < 10; i += 1) {
+    for (let i = 0; i < 50; i += 1) {
       const pipe = createPrismWebGlPipeline(fakeGl, 256, 172, palette, "high");
       expect(pipe).not.toBeNull();
       pipe?.draw({
@@ -250,14 +250,7 @@ describe("GatewayPrism 3D Crystal Engine", () => {
 
   it("supports keyboard arrow navigation/Esc reset and renders static fallback under reduced motion", () => {
     mockMotion(true);
-    render(
-      <GatewayPrism
-        cacheShare={0.7}
-        largeShare={0.1}
-        requestRate={3.5}
-        smallShare={0.2}
-      />,
-    );
+    render(<GatewayPrism cacheShare={0.7} largeShare={0.1} requestRate={3.5} smallShare={0.2} />);
 
     const region = screen.getByTestId("gateway-prism");
     expect(region).toHaveAttribute("data-prism-renderer", "static");
@@ -290,5 +283,25 @@ describe("GatewayPrism 3D Crystal Engine", () => {
     fireEvent.keyDown(glRegion, { key: "ArrowRight" });
     fireEvent.keyDown(glRegion, { key: "Escape" });
     unmount();
+  });
+
+  it("mounts and unmounts React <GatewayPrism /> 50 times with zero leaked WebGL resources", () => {
+    mockMotion(false);
+    const { fakeGl, counts } = createTrackedFakeGl();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(fakeGl);
+    vi.spyOn(window, "requestAnimationFrame").mockReturnValue(19);
+
+    for (let i = 0; i < 50; i += 1) {
+      const { unmount } = render(
+        <GatewayPrism cacheShare={0.55} largeShare={0.2} requestRate={1.2} smallShare={0.25} />,
+      );
+      unmount();
+    }
+
+    expect(counts.buffers).toBe(0);
+    expect(counts.textures).toBe(0);
+    expect(counts.framebuffers).toBe(0);
+    expect(counts.programs).toBe(0);
+    expect(counts.shaders).toBe(0);
   });
 });

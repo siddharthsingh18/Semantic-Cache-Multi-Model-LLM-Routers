@@ -33,9 +33,25 @@ test.describe("Performance & bundle budgets", () => {
     expect(assetMatches.some((f) => f.startsWith("auroraShader-"))).toBe(false);
     expect(assetMatches.some((f) => f.startsWith("GatewayPrism-"))).toBe(false);
 
-    // Budget: total initial HTML-preloaded/entry JS strictly < 200 kB gzipped
+    // Enforced CI budget: initial HTML-entry JS <= baseline (108,264 B) & lazy hero < 150 kB gzip
+    const heroChunks = allJsFiles.filter(
+      (f) =>
+        f.startsWith("OverviewPage-") ||
+        f.startsWith("OverviewPopulatedView-") ||
+        f.startsWith("GatewayPrism-") ||
+        f.startsWith("prismWorker-"),
+    );
+    let heroLazyGzipBytes = 0;
+    const heroBreakdown: Record<string, number> = {};
+    for (const f of heroChunks) {
+      const gz = gzipSync(readFileSync(path.join(distDir, "assets", f))).byteLength;
+      heroLazyGzipBytes += gz;
+      heroBreakdown[f] = gz;
+    }
     console.log("Initial JS gzip bytes:", initialJsGzipBytes, chunkBreakdown);
-    expect(initialJsGzipBytes).toBeLessThan(200 * 1024);
+    console.log("Hero lazy JS gzip bytes:", heroLazyGzipBytes, heroBreakdown);
+    expect(initialJsGzipBytes).toBeLessThanOrEqual(108_264);
+    expect(heroLazyGzipBytes).toBeLessThan(150 * 1024);
   });
 
   test("achieves LCP under 2.5 s on throttled mobile Slow-4G + 4x CPU", async ({ page }) => {
@@ -229,10 +245,7 @@ test.describe("Performance & bundle budgets", () => {
 
     await expect(page.getByTestId("gateway-orb")).toHaveCount(0);
     await expect(page.getByTestId("gateway-prism")).toBeVisible();
-    await expect(page.getByTestId("gateway-prism")).toHaveAttribute(
-      "data-prism-renderer",
-      "webgl",
-    );
+    await expect(page.getByTestId("gateway-prism")).toHaveAttribute("data-prism-renderer", "webgl");
     await expect(page.getByTestId("gateway-prism")).toHaveAttribute(
       "data-prism-tier",
       /^(high|medium|low)$/,
@@ -331,6 +344,105 @@ test.describe("Performance & bundle budgets", () => {
     console.log("Throttled mobile Log scroll budget:", result);
     expect(result.backdropLayers).toBeLessThanOrEqual(3);
     expect(result.longTasksOver50).toEqual([]);
+  });
+
+  test("desktop (< 16.8 ms p95) and 4x mobile (< 24 ms p95, INP < 200 ms, <= 2 anims) hold across /, /log, /ask", async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(90_000);
+    await request.post("/api/reset", {
+      headers: { "X-Admin-Token": "e2e-admin-token" },
+      data: { guard: true },
+    });
+    await request.post("/api/replay", {
+      headers: { "X-Admin-Token": "e2e-admin-token" },
+      data: { n: 25 },
+    });
+    const sampleFrames = async (ms = 650) =>
+      page.evaluate(
+        (durMs) =>
+          new Promise<{ p95Ms: number; runningAnims: number }>((resolve) => {
+            const gaps: number[] = [];
+            let prev = performance.now();
+            const endAt = prev + durMs;
+            const step = (now: number) => {
+              gaps.push(now - prev);
+              prev = now;
+              if (now < endAt) requestAnimationFrame(step);
+              else {
+                gaps.sort((a, b) => a - b);
+                const p95 = gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * 0.95))] ?? 0;
+                const runningAnims = document
+                  .getAnimations()
+                  .filter((a) => a.playState === "running").length;
+                resolve({ p95Ms: Number(p95.toFixed(2)), runningAnims });
+              }
+            };
+            requestAnimationFrame(step);
+          }),
+        ms,
+      );
+
+    // 1. Desktop 1x check on Overview
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.getByTestId("cost-chart-summary").waitFor({ state: "visible" });
+    await page.waitForTimeout(1200);
+    const deskPerf = await sampleFrames(1400);
+    console.log("Desktop / frame p95:", deskPerf);
+    expect(deskPerf.p95Ms).toBeLessThan(16.8);
+    expect(deskPerf.runningAnims).toBeLessThanOrEqual(2);
+
+    // 2. 4x throttled mobile across /, /log, /ask + INP probe
+    await page.setViewportSize({ width: 390, height: 844 });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+
+    const mobileResults: Record<string, { p95Ms: number; runningAnims: number }> = {};
+    for (const route of ["/", "/log", "/ask"] as const) {
+      await page.goto(route, { waitUntil: "domcontentloaded" });
+      await page.locator("h1").first().waitFor({ state: "visible" });
+      await page.waitForTimeout(route === "/" ? 1200 : 400);
+      await page.evaluate(() => {
+        const w = window as Window & { __p8Inp?: number[] };
+        w.__p8Inp = [];
+        try {
+          new PerformanceObserver((list) => {
+            for (const e of list.getEntries()) {
+              const ev = e as PerformanceEventTiming & { interactionId?: number };
+              if ((ev.interactionId ?? 0) > 0) w.__p8Inp?.push(ev.duration);
+            }
+          }).observe({
+            type: "event",
+            durationThreshold: 0,
+            buffered: true,
+          } as PerformanceObserverInit & { durationThreshold: number });
+        } catch {
+          // ignore
+        }
+      });
+
+      if (route === "/ask") {
+        await page.getByLabel("Prompt").fill("What is slot guard?");
+      } else if (route === "/log") {
+        const chip = page.getByRole("button", { name: /^Hits/i });
+        if (await chip.count()) await chip.first().click();
+      } else {
+        const btn = page.getByRole("button", { name: /Guard/i }).first();
+        if (await btn.count()) await btn.click();
+      }
+
+      mobileResults[route] = await sampleFrames(650);
+      const maxInp = await page.evaluate(() => {
+        const w = window as Window & { __p8Inp?: number[] };
+        return Math.max(0, ...(w.__p8Inp ?? [0]));
+      });
+      expect(mobileResults[route].p95Ms).toBeLessThan(24);
+      expect(mobileResults[route].runningAnims).toBeLessThanOrEqual(2);
+      expect(maxInp).toBeLessThan(200);
+    }
+    console.log("4x mobile route p95s:", mobileResults);
   });
 });
 

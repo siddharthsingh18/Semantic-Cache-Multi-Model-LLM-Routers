@@ -22,7 +22,12 @@ export function Checkbox({
 }: CheckboxProps) {
   const id = useId();
   return (
-    <label className={[styles.root, disabled ? styles.disabled : "", className ?? ""].filter(Boolean).join(" ")} htmlFor={id}>
+    <label
+      className={[styles.root, disabled ? styles.disabled : "", className ?? ""]
+        .filter(Boolean)
+        .join(" ")}
+      htmlFor={id}
+    >
       <input
         checked={checked}
         className={styles.input}
@@ -34,7 +39,10 @@ export function Checkbox({
         }}
         type="checkbox"
       />
-      <span aria-hidden="true" className={[styles.box, checked ? styles.boxChecked : ""].filter(Boolean).join(" ")}>
+      <span
+        aria-hidden="true"
+        className={[styles.box, checked ? styles.boxChecked : ""].filter(Boolean).join(" ")}
+      >
         <svg className={styles.svg} fill="none" viewBox="0 0 16 16">
           <path
             className={styles.tick}

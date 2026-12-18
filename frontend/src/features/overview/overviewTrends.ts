@@ -91,9 +91,7 @@ export function computeOverviewTrends(stats: StatsPopulatedResponse): OverviewTr
   }
 
   const requestSeries =
-    len >= 2
-      ? Array.from({ length: len }, (_, i) => ((i + 1) / len) * stats.n)
-      : [0, stats.n];
+    len >= 2 ? Array.from({ length: len }, (_, i) => ((i + 1) / len) * stats.n) : [0, stats.n];
 
   const hitSeries =
     stats.hit_series && stats.hit_series.length >= 2

@@ -47,20 +47,17 @@
   background:
     radial-gradient(
       240px circle at var(--mx, 50%) var(--my, -120px),
-      color-mix(
-        in srgb,
-        var(--edge-top) 76%,
-        rgb(var(--prism-cast-rgb, 124 92 255))
-      ),
+      color-mix(in srgb, var(--edge-top) 76%, rgb(var(--prism-cast-rgb, 124 92 255))),
       transparent 72%
     ),
     linear-gradient(
       var(--light-angle, 180deg),
       color-mix(
-        in srgb,
-        var(--edge-top) 82%,
-        rgb(var(--prism-cast-rgb, 124 92 255)) calc(var(--prism-cast-alpha, 0) * 100%)
-      ) 0%,
+          in srgb,
+          var(--edge-top) 82%,
+          rgb(var(--prism-cast-rgb, 124 92 255)) calc(var(--prism-cast-alpha, 0) * 100%)
+        )
+        0%,
       var(--edge-mid) 38%,
       var(--edge-bottom) 100%
     );

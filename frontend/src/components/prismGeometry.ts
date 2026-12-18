@@ -15,11 +15,7 @@ function sub(a: Vec3, b: Vec3): Vec3 {
 }
 
 function cross(a: Vec3, b: Vec3): Vec3 {
-  return [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ];
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
 function normalize(v: Vec3): Vec3 {
@@ -122,7 +118,8 @@ function buildEnvGradientTexture(width: number, height: number): Uint8Array {
       const u = x / (width - 1);
       // Midnight gradient base + top-left soft studio key light + teal horizon ribbon + violet rim
       const keySpot = Math.exp(-Math.pow((u - 0.32) * 3.8, 2) - Math.pow((v - 0.22) * 4.5, 2));
-      const tealBand = Math.exp(-Math.pow((v - 0.54) * 5.2, 2)) * (0.45 + 0.55 * Math.cos(u * Math.PI * 2));
+      const tealBand =
+        Math.exp(-Math.pow((v - 0.54) * 5.2, 2)) * (0.45 + 0.55 * Math.cos(u * Math.PI * 2));
       const violetBand = Math.exp(-Math.pow((v - 0.35) * 3.2, 2));
       const r = Math.min(255, Math.round(14 + violetBand * 88 + tealBand * 22 + keySpot * 210));
       const g = Math.min(255, Math.round(10 + violetBand * 52 + tealBand * 165 + keySpot * 215));

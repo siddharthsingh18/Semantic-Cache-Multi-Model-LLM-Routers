@@ -13,8 +13,10 @@ import {
   Toast,
   type ToastAction,
 } from "../../components";
-import { askGateway, GatewayApiError } from "../../lib/api";
-import { queryKeys, useExamples, useFeedback } from "../../lib/queries";
+import { GatewayApiError } from "../../lib/api";
+import { queryKeys } from "../../lib/queries";
+import { askGateway } from "../../lib/routeApi";
+import { useExamples, useFeedback } from "../../lib/routeQueries";
 import type { GatewayRecord } from "../../lib/types";
 import styles from "./AskPage.module.css";
 import { DecisionTrace } from "./DecisionTrace";
@@ -148,119 +150,119 @@ export function AskPage() {
         <div className={styles.askLeft}>
           <GlassCard tint="violet">
             <form className={styles.composer} onSubmit={handleSubmit}>
-          <label className={styles.label} htmlFor={textareaId}>
-            Prompt
-          </label>
-          <textarea
-            aria-invalid={promptInvalid ? "true" : undefined}
-            className={styles.textarea}
-            data-invalid={promptInvalid ? "true" : undefined}
-            id={textareaId}
-            onAnimationEnd={() => {
-              setPromptInvalid(false);
-            }}
-            onChange={(e) => {
-              setPromptInvalid(false);
-              setQuestion(e.target.value);
-            }}
-            onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                e.preventDefault();
-                if (!question.trim()) {
-                  setPromptInvalid(true);
-                } else {
-                  void submitPrompt(question);
-                }
-              }
-            }}
-            placeholder="Ask a support or billing question..."
-            ref={textareaRef}
-            value={question}
-          />
-
-          <div className={styles.composerFooter}>
-            <div className={styles.examplesGroup}>
-              {examples.isPending && <Skeleton height="2.25rem" width="14rem" />}
-              {examples.isError && (
-                <div className={styles.actions} role="alert">
-                  <span className={styles.hint}>Sample prompts unavailable.</span>
-                  <Button
-                    loading={examples.isFetching}
-                    onClick={() => {
-                      void examples.refetch();
-                    }}
-                    variant="ghost"
-                  >
-                    Retry examples
-                  </Button>
-                </div>
-              )}
-              {samplePrompts.length > 0 && (
-                <>
-                  <span className={styles.examplesLabel}>Sample prompts</span>
-                  <div className={styles.promptList}>
-                    {samplePrompts.map((sample, idx) => (
-                      <button
-                        className={[
-                          styles.promptItem,
-                          question === sample ? styles.promptItemSelected : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
-                        key={sample}
-                        onClick={() => {
-                          setQuestion(sample);
-                          void submitPrompt(sample);
-                        }}
-                        type="button"
-                      >
-                        <span aria-hidden="true" className={styles.promptIndex}>
-                          {String(idx + 1).padStart(2, "0")}
-                        </span>
-                        <span className={styles.promptText}>{sample}</span>
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-
-            <div className={styles.actions}>
-              {pending && (
-                <Button onClick={handleCancel} variant="ghost">
-                  Cancel
-                </Button>
-              )}
-              {!pending && question.trim().length > 0 && (
-                <Button
-                  onClick={() => {
-                    const draft = question;
-                    setQuestion("");
-                    setToast({
-                      title: "Prompt cleared",
-                      action: {
-                        label: "Undo",
-                        onClick: () => {
-                          setQuestion(draft);
-                          setToast(null);
-                        },
-                      },
-                    });
-                  }}
-                  variant="ghost"
-                >
-                  Clear
-                </Button>
-              )}
-              <SendMorphButton
-                disabled={!question.trim()}
-                onCancel={handleCancel}
-                pending={pending}
+              <label className={styles.label} htmlFor={textareaId}>
+                Prompt
+              </label>
+              <textarea
+                aria-invalid={promptInvalid ? "true" : undefined}
+                className={styles.textarea}
+                data-invalid={promptInvalid ? "true" : undefined}
+                id={textareaId}
+                onAnimationEnd={() => {
+                  setPromptInvalid(false);
+                }}
+                onChange={(e) => {
+                  setPromptInvalid(false);
+                  setQuestion(e.target.value);
+                }}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                    e.preventDefault();
+                    if (!question.trim()) {
+                      setPromptInvalid(true);
+                    } else {
+                      void submitPrompt(question);
+                    }
+                  }
+                }}
+                placeholder="Ask a support or billing question..."
+                ref={textareaRef}
+                value={question}
               />
-            </div>
-          </div>
-        </form>
-      </GlassCard>
+
+              <div className={styles.composerFooter}>
+                <div className={styles.examplesGroup}>
+                  {examples.isPending && <Skeleton height="2.25rem" width="14rem" />}
+                  {examples.isError && (
+                    <div className={styles.actions} role="alert">
+                      <span className={styles.hint}>Sample prompts unavailable.</span>
+                      <Button
+                        loading={examples.isFetching}
+                        onClick={() => {
+                          void examples.refetch();
+                        }}
+                        variant="ghost"
+                      >
+                        Retry examples
+                      </Button>
+                    </div>
+                  )}
+                  {samplePrompts.length > 0 && (
+                    <>
+                      <span className={styles.examplesLabel}>Sample prompts</span>
+                      <div className={styles.promptList}>
+                        {samplePrompts.map((sample, idx) => (
+                          <button
+                            className={[
+                              styles.promptItem,
+                              question === sample ? styles.promptItemSelected : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" ")}
+                            key={sample}
+                            onClick={() => {
+                              setQuestion(sample);
+                              void submitPrompt(sample);
+                            }}
+                            type="button"
+                          >
+                            <span aria-hidden="true" className={styles.promptIndex}>
+                              {String(idx + 1).padStart(2, "0")}
+                            </span>
+                            <span className={styles.promptText}>{sample}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <div className={styles.actions}>
+                  {pending && (
+                    <Button onClick={handleCancel} variant="ghost">
+                      Cancel
+                    </Button>
+                  )}
+                  {!pending && question.trim().length > 0 && (
+                    <Button
+                      onClick={() => {
+                        const draft = question;
+                        setQuestion("");
+                        setToast({
+                          title: "Prompt cleared",
+                          action: {
+                            label: "Undo",
+                            onClick: () => {
+                              setQuestion(draft);
+                              setToast(null);
+                            },
+                          },
+                        });
+                      }}
+                      variant="ghost"
+                    >
+                      Clear
+                    </Button>
+                  )}
+                  <SendMorphButton
+                    disabled={!question.trim()}
+                    onCancel={handleCancel}
+                    pending={pending}
+                  />
+                </div>
+              </div>
+            </form>
+          </GlassCard>
         </div>
 
         <div className={styles.askRight}>

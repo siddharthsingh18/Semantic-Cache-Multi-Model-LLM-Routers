@@ -147,7 +147,9 @@ function initWelcomeOrb(): void {
 }
 
 function initReveals(): void {
-  document.querySelectorAll<HTMLElement>(".revealLine").forEach((el) => el.classList.add("isVisible"));
+  document
+    .querySelectorAll<HTMLElement>(".revealLine")
+    .forEach((el) => el.classList.add("isVisible"));
 }
 
 function initDesktopPointerEffects(): void {

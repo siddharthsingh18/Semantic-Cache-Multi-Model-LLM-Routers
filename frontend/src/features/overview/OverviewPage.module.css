@@ -55,11 +55,7 @@
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
-  transform: translate3d(
-    calc(var(--hero-px, 0px) * 0.25),
-    calc(var(--hero-py, 0px) * 0.25),
-    0
-  );
+  transform: translate3d(calc(var(--hero-px, 0px) * 0.25), calc(var(--hero-py, 0px) * 0.25), 0);
   transition: transform var(--duration-tap) var(--ease-out-expo);
 }
 
@@ -90,11 +86,7 @@
   display: inline-flex;
   align-items: center;
   margin-left: auto;
-  transform: translate3d(
-    calc(var(--hero-px, 0px) * 0.5),
-    calc(var(--hero-py, 0px) * 0.5),
-    0
-  );
+  transform: translate3d(calc(var(--hero-px, 0px) * 0.5), calc(var(--hero-py, 0px) * 0.5), 0);
   transition: transform var(--duration-tap) var(--ease-out-expo);
 }
 

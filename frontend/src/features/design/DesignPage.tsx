@@ -63,9 +63,21 @@ const TYPE_TOKENS: TokenSpec[] = [
     value: "clamp(1.1875rem..1.375rem) · cards & drawer",
   },
   { name: "--type-body", label: "4 · Body (Inter 400)", value: "15 px (0.9375rem) · 65ch measure" },
-  { name: "--type-label", label: "5 · Label (Inter 500)", value: "13 px (0.8125rem) · controls & units" },
-  { name: "--type-caption", label: "6 · Caption (Inter 400)", value: "12 px (0.75rem) · deltas & badges" },
-  { name: "--type-mono", label: "7 · Mono (Tabular)", value: "12 px (0.75rem) · IDs, tables, JSON" },
+  {
+    name: "--type-label",
+    label: "5 · Label (Inter 500)",
+    value: "13 px (0.8125rem) · controls & units",
+  },
+  {
+    name: "--type-caption",
+    label: "6 · Caption (Inter 400)",
+    value: "12 px (0.75rem) · deltas & badges",
+  },
+  {
+    name: "--type-mono",
+    label: "7 · Mono (Tabular)",
+    value: "12 px (0.75rem) · IDs, tables, JSON",
+  },
 ];
 
 const SPACING_TOKENS: TokenSpec[] = [
@@ -98,8 +110,16 @@ const DURATION_TOKENS: TokenSpec[] = [
   { name: "--duration-state", label: "State Change (switch, pill, toast)", value: "300ms" },
   { name: "--duration-orientation", label: "Orientation (routes, drawers)", value: "300ms" },
   { name: "--duration-delight", label: "Delight (hero lens, charts, mark)", value: "700ms" },
-  { name: "--ease-out-expo", label: "Shared Purpose Curve", value: "cubic-bezier(0.22, 1, 0.36, 1)" },
-  { name: "--duration-exit-change", label: "Exit Duration (60% of entrance)", value: "180ms / 420ms hero" },
+  {
+    name: "--ease-out-expo",
+    label: "Shared Purpose Curve",
+    value: "cubic-bezier(0.22, 1, 0.36, 1)",
+  },
+  {
+    name: "--duration-exit-change",
+    label: "Exit Duration (60% of entrance)",
+    value: "180ms / 420ms hero",
+  },
   { name: "--duration-stagger", label: "Group Stagger (<= 8 items, 0 in tables)", value: "50ms" },
 ];
 
@@ -225,9 +245,27 @@ export function DesignPage() {
           style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-4)" }}
         >
           <img alt="SVG favicon" decoding="async" height={32} src="/favicon.svg" width={32} />
-          <img alt="PNG 32x32 favicon" decoding="async" height={32} src="/favicon-32x32.png" width={32} />
-          <img alt="Apple touch icon 180px" decoding="async" height={45} src="/apple-touch-icon.png" width={45} />
-          <img alt="Manifest icon 512px" decoding="async" height={64} src="/icon-512.png" width={64} />
+          <img
+            alt="PNG 32x32 favicon"
+            decoding="async"
+            height={32}
+            src="/favicon-32x32.png"
+            width={32}
+          />
+          <img
+            alt="Apple touch icon 180px"
+            decoding="async"
+            height={45}
+            src="/apple-touch-icon.png"
+            width={45}
+          />
+          <img
+            alt="Manifest icon 512px"
+            decoding="async"
+            height={64}
+            src="/icon-512.png"
+            width={64}
+          />
           <img
             alt="Oriel 1200x630 Open Graph card"
             className={styles.ogPreview}

@@ -5,15 +5,12 @@ import { AuroraBackground } from "../components/AuroraBackground";
 import { GlassCard } from "../components/GlassCard";
 import { Skeleton } from "../components/Skeleton";
 import { Spinner } from "../components/Spinner";
+import { OverviewPage } from "../features/overview/OverviewPage";
 import { applyMoodTheme, resolveMoodTheme, useMoodPreferences } from "../lib/moodStore";
 import { useStats } from "../lib/queries";
 import { createQueryClient } from "../lib/queryClient";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { AppShell } from "./AppShell";
-
-const OverviewPage = lazy(() =>
-  import("../features/overview/OverviewPage").then((m) => ({ default: m.OverviewPage })),
-);
 
 const AskPage = lazy(() => import("../features/ask/AskPage").then((m) => ({ default: m.AskPage })));
 const LogPage = lazy(() => import("../features/log/LogPage").then((m) => ({ default: m.LogPage })));

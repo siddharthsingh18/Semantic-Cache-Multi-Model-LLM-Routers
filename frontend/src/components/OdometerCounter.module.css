@@ -2,11 +2,7 @@
   display: inline-flex;
   align-items: baseline;
   font-variant-numeric: tabular-nums;
-}
-
-.slots {
-  display: inline-flex;
-  align-items: baseline;
+  transition: opacity var(--duration-tap) var(--ease-out-expo);
 }
 
 .digit {
@@ -18,23 +14,6 @@
   display: inline-block;
 }
 
-.changed {
-  animation: digitTick var(--duration-tap) var(--ease-out-expo) both;
-}
-
-@keyframes digitTick {
-  from {
-    opacity: 0.45;
-    transform: translate3d(0, 4px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .changed {
-    animation: none;
-  }
+.changedDigit {
+  color: var(--color-text-primary);
 }

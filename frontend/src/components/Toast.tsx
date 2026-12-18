@@ -109,13 +109,13 @@ export function Toast({
 
   const handlePointerEnd = (event?: PointerEvent<HTMLDivElement>) => {
     if (startXRef.current === null) return;
-    const rawDx = event && Number.isFinite(event.clientX) ? event.clientX - startXRef.current : dragX;
+    const rawDx =
+      event && Number.isFinite(event.clientX) ? event.clientX - startXRef.current : dragX;
     const vx = velocityRef.current;
     startXRef.current = null;
     setDragging(false);
 
-    const flung =
-      Math.abs(vx) >= VELOCITY_FLING_PX_MS && Math.sign(vx) === Math.sign(rawDx || vx);
+    const flung = Math.abs(vx) >= VELOCITY_FLING_PX_MS && Math.sign(vx) === Math.sign(rawDx || vx);
     if (Math.abs(rawDx) >= SWIPE_DISMISS_PX || flung) {
       triggerHaptic(10);
       setDragX(0);
@@ -170,7 +170,7 @@ export function Toast({
           </Button>
         )}
         <Button
-          aria-label="Dismiss notification"
+          aria-label={`Dismiss ${title}`}
           className={styles.dismiss}
           onClick={onDismiss}
           variant="icon"

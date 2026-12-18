@@ -3,7 +3,16 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { setHapticsEnabled, triggerHaptic } from "../lib/haptics";
 import { playUiSound, resetSoundFxForTests, setSoundFxEnabled } from "../lib/soundFx";
-import { Button, Checkbox, ChipGroup, OdometerCounter, SendMorphButton, Slider, Switch, Toast } from "./index";
+import {
+  Button,
+  Checkbox,
+  ChipGroup,
+  OdometerCounter,
+  SendMorphButton,
+  Slider,
+  Switch,
+  Toast,
+} from "./index";
 
 beforeAll(() => {
   if (typeof window.PointerEvent === "undefined") {

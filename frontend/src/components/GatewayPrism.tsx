@@ -61,12 +61,7 @@ function PrismStaticFallback({
   const lWidth = (1.4 + largeShare * 3.2).toFixed(2);
 
   return (
-    <svg
-      aria-hidden="true"
-      className={styles.fallbackSvg}
-      fill="none"
-      viewBox="0 0 260 176"
-    >
+    <svg aria-hidden="true" className={styles.fallbackSvg} fill="none" viewBox="0 0 260 176">
       <defs>
         <linearGradient id={`prism-facet-${uid}`} x1="0" x2="1" y1="0" y2="1">
           <stop offset="0%" stopColor="var(--color-accent-teal)" stopOpacity="0.34" />
@@ -237,7 +232,12 @@ export function GatewayPrism({
       p.largePulse = 1;
       changed = true;
     }
-    prevSignalsRef.current = { hit: hitSignal, block: blockSignal, error: errorSignal, large: largeSignal };
+    prevSignalsRef.current = {
+      hit: hitSignal,
+      block: blockSignal,
+      error: errorSignal,
+      large: largeSignal,
+    };
     if (changed) setWakeSeq((s) => s + 1);
   }, [hitSignal, blockSignal, errorSignal, largeSignal]);
 
@@ -374,19 +374,39 @@ export function GatewayPrism({
 
         // Critically damped numeric interpolation for tier shares & rate
         const numSpec = DEFAULT_SPRING_PRESETS.number;
-        const rStep = stepSpringValue({ value: p.rate, velocity: p.rateVel }, tgt.requestRate, numSpec, dtSec);
+        const rStep = stepSpringValue(
+          { value: p.rate, velocity: p.rateVel },
+          tgt.requestRate,
+          numSpec,
+          dtSec,
+        );
         p.rate = rStep.value;
         p.rateVel = rStep.velocity;
 
-        const cStep = stepSpringValue({ value: p.cache, velocity: p.cacheVel }, tgt.cacheShare, numSpec, dtSec);
+        const cStep = stepSpringValue(
+          { value: p.cache, velocity: p.cacheVel },
+          tgt.cacheShare,
+          numSpec,
+          dtSec,
+        );
         p.cache = cStep.value;
         p.cacheVel = cStep.velocity;
 
-        const sStep = stepSpringValue({ value: p.small, velocity: p.smallVel }, tgt.smallShare, numSpec, dtSec);
+        const sStep = stepSpringValue(
+          { value: p.small, velocity: p.smallVel },
+          tgt.smallShare,
+          numSpec,
+          dtSec,
+        );
         p.small = sStep.value;
         p.smallVel = sStep.velocity;
 
-        const lStep = stepSpringValue({ value: p.large, velocity: p.largeVel }, tgt.largeShare, numSpec, dtSec);
+        const lStep = stepSpringValue(
+          { value: p.large, velocity: p.largeVel },
+          tgt.largeShare,
+          numSpec,
+          dtSec,
+        );
         p.large = lStep.value;
         p.largeVel = lStep.velocity;
 
@@ -439,7 +459,8 @@ export function GatewayPrism({
             p.velY *= damp;
           } else {
             // Return smoothly via soft spring to canonical optical rest (+ slow rotation proportional to rate)
-            const rateDrift = p.rate > 0.08 ? Math.sin(p.timeSec * (0.45 + Math.min(2, p.rate) * 0.25)) * 0.08 : 0;
+            const rateDrift =
+              p.rate > 0.08 ? Math.sin(p.timeSec * (0.45 + Math.min(2, p.rate) * 0.25)) * 0.08 : 0;
             const rx = stepSpringValue(
               { value: p.rotX, velocity: p.velX },
               CANONICAL_ROT_X,

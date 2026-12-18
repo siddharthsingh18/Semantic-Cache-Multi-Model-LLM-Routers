@@ -35,15 +35,7 @@ export function ChartEmptyGuide({ variant, subTitle, description }: ChartEmptyGu
           <g fill="none" stroke="currentColor" strokeDasharray="3 3" strokeWidth="1.3">
             <line opacity="0.28" x1="24" x2="336" y1="98" y2="98" />
             {[28, 62, 86, 68, 42, 30, 18, 12].map((h, i) => (
-              <rect
-                height={h}
-                key={i}
-                opacity="0.5"
-                rx="3"
-                width="26"
-                x={34 + i * 38}
-                y={98 - h}
-              />
+              <rect height={h} key={i} opacity="0.5" rx="3" width="26" x={34 + i * 38} y={98 - h} />
             ))}
           </g>
         )}
@@ -59,7 +51,15 @@ export function ChartEmptyGuide({ variant, subTitle, description }: ChartEmptyGu
         {variant === "strip" && (
           <g fill="none" stroke="currentColor" strokeDasharray="3 3" strokeWidth="1.3">
             {Array.from({ length: 12 }, (_, idx) => (
-              <rect height="20" key={idx} opacity="0.55" rx="6" width="20" x={28 + idx * 26} y="50" />
+              <rect
+                height="20"
+                key={idx}
+                opacity="0.55"
+                rx="6"
+                width="20"
+                x={28 + idx * 26}
+                y="50"
+              />
             ))}
           </g>
         )}

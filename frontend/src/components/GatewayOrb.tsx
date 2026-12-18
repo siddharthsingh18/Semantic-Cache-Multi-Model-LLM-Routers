@@ -386,7 +386,18 @@ export function GatewayOrb({
     return () => {
       unsub();
     };
-  }, [canUseWebGl, inView, points, reducedMotion, size, visible, requestRate, hitSignal, blockSignal, largeSignal]);
+  }, [
+    canUseWebGl,
+    inView,
+    points,
+    reducedMotion,
+    size,
+    visible,
+    requestRate,
+    hitSignal,
+    blockSignal,
+    largeSignal,
+  ]);
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();

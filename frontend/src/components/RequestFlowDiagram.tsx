@@ -111,7 +111,9 @@ export function RequestFlowDiagram({
   const budget = useFrameBudget();
   const [inView, setInView] = useState(true);
   const [focusedLane, setFocusedLane] = useState<string | null>(null);
-  const pendingBurstsRef = useRef<Array<{ laneKey: string; isBlock: boolean; isError?: boolean }>>([]);
+  const pendingBurstsRef = useRef<Array<{ laneKey: string; isBlock: boolean; isError?: boolean }>>(
+    [],
+  );
   const lastBurstSeqRef = useRef(0);
 
   const orderedMeta = useMemo(() => resolveOrderedTiers(tiers, split), [tiers, split]);
@@ -166,9 +168,7 @@ export function RequestFlowDiagram({
       queued.push({ laneKey: "small", isBlock: true });
     }
     const errorN =
-      (burstDelta.errors ?? 0) > 0
-        ? Math.max(1, Math.round((burstDelta.errors ?? 0) * scale))
-        : 0;
+      (burstDelta.errors ?? 0) > 0 ? Math.max(1, Math.round((burstDelta.errors ?? 0) * scale)) : 0;
     for (let i = 0; i < errorN; i += 1) {
       queued.push({ laneKey: "large", isBlock: false, isError: true });
     }
@@ -206,9 +206,7 @@ export function RequestFlowDiagram({
   }, [total, requestRate, focusedLane, budget.particleScale, heavyTrafficGlow]);
 
   const hasLiveWork =
-    requestRate > 0.08 ||
-    focusedLane !== null ||
-    pendingBurstsRef.current.length > 0;
+    requestRate > 0.08 || focusedLane !== null || pendingBurstsRef.current.length > 0;
 
   const flowAllowed = useRegisterAnimation(
     "request-flow",
@@ -223,14 +221,7 @@ export function RequestFlowDiagram({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    if (
-      reducedMotion ||
-      !visible ||
-      !inView ||
-      total === 0 ||
-      budget.saveData ||
-      !flowAllowed
-    ) {
+    if (reducedMotion || !visible || !inView || total === 0 || budget.saveData || !flowAllowed) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       return;
     }
@@ -268,10 +259,14 @@ export function RequestFlowDiagram({
       const isCache = lanes[laneIdx]?.key === "cache" && !isBlocked && !isError;
       return {
         t: randomT ? Math.random() : 0,
-        speed: isCache ? 0.62 + Math.random() * 0.2 : isError ? 0.36 + Math.random() * 0.12 : 0.44 + Math.random() * 0.18,
+        speed: isCache
+          ? 0.62 + Math.random() * 0.2
+          : isError
+            ? 0.36 + Math.random() * 0.12
+            : 0.44 + Math.random() * 0.18,
         laneIdx,
         kind: isCache ? "cache" : isBlocked ? "block" : isError ? "error" : "model",
-        color: isBlocked ? amber : isError ? rose : palette[laneIdx] ?? whiteGlow,
+        color: isBlocked ? amber : isError ? rose : (palette[laneIdx] ?? whiteGlow),
         size: isCache ? 2.8 : isBlocked ? 3.2 : isError ? 2.9 : 2.5,
       };
     };
@@ -482,7 +477,9 @@ export function RequestFlowDiagram({
       </div>
 
       <div
-        className={[styles.stage, variant === "hero" ? styles.stageHero : ""].filter(Boolean).join(" ")}
+        className={[styles.stage, variant === "hero" ? styles.stageHero : ""]
+          .filter(Boolean)
+          .join(" ")}
         data-flow-density-glow={heavyTrafficGlow ? "true" : "false"}
         data-flow-mode={flowMode}
         data-particle-cap={MAX_FLOW_PARTICLES}
@@ -664,9 +661,7 @@ export function RequestFlowDiagram({
                 }}
               >
                 <SemanticShape
-                  kind={
-                    lane.key === "cache" ? "cache" : lane.key === "small" ? "small" : "large"
-                  }
+                  kind={lane.key === "cache" ? "cache" : lane.key === "small" ? "small" : "large"}
                   size={12}
                 />
               </span>

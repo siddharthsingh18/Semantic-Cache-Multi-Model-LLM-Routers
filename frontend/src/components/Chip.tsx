@@ -1,4 +1,11 @@
-import { forwardRef, type ButtonHTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode, useState } from "react";
+import {
+  forwardRef,
+  type ButtonHTMLAttributes,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+  useState,
+} from "react";
 import { triggerHaptic } from "../lib/haptics";
 import type { ControlPreviewState } from "./Button";
 import styles from "./Chip.module.css";

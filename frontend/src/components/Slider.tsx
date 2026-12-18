@@ -36,7 +36,9 @@ export function Slider({
 
   return (
     <div
-      className={[styles.wrap, disabled ? styles.disabled : "", className ?? ""].filter(Boolean).join(" ")}
+      className={[styles.wrap, disabled ? styles.disabled : "", className ?? ""]
+        .filter(Boolean)
+        .join(" ")}
       style={{ "--slider-frac": frac.toFixed(4) } as CSSProperties}
     >
       <div aria-hidden="true" className={styles.track}>

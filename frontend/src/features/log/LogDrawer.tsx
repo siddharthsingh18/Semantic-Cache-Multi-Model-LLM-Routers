@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Badge, BottomSheet, Button, PrismIcon } from "../../components";
-import { useFeedback } from "../../lib/queries";
+import { useFeedback } from "../../lib/routeQueries";
 import type { GatewayRecord } from "../../lib/types";
 import { DecisionTrace } from "../ask/DecisionTrace";
 import styles from "./LogDrawer.module.css";

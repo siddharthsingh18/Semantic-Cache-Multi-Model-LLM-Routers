@@ -43,7 +43,10 @@ export function resetStartupSequenceForTests(): void {
   }
 }
 
-function detectInitialStartupState(reducedMotion: boolean): { phase: StartupPhase; mode: StartupMode } {
+function detectInitialStartupState(reducedMotion: boolean): {
+  phase: StartupPhase;
+  mode: StartupMode;
+} {
   if (reducedMotion || typeof window === "undefined") {
     return { phase: "done", mode: "skip" };
   }

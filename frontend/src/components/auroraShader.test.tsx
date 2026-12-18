@@ -142,8 +142,9 @@ describe("auroraShader", () => {
 
     const canvas = document.createElement("canvas");
     const fakeOffscreen = { width: 100, height: 100 } as unknown as OffscreenCanvas;
-    (canvas as HTMLCanvasElement & { transferControlToOffscreen?: () => OffscreenCanvas }).transferControlToOffscreen =
-      () => fakeOffscreen;
+    (
+      canvas as HTMLCanvasElement & { transferControlToOffscreen?: () => OffscreenCanvas }
+    ).transferControlToOffscreen = () => fakeOffscreen;
 
     const handle = createAuroraShader(canvas, { onContextLost: vi.fn() });
     expect(handle).not.toBeNull();

@@ -241,7 +241,12 @@ export function LatencyHistogram({
                   y={barH > 0 ? y : PAD.top + plotH - 2}
                 />
                 {(bucketW >= 42 || idx % 2 === 1) && (
-                  <text className={styles.axisLabel} textAnchor="middle" x={x + w / 2} y={HEIGHT - 18}>
+                  <text
+                    className={styles.axisLabel}
+                    textAnchor="middle"
+                    x={x + w / 2}
+                    y={HEIGHT - 18}
+                  >
                     {bucketW < 52 ? COMPACT_LABELS[idx] : LABELS[idx]}
                   </text>
                 )}

@@ -1,9 +1,4 @@
-import {
-  type ButtonHTMLAttributes,
-  type HTMLAttributes,
-  type ReactNode,
-  useEffect,
-} from "react";
+import { type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode, useEffect } from "react";
 import { retainLightSurface } from "../lib/lightModel";
 import styles from "./GlassCard.module.css";
 

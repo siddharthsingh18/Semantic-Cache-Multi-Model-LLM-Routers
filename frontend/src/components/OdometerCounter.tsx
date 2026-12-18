@@ -9,11 +9,11 @@ export interface OdometerCounterProps {
 
 /**
  * Renders formatted numbers in tabular numerals without layout shift,
- * subtly settling only digits that changed since the previous frame.
+ * marking changed digits for highlight while running at most one cohesive counter transition.
  */
 export function OdometerCounter({ value, className }: OdometerCounterProps) {
   const prevRef = useRef(value);
-  const [changeEpoch, setChangeEpoch] = useState(0);
+  const [pulseEpoch, setPulseEpoch] = useState(0);
   const changedIndicesRef = useRef<Set<number>>(new Set());
 
   if (prevRef.current !== value) {
@@ -35,7 +35,7 @@ export function OdometerCounter({ value, className }: OdometerCounterProps) {
 
   useEffect(() => {
     if (changedIndicesRef.current.size > 0) {
-      setChangeEpoch((e) => e + 1);
+      setPulseEpoch((e) => e + 1);
     }
   }, [value]);
 
@@ -44,23 +44,19 @@ export function OdometerCounter({ value, className }: OdometerCounterProps) {
 
   return (
     <span
-      aria-label={value}
       className={[styles.wrapper, className].filter(Boolean).join(" ")}
       data-odometer="static"
+      data-pulse-epoch={String(pulseEpoch)}
     >
       {chars.map((ch, idx) => {
         const isDigit = /\d/.test(ch);
         const didChange = changed.has(idx);
         return (
           <span
-            aria-hidden="true"
-            className={[
-              isDigit ? styles.digit : styles.punct,
-              didChange ? styles.changed : "",
-            ]
+            className={[isDigit ? styles.digit : styles.punct, didChange ? styles.changedDigit : ""]
               .filter(Boolean)
               .join(" ")}
-            key={didChange ? `${String(idx)}-${String(changeEpoch)}` : String(idx)}
+            key={idx}
           >
             {ch}
           </span>
