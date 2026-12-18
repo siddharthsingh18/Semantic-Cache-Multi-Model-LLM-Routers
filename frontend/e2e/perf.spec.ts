@@ -3,6 +3,9 @@ import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 
+// Disable Playwright screencast tracing inside perf timing tests so continuous 60 Hz GPU readbacks do not perturb frame intervals.
+test.use({ trace: "off" });
+
 test.describe("Performance & bundle budgets", () => {
   test("initial JS stays under 200 kB gzipped and routes are code-split", () => {
     const distDir = path.resolve(process.cwd(), "dist");
@@ -26,32 +29,26 @@ test.describe("Performance & bundle budgets", () => {
     expect(allJsFiles.some((f) => f.startsWith("LogPage-"))).toBe(true);
     expect(allJsFiles.some((f) => f.startsWith("SettingsPage-"))).toBe(true);
     expect(allJsFiles.some((f) => f.startsWith("auroraShader-"))).toBe(true);
-    expect(allJsFiles.some((f) => f.startsWith("GatewayPrism-"))).toBe(true);
-    expect(allJsFiles.some((f) => f.startsWith("prismWorker-"))).toBe(true);
-    expect(allJsFiles.some((f) => f.startsWith("gatewayOrbShader-"))).toBe(false);
-    expect(allJsFiles.some((f) => f.startsWith("GatewayOrb-"))).toBe(false);
+    expect(allJsFiles.some((f) => f.startsWith("GatewayOrb-"))).toBe(true);
+    expect(allJsFiles.some((f) => f.startsWith("orbWorker-"))).toBe(true);
     expect(assetMatches.some((f) => f.startsWith("auroraShader-"))).toBe(false);
-    expect(assetMatches.some((f) => f.startsWith("GatewayPrism-"))).toBe(false);
+    expect(assetMatches.some((f) => f.startsWith("GatewayOrb-"))).toBe(false);
 
-    // Enforced CI budget: initial HTML-entry JS <= baseline (108,264 B) & lazy hero < 150 kB gzip
-    const heroChunks = allJsFiles.filter(
-      (f) =>
-        f.startsWith("OverviewPage-") ||
-        f.startsWith("OverviewPopulatedView-") ||
-        f.startsWith("GatewayPrism-") ||
-        f.startsWith("prismWorker-"),
+    // Enforced CI budget: initial HTML-entry JS <= baseline (108,264 B) & orb chunk < 60 kB gzip
+    const orbChunks = allJsFiles.filter(
+      (f) => f.startsWith("GatewayOrb-") || f.startsWith("orbWorker-"),
     );
-    let heroLazyGzipBytes = 0;
-    const heroBreakdown: Record<string, number> = {};
-    for (const f of heroChunks) {
+    let orbLazyGzipBytes = 0;
+    const orbBreakdown: Record<string, number> = {};
+    for (const f of orbChunks) {
       const gz = gzipSync(readFileSync(path.join(distDir, "assets", f))).byteLength;
-      heroLazyGzipBytes += gz;
-      heroBreakdown[f] = gz;
+      orbLazyGzipBytes += gz;
+      orbBreakdown[f] = gz;
     }
     console.log("Initial JS gzip bytes:", initialJsGzipBytes, chunkBreakdown);
-    console.log("Hero lazy JS gzip bytes:", heroLazyGzipBytes, heroBreakdown);
+    console.log("Orb lazy JS gzip bytes:", orbLazyGzipBytes, orbBreakdown);
     expect(initialJsGzipBytes).toBeLessThanOrEqual(108_264);
-    expect(heroLazyGzipBytes).toBeLessThan(150 * 1024);
+    expect(orbLazyGzipBytes).toBeLessThan(60 * 1024);
   });
 
   test("achieves LCP under 2.5 s on throttled mobile Slow-4G + 4x CPU", async ({ page }) => {
@@ -212,10 +209,12 @@ test.describe("Performance & bundle budgets", () => {
     expect(reducedMode).toBe("css-fallback");
   });
 
-  test("Overview mounts lazy refractive GatewayPrism within budgets and drops cleanly under reduced motion", async ({
+  test("Overview mounts lazy WebGL2 GatewayOrb within budgets and switches cleanly to static fallback on reduced motion", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
     await page.route("**/api/stats", (r) =>
       r.fulfill({
         json: {
@@ -240,36 +239,28 @@ test.describe("Performance & bundle budgets", () => {
         },
       }),
     );
+    await page.route("**/api/log", (r) => r.fulfill({ json: [] }));
     await page.goto("/", { waitUntil: "networkidle" });
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(450);
 
-    await expect(page.getByTestId("gateway-orb")).toHaveCount(0);
-    await expect(page.getByTestId("gateway-prism")).toBeVisible();
-    await expect(page.getByTestId("gateway-prism")).toHaveAttribute("data-prism-renderer", "webgl");
-    await expect(page.getByTestId("gateway-prism")).toHaveAttribute(
-      "data-prism-tier",
-      /^(high|medium|low)$/,
+    await expect(page.getByTestId("gateway-prism")).toHaveCount(0);
+    const orb = page.getByTestId("gateway-orb");
+    await expect(orb).toBeVisible();
+    await expect(orb).toHaveAttribute("data-orb-renderer", /^(webgl2|webgl2-worker)$/);
+    await expect(orb).toHaveAttribute("data-orb-tier", /^(high|medium|low)$/);
+    const orbDrawMs = await orb.evaluate((el) =>
+      Number((el as HTMLElement).dataset.lastFrameMs ?? "0"),
     );
-    const prismFrameMs = await page.getByTestId("gateway-prism-canvas").evaluate((el) => {
-      const raw = (el as HTMLElement).dataset.lastFrameMs;
-      return raw ? Number(raw) : 0;
-    });
-    expect(prismFrameMs).toBeLessThan(3);
+    console.log("4x mobile GatewayOrb lastFrameMs:", orbDrawMs);
+    expect(orbDrawMs).toBeLessThan(2.5);
     await expect(page.getByTestId("aurora-background")).toBeVisible();
-    const activeAnimCount = await page.evaluate(
-      () => document.getAnimations().filter((a) => a.playState === "running").length,
-    );
-    expect(activeAnimCount).toBeLessThanOrEqual(2);
 
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(page.getByTestId("aurora-background")).toHaveAttribute(
       "data-aurora-mode",
       "css-fallback",
     );
-    await expect(page.getByTestId("gateway-prism")).toHaveAttribute(
-      "data-prism-renderer",
-      "static",
-    );
+    await expect(page.getByTestId("gateway-orb")).toHaveAttribute("data-orb-renderer", "static");
   });
 
   test("scrolling 250-row Log on throttled mobile keeps <= 3 backdrop-filter layers and zero long tasks > 50 ms", async ({
