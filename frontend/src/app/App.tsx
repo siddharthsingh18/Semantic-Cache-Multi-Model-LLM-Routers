@@ -27,6 +27,9 @@ const DevDesignPage = import.meta.env.DEV
 const DevLabPage = import.meta.env.DEV
   ? lazy(() => import("../features/dev/MotionLabPage").then((m) => ({ default: m.MotionLabPage })))
   : null;
+const DevOrbLabPage = import.meta.env.DEV
+  ? lazy(() => import("../features/dev/OrbLabPage").then((m) => ({ default: m.OrbLabPage })))
+  : null;
 const DevPerfOverlay = import.meta.env.DEV
   ? lazy(() =>
       import("../features/dev/PerfDebugOverlay").then((m) => ({ default: m.PerfDebugOverlay })),
@@ -83,6 +86,7 @@ export function AppRoutes() {
         </Route>
         {DevDesignPage && <Route element={<DevDesignPage />} path="/design" />}
         {DevLabPage && <Route element={<DevLabPage />} path="/lab" />}
+        {DevOrbLabPage && <Route element={<DevOrbLabPage />} path="/lab/orb" />}
       </Routes>
     </Suspense>
   );
