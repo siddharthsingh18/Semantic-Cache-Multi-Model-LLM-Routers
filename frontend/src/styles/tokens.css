@@ -194,7 +194,7 @@
   --blur-glow: 36px;
   --blur-aurora: 96px;
 
-  /* Motion Purposes (1 duration + 1 curve per purpose; aliases kept clean) */
+  /* Motion Purposes & Spring Presets (1 duration + 1 curve per purpose) */
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-feedback: 150ms;
   --duration-state: 300ms;
@@ -203,10 +203,26 @@
   --duration-tap: var(--duration-feedback);
   --duration-change: var(--duration-state);
   --duration-hero: var(--duration-delight);
-  --duration-stagger: 60ms;
-  --duration-aurora-a: 64s;
-  --duration-aurora-b: 76s;
-  --duration-aurora-c: 88s;
+  --duration-exit-tap: 90ms;
+  --duration-exit-change: 180ms;
+  --duration-exit-hero: 420ms;
+  --duration-stagger: 50ms;
+  --motion-parent-lead: 40ms;
+  --motion-max-stagger-items: 8;
+
+  /* Physical Spring Tokens (synced with motionLanguage.ts) */
+  --spring-snappy-stiffness: 520;
+  --spring-snappy-damping: 32;
+  --spring-snappy-mass: 0.75;
+  --spring-smooth-stiffness: 340;
+  --spring-smooth-damping: 30;
+  --spring-smooth-mass: 1;
+  --spring-soft-stiffness: 180;
+  --spring-soft-damping: 22;
+  --spring-soft-mass: 1.35;
+  --spring-number-stiffness: 260;
+  --spring-number-damping: 32.25;
+  --spring-number-mass: 1;
 
   /* Z-index Scale */
   --z-aurora: -1;

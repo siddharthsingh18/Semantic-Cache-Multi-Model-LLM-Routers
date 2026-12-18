@@ -10,6 +10,7 @@ import {
 } from "react";
 import { animate, useMotionValue } from "motion/react";
 import { triggerHaptic } from "../lib/haptics";
+import { DEFAULT_SPRING_PRESETS } from "../lib/motionLanguage";
 import { useFocusTrap } from "../lib/useFocusTrap";
 import { useMediaQuery, useReducedMotion } from "../lib/useMediaQuery";
 import { computeFlipTransform } from "../lib/viewTransitions";
@@ -35,9 +36,9 @@ export interface BottomSheetProps {
 
 const SPRING_CONFIG = {
   type: "spring" as const,
-  stiffness: 380,
-  damping: 34,
-  mass: 0.9,
+  stiffness: DEFAULT_SPRING_PRESETS.smooth.stiffness,
+  damping: DEFAULT_SPRING_PRESETS.smooth.damping,
+  mass: DEFAULT_SPRING_PRESETS.smooth.mass,
 };
 
 function getSnapOffsets(vh: number): Record<SheetSnapPoint, number> {

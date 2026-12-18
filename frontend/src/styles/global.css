@@ -132,14 +132,18 @@ a {
   border: 0;
 }
 
-::view-transition-old(root),
+::view-transition-old(root) {
+  animation-duration: var(--duration-exit-change);
+  animation-timing-function: var(--ease-out-expo);
+}
+
 ::view-transition-new(root) {
   animation-duration: var(--duration-change);
   animation-timing-function: var(--ease-out-expo);
 }
 
 ::view-transition-old(main-route) {
-  animation: vtRouteOut var(--duration-change) var(--ease-out-expo) both;
+  animation: vtRouteOut var(--duration-exit-change) var(--ease-out-expo) both;
 }
 
 ::view-transition-new(main-route) {

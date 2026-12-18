@@ -99,7 +99,8 @@ const DURATION_TOKENS: TokenSpec[] = [
   { name: "--duration-orientation", label: "Orientation (routes, drawers)", value: "300ms" },
   { name: "--duration-delight", label: "Delight (hero lens, charts, mark)", value: "700ms" },
   { name: "--ease-out-expo", label: "Shared Purpose Curve", value: "cubic-bezier(0.22, 1, 0.36, 1)" },
-  { name: "--duration-aurora-a", label: "Ambient Aurora Drift", value: "64s / 76s / 88s" },
+  { name: "--duration-exit-change", label: "Exit Duration (60% of entrance)", value: "180ms / 420ms hero" },
+  { name: "--duration-stagger", label: "Group Stagger (<= 8 items, 0 in tables)", value: "50ms" },
 ];
 
 const CONTROL_STATES: ControlPreviewState[] = [
