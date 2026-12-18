@@ -4389,5 +4389,93 @@ class TestScaleCpuPoolStoresAndLogPagination(unittest.IsolatedAsyncioTestCase):
                     server.STATE["key_store"] = old_ks
 
 
+class TestBenchmarksEndpoint(unittest.TestCase):
+    def test_benchmarks_endpoint_payload_size_gzip_and_stripping(self):
+        from fastapi.testclient import TestClient
+
+        import server
+        from gateway.benchmarks import clear_benchmark_cache
+
+        clear_benchmark_cache()
+        with TestClient(server.app) as client:
+            resp = client.get("/api/benchmarks", headers={"Accept-Encoding": "gzip"})
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.headers.get("content-encoding"), "gzip")
+            self.assertLess(len(resp.content), 300_000)
+
+            body = resp.json()
+            self.assertIn("generated_at", body)
+            self.assertIsInstance(body.get("machine_specs"), dict)
+            sources = body.get("sources", {})
+            for key in (
+                "simulated_eval",
+                "embedder_pairs",
+                "public_router",
+                "http_batching",
+                "load_c1",
+                "load_c8",
+                "load_c64",
+                "router_training",
+            ):
+                self.assertIn(key, sources)
+                self.assertIsNone(sources[key]["error"], f"Unexpected error on {key}: {sources[key]['error']}")
+                self.assertIsNotNone(sources[key]["data"])
+
+            self.assertNotIn("wrong_hit_examples", sources["simulated_eval"]["data"])
+            versions = sources["router_training"]["data"]["versions"]
+            for ver in versions.values():
+                self.assertNotIn("misrouted", ver)
+                self.assertLessEqual(len(ver.get("history", [])), 25)
+
+    def test_benchmarks_missing_corrupt_and_mtime_invalidation(self):
+        from unittest.mock import patch
+
+        from fastapi.testclient import TestClient
+
+        import server
+        from gateway.benchmarks import clear_benchmark_cache
+
+        clear_benchmark_cache()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "eval").mkdir()
+            (root / "models").mkdir()
+            (root / "eval" / "load_c1.json").write_text(
+                json.dumps({"machine_specs": {"cpu": "M5"}, "results": {"requests": 100, "throughput_rps": 500.0}}),
+                encoding="utf-8",
+            )
+            (root / "eval" / "results.json").write_text("{broken json", encoding="utf-8")
+
+            with patch.object(server, "ROOT", root):
+                with TestClient(server.app) as client:
+                    r1 = client.get("/api/benchmarks")
+                    self.assertEqual(r1.status_code, 200)
+                    d1 = r1.json()
+                    self.assertEqual(d1["sources"]["load_c1"]["data"]["results"]["throughput_rps"], 500.0)
+                    self.assertIsNone(d1["sources"]["load_c1"]["error"])
+                    self.assertIsNone(d1["sources"]["simulated_eval"]["data"])
+                    self.assertIn("Invalid JSON", d1["sources"]["simulated_eval"]["error"])
+                    self.assertIsNone(d1["sources"]["embedder_pairs"]["data"])
+                    self.assertIn("File not found", d1["sources"]["embedder_pairs"]["error"])
+
+                    # Update file + bump mtime to verify invalidation reloads immediately
+                    c1_path = root / "eval" / "load_c1.json"
+                    st_before = c1_path.stat()
+                    c1_path.write_text(
+                        json.dumps(
+                            {"machine_specs": {"cpu": "M5"}, "results": {"requests": 200, "throughput_rps": 999.0}}
+                        ),
+                        encoding="utf-8",
+                    )
+                    os.utime(c1_path, ns=(st_before.st_atime_ns, st_before.st_mtime_ns + 2_000_000))
+                    r2 = client.get("/api/benchmarks")
+                    self.assertEqual(r2.status_code, 200)
+                    self.assertEqual(
+                        r2.json()["sources"]["load_c1"]["data"]["results"]["throughput_rps"],
+                        999.0,
+                    )
+        clear_benchmark_cache()
+
+
 if __name__ == "__main__":
     unittest.main()
