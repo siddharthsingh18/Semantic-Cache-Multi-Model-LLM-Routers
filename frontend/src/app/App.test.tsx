@@ -142,4 +142,27 @@ describe("AppShell & routes", () => {
     await user.keyboard("[[");
     expect(document.documentElement.dataset.railCollapsed).toBe("true");
   });
+
+  it("renders the designed 404 route for unknown paths and syncs document title", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ status: "ok" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        ),
+      ),
+    );
+
+    renderApp("/nonexistent-view");
+
+    expect(
+      await screen.findByRole("heading", { name: /This path isn't routed/i }, { timeout: 4000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("/nonexistent-view")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Return to Overview/i })).toHaveAttribute("href", "/");
+    expect(document.title).toBe("Route not found · Oriel");
+  });
 });

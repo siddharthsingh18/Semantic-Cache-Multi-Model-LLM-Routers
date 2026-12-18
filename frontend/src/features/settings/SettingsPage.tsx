@@ -245,7 +245,7 @@ export function SettingsPage() {
         return {
           title: pendingAction.nextGuard ? "Enable slot guard?" : "Disable slot guard?",
           description:
-            "Updating the slot guard via POST /api/reset resets current request logs and cache state. Requires X-Admin-Token.",
+            "Updating the slot guard clears active telemetry metrics and cached responses on this instance. Requires an admin token.",
           confirmLabel: pendingAction.nextGuard ? "Enable guard" : "Disable guard",
         };
       case "purge":
@@ -443,8 +443,8 @@ export function SettingsPage() {
           />
           <span className={styles.hint}>
             {guardExposed
-              ? "Toggling resets the gateway via POST /api/reset with the updated guard setting."
-              : "Unavailable until /api/stats reports an active gateway guard state."}
+              ? "Toggling applies immediately and clears cached telemetry metrics."
+              : "Unavailable until gateway telemetry reports an active guard state."}
           </span>
         </div>
 

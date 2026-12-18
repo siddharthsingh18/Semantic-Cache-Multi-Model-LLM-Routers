@@ -31,7 +31,7 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: var(--border-subtle);
   transition: border-color var(--duration-feedback) var(--ease-out-expo);
 }
 
@@ -71,7 +71,7 @@
   color: var(--color-text-muted);
   padding: 2px var(--space-2);
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
+  border: var(--border-subtle);
   background: var(--elev-base-fill);
 }
 
@@ -116,7 +116,7 @@
 .option[aria-selected="true"],
 .option:hover {
   background: var(--elev-raised-fill-hover);
-  border-color: var(--border-emphasis);
+  border-color: var(--elev-overlay-border);
 }
 
 .optionLeft {
@@ -156,7 +156,7 @@
   color: var(--color-text-muted);
   padding: 2px var(--space-2);
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
+  border: var(--border-subtle);
   background: var(--elev-base-fill);
 }
 
@@ -173,7 +173,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-4);
-  border-top: 1px solid var(--border-subtle);
+  border-top: var(--border-subtle);
   font-size: var(--type-caption);
   color: var(--color-text-muted);
 }

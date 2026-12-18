@@ -403,7 +403,7 @@
   min-height: var(--touch-min);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
+  border: var(--border-subtle);
   background: var(--elev-base-fill);
   box-shadow: var(--elev-base-shadow);
   text-decoration: none;
@@ -414,7 +414,7 @@
 }
 
 .insightLink:hover {
-  border-color: var(--border-emphasis);
+  border-color: var(--elev-overlay-border);
   background: var(--elev-raised-fill-hover);
 }
 

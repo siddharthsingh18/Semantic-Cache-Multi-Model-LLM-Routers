@@ -445,8 +445,7 @@ export function RequestFlowDiagram({
             <PrismIcon name="guard" size={13} />
             {blocked.toLocaleString()} guard blocks
           </span>{" "}
-          · {total.toLocaleString()} routed ({lanes.length} lanes · max {targetCount}/
-          {MAX_FLOW_PARTICLES} particles)
+          · {total.toLocaleString()} routed ({lanes.length} lanes)
         </span>
       </div>
 

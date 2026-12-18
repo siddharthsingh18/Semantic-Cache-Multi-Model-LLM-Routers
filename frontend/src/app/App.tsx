@@ -17,6 +17,9 @@ const LogPage = lazy(() => import("../features/log/LogPage").then((m) => ({ defa
 const SettingsPage = lazy(() =>
   import("../features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })),
 );
+const NotFoundPage = lazy(() =>
+  import("../features/notfound/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
+);
 
 const DevDesignPage = import.meta.env.DEV
   ? lazy(() => import("../features/design/DesignPage").then((m) => ({ default: m.DesignPage })))
@@ -29,12 +32,38 @@ const DevPerfOverlay = import.meta.env.DEV
 
 function RouteFallback() {
   return (
-    <GlassCard>
-      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }} role="status">
-        <BrandMark label="Loading Oriel" size={28} />
-        <Skeleton height="1.5rem" width="12rem" />
+    <div
+      aria-busy="true"
+      aria-label="Loading view"
+      role="status"
+      style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
+        <BrandMark label="Loading Oriel" size={26} />
+        <Skeleton height="2.25rem" width="14rem" />
       </div>
-    </GlassCard>
+      <GlassCard tint="violet">
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+          <Skeleton height="1rem" width="9rem" />
+          <Skeleton height="2.5rem" width="18rem" />
+          <Skeleton height="6.5rem" variant="rect" />
+        </div>
+      </GlassCard>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))",
+          gap: "var(--space-4)",
+        }}
+      >
+        <GlassCard>
+          <Skeleton height="5.5rem" variant="rect" />
+        </GlassCard>
+        <GlassCard>
+          <Skeleton height="5.5rem" variant="rect" />
+        </GlassCard>
+      </div>
+    </div>
   );
 }
 
@@ -47,6 +76,7 @@ export function AppRoutes() {
           <Route element={<AskPage />} path="ask" />
           <Route element={<LogPage />} path="log" />
           <Route element={<SettingsPage />} path="settings" />
+          <Route element={<NotFoundPage />} path="*" />
         </Route>
         {DevDesignPage && <Route element={<DevDesignPage />} path="/design" />}
       </Routes>

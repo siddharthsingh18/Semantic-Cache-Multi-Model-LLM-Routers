@@ -513,7 +513,7 @@ export function createOrbWebGlShader(
       Math.abs(sim.targetX - spring.tiltX) > 0.005 ||
       Math.abs(sim.targetY - spring.tiltY) > 0.005;
 
-    const minIntervalMs = isActiveMotion ? 0 : 66;
+    const minIntervalMs = isActiveMotion ? 0 : 120;
     if (now - lastDrawMs < minIntervalMs) {
       rafId = window.requestAnimationFrame(loop);
       return;

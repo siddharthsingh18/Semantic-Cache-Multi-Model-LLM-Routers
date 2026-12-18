@@ -419,12 +419,24 @@ export function OverviewPage() {
       {stats.isPending && (
         <div aria-busy="true" className={styles.page} data-testid="overview-skeleton">
           <GlassCard className={styles.heroCard} tint="violet">
-            <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
-              <BrandMark label="Loading telemetry" size={24} />
-              <Skeleton height="1rem" width="10rem" />
+            <div className={styles.heroLayout}>
+              <div className={styles.heroMain}>
+                <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
+                  <BrandMark label="Loading telemetry" size={24} />
+                  <Skeleton height="0.875rem" width="11rem" />
+                </div>
+                <Skeleton height="3.25rem" width="14rem" />
+                <Skeleton height="1.75rem" width="18rem" />
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
+                  <Skeleton height="2.75rem" width="7.5rem" />
+                  <Skeleton height="2.75rem" width="6.5rem" />
+                  <Skeleton height="2.75rem" width="6rem" />
+                </div>
+              </div>
+              <div className={styles.heroLensSlot}>
+                <Skeleton height="13.5rem" variant="rect" />
+              </div>
             </div>
-            <Skeleton height="3.25rem" width="14rem" />
-            <Skeleton height="2.25rem" width="20rem" />
           </GlassCard>
           <div className={styles.kpiGrid}>
             {Array.from({ length: 4 }, (_, idx) => (
@@ -434,6 +446,25 @@ export function OverviewPage() {
                 <Skeleton height="0.875rem" width="8rem" />
               </GlassCard>
             ))}
+          </div>
+          <div className={styles.insightsGrid}>
+            {Array.from({ length: 3 }, (_, idx) => (
+              <GlassCard key={idx}>
+                <Skeleton height="0.875rem" width="9rem" />
+                <Skeleton height="1.5rem" variant="rect" />
+              </GlassCard>
+            ))}
+          </div>
+          <div className={styles.chartsGrid}>
+            <div className={styles.chartWide}>
+              <Skeleton height="15rem" variant="rect" />
+            </div>
+            <div className={styles.chartHalf}>
+              <Skeleton height="12rem" variant="rect" />
+            </div>
+            <div className={styles.chartHalf}>
+              <Skeleton height="12rem" variant="rect" />
+            </div>
           </div>
         </div>
       )}

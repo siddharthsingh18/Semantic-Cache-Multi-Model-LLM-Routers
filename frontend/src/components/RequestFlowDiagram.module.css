@@ -58,7 +58,7 @@
 .stageHero {
   min-height: 0;
   aspect-ratio: 560 / 228;
-  border-color: var(--border-subtle);
+  border-color: var(--elev-base-border);
   background: color-mix(in srgb, var(--elev-base-fill) 78%, transparent);
 }
 

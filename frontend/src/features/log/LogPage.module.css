@@ -362,3 +362,53 @@
     transition: none;
   }
 }
+
+@media print {
+  .controls,
+  .logInspectorCol {
+    display: none !important;
+  }
+
+  .header {
+    margin-bottom: var(--space-3);
+  }
+
+  .headline,
+  .questionText,
+  .monoCell,
+  .resultCell,
+  .subhead,
+  .rowSub {
+    color: var(--print-ink) !important;
+  }
+
+  .subhead,
+  .rowSub {
+    color: var(--print-muted) !important;
+  }
+
+  .virtualViewport,
+  .tableWrap,
+  .listCard {
+    max-height: none !important;
+    overflow: visible !important;
+    border: 1px solid var(--print-border) !important;
+    background: var(--print-surface) !important;
+    border-radius: 0 !important;
+  }
+
+  .table th {
+    position: static !important;
+    background: var(--print-surface) !important;
+    color: var(--print-ink) !important;
+    border-bottom: 2px solid var(--print-ink) !important;
+  }
+
+  .row,
+  .mobileCard {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    background: var(--print-surface) !important;
+    border-bottom: 1px solid var(--print-border) !important;
+  }
+}

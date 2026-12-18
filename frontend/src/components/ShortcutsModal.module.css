@@ -82,7 +82,7 @@
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
+  border: var(--border-subtle);
   background: var(--elev-base-fill);
 }
 
@@ -103,7 +103,7 @@
 .kbd {
   padding: 2px var(--space-2);
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-emphasis);
+  border: var(--border-emphasis);
   background: var(--elev-raised-fill);
 }
 

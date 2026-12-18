@@ -457,14 +457,54 @@ export function LogPage() {
 
       {log.isPending && orderedRows.length === 0 && (
         <GlassCard data-testid="log-skeleton" tint="indigo">
-          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
-              <BrandMark label="Loading request log" size={24} />
-              <Skeleton height="1rem" width="11rem" />
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "var(--space-3)",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
+                <BrandMark label="Loading request log" size={24} />
+                <Skeleton height="1rem" width="11rem" />
+              </div>
+              <Skeleton height="2.5rem" width="14rem" />
             </div>
-            <Skeleton height="2.75rem" variant="rect" />
-            <Skeleton height="2.75rem" variant="rect" />
-            <Skeleton height="2.75rem" variant="rect" />
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "3fr 1fr 1fr 1fr 1fr",
+                gap: "var(--space-3)",
+                paddingBottom: "var(--space-2)",
+                borderBottom: "1px solid var(--color-border-glass)",
+              }}
+            >
+              <Skeleton height="0.75rem" width="5rem" />
+              <Skeleton height="0.75rem" width="3rem" />
+              <Skeleton height="0.75rem" width="3.5rem" />
+              <Skeleton height="0.75rem" width="3.5rem" />
+              <Skeleton height="0.75rem" width="4rem" />
+            </div>
+            {Array.from({ length: 6 }, (_, idx) => (
+              <div
+                key={idx}
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "3fr 1fr 1fr 1fr 1fr",
+                  gap: "var(--space-3)",
+                  alignItems: "center",
+                }}
+              >
+                <Skeleton height="1.5rem" variant="rect" />
+                <Skeleton height="1.25rem" width="3.25rem" />
+                <Skeleton height="1.25rem" width="3.5rem" />
+                <Skeleton height="1.25rem" width="3rem" />
+                <Skeleton height="1.25rem" width="4rem" />
+              </div>
+            ))}
           </div>
         </GlassCard>
       )}

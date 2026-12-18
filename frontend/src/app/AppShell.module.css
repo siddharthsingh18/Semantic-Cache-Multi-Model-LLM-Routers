@@ -174,6 +174,34 @@
   display: none;
 }
 
+@media (max-width: 579px) {
+  .topBar {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    padding: max(var(--space-3), env(safe-area-inset-top, 0px)) var(--space-4) var(--space-3);
+  }
+
+  .greetingBlock {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .greeting {
+    font-size: clamp(1rem, 4.3vw, 1.25rem);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .statusRow {
+    flex-shrink: 0;
+  }
+
+  .cmdBtn {
+    padding: 0;
+  }
+}
+
 @media (min-width: 580px) {
   .cmdLabel {
     position: static;
@@ -188,7 +216,7 @@
     align-items: center;
     padding: 1px 6px;
     border-radius: var(--radius-sm);
-    border: 1px solid var(--border-subtle);
+    border: var(--border-subtle);
     font-family: var(--font-mono);
     font-size: var(--type-mono);
     color: var(--color-text-subtle);
@@ -199,7 +227,7 @@
 .cmdBtn:hover,
 .helpBtn:hover {
   background: var(--elev-raised-fill-hover);
-  border-color: var(--border-emphasis);
+  border-color: var(--elev-overlay-border);
   color: var(--color-text-primary);
 }
 
@@ -288,10 +316,15 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
   font-size: var(--type-caption);
   color: var(--color-text-muted);
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .statusRow {
@@ -565,5 +598,24 @@
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
+  }
+}
+
+@media print {
+  .rail,
+  .topBar,
+  .startupBanner,
+  .pullIndicator,
+  .skipLink {
+    display: none !important;
+  }
+
+  .workspace,
+  .content {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+    overflow: visible !important;
   }
 }

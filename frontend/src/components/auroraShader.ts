@@ -283,7 +283,7 @@ export function createAuroraShader(
   let paused = false;
   let rafId = 0;
   let lastDrawTime = -1000;
-  const MIN_FRAME_MS = 1000 / 10; // Calm 10 fps atmospheric drift so Hero Lens leads
+  const MIN_FRAME_MS = 1000 / 8; // Calm 8 fps atmospheric drift so Hero Lens leads
 
   const drawSingle = (nowMs: number) => {
     if (!gl || destroyed) return;

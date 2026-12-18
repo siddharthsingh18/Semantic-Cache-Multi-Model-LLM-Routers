@@ -25,6 +25,37 @@ body {
   overscroll-behavior-y: contain;
 }
 
+::selection {
+  background: var(--color-selection-bg);
+  color: var(--color-text-primary);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--color-scrollbar-track);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--color-scrollbar-thumb);
+  border-radius: var(--radius-lg);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--color-scrollbar-thumb-hover);
+  background-clip: content-box;
+}
+
 #root {
   position: relative;
   z-index: var(--z-content);
@@ -75,6 +106,15 @@ a {
 :focus-visible {
   outline: none;
   box-shadow: var(--shadow-focus);
+}
+
+[data-light-surface="true"] :focus-visible {
+  box-shadow: var(--shadow-focus-raised);
+}
+
+[role="dialog"] :focus-visible,
+[data-overlay-surface="true"] :focus-visible {
+  box-shadow: var(--shadow-focus-overlay);
 }
 
 .srOnly {
@@ -177,5 +217,30 @@ a {
 
   :root:not([data-motion="full"]) [data-invalid="true"] {
     animation: none !important;
+  }
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  html,
+  body,
+  #root {
+    background: var(--print-surface) !important;
+    color: var(--print-ink) !important;
+    min-height: auto !important;
+  }
+
+  [data-testid="aurora-background"] {
+    display: none !important;
+  }
+
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 }

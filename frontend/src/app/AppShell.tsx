@@ -11,8 +11,9 @@ import { clearAuthCredentials, useAuthCredentials } from "../lib/authStore";
 import { useConnectionStatus } from "../lib/connectionStore";
 import { toggleDensityMode, toggleRailCollapsed, useDensityMode, useRailCollapsed } from "../lib/densityStore";
 import { getTimeGreeting } from "../lib/format";
+import { syncDocumentTabStatus } from "../lib/favicon";
 import { triggerHaptic } from "../lib/haptics";
-import { setMoodPreferences } from "../lib/moodStore";
+import { setMoodPreferences, useActiveMoodTheme } from "../lib/moodStore";
 import { setMotionOverride } from "../lib/motionStore";
 import { useHealth } from "../lib/queries";
 import { useStartupSequence } from "../lib/startupSequence";
@@ -55,6 +56,7 @@ export function AppShell() {
   const hasCreds = Boolean(creds.apiKey.trim() || creds.adminToken.trim());
   const densityMode = useDensityMode();
   const railCollapsed = useRailCollapsed();
+  const activeMood = useActiveMoodTheme();
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -562,6 +564,17 @@ export function AppShell() {
       : healthStatus === "reconnecting"
         ? styles.dotChecking
         : styles.dotOffline;
+
+  const tabState =
+    healthStatus === "offline"
+      ? "offline"
+      : activeMood === "alert"
+        ? "alert"
+        : "live";
+
+  useEffect(() => {
+    syncDocumentTabStatus({ pathname: location.pathname, state: tabState });
+  }, [location.pathname, tabState]);
 
   return (
     <div className={styles.layout} data-startup-phase={startup.phase}>

@@ -144,8 +144,8 @@
   --p-white: #ffffff;
 
   /* Typography Primitives */
-  --font-serif: "Fraunces Variable", Georgia, serif;
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Fraunces Variable", "Fraunces Fallback", Georgia, serif;
+  --font-sans: "Inter", "Inter Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
 
   --font-axes-display: "opsz" 72, "SOFT" 45, "WONK" 1;
@@ -319,6 +319,22 @@
   --shadow-focus-glow:
     0 0 0 2px var(--color-bg-base), 0 0 0 4px var(--color-focus-ring),
     0 0 18px rgba(45, 212, 191, 0.34);
+  --shadow-focus-raised:
+    0 0 0 2px var(--elev-raised-fill), 0 0 0 4px var(--color-focus-ring),
+    0 0 14px var(--color-accent-teal-soft);
+  --shadow-focus-overlay:
+    0 0 0 2px var(--elev-overlay-fill), 0 0 0 4px var(--color-focus-ring),
+    0 0 18px var(--color-accent-violet-soft);
+
+  --color-selection-bg: rgba(124, 92, 255, 0.34);
+  --color-scrollbar-track: rgba(7, 5, 15, 0.38);
+  --color-scrollbar-thumb: rgba(176, 168, 204, 0.32);
+  --color-scrollbar-thumb-hover: rgba(176, 168, 204, 0.54);
+
+  --print-surface: #ffffff;
+  --print-ink: #110d1b;
+  --print-muted: #4b445c;
+  --print-border: #d5cedf;
 
   transition:
     --color-bg-base var(--duration-hero) var(--ease-out-expo),
@@ -458,6 +474,10 @@
   --light-halo-primary: 0 0 20px rgba(109, 40, 217, 0.22), 0 0 10px rgba(219, 39, 119, 0.14);
   --light-halo-primary-bright:
     0 0 28px rgba(109, 40, 217, 0.34), 0 0 14px rgba(219, 39, 119, 0.22);
+  --color-selection-bg: rgba(109, 40, 217, 0.2);
+  --color-scrollbar-track: rgba(244, 238, 248, 0.72);
+  --color-scrollbar-thumb: rgba(74, 48, 120, 0.26);
+  --color-scrollbar-thumb-hover: rgba(74, 48, 120, 0.44);
 }
 
 :root[data-motion="reduced"],
