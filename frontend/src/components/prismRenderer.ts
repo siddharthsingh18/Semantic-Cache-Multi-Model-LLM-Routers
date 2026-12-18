@@ -24,6 +24,7 @@ export interface PrismFrameUniforms {
   blockPulse: number;
   errorPulse: number;
   largePulse: number;
+  assemble?: number;
 }
 
 export interface PrismWebGlPipeline {
@@ -242,6 +243,7 @@ export function createPrismWebGlPipeline(
   const cLoc = {
     uProj: gl.getUniformLocation(cp, "uProj"),
     uModel: gl.getUniformLocation(cp, "uModel"),
+    uAssemble: gl.getUniformLocation(cp, "uAssemble"),
     uEnvTex: gl.getUniformLocation(cp, "uEnvTex"),
     uSceneTex: gl.getUniformLocation(cp, "uSceneTex"),
     uUseRefractTex: gl.getUniformLocation(cp, "uUseRefractTex"),
@@ -334,6 +336,7 @@ export function createPrismWebGlPipeline(
       writeModelMatrix(modelMat, u.rotX, u.rotY);
       gl.uniformMatrix4fv(cLoc.uProj, false, projMat);
       gl.uniformMatrix4fv(cLoc.uModel, false, modelMat);
+      gl.uniform1f(cLoc.uAssemble, u.assemble ?? 0);
 
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, envTex);

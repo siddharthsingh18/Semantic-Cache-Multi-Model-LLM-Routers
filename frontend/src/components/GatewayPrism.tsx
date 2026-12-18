@@ -30,6 +30,7 @@ export interface GatewayPrismProps {
   blockSignal?: number;
   errorSignal?: number;
   largeSignal?: number;
+  assemble?: boolean;
   width?: number;
   height?: number;
   className?: string;
@@ -155,6 +156,7 @@ export function GatewayPrism({
   blockSignal = 0,
   errorSignal = 0,
   largeSignal = 0,
+  assemble = false,
   width = 256,
   height = 172,
   className,
@@ -193,6 +195,8 @@ export function GatewayPrism({
     blockPulse: 0,
     errorPulse: 0,
     largePulse: 0,
+    assemble: assemble ? 1 : 0,
+    assembleVel: 0,
     dragging: false,
     lastInteractionMs: 0,
     hoverTiltActive: false,
@@ -284,6 +288,7 @@ export function GatewayPrism({
       blockPulse: p.blockPulse,
       errorPulse: p.errorPulse,
       largePulse: p.largePulse,
+      assemble: p.assemble,
     };
 
     const handle = createPrismController(canvas, {
@@ -344,6 +349,7 @@ export function GatewayPrism({
       blockPulse: p.blockPulse,
       errorPulse: p.errorPulse,
       largePulse: p.largePulse,
+      assemble: p.assemble,
     };
     ctrl.resize(width, height, budget.adaptiveDprScale, uniforms);
     ctrl.refreshColors(uniforms);
@@ -389,6 +395,20 @@ export function GatewayPrism({
         p.blockPulse = Math.max(0, p.blockPulse - dtSec * 2.1);
         p.errorPulse = Math.max(0, p.errorPulse - dtSec * 1.8);
         p.largePulse = Math.max(0, p.largePulse - dtSec * 1.4);
+
+        if (p.assemble > 0.001 || Math.abs(p.assembleVel) > 0.001) {
+          const aStep = stepSpringValue(
+            { value: p.assemble, velocity: p.assembleVel },
+            0,
+            DEFAULT_SPRING_PRESETS.soft,
+            dtSec,
+          );
+          p.assemble = Math.max(0, aStep.value);
+          p.assembleVel = aStep.velocity;
+        } else {
+          p.assemble = 0;
+          p.assembleVel = 0;
+        }
 
         const sinceTouch = nowMs - p.lastInteractionMs;
         if (!p.dragging) {
@@ -455,12 +475,14 @@ export function GatewayPrism({
           blockPulse: p.blockPulse,
           errorPulse: p.errorPulse,
           largePulse: p.largePulse,
+          assemble: p.assemble,
         });
 
         const settled =
           !p.dragging &&
           !p.hoverTiltActive &&
           p.rate <= 0.05 &&
+          p.assemble <= 0.002 &&
           p.hitPulse <= 0.01 &&
           p.blockPulse <= 0.01 &&
           p.errorPulse <= 0.01 &&

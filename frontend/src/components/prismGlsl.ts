@@ -86,6 +86,7 @@ attribute vec3 aBary;
 
 uniform mat4 uProj;
 uniform mat4 uModel;
+uniform float uAssemble;
 
 varying vec3 vNormal;
 varying vec3 vViewDir;
@@ -93,7 +94,8 @@ varying vec3 vBary;
 varying vec2 vScreenUv;
 
 void main() {
-  vec4 worldPos = uModel * vec4(aPos, 1.0);
+  vec3 assembledPos = aPos + aNormal * (clamp(uAssemble, 0.0, 1.5) * 0.62);
+  vec4 worldPos = uModel * vec4(assembledPos, 1.0);
   vNormal = normalize((uModel * vec4(aNormal, 0.0)).xyz);
   vViewDir = normalize(vec3(0.0, 0.0, 3.6) - worldPos.xyz);
   vBary = aBary;
