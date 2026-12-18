@@ -29,6 +29,7 @@ export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { ErrorBoundary, type ErrorBoundaryProps } from "./ErrorBoundary";
 export { ErrorState, type ErrorStateProps } from "./ErrorState";
 export { GatewayOrb, type GatewayOrbProps } from "./GatewayOrb";
+export { GatewayPrism, type GatewayPrismProps } from "./GatewayPrism";
 export { GlassCard, type GlassCardProps, type GlassCardTint } from "./GlassCard";
 export { HeadlineReveal, type HeadlineRevealProps } from "./HeadlineReveal";
 export { LatencyHistogram, type LatencyHistogramProps } from "./LatencyHistogram";

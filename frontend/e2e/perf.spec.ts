@@ -26,9 +26,12 @@ test.describe("Performance & bundle budgets", () => {
     expect(allJsFiles.some((f) => f.startsWith("LogPage-"))).toBe(true);
     expect(allJsFiles.some((f) => f.startsWith("SettingsPage-"))).toBe(true);
     expect(allJsFiles.some((f) => f.startsWith("auroraShader-"))).toBe(true);
+    expect(allJsFiles.some((f) => f.startsWith("GatewayPrism-"))).toBe(true);
+    expect(allJsFiles.some((f) => f.startsWith("prismWorker-"))).toBe(true);
     expect(allJsFiles.some((f) => f.startsWith("gatewayOrbShader-"))).toBe(false);
     expect(allJsFiles.some((f) => f.startsWith("GatewayOrb-"))).toBe(false);
     expect(assetMatches.some((f) => f.startsWith("auroraShader-"))).toBe(false);
+    expect(assetMatches.some((f) => f.startsWith("GatewayPrism-"))).toBe(false);
 
     // Budget: total initial HTML-preloaded/entry JS strictly < 200 kB gzipped
     console.log("Initial JS gzip bytes:", initialJsGzipBytes, chunkBreakdown);
@@ -193,7 +196,7 @@ test.describe("Performance & bundle budgets", () => {
     expect(reducedMode).toBe("css-fallback");
   });
 
-  test("Overview omits heavy 3D orb on main screen and aurora drops cleanly to CSS under reduced motion", async ({
+  test("Overview mounts lazy refractive GatewayPrism within budgets and drops cleanly under reduced motion", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -225,6 +228,20 @@ test.describe("Performance & bundle budgets", () => {
     await page.waitForTimeout(300);
 
     await expect(page.getByTestId("gateway-orb")).toHaveCount(0);
+    await expect(page.getByTestId("gateway-prism")).toBeVisible();
+    await expect(page.getByTestId("gateway-prism")).toHaveAttribute(
+      "data-prism-renderer",
+      "webgl",
+    );
+    await expect(page.getByTestId("gateway-prism")).toHaveAttribute(
+      "data-prism-tier",
+      /^(high|medium|low)$/,
+    );
+    const prismFrameMs = await page.getByTestId("gateway-prism-canvas").evaluate((el) => {
+      const raw = (el as HTMLElement).dataset.lastFrameMs;
+      return raw ? Number(raw) : 0;
+    });
+    expect(prismFrameMs).toBeLessThan(3);
     await expect(page.getByTestId("aurora-background")).toBeVisible();
     const activeAnimCount = await page.evaluate(
       () => document.getAnimations().filter((a) => a.playState === "running").length,
@@ -235,6 +252,10 @@ test.describe("Performance & bundle budgets", () => {
     await expect(page.getByTestId("aurora-background")).toHaveAttribute(
       "data-aurora-mode",
       "css-fallback",
+    );
+    await expect(page.getByTestId("gateway-prism")).toHaveAttribute(
+      "data-prism-renderer",
+      "static",
     );
   });
 

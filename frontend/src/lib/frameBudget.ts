@@ -92,7 +92,10 @@ const TIER_PRESETS: Record<
 
 function detectDataConstrained(): { saveData: boolean; reducedData: boolean } {
   if (typeof window === "undefined") return { saveData: false, reducedData: false };
-  const reducedData = Boolean(window.matchMedia?.("(prefers-reduced-data: reduce)").matches);
+  const reducedData = Boolean(
+    typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-data: reduce)")?.matches,
+  );
   const nav = navigator as Navigator & {
     connection?: { saveData?: boolean; effectiveType?: string };
   };

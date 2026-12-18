@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AuthErrorBanner } from "../../components/AuthErrorBanner";
@@ -19,6 +19,7 @@ import { useConnectionStatus } from "../../lib/connectionStore";
 import { formatDurationMs, formatPercent, formatUsd } from "../../lib/format";
 import { useGatewayConfig, useReplay, useReset, useStats } from "../../lib/queries";
 import { isPopulatedStats } from "../../lib/types";
+import { useMorphNumbers } from "../../lib/useMorphValues";
 import { useTransition } from "../../lib/useTransition";
 import type { KpiDetailKey } from "./KpiDetailModal";
 import styles from "./OverviewPage.module.css";
@@ -28,6 +29,9 @@ import {
   type DeltaJudgment,
 } from "./overviewTrends";
 
+const GatewayPrism = lazy(() =>
+  import("../../components/GatewayPrism").then((m) => ({ default: m.GatewayPrism })),
+);
 const CostChart = lazy(() =>
   import("../../components/CostChart").then((m) => ({ default: m.CostChart })),
 );
@@ -136,6 +140,78 @@ export function OverviewPage() {
 
   const populated = isPopulatedStats(stats.data) ? stats.data : null;
   const savedTarget = populated ? Math.max(0, populated.baseline - populated.cost) : 0;
+  const [displayedSaved] = useMorphNumbers("overview-hero-saved", [savedTarget], reducedMotion);
+
+  const [prismSignals, setPrismSignals] = useState({
+    rate: 0,
+    hit: 0,
+    block: 0,
+    error: 0,
+    large: 0,
+  });
+  const prevSnapRef = useRef<{
+    ts: number;
+    n: number;
+    cache: number;
+    blocked: number;
+    large: number;
+    errors: number;
+  } | null>(null);
+
+  const curN = populated?.n ?? 0;
+  const curCache = populated?.split.cache ?? 0;
+  const curBlocked = populated?.blocked ?? 0;
+  const curLarge = populated?.split.large ?? 0;
+  const curErrors = (populated?.wrong_cache_hits ?? 0) + (populated?.cache_errors ?? 0);
+
+  useEffect(() => {
+    const now = Date.now();
+    const prev = prevSnapRef.current;
+    if (!populated) {
+      prevSnapRef.current = null;
+      setPrismSignals((s) => (s.rate === 0 ? s : { ...s, rate: 0 }));
+      return;
+    }
+    if (!prev || curN < prev.n) {
+      prevSnapRef.current = {
+        ts: now,
+        n: curN,
+        cache: curCache,
+        blocked: curBlocked,
+        large: curLarge,
+        errors: curErrors,
+      };
+      return;
+    }
+    if (curN > prev.n) {
+      const dtSec = Math.max(0.5, (now - prev.ts) / 1000);
+      const rate = (curN - prev.n) / dtSec;
+      setPrismSignals((s) => ({
+        rate,
+        hit: s.hit + (curCache > prev.cache ? 1 : 0),
+        block: s.block + (curBlocked > prev.blocked ? 1 : 0),
+        error: s.error + (curErrors > prev.errors ? 1 : 0),
+        large: s.large + (curLarge > prev.large ? 1 : 0),
+      }));
+      prevSnapRef.current = {
+        ts: now,
+        n: curN,
+        cache: curCache,
+        blocked: curBlocked,
+        large: curLarge,
+        errors: curErrors,
+      };
+    } else {
+      setPrismSignals((s) =>
+        s.rate > 0.05 ? { ...s, rate: s.rate * 0.65 } : { ...s, rate: 0 },
+      );
+    }
+  }, [populated, curN, curCache, curBlocked, curLarge, curErrors]);
+
+  const prismTotal = Math.max(1, populated?.n ?? 0);
+  const prismCacheShare = populated ? (populated.split.cache ?? 0) / prismTotal : 0.5;
+  const prismSmallShare = populated ? (populated.split.small ?? 0) / prismTotal : 0.3;
+  const prismLargeShare = populated ? (populated.split.large ?? 0) / prismTotal : 0.2;
 
   const guardEnabled = populated?.guard ?? true;
 
@@ -290,9 +366,16 @@ export function OverviewPage() {
       {stats.isPending && (
         <div aria-busy="true" className={styles.page} data-testid="overview-skeleton">
           <GlassCard className={styles.heroCard} tint="violet">
-            <Skeleton height="0.875rem" width="11rem" />
-            <Skeleton height="3.25rem" width="16rem" />
-            <Skeleton height="2.25rem" width="22rem" />
+            <div className={styles.heroPrismGrid}>
+              <div className={styles.heroPrimary}>
+                <Skeleton height="0.875rem" width="11rem" />
+                <Skeleton height="3.25rem" width="16rem" />
+                <Skeleton height="2.25rem" width="22rem" />
+              </div>
+              <div className={styles.heroPrismSlot}>
+                <Skeleton height="10.75rem" variant="rect" width="100%" />
+              </div>
+            </div>
           </GlassCard>
           <div className={styles.kpiGrid}>
             {Array.from({ length: 4 }, (_, idx) => (
@@ -333,82 +416,103 @@ export function OverviewPage() {
       {populated && trends && (
         <>
           <GlassCard blur className={styles.heroCard} tint="violet">
-            <div className={styles.heroTop}>
-              <span className={styles.heroEyebrowWrap}>
-                <span className={styles.heroEyebrow}>Money saved vs always-large</span>
-                <Tooltip content="Baseline always-large model spend minus actual cache and routed tier spend.">
-                  <button
-                    aria-label="How money saved is calculated"
-                    className={styles.heroInfoBtn}
-                    type="button"
-                  >
-                    <PrismIcon name="info" size={14} />
-                  </button>
-                </Tooltip>
-              </span>
-              <div className={styles.heroBadges}>
-                <Badge tone="cache">{formatPercent(populated.savings)} cheaper</Badge>
-                <Badge tone="neutral">{trends.savingsDeltaLabel}</Badge>
-              </div>
-            </div>
-
-            <div className={styles.heroValueRow}>
-              <div className={styles.heroFigure}>
-                <span className={styles.heroAmount} data-testid="hero-saved">
-                  {formatUsd(savedTarget)}
-                </span>
-                <span className={styles.heroUnit}>saved</span>
-              </div>
-              <div className={styles.heroSpark}>
-                <Sparkline height={32} tone="teal" values={trends.savingsSeries} width={132} />
-              </div>
-            </div>
-
-            <div className={styles.heroFooter}>
-              <div className={styles.heroMetaRow}>
-                <span className={styles.heroDetail}>
-                  {formatUsd(populated.cost)} spent · {formatUsd(populated.baseline)} baseline
-                  {populated.baseline_cost_estimated ? " (est.)" : ""}
-                </span>
-                <button
-                  className={styles.accuracyPill}
-                  data-testid="kpi-card-accuracy"
-                  onClick={(event) => {
-                    openKpi("accuracy", event.currentTarget);
-                  }}
-                  style={
-                    !reducedMotion && sharedKpi === "accuracy" && activeKpi === null
-                      ? { viewTransitionName: "detail-expand-card" }
-                      : undefined
-                  }
-                  type="button"
-                >
-                  <span className={styles.accuracyLabel}>Accuracy</span>
-                  <span className={styles.accuracyValue} data-testid="kpi-accuracy">
-                    {populated.accuracy === null
-                      ? "not measured"
-                      : formatPercent(populated.accuracy)}
+            <div className={styles.heroPrismGrid}>
+              <div className={styles.heroPrimary}>
+                <div className={styles.heroTop}>
+                  <span className={styles.heroEyebrowWrap}>
+                    <span className={styles.heroEyebrow}>Money saved vs always-large</span>
+                    <Tooltip content="Baseline always-large model spend minus actual cache and routed tier spend.">
+                      <button
+                        aria-label="How money saved is calculated"
+                        className={styles.heroInfoBtn}
+                        type="button"
+                      >
+                        <PrismIcon name="info" size={14} />
+                      </button>
+                    </Tooltip>
                   </span>
-                </button>
+                  <div className={styles.heroBadges}>
+                    <Badge tone="cache">{formatPercent(populated.savings)} cheaper</Badge>
+                    <Badge tone="neutral">{trends.savingsDeltaLabel}</Badge>
+                  </div>
+                </div>
+
+                <div className={styles.heroValueRow}>
+                  <div className={styles.heroFigure}>
+                    <span className={styles.heroAmount} data-testid="hero-saved">
+                      {formatUsd(displayedSaved ?? savedTarget)}
+                    </span>
+                    <span className={styles.heroUnit}>saved</span>
+                  </div>
+                  <div className={styles.heroSpark}>
+                    <Sparkline height={32} tone="teal" values={trends.savingsSeries} width={132} />
+                  </div>
+                </div>
+
+                <div className={styles.heroFooter}>
+                  <div className={styles.heroMetaRow}>
+                    <span className={styles.heroDetail}>
+                      {formatUsd(populated.cost)} spent · {formatUsd(populated.baseline)} baseline
+                      {populated.baseline_cost_estimated ? " (est.)" : ""}
+                    </span>
+                    <button
+                      className={styles.accuracyPill}
+                      data-testid="kpi-card-accuracy"
+                      onClick={(event) => {
+                        openKpi("accuracy", event.currentTarget);
+                      }}
+                      style={
+                        !reducedMotion && sharedKpi === "accuracy" && activeKpi === null
+                          ? { viewTransitionName: "detail-expand-card" }
+                          : undefined
+                      }
+                      type="button"
+                    >
+                      <span className={styles.accuracyLabel}>Accuracy</span>
+                      <span className={styles.accuracyValue} data-testid="kpi-accuracy">
+                        {populated.accuracy === null
+                          ? "not measured"
+                          : formatPercent(populated.accuracy)}
+                      </span>
+                    </button>
+                  </div>
+
+                  <div className={styles.actionChips}>
+                    <Link className={styles.ctaLink} to="/ask">
+                      Ask a prompt
+                    </Link>
+                    <Chip disabled={replay.isPending || reset.isPending} onClick={handleReplay}>
+                      {replay.isPending ? "Replaying…" : "Replay 300"}
+                    </Chip>
+                    <Chip disabled={replay.isPending || reset.isPending} onClick={handleReset}>
+                      Reset
+                    </Chip>
+                    <Chip
+                      disabled={replay.isPending || reset.isPending}
+                      onClick={handleToggleGuard}
+                      selected={guardEnabled}
+                    >
+                      {guardEnabled ? "Guard on" : "Guard off"}
+                    </Chip>
+                  </div>
+                </div>
               </div>
 
-              <div className={styles.actionChips}>
-                <Link className={styles.ctaLink} to="/ask">
-                  Ask a prompt
-                </Link>
-                <Chip disabled={replay.isPending || reset.isPending} onClick={handleReplay}>
-                  {replay.isPending ? "Replaying…" : "Replay 300"}
-                </Chip>
-                <Chip disabled={replay.isPending || reset.isPending} onClick={handleReset}>
-                  Reset
-                </Chip>
-                <Chip
-                  disabled={replay.isPending || reset.isPending}
-                  onClick={handleToggleGuard}
-                  selected={guardEnabled}
-                >
-                  {guardEnabled ? "Guard on" : "Guard off"}
-                </Chip>
+              <div className={styles.heroPrismSlot}>
+                <Suspense fallback={<Skeleton height="10.75rem" variant="rect" width="100%" />}>
+                  <GatewayPrism
+                    blockSignal={prismSignals.block}
+                    cacheShare={prismCacheShare}
+                    errorSignal={prismSignals.error}
+                    height={172}
+                    hitSignal={prismSignals.hit}
+                    largeShare={prismLargeShare}
+                    largeSignal={prismSignals.large}
+                    requestRate={prismSignals.rate}
+                    smallShare={prismSmallShare}
+                    width={256}
+                  />
+                </Suspense>
               </div>
             </div>
           </GlassCard>

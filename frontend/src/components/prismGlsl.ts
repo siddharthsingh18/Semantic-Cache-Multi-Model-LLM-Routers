@@ -150,28 +150,28 @@ void main() {
     float bCh = texture2D(uSceneTex, clamp(vScreenUv + refractShift * (1.0 + uDispersion), 0.01, 0.99)).b;
     sceneCol = vec3(rCh, gCh, bCh);
   } else {
-    sceneCol = envCol * 0.55;
+    sceneCol = envCol * 0.36;
   }
 
   // Soft internal luminescence + state highlights
-  vec3 internalGlow = mix(uViolet * 0.32, uTeal * 0.55, clamp(uHitPulse, 0.0, 1.0));
-  internalGlow += uAmber * clamp(uBlockPulse, 0.0, 1.0) * 0.5;
-  internalGlow = mix(internalGlow, uRose * 0.38, clamp(uErrorPulse, 0.0, 1.0));
-  internalGlow += uViolet * clamp(uLargePulse, 0.0, 1.0) * 0.28;
+  vec3 internalGlow = mix(uViolet * 0.22, uTeal * 0.45, clamp(uHitPulse, 0.0, 1.0));
+  internalGlow += uAmber * clamp(uBlockPulse, 0.0, 1.0) * 0.42;
+  internalGlow = mix(internalGlow, uRose * 0.32, clamp(uErrorPulse, 0.0, 1.0));
+  internalGlow += uViolet * clamp(uLargePulse, 0.0, 1.0) * 0.22;
 
   // Clean crisp facet bevel edges via barycentric distance
   float minBary = min(vBary.x, min(vBary.y, vBary.z));
-  float edgeGlow = 1.0 - smoothstep(0.0, 0.045, minBary);
+  float edgeGlow = 1.0 - smoothstep(0.0, 0.04, minBary);
 
   vec3 specDir = normalize(vec3(-0.45, 0.72, 0.55));
-  float spec = pow(max(0.0, dot(R, specDir)), 28.0);
+  float spec = pow(max(0.0, dot(R, specDir)), 44.0);
 
-  vec3 col = mix(sceneCol, envCol, 0.36 + fresnel * 0.54);
-  col += internalGlow * (0.45 + 0.55 * (1.0 - ndv));
-  col += vec3(0.88, 0.92, 1.0) * (fresnel * 0.42 + spec * 0.65);
-  col += mix(vec3(0.82, 0.85, 1.0), uTeal, 0.45) * edgeGlow * 0.52;
+  vec3 col = mix(sceneCol * 0.92, envCol * 0.52, 0.26 + fresnel * 0.46);
+  col += internalGlow * (0.32 + 0.52 * (1.0 - ndv));
+  col += vec3(0.86, 0.90, 1.0) * (fresnel * 0.34 + spec * 0.48);
+  col += mix(vec3(0.78, 0.84, 1.0), uTeal, 0.48) * edgeGlow * 0.42;
 
-  float alpha = clamp(0.76 + fresnel * 0.24 + edgeGlow * 0.2, 0.0, 1.0);
+  float alpha = clamp(0.80 + fresnel * 0.18 + edgeGlow * 0.18, 0.0, 1.0);
   gl_FragColor = vec4(col, alpha);
 }
 `;

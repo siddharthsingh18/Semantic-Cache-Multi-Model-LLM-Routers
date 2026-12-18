@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { formatPercent } from "../lib/format";
 import { resolveOrderedTiers } from "../lib/tiers";
 import type { GatewayTierConfig } from "../lib/types";
+import { useReducedMotion } from "../lib/useMediaQuery";
+import { useMorphNumbers } from "../lib/useMorphValues";
 import { ChartEmptyGuide } from "./ChartEmptyGuide";
 import styles from "./Charts.module.css";
 import { ErrorState } from "./ErrorState";
@@ -27,6 +29,17 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 export function TierDonut({ split, tiers, loading = false, error, onRetry }: TierDonutProps) {
   const [selectedTier, setSelectedTier] = useState<string | null>(null);
   const [hoveredTier, setHoveredTier] = useState<string | null>(null);
+  const reducedMotion = useReducedMotion();
+
+  const orderedMeta = resolveOrderedTiers(tiers, split);
+  const orderedKeys = orderedMeta.map((m) => m.key);
+  const rawEntries = orderedKeys.filter((k) => (split[k] ?? 0) > 0).map((k) => [k, split[k]] as const);
+  const rawTotal = rawEntries.reduce((sum, [, count]) => sum + count, 0);
+  const targetFractions = useMemo(
+    () => (rawTotal > 0 ? rawEntries.map(([, c]) => c / rawTotal) : []),
+    [rawEntries, rawTotal],
+  );
+  const morphedFractions = useMorphNumbers("tier-donut-morph", targetFractions, reducedMotion);
 
   if (loading) {
     return (
@@ -48,11 +61,9 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
     );
   }
 
-  const orderedMeta = resolveOrderedTiers(tiers, split);
   const metaMap = new Map(orderedMeta.map((m) => [m.key, m]));
-  const orderedKeys = orderedMeta.map((m) => m.key);
-  const entries = orderedKeys.filter((k) => (split[k] ?? 0) > 0).map((k) => [k, split[k]] as const);
-  const total = entries.reduce((sum, [, count]) => sum + count, 0);
+  const entries = rawEntries;
+  const total = rawTotal;
 
   if (total === 0) {
     return (
@@ -69,10 +80,12 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
     );
   }
 
+  const mSum = Math.max(0.0001, morphedFractions.reduce((s, f) => s + Math.max(0, f), 0));
   let cumulativeOffset = 0;
-  const segments = entries.map(([key, count]) => {
-    const fraction = count / total;
-    const len = fraction * CIRCUMFERENCE;
+  const segments = entries.map(([key, count], idx) => {
+    const exactFraction = count / total;
+    const visualFraction = Math.max(0, morphedFractions[idx] ?? exactFraction) / mSum;
+    const len = visualFraction * CIRCUMFERENCE;
     const midAngleRad = ((cumulativeOffset + len / 2) / CIRCUMFERENCE) * 2 * Math.PI - Math.PI / 2;
     const meta = metaMap.get(key);
     const seg = {
@@ -81,7 +94,7 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
       providerModel: meta?.providerModel,
       colorCssVar: meta?.colorCssVar ?? "var(--color-accent-magenta)",
       count,
-      fraction,
+      fraction: exactFraction,
       len,
       offset: cumulativeOffset,
       labelX: CX + Math.cos(midAngleRad) * LABEL_RADIUS,

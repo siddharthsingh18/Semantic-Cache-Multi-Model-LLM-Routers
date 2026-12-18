@@ -29,6 +29,33 @@
   gap: var(--space-5);
 }
 
+.heroPrismGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: center;
+}
+
+.heroPrimary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.heroPrismSlot {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+@media (min-width: 780px) {
+  .heroPrismGrid {
+    grid-template-columns: minmax(0, 1fr) 256px;
+    gap: var(--space-6);
+  }
+}
+
 .heroFigure {
   display: inline-flex;
   align-items: baseline;

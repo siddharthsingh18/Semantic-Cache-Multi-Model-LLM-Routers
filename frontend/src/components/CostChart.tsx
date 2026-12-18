@@ -3,6 +3,7 @@ import { formatUsd } from "../lib/format";
 import { type GatewayChartEvent, useGatewayEvents } from "../lib/gatewayEvents";
 import { useContainerWidth } from "../lib/useContainerWidth";
 import { useReducedMotion } from "../lib/useMediaQuery";
+import { useMorphNumbers } from "../lib/useMorphValues";
 import { ChartEmptyGuide } from "./ChartEmptyGuide";
 import styles from "./Charts.module.css";
 import { ErrorState } from "./ErrorState";
@@ -60,6 +61,13 @@ export function CostChart({
   const prevLenRef = useRef(0);
 
   const count = Math.min(cumCost.length, cumBase.length);
+  const rawFinalCost = count > 0 ? cumCost[count - 1] : 0;
+  const rawFinalBase = count > 0 ? cumBase[count - 1] : 0;
+  const morphedTotals = useMorphNumbers(
+    "cost-chart-morph",
+    [rawFinalCost, rawFinalBase],
+    reducedMotion,
+  );
 
   useEffect(() => {
     if (!reducedMotion && count > prevLenRef.current && prevLenRef.current > 0) {
@@ -117,7 +125,15 @@ export function CostChart({
 
   const plotW = Math.max(120, width - PAD.left - PAD.right);
   const plotH = HEIGHT - PAD.top - PAD.bottom;
-  const maxVal = Math.max(0.0001, ...cumBase.slice(0, count), ...cumCost.slice(0, count));
+  const morphedTailCost = count > 0 ? Math.max(0, morphedTotals[0] ?? rawFinalCost) : 0;
+  const morphedTailBase = count > 0 ? Math.max(0, morphedTotals[1] ?? rawFinalBase) : 0;
+  const maxVal = Math.max(
+    0.0001,
+    ...cumBase.slice(0, count),
+    ...cumCost.slice(0, count),
+    morphedTailBase,
+    morphedTailCost,
+  );
 
   const xAt = (idx: number) =>
     count <= 1 ? PAD.left + plotW : PAD.left + (idx / (count - 1)) * plotW;
@@ -125,10 +141,10 @@ export function CostChart({
 
   const costPoints = cumCost
     .slice(0, count)
-    .map((v, i) => `${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`);
+    .map((v, i) => `${xAt(i).toFixed(1)},${yAt(i === count - 1 ? morphedTailCost : v).toFixed(1)}`);
   const basePoints = cumBase
     .slice(0, count)
-    .map((v, i) => `${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`);
+    .map((v, i) => `${xAt(i).toFixed(1)},${yAt(i === count - 1 ? morphedTailBase : v).toFixed(1)}`);
   const costPath =
     count === 1
       ? `M ${PAD.left.toFixed(1)},${yAt(0).toFixed(1)} L ${costPoints[0]}`

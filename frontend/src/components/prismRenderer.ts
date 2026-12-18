@@ -40,7 +40,7 @@ export function selectInitialPrismTier(cap: PrismQualityTier = "high"): PrismQua
   let detected: PrismQualityTier = "high";
   if (typeof navigator !== "undefined") {
     const cores = navigator.hardwareConcurrency || 4;
-    const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory || 4;
+    const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     if (conn?.saveData || cores <= 2 || mem <= 2) detected = "low";
     else if (cores <= 4 || mem <= 4) detected = "medium";

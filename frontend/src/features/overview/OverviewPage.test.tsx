@@ -166,6 +166,7 @@ describe("OverviewPage", () => {
       "p50 4 ms · p95 280 ms (2 samples)",
     );
 
+    expect(await screen.findByTestId("gateway-prism")).toBeInTheDocument();
     expect(screen.queryByTestId("gateway-orb")).not.toBeInTheDocument();
     expect(screen.queryByTestId("request-flow-diagram")).not.toBeInTheDocument();
     expect(screen.queryByTestId("overview-insights")).not.toBeInTheDocument();

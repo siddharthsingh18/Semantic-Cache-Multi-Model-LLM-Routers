@@ -240,6 +240,7 @@ test.describe("Accessibility & responsive matrix", () => {
       "false",
     );
     await expect(page.getByTestId("gateway-orb")).toHaveCount(0);
+    await expect(page.getByTestId("gateway-prism")).toBeVisible();
 
     // Switch back to Off in Settings -> stops all active canvas animations cleanly
     await page.goto("/settings", { waitUntil: "networkidle" });
@@ -250,6 +251,10 @@ test.describe("Accessibility & responsive matrix", () => {
     await expect(page.getByTestId("aurora-background")).toHaveAttribute(
       "data-aurora-paused",
       "true",
+    );
+    await expect(page.getByTestId("gateway-prism")).toHaveAttribute(
+      "data-prism-renderer",
+      "static",
     );
 
     // Verify all canvas pixel snapshots stay static over 250 ms when motion is Off

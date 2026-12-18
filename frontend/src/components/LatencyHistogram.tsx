@@ -1,6 +1,8 @@
-import { useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { formatDurationMs } from "../lib/format";
 import { useContainerWidth } from "../lib/useContainerWidth";
+import { useReducedMotion } from "../lib/useMediaQuery";
+import { useMorphNumbers } from "../lib/useMorphValues";
 import { ChartEmptyGuide } from "./ChartEmptyGuide";
 import styles from "./Charts.module.css";
 import { ErrorState } from "./ErrorState";
@@ -74,8 +76,18 @@ export function LatencyHistogram({
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const width = useContainerWidth(wrapRef, 520);
   const uid = useId();
+  const reducedMotion = useReducedMotion();
   const [focusedBucket, setFocusedBucket] = useState<number | null>(null);
   const [hoveredMarker, setHoveredMarker] = useState<"p50" | "p95" | null>(null);
+
+  const counts = useMemo(() => {
+    const arr = new Array<number>(LABELS.length).fill(0);
+    for (const ms of latencies) {
+      arr[bucketIndexForMs(ms)] += 1;
+    }
+    return arr;
+  }, [latencies]);
+  const morphedCounts = useMorphNumbers("latency-hist-morph", counts, reducedMotion);
 
   if (loading) {
     return (
@@ -112,12 +124,7 @@ export function LatencyHistogram({
     );
   }
 
-  const counts = new Array<number>(LABELS.length).fill(0);
-  for (const ms of latencies) {
-    counts[bucketIndexForMs(ms)] += 1;
-  }
-
-  const maxCount = Math.max(1, ...counts);
+  const maxCount = Math.max(1, ...counts, ...morphedCounts);
   const plotW = Math.max(160, width - PAD.left - PAD.right);
   const plotH = HEIGHT - PAD.top - PAD.bottom;
   const bucketW = plotW / LABELS.length;
@@ -189,7 +196,8 @@ export function LatencyHistogram({
           })}
 
           {counts.map((count, idx) => {
-            const barH = (count / maxCount) * plotH;
+            const visualCount = Math.max(0, morphedCounts[idx] ?? count);
+            const barH = (visualCount / maxCount) * plotH;
             const x = PAD.left + idx * bucketW + gap / 2;
             const w = Math.max(6, bucketW - gap);
             const y = PAD.top + plotH - barH;
