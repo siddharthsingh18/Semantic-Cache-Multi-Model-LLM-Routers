@@ -35,7 +35,7 @@
   background-repeat: repeat;
 }
 
-/* 1 px gradient perimeter border gently catching pointer light only on the edge */
+/* 1 px gradient perimeter border gently catching shared directional light & prism cast */
 .card::after {
   content: "";
   position: absolute;
@@ -46,14 +46,22 @@
   pointer-events: none;
   background:
     radial-gradient(
-      220px circle at var(--mx, 50%) var(--my, -120px),
-      var(--edge-top),
+      240px circle at var(--mx, 50%) var(--my, -120px),
+      color-mix(
+        in srgb,
+        var(--edge-top) 76%,
+        rgb(var(--prism-cast-rgb, 124 92 255))
+      ),
       transparent 72%
     ),
     linear-gradient(
-      180deg,
-      var(--edge-top) 0%,
-      var(--edge-mid) 36%,
+      var(--light-angle, 180deg),
+      color-mix(
+        in srgb,
+        var(--edge-top) 82%,
+        rgb(var(--prism-cast-rgb, 124 92 255)) calc(var(--prism-cast-alpha, 0) * 100%)
+      ) 0%,
+      var(--edge-mid) 38%,
       var(--edge-bottom) 100%
     );
   -webkit-mask:

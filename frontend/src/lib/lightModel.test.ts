@@ -84,6 +84,8 @@ describe("shared rAF lightModel", () => {
     expect(card.style.getPropertyValue("--mx")).toBe("120px");
     expect(card.style.getPropertyValue("--my")).toBe("80px");
     expect(card.style.getPropertyValue("--spot-active")).toBe("1");
+    expect(document.documentElement.style.getPropertyValue("--light-angle")).toMatch(/^\d+deg$/);
+    expect(document.documentElement.style.getPropertyValue("--hero-px")).toMatch(/px$/);
 
     release();
     card.remove();
