@@ -252,3 +252,68 @@ void main() {
   fragColor = vec4(col * ptAlpha, ptAlpha);
 }
 `;
+
+export const BLOOM_QUAD_VERT_GLSL3 = `#version 300 es
+precision highp float;
+
+const vec2 QUAD_VERTS[4] = vec2[4](
+  vec2(-1.0, -1.0),
+  vec2(1.0, -1.0),
+  vec2(-1.0, 1.0),
+  vec2(1.0, 1.0)
+);
+
+out vec2 vUv;
+
+void main() {
+  vec2 pos = QUAD_VERTS[gl_VertexID];
+  vUv = pos * 0.5 + 0.5;
+  gl_Position = vec4(pos, 0.0, 1.0);
+}
+`;
+
+export const BLOOM_BLUR_FRAG_GLSL3 = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+uniform sampler2D uSource;
+uniform vec2 uTexelDir;
+
+out vec4 fragColor;
+
+void main() {
+  const float w0 = 0.2270270;
+  const float w1 = 0.1945946;
+  const float w2 = 0.1216216;
+  const float w3 = 0.0540540;
+  const float w4 = 0.0162162;
+
+  vec4 sum = texture(uSource, vUv) * w0;
+  sum += (texture(uSource, vUv + uTexelDir * 1.0) + texture(uSource, vUv - uTexelDir * 1.0)) * w1;
+  sum += (texture(uSource, vUv + uTexelDir * 2.0) + texture(uSource, vUv - uTexelDir * 2.0)) * w2;
+  sum += (texture(uSource, vUv + uTexelDir * 3.0) + texture(uSource, vUv - uTexelDir * 3.0)) * w3;
+  sum += (texture(uSource, vUv + uTexelDir * 4.0) + texture(uSource, vUv - uTexelDir * 4.0)) * w4;
+  fragColor = sum;
+}
+`;
+
+export const BLOOM_COMPOSITE_FRAG_GLSL3 = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+uniform sampler2D uSharp;
+uniform sampler2D uBloomTex;
+uniform float uBloom;
+
+out vec4 fragColor;
+
+void main() {
+  vec4 sharp = texture(uSharp, vUv);
+  vec4 glow = texture(uBloomTex, vUv) * uBloom;
+  vec3 rgb = sharp.rgb + glow.rgb;
+  // Soft highlight compression keeps additive overlap luminous without pure-white clipping
+  rgb = rgb / (vec3(1.0) + rgb * 0.42);
+  float alpha = clamp(max(sharp.a, glow.a * 0.92), 0.0, 1.0);
+  fragColor = vec4(rgb, alpha);
+}
+`;
