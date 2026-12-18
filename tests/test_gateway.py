@@ -584,6 +584,7 @@ class TestLiveModeAndProvider(unittest.IsolatedAsyncioTestCase):
                 try:
                     self.assertEqual(st["mode"], "live")
                     self.assertEqual(st["gw"].embedder_name, "hashing")
+                    self.assertEqual(st["gw"].policy, "large")
                 finally:
                     st["gw"].close()
 

@@ -65,6 +65,8 @@
     }
   },
   "router": {
+    "default_live_policy": "large",
+    "experimental": true,
     "threshold": 0.5,
     "lambda_cost": 60.0,
     "domain_plugin": "domains/saas/router_plugin.json",

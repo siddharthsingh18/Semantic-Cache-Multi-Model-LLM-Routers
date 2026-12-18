@@ -54,10 +54,17 @@ def _build_initial_state() -> dict[str, Any]:
     if mode == "live":
         emb = build_embedder_from_config(cfg, mode="live")
         verify_embedder_startup(emb)
+        r_cfg = cfg.get("router", {})
+        live_policy = str(r_cfg.get("default_live_policy") or r_cfg.get("default_policy") or "large")
         return {
             "mode": "live",
             "ev": None,
-            "gw": Gateway(providers=build_providers_from_config(cfg), embedder=emb, config=cfg),
+            "gw": Gateway(
+                providers=build_providers_from_config(cfg),
+                embedder=emb,
+                config=cfg,
+                policy=live_policy,
+            ),
             "key_store": key_store,
             "max_request_bytes": max_request_bytes,
             "seed": 1,
@@ -493,6 +500,8 @@ def get_config() -> dict[str, Any]:
         )
     return {
         "mode": str(gw.cfg.get("mode", "simulated")),
+        "policy": gw.policy,
+        "router_experimental": bool(router_cfg.get("experimental", True)),
         "guard": bool(gw.cache.guard) if gw.cache is not None else None,
         "cache_threshold": float(gw.cache.threshold) if gw.cache is not None else None,
         "router_threshold": float(router_cfg.get("threshold", 0.5)),
