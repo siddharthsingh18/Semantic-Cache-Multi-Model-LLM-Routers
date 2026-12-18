@@ -38,6 +38,7 @@ export function Button({
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     if (!isDisabled) {
       triggerHaptic(10);
+      void import("../lib/soundFx").then((m) => m.playUiSound("tap", true));
     }
     onClick?.(event);
   };

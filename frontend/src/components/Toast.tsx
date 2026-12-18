@@ -7,6 +7,8 @@ import {
   useState,
 } from "react";
 import { triggerHaptic } from "../lib/haptics";
+import { DEFAULT_SPRING_PRESETS } from "../lib/motionLanguage";
+import { useReducedMotion } from "../lib/useMediaQuery";
 import { Button } from "./Button";
 import { PrismIcon } from "./PrismIcon";
 import styles from "./Toast.module.css";
@@ -29,6 +31,14 @@ export interface ToastProps {
 }
 
 const SWIPE_DISMISS_PX = 64;
+const RUBBER_ANCHOR_PX = 100;
+const VELOCITY_FLING_PX_MS = 0.45;
+
+function applyRubberBand(dx: number): number {
+  const abs = Math.abs(dx);
+  if (abs <= RUBBER_ANCHOR_PX) return dx;
+  return Math.sign(dx) * (RUBBER_ANCHOR_PX + Math.sqrt((abs - RUBBER_ANCHOR_PX) * 16));
+}
 
 export function Toast({
   open,
@@ -42,11 +52,16 @@ export function Toast({
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const startXRef = useRef<number | null>(null);
+  const lastXRef = useRef<number>(0);
+  const lastTsRef = useRef<number>(0);
+  const velocityRef = useRef<number>(0);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     setDragX(0);
     setDragging(false);
     startXRef.current = null;
+    velocityRef.current = 0;
   }, [open, title]);
 
   useEffect(() => {
@@ -71,6 +86,9 @@ export function Toast({
     if ((event.target as HTMLElement).closest("button")) return;
     if (!Number.isFinite(event.clientX)) return;
     startXRef.current = event.clientX;
+    lastXRef.current = event.clientX;
+    lastTsRef.current = event.timeStamp || performance.now();
+    velocityRef.current = 0;
     setDragging(true);
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -81,18 +99,40 @@ export function Toast({
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (startXRef.current === null || !Number.isFinite(event.clientX)) return;
-    setDragX(event.clientX - startXRef.current);
+    const nowTs = event.timeStamp || performance.now();
+    const dt = Math.max(1, nowTs - lastTsRef.current);
+    velocityRef.current = (event.clientX - lastXRef.current) / dt;
+    lastXRef.current = event.clientX;
+    lastTsRef.current = nowTs;
+    setDragX(applyRubberBand(event.clientX - startXRef.current));
   };
 
   const handlePointerEnd = (event?: PointerEvent<HTMLDivElement>) => {
     if (startXRef.current === null) return;
-    const dx = event && Number.isFinite(event.clientX) ? event.clientX - startXRef.current : dragX;
+    const rawDx = event && Number.isFinite(event.clientX) ? event.clientX - startXRef.current : dragX;
+    const vx = velocityRef.current;
     startXRef.current = null;
     setDragging(false);
-    if (Math.abs(dx) >= SWIPE_DISMISS_PX) {
+
+    const flung =
+      Math.abs(vx) >= VELOCITY_FLING_PX_MS && Math.sign(vx) === Math.sign(rawDx || vx);
+    if (Math.abs(rawDx) >= SWIPE_DISMISS_PX || flung) {
       triggerHaptic(10);
       setDragX(0);
       onDismiss();
+    } else if (!reducedMotion && Math.abs(dragX) > 2) {
+      const start = dragX;
+      void import("motion/react").then(({ animate }) => {
+        animate(start, 0, {
+          type: "spring",
+          stiffness: DEFAULT_SPRING_PRESETS.smooth.stiffness,
+          damping: DEFAULT_SPRING_PRESETS.smooth.damping,
+          mass: DEFAULT_SPRING_PRESETS.smooth.mass,
+          onUpdate: (v) => {
+            setDragX(v);
+          },
+        });
+      });
     } else {
       setDragX(0);
     }
@@ -129,14 +169,14 @@ export function Toast({
             {action.label}
           </Button>
         )}
-        <button
-          aria-label={`Dismiss ${title}`}
+        <Button
+          aria-label="Dismiss notification"
           className={styles.dismiss}
           onClick={onDismiss}
-          type="button"
+          variant="icon"
         >
-          <PrismIcon interactive name="close" size={16} />
-        </button>
+          <PrismIcon name="close" size={14} />
+        </Button>
       </div>
     </div>
   );

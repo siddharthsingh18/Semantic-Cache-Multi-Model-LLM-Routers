@@ -1,11 +1,13 @@
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import {
   Badge,
   Button,
+  Checkbox,
   ChipGroup,
   ConfirmDialog,
   GlassCard,
   HeadlineReveal,
+  Slider,
   Switch,
   Toast,
 } from "../../components";
@@ -13,6 +15,7 @@ import { GatewayApiError } from "../../lib/api";
 import { clearAuthCredentials, setAuthCredentials, useAuthCredentials } from "../../lib/authStore";
 import { type DensityMode, setDensityMode, useDensityMode } from "../../lib/densityStore";
 import { setHapticsEnabled, useHapticsEnabled } from "../../lib/haptics";
+import { playUiSound, setSoundFxEnabled, useSoundFxEnabled } from "../../lib/soundFx";
 import {
   type AppearanceMode,
   type MoodPin,
@@ -53,6 +56,7 @@ function formatAdminError(error: unknown): string {
 export function SettingsPage() {
   const creds = useAuthCredentials();
   const hapticsOn = useHapticsEnabled();
+  const soundsOn = useSoundFxEnabled();
   const moodPrefs = useMoodPreferences();
   const activeTheme = useActiveMoodTheme();
   const motionMode = useMotionMode();
@@ -68,7 +72,15 @@ export function SettingsPage() {
   const [adminToken, setAdminToken] = useState(creds.adminToken);
   const [tenantId, setTenantId] = useState(creds.tenantId);
   const [tenantInvalid, setTenantInvalid] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const saveTimerRef = useRef<number | null>(null);
   const [rememberTab, setRememberTab] = useState(creds.rememberTab);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
+    };
+  }, []);
 
   const [purgeEntryId, setPurgeEntryId] = useState("");
   const [purgeNamespace, setPurgeNamespace] = useState("");
@@ -106,6 +118,13 @@ export function SettingsPage() {
     }
     setTenantInvalid(false);
     setAuthCredentials({ apiKey, adminToken, tenantId, rememberTab });
+    setSaveSuccess(true);
+    if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      setSaveSuccess(false);
+      saveTimerRef.current = null;
+    }, 1500);
+    playUiSound("success");
     setToast({
       title: rememberTab
         ? "Credentials stored for this tab (sessionStorage)"
@@ -408,8 +427,8 @@ export function SettingsPage() {
           </div>
 
           <div className={styles.actions}>
-            <Button type="submit" variant="primary">
-              Save
+            <Button success={saveSuccess} type="submit" variant="primary">
+              {saveSuccess ? "Saved" : "Save"}
             </Button>
             <Button onClick={handleClear} variant="ghost">
               Clear
@@ -649,15 +668,14 @@ export function SettingsPage() {
             </label>
             <Badge tone="neutral">{(config.data?.cache_threshold ?? 0.8).toFixed(2)}</Badge>
           </div>
-          <input
-            aria-describedby={`${thresholdId}-note`}
-            className={styles.rangeInput}
+          <Slider
+            descriptionId={`${thresholdId}-note`}
             disabled
             id={thresholdId}
+            label="Similarity threshold (server-configured)"
             max={1}
             min={0.5}
             step={0.01}
-            type="range"
             value={config.data?.cache_threshold ?? 0.8}
           />
           <span
@@ -679,6 +697,20 @@ export function SettingsPage() {
           />
           <span className={styles.hint}>
             Triggers a subtle 10 ms vibration pulse via navigator.vibrate on key actions.
+          </span>
+        </div>
+
+        <div className={styles.field}>
+          <Checkbox
+            checked={soundsOn}
+            label="Quiet UI sounds (after interaction)"
+            onCheckedChange={(next) => {
+              setSoundFxEnabled(next);
+              if (next) playUiSound("toggle", true);
+            }}
+          />
+          <span className={styles.hint}>
+            Soft Web Audio cues on confirmation and toggle actions; off by default.
           </span>
         </div>
       </GlassCard>

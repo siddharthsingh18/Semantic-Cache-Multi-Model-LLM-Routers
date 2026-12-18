@@ -2,6 +2,7 @@ import { type CSSProperties, useId } from "react";
 import styles from "./Slider.module.css";
 
 export interface SliderProps {
+  id?: string;
   value: number;
   min?: number;
   max?: number;
@@ -18,6 +19,7 @@ export interface SliderProps {
  * thumb (< 8% overshoot).
  */
 export function Slider({
+  id: providedId,
   value,
   min = 0,
   max = 1,
@@ -28,7 +30,8 @@ export function Slider({
   onChange,
   className,
 }: SliderProps) {
-  const id = useId();
+  const generatedId = useId();
+  const id = providedId ?? generatedId;
   const frac = max > min ? Math.max(0, Math.min(1, (value - min) / (max - min))) : 0;
 
   return (

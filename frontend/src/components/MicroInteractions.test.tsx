@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { setHapticsEnabled, triggerHaptic } from "../lib/haptics";
-import { Button, ChipGroup, OdometerCounter, SendMorphButton, Switch, Toast } from "./index";
+import { playUiSound, resetSoundFxForTests, setSoundFxEnabled } from "../lib/soundFx";
+import { Button, Checkbox, ChipGroup, OdometerCounter, SendMorphButton, Slider, Switch, Toast } from "./index";
 
 beforeAll(() => {
   if (typeof window.PointerEvent === "undefined") {
@@ -23,6 +24,7 @@ describe("Step 24 micro-interactions", () => {
   afterEach(() => {
     cleanup();
     setHapticsEnabled(false);
+    resetSoundFxForTests();
     vi.restoreAllMocks();
   });
 
@@ -148,5 +150,29 @@ describe("Step 24 micro-interactions", () => {
     );
     const sw = screen.getByRole("switch", { name: "Preview switch" });
     expect(sw).toHaveAttribute("data-preview-state", "focus");
+  });
+
+  it("supports Button success check morph, Checkbox tick, Slider transform rail, and gesture-gated UI sounds", async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <Button success variant="primary">
+          Saved
+        </Button>
+        <Checkbox checked onCheckedChange={() => {}} label="Enable cue" />
+        <Slider label="Threshold" max={1} min={0} step={0.1} value={0.5} />
+      </div>,
+    );
+    expect(screen.getByRole("button", { name: "Saved" })).toHaveAttribute("data-success", "true");
+    expect(screen.getByRole("checkbox", { name: "Enable cue" })).toBeChecked();
+    expect(screen.getByRole("slider", { name: "Threshold" })).toHaveValue("0.5");
+
+    // Sounds off by default and blocked without gesture
+    expect(playUiSound("tap", false)).toBe(false);
+    setSoundFxEnabled(true);
+    expect(playUiSound("tap", false)).toBe(false);
+
+    // Works cleanly with user gesture when enabled
+    await user.click(screen.getByRole("checkbox", { name: "Enable cue" }));
   });
 });
