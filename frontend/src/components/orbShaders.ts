@@ -97,12 +97,14 @@ float fbm3(vec3 p) {
 void main() {
   float swirlTime = uTime * mix(1.0, 0.65, uSwell);
   vec3 flow = vec3(swirlTime * uNoiseSpeed, -swirlTime * uNoiseSpeed * 0.65, swirlTime * uNoiseSpeed * 0.45);
+  // Smooth continuous domain warp (gyroid trig field -> 3-octave 3D simplex fbm) for silky 60 fps vertex evaluation
+  vec3 pWarp = aPos * (uNoiseScale * 1.15) + flow * 0.8;
   vec3 warp = vec3(
-    fbm3(aPos * (uNoiseScale * 0.62) + flow * 0.7),
-    fbm3(aPos * (uNoiseScale * 0.62) + vec3(5.2, 1.3, 2.8) - flow * 0.5),
-    fbm3(aPos * (uNoiseScale * 0.62) + vec3(9.4, 4.1, 6.3))
+    sin(pWarp.y * 1.9 + pWarp.z * 1.3) * 0.55,
+    cos(pWarp.z * 1.7 - pWarp.x * 1.5) * 0.55,
+    sin(pWarp.x * 2.1 + pWarp.y * 1.1) * 0.55
   );
-  float n = fbm3(aPos * uNoiseScale + flow + warp * 0.35);
+  float n = fbm3(aPos * uNoiseScale + flow + warp * 0.45);
 
   float breathWave = sin(uBreathPhase);
   float wobble = uWobble + 0.04 * breathWave;
@@ -145,7 +147,9 @@ void main() {
   float depthNorm = clamp((worldPos.z + 1.0) * 0.5, 0.0, 1.0);
   float depthFade = mix(0.32, 1.0, depthNorm);
 
-  vFresnel = pow(clamp(1.0 - abs(dot(worldNormal, viewDir)), 0.0, 1.0), 2.2);
+  float rawFresnel = pow(clamp(1.0 - abs(dot(worldNormal, viewDir)), 0.0, 1.0), 2.2);
+  // Only the outer skin carries the sharp bright Fresnel rim; inner 0.82 pass remains soft volumetric core depth
+  vFresnel = rawFresnel * smoothstep(0.84, 0.98, uLayerRadius);
   vDepth = depthNorm;
   vNoise = n;
   vCrack = crack;
@@ -161,13 +165,12 @@ void main() {
     negZ
   );
   gl_PointSize = clamp(
-    uPointSize * (0.6 + aSizeJitter) * uDprScale * (2.65 / negZ) * depthFade,
-    1.0,
+    uPointSize * (0.65 + aSizeJitter * 0.85) * uDprScale * (2.7 / negZ) * depthFade,
+    1.2,
     6.0
   );
 }
 `;
-
 
 export const ORB_FRAG_GLSL3 = `#version 300 es
 precision highp float;
@@ -218,37 +221,40 @@ void main() {
   if (alpha <= 0.002) discard;
 
   float ripEnergy = vRipple.x + vRipple.y + vRipple.z;
-  float t = fract(vNoise * 0.6 + vFresnel * 0.8 + uTime * 0.02 + ripEnergy * 0.3 + uHitBias * 0.25);
+  float t = fract(vNoise * 0.6 + vFresnel * 0.8 + uTime * 0.02 + ripEnergy * 0.3 + uHitBias * 0.22);
 
   vec3 themeCol = sampleThemePalette(t);
-  vec3 thinFilm = cosinePalette(t + 0.14);
+  vec3 thinFilm = cosinePalette(t + 0.08);
   vec3 baseCol = mix(themeCol, thinFilm, 0.28);
+  // Soft flowing violet & magenta liquid skin across front curvature with teal & blue crests
+  float swirlMix = smoothstep(-0.35, 0.45, vNoise * 0.85 + vWorldNormal.y * 0.25);
+  vec3 frontBody = mix(uViolet, uMagenta, swirlMix);
+  vec3 baseBody = mix(frontBody, baseCol, 0.42);
 
-  // High saturation concentrated toward the rim; deeper translucent liquid core
-  float luma = dot(baseCol, vec3(0.299, 0.587, 0.114));
-  vec3 mutedCore = mix(vec3(luma * 0.48), baseCol * 0.68, 0.42);
-  vec3 col = mix(mutedCore, baseCol * 1.12, smoothstep(0.08, 0.85, vFresnel));
+  // Dark liquid glass core with bright iridescent Fresnel skin
+  vec3 coreShade = baseBody * 0.52;
+  vec3 col = mix(coreShade, baseBody * 1.48, smoothstep(0.06, 0.78, vFresnel + vDepth * 0.28));
 
-  // Cool teal/blue highlight streak from moving light direction
+  // Cool teal/sky highlight streak moving from uLightDir across the front curvature
   vec3 lDir = normalize(uLightDir);
-  float spec = pow(max(0.0, dot(normalize(vWorldNormal), lDir)), 10.0);
-  col += mix(uTeal, vec3(0.68, 0.88, 1.0), 0.42) * spec * (0.28 + 0.45 * vFresnel);
-  col = mix(col, mix(uMagenta, uTeal, 0.45) * 1.25, clamp(vFresnel * uRimStrength * 0.38, 0.0, 0.72));
+  float spec = pow(max(0.0, dot(normalize(vWorldNormal), lDir)), 7.0);
+  col += mix(uTeal, vec3(0.45, 0.86, 1.0), 0.48) * spec * (0.65 + 0.65 * vFresnel);
+  col = mix(col, mix(uMagenta, uTeal, 0.38) * 1.55, clamp(vFresnel * uRimStrength * 0.46, 0.0, 0.8));
 
   // Hit-rate teal bias (capped at 25%) & event reaction channels
-  col = mix(col, uTeal * 1.05, clamp(uHitBias, 0.0, 0.25) * 0.55);
-  col += uTeal * vRipple.x * 1.15;
-  col += uAmber * (vCrack * 1.35 + vRipple.y * 0.95);
-  col += uViolet * vRipple.z * 0.95;
-  col += mix(uTeal, uMagenta, 0.5) * vRipple.w * 0.55;
-  col = mix(col, uIndigo * 1.1, clamp(uSwell * 0.42, 0.0, 0.42));
-  col = mix(col, vec3(0.92, 0.32, 0.46), clamp(uErrorDim, 0.0, 0.55));
+  col = mix(col, mix(uTeal, uIndigo, 0.25) * 1.25, clamp(uHitBias, 0.0, 0.25) * 0.72);
+  col += uTeal * vRipple.x * 1.55;
+  col += uAmber * (vCrack * 1.75 + vRipple.y * 1.25);
+  col += uMagenta * vRipple.z * 1.25;
+  col += mix(uTeal, uMagenta, 0.5) * vRipple.w * 0.85;
+  col = mix(col, uIndigo * 1.25, clamp(uSwell * 0.45, 0.0, 0.45));
+  col = mix(col, vec3(0.95, 0.34, 0.50), clamp(uErrorDim, 0.0, 0.55));
   col *= 1.0 - clamp(uErrorDim, 0.0, 0.4) * 0.45;
 
-  // Soft filmic shoulder + calibrated per-point gain prevents clipped pure-white additive blowouts
-  col = col / (vec3(1.0) + col * 0.65);
-  float ptAlpha = alpha * vPassAlpha * uDensityGain * (0.045 + 0.105 * vDepth + 0.135 * vFresnel * uRimStrength + (ripEnergy + vCrack) * 0.11);
-  ptAlpha = clamp(ptAlpha, 0.0, 0.78);
+  // Soft filmic shoulder + tier-calibrated radiance so 40k/18k/7k match luminance without clipping
+  col = col / (vec3(1.0) + col * 0.38);
+  float lum = 0.20 + 0.34 * vDepth + 0.56 * vFresnel * uRimStrength + (ripEnergy + vCrack) * 0.32;
+  float ptAlpha = clamp(alpha * vPassAlpha * uDensityGain * lum, 0.0, 0.88);
   fragColor = vec4(col * ptAlpha, ptAlpha);
 }
 `;
@@ -309,11 +315,11 @@ out vec4 fragColor;
 
 void main() {
   vec4 sharp = texture(uSharp, vUv);
-  vec4 glow = texture(uBloomTex, vUv) * uBloom;
-  vec3 rgb = sharp.rgb + glow.rgb;
-  // Soft highlight compression keeps additive overlap luminous without pure-white clipping
-  rgb = rgb / (vec3(1.0) + rgb * 0.42);
-  float alpha = clamp(max(sharp.a, glow.a * 0.92), 0.0, 1.0);
+  vec4 glow = texture(uBloomTex, vUv) * (uBloom * 1.35);
+  vec3 rgb = sharp.rgb * 1.18 + glow.rgb;
+  // Soft filmic tone-map preserves iridescent highlights without pure-white clipping
+  rgb = rgb / (vec3(1.0) + rgb * 0.45);
+  float alpha = clamp(max(sharp.a * 1.12, glow.a * 0.95), 0.0, 1.0);
   fragColor = vec4(rgb, alpha);
 }
 `;

@@ -19,11 +19,7 @@ import {
   handleOrbKeyAction,
   tryTapRipple,
 } from "../lib/orbInteractions";
-import {
-  ORB_EVENT_LABELS,
-  type OrbEventType,
-  type OrbSignalEvent,
-} from "../lib/orbSignalsCore";
+import { ORB_EVENT_LABELS, type OrbEventType, type OrbSignalEvent } from "../lib/orbSignalsCore";
 import {
   type OrbPreset,
   type OrbQualityTier,
@@ -31,11 +27,7 @@ import {
   selectOrbQualityTier,
   type Vec3,
 } from "../lib/orbMath";
-import {
-  createInitialOrbSim,
-  stepOrbSimulation,
-  triggerOrbSimEvent,
-} from "../lib/orbSimulation";
+import { createInitialOrbSim, stepOrbSimulation, triggerOrbSimEvent } from "../lib/orbSimulation";
 import { useDocumentVisible } from "../lib/useDocumentVisible";
 import { useReducedMotion } from "../lib/useMediaQuery";
 import {
@@ -78,7 +70,10 @@ function mergePreset(override?: Partial<OrbPreset>): OrbPreset {
   };
 }
 
-function resolvePalette(presetPalette: OrbPreset["palette"], hasCustomPalette: boolean): OrbPaletteUniforms {
+function resolvePalette(
+  presetPalette: OrbPreset["palette"],
+  hasCustomPalette: boolean,
+): OrbPaletteUniforms {
   if (!hasCustomPalette) return readOrbPaletteFromTokens(presetPalette);
   return {
     violet: parseCssToUnitRgb(presetPalette.violet, [0.486, 0.361, 1]),
@@ -114,6 +109,8 @@ export function GatewayOrb({
   const activeTierRef = useRef<OrbQualityTier>(
     preset.tierOverride === "auto" ? selectOrbQualityTier() : preset.tierOverride,
   );
+  const gpuRendererRef = useRef<string | null>(null);
+  const lastFrameAttrRef = useRef<number>(-1);
   const [activeTier, setActiveTier] = useState<OrbQualityTier>(activeTierRef.current);
   const [rendererKind, setRendererKind] = useState<"webgl2" | "webgl2-worker">("webgl2");
   const [workerAttemptIdx, setWorkerAttemptIdx] = useState(0);
@@ -286,13 +283,23 @@ export function GatewayOrb({
       saveData: budget.saveData,
       preferWorker: !workerBlockedRef.current,
       initialUniforms,
+      onGpuDetected: (gpu) => {
+        gpuRendererRef.current = gpu;
+      },
       onTierChange: (tier) => {
         activeTierRef.current = tier;
         setActiveTier(tier);
       },
       onFrameTime: (ms) => {
-        canvas.dataset.lastFrameMs = ms.toFixed(2);
-        onFrameStats?.({ frameMs: ms, tier: activeTierRef.current, workerBacked: Boolean(handle?.isWorkerBacked()) });
+        if (Math.abs(ms - lastFrameAttrRef.current) >= 0.2 || lastFrameAttrRef.current < 0) {
+          lastFrameAttrRef.current = ms;
+          canvas.dataset.lastFrameMs = ms.toFixed(2);
+        }
+        onFrameStats?.({
+          frameMs: ms,
+          tier: activeTierRef.current,
+          workerBacked: Boolean(handle?.isWorkerBacked()),
+        });
       },
       onContextLost: () => setWebglLost(true),
       onContextRestored: () => setWebglLost(false),
@@ -327,13 +334,21 @@ export function GatewayOrb({
   useEffect(() => {
     const handle = controllerRef.current;
     if (!handle || isStatic) return;
-    const nextTier =
-      preset.tierOverride !== "auto"
-        ? preset.tierOverride
-        : budget.qualityTier > 0
-          ? budget.orbTierCap
-          : selectOrbQualityTier({ saveData: budget.saveData });
-    handle.setQualityTier(nextTier);
+    if (preset.tierOverride !== "auto") {
+      handle.setQualityTier(preset.tierOverride);
+      return;
+    }
+    if (gpuRendererRef.current === null && budget.qualityTier === 0) return;
+    const hwTier = selectOrbQualityTier({
+      gpuRenderer: gpuRendererRef.current ?? "",
+      saveData: budget.saveData,
+    });
+    const tierOrder: Record<OrbQualityTier, number> = { low: 0, medium: 1, high: 2 };
+    const effectiveAutoTier =
+      budget.qualityTier > 0 && tierOrder[budget.orbTierCap] < tierOrder[hwTier]
+        ? budget.orbTierCap
+        : hwTier;
+    handle.setQualityTier(effectiveAutoTier);
   }, [preset.tierOverride, budget.qualityTier, budget.orbTierCap, budget.saveData, isStatic]);
 
   // Single MotionClock render loop
@@ -370,7 +385,15 @@ export function GatewayOrb({
     if (canvasRef.current) {
       drawStaticOrb2DFallback(canvasRef.current, pixelSize, palette, u.hitBias);
     }
-  }, [isStatic, moodTheme, pixelSize, palette, preset.palette.teal, preset.palette.violet, webglLost]);
+  }, [
+    isStatic,
+    moodTheme,
+    pixelSize,
+    palette,
+    preset.palette.teal,
+    preset.palette.violet,
+    webglLost,
+  ]);
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -405,7 +428,10 @@ export function GatewayOrb({
       dragRef.current.lastY = e.clientY;
       dragRef.current.movedPx += Math.hypot(dx, dy);
       const nowMs = performance.now();
-      dragRef.current.samples = [...dragRef.current.samples.filter((s) => nowMs - s.t <= 80), { x: e.clientX, y: e.clientY, t: nowMs }];
+      dragRef.current.samples = [
+        ...dragRef.current.samples.filter((s) => nowMs - s.t <= 80),
+        { x: e.clientX, y: e.clientY, t: nowMs },
+      ];
       simRef.current.spinQuat = applyOrbDragDelta(simRef.current.spinQuat, dx, dy, rect.width);
       simRef.current.lastInteractionSec = simRef.current.timeSec;
       return;
@@ -460,12 +486,14 @@ export function GatewayOrb({
       : "Gateway activity: idle, calm sphere ready";
 
   const activeEventObj = events.length > 0 ? events[events.length - 1] : null;
-  const displayLabel = latestLabel || scalarStatus.label || (isStatic ? "Static mode" : "Live stream");
-  const displayTone: OrbEventType | "idle" = latestLabel && activeEventObj
-    ? activeEventObj.type
-    : scalarStatus.label
-      ? scalarStatus.tone
-      : "idle";
+  const displayLabel =
+    latestLabel || scalarStatus.label || (isStatic ? "Static mode" : "Live stream");
+  const displayTone: OrbEventType | "idle" =
+    latestLabel && activeEventObj
+      ? activeEventObj.type
+      : scalarStatus.label
+        ? scalarStatus.tone
+        : "idle";
 
   const rendererAttr = isStatic ? "static" : rendererKind;
 
@@ -473,10 +501,16 @@ export function GatewayOrb({
     <div
       className={[styles.shell, className ?? ""].filter(Boolean).join(" ")}
       data-testid="gateway-orb-shell"
-      style={{ "--orb-bloom-opacity": String(preset.bloom), maxWidth: `${String(size)}px` } as CSSProperties}
+      style={
+        {
+          "--orb-bloom-opacity": String(preset.bloom),
+          maxWidth: `${String(size)}px`,
+        } as CSSProperties
+      }
     >
       <div className={styles.orbStage} ref={stageRef}>
         <div aria-hidden="true" className={styles.groundGlow} />
+        <div aria-hidden="true" className={styles.outerHalo} />
         {staticImgSrc ? (
           <img
             alt=""

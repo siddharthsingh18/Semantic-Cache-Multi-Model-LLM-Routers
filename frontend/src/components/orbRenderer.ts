@@ -83,7 +83,11 @@ interface RenderTarget {
   height: number;
 }
 
-function compileProgram(gl: WebGL2RenderingContext, vsSrc: string, fsSrc: string): CompiledProgram | null {
+function compileProgram(
+  gl: WebGL2RenderingContext,
+  vsSrc: string,
+  fsSrc: string,
+): CompiledProgram | null {
   const vs = gl.createShader(gl.VERTEX_SHADER);
   const fs = gl.createShader(gl.FRAGMENT_SHADER);
   const program = gl.createProgram();
@@ -97,7 +101,10 @@ function compileProgram(gl: WebGL2RenderingContext, vsSrc: string, fsSrc: string
   gl.compileShader(vs);
   gl.shaderSource(fs, fsSrc);
   gl.compileShader(fs);
-  if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS) || !gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+  if (
+    !gl.getShaderParameter(vs, gl.COMPILE_STATUS) ||
+    !gl.getShaderParameter(fs, gl.COMPILE_STATUS)
+  ) {
     gl.deleteShader(vs);
     gl.deleteShader(fs);
     gl.deleteProgram(program);
@@ -196,7 +203,7 @@ function drawMeshPoints(
   uLoc: Record<string, WebGLUniformLocation | null>,
   cameraZ: number,
 ): void {
-  const gain = Math.min(1.65, Math.sqrt(18_000 / mesh.count));
+  const gain = Math.min(1.45, Math.max(0.55, Math.sqrt(12_000 / mesh.count)));
   gl.bindVertexArray(mesh.vao);
   gl.uniform1f(uLoc.uDensityGain, gain);
   gl.uniform1f(uLoc.uCameraZ, cameraZ);
@@ -253,13 +260,44 @@ export function createOrbWebGl2Pipeline(
   let bloomB: RenderTarget | null = createRenderTarget(gl, curW * 0.5, curH * 0.5);
 
   const uNames = [
-    "uTime", "uBreathPhase", "uBreathRate", "uNoiseScale", "uNoiseSpeed", "uWobble",
-    "uSwell", "uCrack", "uErrorDim", "uShimmer", "uLayerRadius", "uPassAlpha",
-    "uPointSize", "uDprScale", "uTanHalfFov", "uAspect", "uCameraZ", "uRippleSpeed",
-    "uRippleWidth", "uRippleLife", "uRimStrength", "uHitBias", "uDensityGain",
-    "uRotation", "uLightDir", "uViolet", "uMagenta", "uTeal", "uIndigo", "uAmber",
-    "uRippleOriginTime[0]", "uRippleOriginTime[1]", "uRippleOriginTime[2]", "uRippleOriginTime[3]",
-    "uRippleMeta[0]", "uRippleMeta[1]", "uRippleMeta[2]", "uRippleMeta[3]",
+    "uTime",
+    "uBreathPhase",
+    "uBreathRate",
+    "uNoiseScale",
+    "uNoiseSpeed",
+    "uWobble",
+    "uSwell",
+    "uCrack",
+    "uErrorDim",
+    "uShimmer",
+    "uLayerRadius",
+    "uPassAlpha",
+    "uPointSize",
+    "uDprScale",
+    "uTanHalfFov",
+    "uAspect",
+    "uCameraZ",
+    "uRippleSpeed",
+    "uRippleWidth",
+    "uRippleLife",
+    "uRimStrength",
+    "uHitBias",
+    "uDensityGain",
+    "uRotation",
+    "uLightDir",
+    "uViolet",
+    "uMagenta",
+    "uTeal",
+    "uIndigo",
+    "uAmber",
+    "uRippleOriginTime[0]",
+    "uRippleOriginTime[1]",
+    "uRippleOriginTime[2]",
+    "uRippleOriginTime[3]",
+    "uRippleMeta[0]",
+    "uRippleMeta[1]",
+    "uRippleMeta[2]",
+    "uRippleMeta[3]",
   ];
   const uLoc: Record<string, WebGLUniformLocation | null> = {};
   for (const name of uNames) uLoc[name] = gl.getUniformLocation(orbProg.program, name);
@@ -299,7 +337,13 @@ export function createOrbWebGl2Pipeline(
     gl.uniform3f(uLoc.uAmber, u.palette.amber[0], u.palette.amber[1], u.palette.amber[2]);
     for (let i = 0; i < 4; i += 1) {
       const r = u.ripples[i];
-      gl.uniform4f(uLoc[`uRippleOriginTime[${String(i)}]`], r.origin[0], r.origin[1], r.origin[2], r.startTime);
+      gl.uniform4f(
+        uLoc[`uRippleOriginTime[${String(i)}]`],
+        r.origin[0],
+        r.origin[1],
+        r.origin[2],
+        r.startTime,
+      );
       gl.uniform4f(uLoc[`uRippleMeta[${String(i)}]`], r.strength, r.colorIndex, 0, 0);
     }
   };
@@ -307,7 +351,13 @@ export function createOrbWebGl2Pipeline(
   return {
     draw: (u: OrbFrameUniforms) => {
       const t0 = typeof performance !== "undefined" ? performance.now() : 0;
-      const useBloom = activeMesh !== null && activeMesh.tier !== "low" && u.bloom > 0.01 && sharpTarget && bloomA && bloomB;
+      const useBloom =
+        activeMesh !== null &&
+        activeMesh.tier !== "low" &&
+        u.bloom > 0.01 &&
+        sharpTarget &&
+        bloomA &&
+        bloomB;
 
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);

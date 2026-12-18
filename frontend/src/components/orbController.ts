@@ -25,8 +25,8 @@ export function parseCssToUnitRgb(raw: string, fallback: Vec3Tuple): Vec3Tuple {
 export function readOrbPaletteFromTokens(presetPalette: OrbPreset["palette"]): OrbPaletteUniforms {
   if (typeof document === "undefined") {
     return {
-      violet: parseCssToUnitRgb(presetPalette.violet, [0.486, 0.361, 1]),
-      magenta: parseCssToUnitRgb(presetPalette.magenta, [0.757, 0.361, 1]),
+      violet: parseCssToUnitRgb(presetPalette.violet, [0.541, 0.361, 1]),
+      magenta: parseCssToUnitRgb(presetPalette.magenta, [0.851, 0.275, 0.937]),
       teal: parseCssToUnitRgb(presetPalette.teal, [0.176, 0.831, 0.749]),
       indigo: parseCssToUnitRgb(presetPalette.indigo, [0.357, 0.424, 1]),
       amber: parseCssToUnitRgb(presetPalette.amber, [0.984, 0.749, 0.141]),
@@ -34,11 +34,26 @@ export function readOrbPaletteFromTokens(presetPalette: OrbPreset["palette"]): O
   }
   const cs = getComputedStyle(document.documentElement);
   return {
-    violet: parseCssToUnitRgb(cs.getPropertyValue("--color-accent-violet") || presetPalette.violet, [0.486, 0.361, 1]),
-    magenta: parseCssToUnitRgb(cs.getPropertyValue("--p-magenta-500") || presetPalette.magenta, [0.757, 0.361, 1]),
-    teal: parseCssToUnitRgb(cs.getPropertyValue("--color-accent-teal") || presetPalette.teal, [0.176, 0.831, 0.749]),
-    indigo: parseCssToUnitRgb(cs.getPropertyValue("--p-indigo-500") || presetPalette.indigo, [0.357, 0.424, 1]),
-    amber: parseCssToUnitRgb(cs.getPropertyValue("--color-accent-amber") || presetPalette.amber, [0.984, 0.749, 0.141]),
+    violet: parseCssToUnitRgb(
+      cs.getPropertyValue("--p-violet-500") || presetPalette.violet,
+      [0.541, 0.361, 1],
+    ),
+    magenta: parseCssToUnitRgb(
+      cs.getPropertyValue("--p-magenta-500") || presetPalette.magenta,
+      [0.851, 0.275, 0.937],
+    ),
+    teal: parseCssToUnitRgb(
+      cs.getPropertyValue("--color-tier-cache") || presetPalette.teal,
+      [0.176, 0.831, 0.749],
+    ),
+    indigo: parseCssToUnitRgb(
+      cs.getPropertyValue("--p-indigo-500") || presetPalette.indigo,
+      [0.357, 0.424, 1],
+    ),
+    amber: parseCssToUnitRgb(
+      cs.getPropertyValue("--color-status-guard") || presetPalette.amber,
+      [0.984, 0.749, 0.141],
+    ),
   };
 }
 
@@ -102,6 +117,7 @@ export interface OrbControllerOptions {
   preferWorker?: boolean;
   initialUniforms: OrbFrameUniforms;
   onTierChange?: (tier: OrbQualityTier) => void;
+  onGpuDetected?: (gpuRenderer: string) => void;
   onFrameTime?: (drawMs: number) => void;
   onContextLost: () => void;
   onContextRestored?: () => void;
@@ -135,6 +151,7 @@ export function createOrbController(
         if (m.type === "ready") {
           workerReady = true;
           currentTier = m.tier;
+          opts.onGpuDetected?.(m.gpuRenderer);
           opts.onTierChange?.(m.tier);
           opts.onFrameTime?.(m.drawMs);
         } else if (m.type === "frame") {
@@ -177,7 +194,12 @@ export function createOrbController(
         },
         resize: (w, h, uniforms) => {
           lastUniforms = uniforms;
-          worker?.postMessage({ type: "resize", width: w, height: h, uniforms } satisfies OrbWorkerInMsg);
+          worker?.postMessage({
+            type: "resize",
+            width: w,
+            height: h,
+            uniforms,
+          } satisfies OrbWorkerInMsg);
         },
         setQualityTier: (tier) => {
           if (currentTier === tier) return;
@@ -220,6 +242,7 @@ export function createOrbController(
       try {
         const ext = gl.getExtension("WEBGL_debug_renderer_info");
         const gpuRenderer = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? "") : "";
+        opts.onGpuDetected?.(gpuRenderer);
         const refined = selectOrbQualityTier({ gpuRenderer, saveData: opts.saveData });
         if (refined !== currentTier) {
           currentTier = refined;

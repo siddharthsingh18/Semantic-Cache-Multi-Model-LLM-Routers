@@ -11,6 +11,7 @@ export function useLog() {
   return useQuery({
     queryKey: queryKeys.log,
     queryFn: ({ signal }) => fetchLog(signal),
+    staleTime: 3_500,
     retry: false,
     placeholderData: keepPreviousData,
     refetchInterval: (q) =>

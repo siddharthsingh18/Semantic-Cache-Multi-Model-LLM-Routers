@@ -38,6 +38,21 @@
   transition: opacity var(--duration-change) var(--ease-out-expo);
 }
 
+.outerHalo {
+  grid-area: 1 / 1;
+  width: 98%;
+  height: 98%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 48%,
+    var(--color-accent-magenta-soft) 0%,
+    var(--color-accent-violet-soft) 44%,
+    transparent 68%
+  );
+  pointer-events: none;
+  opacity: calc(0.4 + var(--orb-bloom-opacity, 0.6) * 0.5);
+}
+
 .canvas,
 .staticImg {
   grid-area: 1 / 1;
