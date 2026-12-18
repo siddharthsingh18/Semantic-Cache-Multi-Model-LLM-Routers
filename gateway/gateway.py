@@ -31,7 +31,15 @@ from .resilience import (
 from .router import Router, UtilityRouter
 from .slots import SlotExtractor, resolve_slots_path
 from .telemetry import GatewayMetrics, GatewayTracer
-from .text import Embedder, TFIDFEmbedder
+from .text import (
+    Embedder,
+    HashingEmbedder,
+    TFIDFEmbedder,
+    build_embedder_from_config,
+    embedder_identity,
+    resolve_cache_threshold,
+    verify_embedder_startup,
+)
 from .verifier import AnswerVerifier, HeuristicVerifier
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -61,7 +69,23 @@ class Gateway:
     ) -> None:
         self.cfg: dict[str, Any] = config or json.loads((ROOT / "config.json").read_text())
         self.models: dict[str, Provider] = dict(providers)
-        self.embedder: Embedder = embedder or TFIDFEmbedder()
+        eff_mode = str(self.cfg.get("mode", "simulated")).strip().lower()
+        if embedder is not None:
+            self.embedder: Embedder = embedder
+        elif use_cache:
+            self.embedder = build_embedder_from_config(self.cfg, mode="live")
+        else:
+            self.embedder = HashingEmbedder()
+
+        if use_cache and isinstance(self.embedder, TFIDFEmbedder) and not self.embedder.is_fitted:
+            raise RuntimeError(
+                "Gateway cannot start with cache enabled using an unfitted TFIDFEmbedder; "
+                "fit on a corpus, supply embedder.vocab_path, or use 'sentence-transformer' / 'hashing'."
+            )
+        if use_cache and eff_mode == "live" and embedder is None:
+            verify_embedder_startup(self.embedder)
+
+        self.embedder_name, self.embedder_version = embedder_identity(self.embedder)
         self.router: Any = router
         if self.router is None and policy == "router" and (ROOT / "models" / "router.json").exists():
             self.router = Router.load(ROOT / "models" / "router.json")
@@ -93,14 +117,17 @@ class Gateway:
             if slot_extractor is not None
             else SlotExtractor.from_yaml(resolve_slots_path(resolved_slots_ref))
         )
+        resolved_threshold = resolve_cache_threshold(self.cfg, self.embedder)
         self.cache: SemanticCache | None = (
             SemanticCache(
-                c_cfg.get("threshold", 0.8),
+                resolved_threshold,
                 guard,
                 vocab=vocab,
                 store=cache_store or build_cache_store_from_config(self.cfg, clock=clock),
                 top_k=int(c_cfg.get("top_k", 5)),
                 slot_extractor=self.slot_extractor,
+                embedder_name=self.embedder_name,
+                embedder_version=self.embedder_version,
             )
             if use_cache
             else None
@@ -349,13 +376,15 @@ class Gateway:
         norm_params: dict[str, Any] = dict(params or {})
         if prior_turns:
             norm_params["_prior"] = prior_turns
-        emb_ver = getattr(self.embedder, "version", type(self.embedder).__name__)
+        emb_name = getattr(self.embedder, "name", self.embedder_name)
+        emb_ver = getattr(self.embedder, "version", self.embedder_version)
         return build_namespace(
             tenant_id=tenant_id,
             system_prompt=system_prompt,
             model_policy=f"{self.policy}:{requested_model}",
             params=norm_params,
             embedder_version=str(emb_ver),
+            embedder_name=str(emb_name),
         )
 
     def _coalesce_key(

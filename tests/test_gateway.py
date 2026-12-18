@@ -439,6 +439,215 @@ class TestLiveModeAndProvider(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(r_hit["baseline_cost_estimated"])
         self.assertAlmostEqual(r_hit["baseline_cost_usd"], expected_base)
 
+    async def test_live_mode_paraphrase_cache_hit_and_per_embedder_thresholds(self):
+        from gateway.providers import Completion
+        from gateway.text import TFIDFEmbedder, build_embedder_from_config
+
+        class MockProvider:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            async def complete(self, messages, params=None) -> Completion:
+                self.calls += 1
+                return Completion(
+                    text="Pro costs $15 per user per month.",
+                    input_tokens=40,
+                    output_tokens=12,
+                    latency_ms=5.0,
+                    finish_reason="stop",
+                    model="mock-live",
+                )
+
+        base_cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+        # 1. Live mode using config-driven hashing embedder (stateless, threshold 0.45)
+        cfg_hash = json.loads(json.dumps(base_cfg))
+        cfg_hash["mode"] = "live"
+        cfg_hash["embedder"]["kind"] = "hashing"
+        p_hash = MockProvider()
+        g_hash = Gateway(providers={"small": p_hash, "large": p_hash}, config=cfg_hash, policy="small")
+        self.assertAlmostEqual(g_hash.cache.threshold, float(base_cfg["embedder"]["thresholds"]["hashing"]))
+        r1 = await g_hash.ask("How much does Pro cost per month?")
+        self.assertFalse(r1["cache_hit"])
+        r2 = await g_hash.ask("How much does Pro cost monthly?")
+        self.assertTrue(r2["cache_hit"])
+        self.assertEqual(p_hash.calls, 1)
+
+        # 2. Live mode with persisted fitted TF-IDF vocabulary (threshold 0.80)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            vocab_file = Path(tmpdir) / "tfidf_vocab.json"
+            TFIDFEmbedder().fit(
+                [
+                    "How much does Pro cost per month?",
+                    "What is the price of the Pro plan?",
+                ]
+            ).save(vocab_file)
+            cfg_tfidf = json.loads(json.dumps(base_cfg))
+            cfg_tfidf["mode"] = "live"
+            cfg_tfidf["embedder"]["kind"] = "tfidf"
+            cfg_tfidf["embedder"]["vocab_path"] = str(vocab_file)
+            emb_tfidf = build_embedder_from_config(cfg_tfidf, mode="live")
+            p_tfidf = MockProvider()
+            g_tfidf = Gateway(
+                providers={"small": p_tfidf, "large": p_tfidf},
+                embedder=emb_tfidf,
+                config=cfg_tfidf,
+                policy="small",
+            )
+            self.assertAlmostEqual(g_tfidf.cache.threshold, float(base_cfg["embedder"]["thresholds"]["tfidf"]))
+            await g_tfidf.ask("How much does Pro cost per month?")
+            r_tfidf_hit = await g_tfidf.ask("How much does Pro cost per month thx")
+            self.assertTrue(r_tfidf_hit["cache_hit"])
+            self.assertEqual(p_tfidf.calls, 1)
+
+        # 3. Default live config resolves distinct threshold per active embedder kind
+        p_def = MockProvider()
+        cfg_live = json.loads(json.dumps(base_cfg))
+        cfg_live["mode"] = "live"
+        g_live = Gateway(providers={"small": p_def, "large": p_def}, config=cfg_live, policy="small")
+        expected_th = float(base_cfg["embedder"]["thresholds"][g_live.embedder_name.split(":")[0]])
+        self.assertAlmostEqual(g_live.cache.threshold, expected_th)
+        await g_live.ask("How much does Pro cost per month?")
+        paraphrase = (
+            "What is the price of the Pro plan?"
+            if g_live.embedder_name.startswith("sentence-transformer")
+            else "How much does Pro cost monthly?"
+        )
+        r_live_para = await g_live.ask(paraphrase)
+        self.assertTrue(r_live_para["cache_hit"])
+        self.assertEqual(p_def.calls, 1)
+
+    async def test_unfitted_tfidf_and_broken_embedder_fail_fast(self):
+        import numpy as np
+
+        from gateway.providers import Completion
+        from gateway.text import TFIDFEmbedder, build_embedder_from_config, verify_embedder_startup
+
+        class DummyProvider:
+            async def complete(self, messages, params=None) -> Completion:
+                return Completion(text="ok", input_tokens=1, output_tokens=1, latency_ms=1.0)
+
+        live_cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+        live_cfg["mode"] = "live"
+        with self.assertRaises(RuntimeError):
+            Gateway(
+                providers={"small": DummyProvider(), "large": DummyProvider()},
+                embedder=TFIDFEmbedder(),
+                config=live_cfg,
+            )
+
+        with self.assertRaises(RuntimeError):
+            build_embedder_from_config({"mode": "live", "embedder": {"kind": "tfidf"}})
+
+        with self.assertRaises(RuntimeError):
+            verify_embedder_startup(TFIDFEmbedder())
+
+        class EmptyVecEmbedder:
+            def embed(self, text: str) -> np.ndarray:
+                return np.zeros(0, dtype=float)
+
+        with self.assertRaises(RuntimeError):
+            verify_embedder_startup(EmptyVecEmbedder())
+
+        class UnnormEmbedder:
+            def embed(self, text: str) -> np.ndarray:
+                return np.array([2.0, 0.0], dtype=float)
+
+        with self.assertRaises(RuntimeError):
+            verify_embedder_startup(UnnormEmbedder())
+
+        # Verify server._build_initial_state() refuses unfitted tfidf in live mode and succeeds for hashing/ST
+        from unittest.mock import patch
+
+        import server
+
+        bad_live_cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+        bad_live_cfg["mode"] = "live"
+        bad_live_cfg["embedder"]["kind"] = "tfidf"
+        bad_live_cfg["embedder"]["vocab_path"] = None
+        bad_live_cfg["embedder"]["fallback_kind"] = None
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bad_cfg_path = Path(tmpdir) / "config.json"
+            bad_cfg_path.write_text(json.dumps(bad_live_cfg), encoding="utf-8")
+            with patch.object(server, "ROOT", Path(tmpdir)):
+                with self.assertRaises(RuntimeError):
+                    server._build_initial_state()
+
+        good_live_cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+        good_live_cfg["mode"] = "live"
+        good_live_cfg["embedder"]["kind"] = "hashing"
+        good_live_cfg["logging"] = {"db_url": "sqlite:///:memory:"}
+        with tempfile.TemporaryDirectory() as tmpdir:
+            good_cfg_path = Path(tmpdir) / "config.json"
+            good_cfg_path.write_text(json.dumps(good_live_cfg), encoding="utf-8")
+            with patch.object(server, "ROOT", Path(tmpdir)):
+                st = server._build_initial_state()
+                try:
+                    self.assertEqual(st["mode"], "live")
+                    self.assertEqual(st["gw"].embedder_name, "hashing")
+                finally:
+                    st["gw"].close()
+
+    def test_embedder_name_and_version_isolated_across_namespace_and_entries(self):
+        import numpy as np
+
+        from gateway.cache import InMemoryCacheStore, RedisCacheStore, SemanticCache, build_namespace
+
+        ns_a = build_namespace(embedder_name="hashing", embedder_version="v1")
+        ns_b = build_namespace(embedder_name="tfidf", embedder_version="v1")
+        ns_v2 = build_namespace(embedder_name="hashing", embedder_version="v2")
+        self.assertNotEqual(ns_a, ns_b)
+        self.assertNotEqual(ns_a, ns_v2)
+
+        mem_store = InMemoryCacheStore()
+        redis_client = FakeRedisClient()
+        redis_store = RedisCacheStore(client=redis_client)
+
+        for store in (mem_store, redis_store):
+            c_v1 = SemanticCache(
+                threshold=0.5,
+                guard=False,
+                store=store,
+                embedder_name="hashing",
+                embedder_version="hashing:v1",
+            )
+            c_v2 = SemanticCache(
+                threshold=0.5,
+                guard=False,
+                store=store,
+                embedder_name="hashing",
+                embedder_version="hashing:v2",
+            )
+            c_other = SemanticCache(
+                threshold=0.5,
+                guard=False,
+                store=store,
+                embedder_name="sentence-transformer:all-MiniLM-L6-v2",
+                embedder_version="st:v1",
+            )
+            v2 = np.array([1.0, 0.0], dtype=float)
+            v3 = np.array([1.0, 0.0, 0.0], dtype=float)
+
+            c_v1.store("Pro price?", v2, {"answer": "$15"}, namespace="same-ns")
+            raw_cands = store.search(
+                "Pro price?", v2, "same-ns", 5, embedder_name="hashing", embedder_version="hashing:v1"
+            )
+            self.assertEqual(len(raw_cands), 1)
+            self.assertEqual(raw_cands[0].embedder_name, "hashing")
+            self.assertEqual(raw_cands[0].embedder_version, "hashing:v1")
+
+            # Same version & name hits
+            val_ok, _, reason_ok = c_v1.lookup("Pro price?", v2, namespace="same-ns")
+            self.assertEqual(val_ok, {"answer": "$15"})
+            self.assertEqual(reason_ok, "hit")
+
+            # Upgraded version on the exact same manual namespace must never match or compare
+            val_v2, _, _ = c_v2.lookup("Pro price?", v2, namespace="same-ns")
+            self.assertIsNone(val_v2)
+
+            # Different embedder name & vector dimension on same manual namespace must never match or error
+            val_other, _, _ = c_other.lookup("Pro price?", v3, namespace="same-ns")
+            self.assertIsNone(val_other)
+
 
 class TestLiveProviders(unittest.IsolatedAsyncioTestCase):
     async def test_ollama_provider_complete_and_token_fallback(self):
@@ -1482,6 +1691,18 @@ class FakeRedisClient:
                     row["value"].encode() if isinstance(row["value"], str) else row["value"],
                     b"slots",
                     row["slots"].encode() if isinstance(row["slots"], str) else row["slots"],
+                    b"embedder_name",
+                    (
+                        row.get("embedder_name", "").encode()
+                        if isinstance(row.get("embedder_name", ""), str)
+                        else row["embedder_name"]
+                    ),
+                    b"embedder_version",
+                    (
+                        row.get("embedder_version", "").encode()
+                        if isinstance(row.get("embedder_version", ""), str)
+                        else row["embedder_version"]
+                    ),
                     b"score",
                     str(dist).encode(),
                 ]

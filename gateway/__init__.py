@@ -4,7 +4,16 @@ from .cache import CacheStore, InMemoryCacheStore, RedisCacheStore, SemanticCach
 from .gateway import Gateway  # noqa: F401
 from .providers import Completion, OllamaProvider, OpenAICompatibleProvider, Provider, StreamEvent  # noqa: F401
 from .resilience import CircuitBreaker, CircuitOpenError, CircuitState, DeadlineExceededError  # noqa: F401
-from .text import Embedder, SentenceTransformerEmbedder, TFIDFEmbedder  # noqa: F401
+from .text import (  # noqa: F401
+    Embedder,
+    HashingEmbedder,
+    SentenceTransformerEmbedder,
+    TFIDFEmbedder,
+    build_embedder_from_config,
+    embedder_identity,
+    resolve_cache_threshold,
+    verify_embedder_startup,
+)
 
 __all__ = [
     "CacheStore",
@@ -15,6 +24,7 @@ __all__ = [
     "DeadlineExceededError",
     "Embedder",
     "Gateway",
+    "HashingEmbedder",
     "InMemoryCacheStore",
     "OllamaProvider",
     "OpenAICompatibleProvider",
@@ -24,4 +34,8 @@ __all__ = [
     "SentenceTransformerEmbedder",
     "StreamEvent",
     "TFIDFEmbedder",
+    "build_embedder_from_config",
+    "embedder_identity",
+    "resolve_cache_threshold",
+    "verify_embedder_startup",
 ]

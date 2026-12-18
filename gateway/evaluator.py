@@ -9,7 +9,7 @@ from typing import Any
 from .gateway import Gateway
 from .providers import SimulatedModel, token_cost
 from .router import Router
-from .text import TFIDFEmbedder, approx_tokens, normalise
+from .text import approx_tokens, build_embedder_from_config, normalise, verify_embedder_startup
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -45,9 +45,9 @@ class SimulatedEvaluator:
             q.setdefault("wrong", sib["gold"])
             for t in q["train_variants"] + q["test_variants"]:
                 self.lookup[normalise(t)] = q
-        self.embedder = TFIDFEmbedder().fit(
-            [t for q in self.questions for t in q["train_variants"] + q["test_variants"]]
-        )
+        corpus = [t for q in self.questions for t in q["train_variants"] + q["test_variants"]]
+        self.embedder = build_embedder_from_config(self.cfg, corpus=corpus, mode="simulated")
+        verify_embedder_startup(self.embedder)
         self.providers: dict[str, SimulatedModel] = {
             n: SimulatedModel(n, c, self.cfg, lambda t: self.lookup.get(normalise(t)))
             for n, c in self.cfg["models"].items()

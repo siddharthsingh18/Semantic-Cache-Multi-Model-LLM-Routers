@@ -26,7 +26,7 @@ from gateway import CircuitOpenError, DeadlineExceededError, Gateway
 from gateway.auth import ApiKeyStore, KeyRecord
 from gateway.evaluator import SimulatedEvaluator, load_questions
 from gateway.providers import build_providers_from_config
-from gateway.text import TFIDFEmbedder
+from gateway.text import build_embedder_from_config, verify_embedder_startup
 from gateway.traffic import make_traffic
 
 ROOT = Path(__file__).resolve().parent
@@ -47,10 +47,12 @@ def _build_initial_state() -> dict[str, Any]:
     max_request_bytes = int(cfg.get("server", {}).get("max_request_bytes", 65536))
     mode = cfg.get("mode", "simulated")
     if mode == "live":
+        emb = build_embedder_from_config(cfg, mode="live")
+        verify_embedder_startup(emb)
         return {
             "mode": "live",
             "ev": None,
-            "gw": Gateway(providers=build_providers_from_config(cfg), embedder=TFIDFEmbedder(), config=cfg),
+            "gw": Gateway(providers=build_providers_from_config(cfg), embedder=emb, config=cfg),
             "key_store": key_store,
             "max_request_bytes": max_request_bytes,
             "seed": 1,
@@ -329,6 +331,8 @@ def get_config() -> dict[str, Any]:
         "guard": bool(gw.cache.guard) if gw.cache is not None else None,
         "cache_threshold": float(gw.cache.threshold) if gw.cache is not None else None,
         "router_threshold": float(router_cfg.get("threshold", 0.5)),
+        "embedder_name": gw.embedder_name,
+        "embedder_version": gw.embedder_version,
         "tiers": tiers,
     }
 

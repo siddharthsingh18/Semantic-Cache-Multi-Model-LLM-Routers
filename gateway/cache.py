@@ -60,14 +60,16 @@ def build_namespace(
     model_policy: str = "router:auto",
     params: dict[str, Any] | None = None,
     embedder_version: str = "tfidf:v1",
+    embedder_name: str = "",
 ) -> str:
-    """Deterministic hex namespace covering tenant, system prompt hash, policy, params, and embedder version."""
+    """Deterministic hex namespace covering tenant, system prompt hash, policy, params, and embedder identity."""
     sys_hash = hashlib.sha256(system_prompt.encode("utf-8")).hexdigest()[:16] if system_prompt else ""
     payload = {
         "tenant_id": tenant_id,
         "system_prompt_hash": sys_hash,
         "model_policy": model_policy,
         "params": params or {},
+        "embedder_name": embedder_name,
         "embedder_version": embedder_version,
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:32]
@@ -81,6 +83,8 @@ class CacheCandidate:
     slots: Slots
     similarity: float
     namespace: str
+    embedder_name: str = ""
+    embedder_version: str = ""
 
 
 @runtime_checkable
@@ -118,6 +122,8 @@ class _MemEntry:
     slots: Slots
     namespace: str
     expires_at: float | None
+    embedder_name: str = ""
+    embedder_version: str = ""
 
 
 class InMemoryCacheStore:
@@ -136,6 +142,7 @@ class InMemoryCacheStore:
         self._ns_keys: dict[str, list[str]] = {}
         self._ns_pos: dict[str, dict[str, int]] = {}
         self._ns_matrix: dict[str, np.ndarray | None] = {}
+        self._ns_meta: dict[str, tuple[str, str, int] | None] = {}
         self._expiry_heap: list[tuple[float, str]] = []
 
     def _evict_key(self, key_id: str) -> None:
@@ -157,8 +164,10 @@ class InMemoryCacheStore:
                 self._ns_keys.pop(entry.namespace, None)
                 self._ns_pos.pop(entry.namespace, None)
                 self._ns_matrix.pop(entry.namespace, None)
+                self._ns_meta.pop(entry.namespace, None)
             else:
                 self._ns_matrix[entry.namespace] = None
+                self._ns_meta.pop(entry.namespace, None)
 
     def _purge_expired(self, namespace: str | None = None) -> None:
         if self.ttl_s is None and not self._expiry_heap:
@@ -183,19 +192,59 @@ class InMemoryCacheStore:
         self._ns_matrix[namespace] = mat
         return mat
 
-    def search(self, text: str, vec: np.ndarray, namespace: str, top_k: int) -> list[CacheCandidate]:
+    def search(
+        self,
+        text: str,
+        vec: np.ndarray,
+        namespace: str,
+        top_k: int,
+        *,
+        embedder_name: str = "",
+        embedder_version: str = "",
+    ) -> list[CacheCandidate]:
         self._purge_expired(namespace)
         ns_list = self._ns_keys.get(namespace)
         if not ns_list or top_k <= 0:
             return []
 
-        mat = self._get_ns_matrix(namespace, ns_list)
+        want_meta = (embedder_name, embedder_version, int(vec.size))
+        ns_meta = self._ns_meta.get(namespace)
+        if ns_meta is None and len(ns_list) > 0:
+            first = self._entries[ns_list[0]]
+            first_sig = (first.embedder_name, first.embedder_version, int(first.vec.size))
+            homogeneous = all(
+                (self._entries[k].embedder_name, self._entries[k].embedder_version, int(self._entries[k].vec.size))
+                == first_sig
+                for k in ns_list
+            )
+            if homogeneous:
+                ns_meta = first_sig
+                self._ns_meta[namespace] = ns_meta
+
+        if ns_meta == want_meta:
+            active_keys = ns_list
+            mat = self._get_ns_matrix(namespace, active_keys)
+        else:
+            active_keys = [
+                k
+                for k in ns_list
+                if self._entries[k].embedder_name == embedder_name
+                and self._entries[k].embedder_version == embedder_version
+                and (vec.size == 0 or self._entries[k].vec.size == vec.size)
+            ]
+            if not active_keys:
+                return []
+            if vec.size > 0 and self._entries[active_keys[0]].vec.size > 0:
+                mat = np.vstack([self._entries[k].vec for k in active_keys])
+            else:
+                mat = None
+
         if mat is None or vec.size == 0:
-            sims = np.array([1.0 if self._entries[k].text == text else 0.0 for k in ns_list], dtype=float)
+            sims = np.array([1.0 if self._entries[k].text == text else 0.0 for k in active_keys], dtype=float)
         else:
             sims = mat @ vec
 
-        n = len(ns_list)
+        n = len(active_keys)
         k = min(top_k, n)
         if k == n:
             top_idx = np.argsort(-sims)
@@ -205,7 +254,7 @@ class InMemoryCacheStore:
 
         out: list[CacheCandidate] = []
         for idx in top_idx:
-            entry = self._entries[ns_list[int(idx)]]
+            entry = self._entries[active_keys[int(idx)]]
             out.append(
                 CacheCandidate(
                     key_id=entry.key_id,
@@ -214,6 +263,8 @@ class InMemoryCacheStore:
                     slots=entry.slots,
                     similarity=float(sims[int(idx)]),
                     namespace=entry.namespace,
+                    embedder_name=entry.embedder_name,
+                    embedder_version=entry.embedder_version,
                 )
             )
         return out
@@ -225,6 +276,9 @@ class InMemoryCacheStore:
         value: dict[str, Any],
         slots_val: Slots,
         namespace: str,
+        *,
+        embedder_name: str = "",
+        embedder_version: str = "",
     ) -> str | None:
         if self.max_entries is not None and self.max_entries <= 0:
             return None
@@ -244,6 +298,8 @@ class InMemoryCacheStore:
             slots=slots_val,
             namespace=namespace,
             expires_at=expires_at,
+            embedder_name=embedder_name,
+            embedder_version=embedder_version,
         )
         self._entries[key_id] = entry
         if expires_at is not None:
@@ -252,11 +308,16 @@ class InMemoryCacheStore:
         ns_pos = self._ns_pos.setdefault(namespace, {})
         ns_pos[key_id] = len(ns_list)
         ns_list.append(key_id)
+        new_sig = (embedder_name, embedder_version, int(vec.size))
         existing_mat = self._ns_matrix.get(namespace)
-        if existing_mat is not None and vec.size > 0 and existing_mat.shape[1] == vec.size:
+        existing_meta = self._ns_meta.get(namespace)
+        if existing_mat is not None and existing_meta == new_sig and vec.size > 0 and existing_mat.shape[1] == vec.size:
             self._ns_matrix[namespace] = np.vstack([existing_mat, vec])
         else:
             self._ns_matrix[namespace] = None
+            self._ns_meta[namespace] = (
+                new_sig if len(ns_list) == 1 else (existing_meta if existing_meta == new_sig else None)
+            )
         return key_id
 
     def delete(self, key_id: str) -> bool:
@@ -280,6 +341,7 @@ class InMemoryCacheStore:
         self._ns_keys.clear()
         self._ns_pos.clear()
         self._ns_matrix.clear()
+        self._ns_meta.clear()
         self._expiry_heap.clear()
 
     def size(self) -> int:
@@ -450,7 +512,16 @@ class RedisCacheStore:
                 rows.append((key_id, fields))
         return rows
 
-    def search(self, text: str, vec: np.ndarray, namespace: str, top_k: int) -> list[CacheCandidate]:
+    def search(
+        self,
+        text: str,
+        vec: np.ndarray,
+        namespace: str,
+        top_k: int,
+        *,
+        embedder_name: str = "",
+        embedder_version: str = "",
+    ) -> list[CacheCandidate]:
         if top_k <= 0 or vec.size == 0 or not np.any(vec):
             return []
         self._ensure_index(int(vec.size))
@@ -468,10 +539,12 @@ class RedisCacheStore:
             "score",
             "ASC",
             "RETURN",
-            "4",
+            "6",
             "text",
             "value",
             "slots",
+            "embedder_name",
+            "embedder_version",
             "score",
             "DIALECT",
             "2",
@@ -481,6 +554,12 @@ class RedisCacheStore:
             return []
         out: list[CacheCandidate] = []
         for key_id, fields in rows:
+            cand_emb_name = fields.get("embedder_name", "")
+            cand_emb_ver = fields.get("embedder_version", "")
+            if (embedder_name or embedder_version) and (
+                cand_emb_name != embedder_name or cand_emb_ver != embedder_version
+            ):
+                continue
             raw_score = float(fields.get("score", "1.0"))
             sim = 0.0 if math.isnan(raw_score) else (1.0 - raw_score)
             cand_text = fields.get("text", "")
@@ -494,6 +573,8 @@ class RedisCacheStore:
                     slots=slots_from_json(fields["slots"]),
                     similarity=sim,
                     namespace=namespace,
+                    embedder_name=cand_emb_name,
+                    embedder_version=cand_emb_ver,
                 )
             )
         return out
@@ -508,6 +589,9 @@ class RedisCacheStore:
         value: dict[str, Any],
         slots_val: Slots,
         namespace: str,
+        *,
+        embedder_name: str = "",
+        embedder_version: str = "",
     ) -> str | None:
         if self.max_entries is not None and self.max_entries <= 0:
             return None
@@ -522,6 +606,8 @@ class RedisCacheStore:
                 "text": text,
                 "value": json.dumps(value),
                 "slots": slots_to_json(slots_val),
+                "embedder_name": embedder_name,
+                "embedder_version": embedder_version,
                 "vec": blob,
             },
         )
@@ -623,11 +709,15 @@ class SemanticCache:
         top_k: int = 5,
         slot_extractor: SlotExtractor | None = None,
         slots_path: str | Path | None = None,
+        embedder_name: str = "",
+        embedder_version: str = "",
     ) -> None:
         self.threshold, self.guard = threshold, guard
         self.vocab: set[str] | None = set(vocab) if vocab is not None else None
         self.store_backend: CacheStore = store or InMemoryCacheStore()
         self.top_k = max(1, top_k)
+        self.embedder_name = str(embedder_name or "")
+        self.embedder_version = str(embedder_version or "")
         self.slot_extractor: SlotExtractor = (
             slot_extractor
             if slot_extractor is not None
@@ -644,6 +734,41 @@ class SemanticCache:
     def keys(self) -> list[str]:
         return self.store_backend.keys()
 
+    def _embedder_matches(self, cand: CacheCandidate) -> bool:
+        if not self.embedder_name and not self.embedder_version:
+            return not cand.embedder_name and not cand.embedder_version
+        if not isinstance(self.store_backend, (InMemoryCacheStore, RedisCacheStore)) and (
+            not cand.embedder_name and not cand.embedder_version
+        ):
+            # Custom external CacheStore mock implementations may omit embedder fields on CacheCandidate
+            return True
+        return cand.embedder_name == self.embedder_name and cand.embedder_version == self.embedder_version
+
+    def _store_search(self, text: str, vec: np.ndarray, ns: str) -> list[CacheCandidate]:
+        if isinstance(self.store_backend, (InMemoryCacheStore, RedisCacheStore)):
+            return self.store_backend.search(
+                text,
+                vec,
+                namespace=ns,
+                top_k=self.top_k,
+                embedder_name=self.embedder_name,
+                embedder_version=self.embedder_version,
+            )
+        return self.store_backend.search(text, vec, namespace=ns, top_k=self.top_k)
+
+    def _store_put(self, text: str, vec: np.ndarray, value: dict[str, Any], slots_val: Slots, ns: str) -> str | None:
+        if isinstance(self.store_backend, (InMemoryCacheStore, RedisCacheStore)):
+            return self.store_backend.put(
+                text,
+                vec,
+                value,
+                slots_val,
+                namespace=ns,
+                embedder_name=self.embedder_name,
+                embedder_version=self.embedder_version,
+            )
+        return self.store_backend.put(text, vec, value, slots_val, namespace=ns)
+
     def lookup_entry(
         self,
         text: str,
@@ -654,16 +779,17 @@ class SemanticCache:
         """Returns (value, similarity, reason, key_id). value and key_id are None on miss/error."""
         ns = namespace if namespace is not None else (str(context_key) if context_key is not None else "default")
         try:
-            candidates = self.store_backend.search(text, vec, namespace=ns, top_k=self.top_k)
+            candidates = self._store_search(text, vec, ns)
         except Exception:
             self.errors += 1
             return None, 0.0, "cache error", None
 
-        if not candidates:
+        compatible = [c for c in candidates if self._embedder_matches(c)]
+        if not compatible:
             return None, 0.0, "empty", None
-        active = [c for c in candidates if c.key_id not in self._quarantined]
+        active = [c for c in compatible if c.key_id not in self._quarantined]
         if not active:
-            return None, float(candidates[0].similarity), "quarantined", None
+            return None, float(compatible[0].similarity), "quarantined", None
         if active[0].similarity < self.threshold:
             return None, float(active[0].similarity), "below threshold", None
 
@@ -700,12 +826,12 @@ class SemanticCache:
     ) -> str | None:
         ns = namespace if namespace is not None else (str(context_key) if context_key is not None else "default")
         try:
-            return self.store_backend.put(
+            return self._store_put(
                 text,
                 vec,
                 value,
                 self.slot_extractor.extract(text, self.vocab),
-                namespace=ns,
+                ns,
             )
         except Exception:
             self.errors += 1

@@ -38,11 +38,26 @@
     "backend": "memory",
     "domain": "saas",
     "slots_path": "domains/saas/slots.yaml",
-    "threshold": 0.80,
+    "threshold": null,
     "lookup_ms": 4,
     "top_k": 5,
     "ttl_s": 3600,
     "max_entries": 10000
+  },
+  "embedder": {
+    "kind": "sentence-transformer",
+    "simulated_kind": "tfidf",
+    "fallback_kind": "hashing",
+    "model_name": "all-MiniLM-L6-v2",
+    "device": null,
+    "max_length": 256,
+    "dim": 2048,
+    "vocab_path": null,
+    "thresholds": {
+      "sentence-transformer": 0.52,
+      "tfidf": 0.80,
+      "hashing": 0.45
+    }
   },
   "router": {
     "threshold": 0.5,

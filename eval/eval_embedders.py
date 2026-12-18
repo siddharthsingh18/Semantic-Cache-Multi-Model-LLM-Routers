@@ -17,7 +17,11 @@ if str(ROOT) not in sys.path:
 
 from gateway.cache import slots, slots_compatible  # noqa: E402
 from gateway.evaluator import load_questions  # noqa: E402
-from gateway.text import Embedder, SentenceTransformerEmbedder, TFIDFEmbedder  # noqa: E402
+from gateway.text import (  # noqa: E402
+    Embedder,
+    TFIDFEmbedder,
+    build_embedder_from_config,
+)
 
 
 def load_pairs(path: Path | None = None) -> list[dict[str, Any]]:
@@ -136,15 +140,20 @@ def run_benchmark() -> dict[str, Any]:
     held_rows = [r for r in rows if r["split"] == "held_out"]
     held_texts = sorted({r["a"] for r in held_rows} | {r["b"] for r in held_rows})
 
+    cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
     qs = load_questions()
     corpus = [t for q in qs for t in q["train_variants"] + q["test_variants"]]
-    tfidf = TFIDFEmbedder().fit(corpus)
+    tfidf = build_embedder_from_config(cfg, corpus=corpus, mode="simulated")
+    assert isinstance(tfidf, TFIDFEmbedder)
 
     embedders: list[tuple[str, Embedder, Collection[str] | None]] = [
         ("tfidf", tfidf, tfidf.index),
     ]
     try:
-        dense = SentenceTransformerEmbedder("all-MiniLM-L6-v2")
+        dense_cfg = json.loads(json.dumps(cfg))
+        dense_cfg["embedder"]["kind"] = "sentence-transformer"
+        dense_cfg["embedder"]["fallback_kind"] = None
+        dense = build_embedder_from_config(dense_cfg, mode="live")
         embedders.append(("all-MiniLM-L6-v2", dense, None))
     except ImportError as exc:
         print(f"Skipping dense embedder: {exc}")
