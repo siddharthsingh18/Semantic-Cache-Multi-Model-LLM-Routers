@@ -42,3 +42,36 @@ Held-out cache pair ablation over `eval/pairs/pairs.jsonl` (`n_total_pairs=635`:
 - `per_source_test.<source>`: identical metrics map per benchmark (`ai2_arc`, `commonsense_qa`, `gsm8k`, `mmlu`, `n=100` each)
 - `cascade_comparison.<model>`: `{ tuned_band: {band_low, band_high}, single_shot: {...}, cascade: {...}, cascade_wins: bool, default_cascade_enabled: false }`
 - `threshold_sweeps.<model>[]` (`38` points): `{ threshold, accuracy, cost_per_1k, large_share }`
+
+### 1.4 `eval/http_batching_results.json` — **Measured (live hardware + mock upstream provider)**
+Compares synchronous event-loop embedding (`sync`) vs bounded worker pool + micro-batching (`pool`) using `all-MiniLM-L6-v2` + two-stage slot guard on an instant mock provider (`c=1` `n=200`; `c=8,64` `n=400`).
+- `machine_specs`: `{ os: "macOS-27.0-arm64-arm-64bit-Mach-O", cpu: "Apple M5", cpu_cores: 10, ram_gb: 16.0, python: "3.14.6" }`
+- `modes.<"sync"|"pool">.<"1"|"8"|"64">`: HTTP loopback (`uvicorn`) `{ endpoint: "ask", requests: 400, concurrency: 64, ok: 400, errors: 0, elapsed_s, throughput_rps, cache_hit_rate, p50_ms, p95_ms, p99_ms, mean_ms, cache_hit_p50_ms, cache_hit_p95_ms, cache_miss_p50_ms, cache_miss_p95_ms }`
+- `asgi.<"sync"|"pool">.<"1"|"8"|"64">`: Direct `ASGITransport` `{ requests, concurrency, ok, errors, elapsed_s, throughput_rps, p50_ms, p95_ms }` (e.g. `c=64`: sync `269.0` -> pool `790.7 req/s`)
+
+### 1.5 `eval/load_c1.json`, `eval/load_c8.json`, `eval/load_c64.json` — **Measured (live hardware loopback running simulated traffic)**
+Single-worker `uvicorn` HTTP loopback (`c=1` `n=500`, `c=8` `n=1000`, `c=64` `n=2000`) against `/api/ask` in default simulated Zipf mode.
+- Top-level: `{ machine_specs: {...}, results: { endpoint: "ask", requests, concurrency, ok, errors: 0, elapsed_s, throughput_rps, cache_hit_rate, p50_ms, p95_ms, p99_ms, mean_ms, cache_hit_p50_ms, cache_hit_p95_ms, cache_miss_p50_ms, cache_miss_p95_ms } }`
+- Example values: `c=1`: `800.3 req/s` (`p95 1.62ms`), `c=8`: `1246.3 req/s` (`p95 8.18ms`), `c=64`: `324.5 req/s` (`p95 790.0ms`).
+
+### 1.6 `models/training.json` — **Simulated (synthetic SaaS training curves)**
+Disjoint synthetic SaaS splits (`n_train=290` / `870` augmented, `n_val=38`, `n_test=37`).
+- Top-level: `{ versions: { "<name>": {...} }, chosen: "v3: v2 + length augmentation", selected_on: "validation", n_test: 37 }`
+- Each version (`v1: n-grams + length/cue features`, `v2: n-grams, no length features`, `v3: v2 + length augmentation`): `{ val_accuracy, val_brier_raw, val_brier_cal, test_accuracy, test_brier_cal, n_train, n_val, n_test, misrouted: [[prompt, p_hard, is_hard], ...], history: [{ epoch: 0..300, loss, train_acc, val_acc }, ...], easy_sent_to_large, hard_sent_to_small }` (`61` history checkpoints per version; `misrouted` omitted/trimmed when serving summaries).
+
+---
+
+## 2. Live Gateway HTTP Endpoints (`server.py`)
+
+provenance depends on `GET /api/config -> mode`: in `"simulated"` mode, correctness/savings are **Simulated**; in `"live"` mode, costs/latencies/cache stats are **Measured (live)** while `baseline_cost_estimated` & `accuracy_estimate` are **Estimated / Experimental**.
+
+### 2.1 `GET /api/stats`
+- When empty (`len(gw.log) == 0`): `{ n: 0 }`
+- When populated: `{ n, cost, baseline, baseline_cost_estimated: bool, savings, hit_rate, hit_series: float[<=24], p50, p95, accuracy: float|null, accuracy_estimate: { estimate: float|null, sample_size: int, ci95: [float, float]|null, estimated: true, daily_spend_usd: float, label: str }, split: Record<tier, int>, wrong_cache_hits: int|null, blocked: int, cache_errors: int, cum_cost: float[<=200], cum_base: float[<=200], latencies: int[<=500], guard: bool|null }`
+
+### 2.2 `GET /api/log`
+- Default (`paginated=false, format="json"`): array (up to `limit`, default `25`, max `200`) of log rows; with `paginated=true`: `{ items, next_cursor, has_more, total_matched }`. Supports filters `tier`, `cache_status` (`hit|blocked|miss`), `error`, `tenant`, `since`, `until`, `q`/`search`, and `format=csv|ndjson`.
+- Per-row fields: `{ question, qid, difficulty, ts, response_id, cache_entry_id, tenant_id, model, provider_model, finish_reason, p_hard, answer, correct, cost_usd, baseline_cost_usd, baseline_cost_estimated, tokens_estimated, latency_ms, input_tokens, output_tokens, cache_hit, cached_from?, wrong_cache_hit, attempts, cache_similarity?, cache_reason?, error? }` (+ `log_id` when paginated).
+
+### 2.3 `GET /api/config`
+- Shape: `{ mode: "simulated"|"live", policy: "router"|"large"|"small"|..., router_experimental: bool, guard: bool|null, cache_threshold: float|null, router_threshold: float, embedder_name: str, embedder_version: str, tiers: [{ key, label, provider_model, usd_per_m_input, usd_per_m_output }] }`.
