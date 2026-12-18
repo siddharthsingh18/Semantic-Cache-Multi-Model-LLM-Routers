@@ -36,6 +36,7 @@ from .slots import (
     slots_to_json,
     stage1_compatible,
 )
+from .state_store import InMemoryQuarantineStore, QuarantineStore
 
 _DEFAULT_EXTRACTOR: SlotExtractor | None = None
 
@@ -913,6 +914,7 @@ class SemanticCache:
         verifier_budget_ms: float = 25.0,
         verifier_fn: Callable[[str, str], bool] | None = None,
         verifier: GreyZoneVerifier | None = None,
+        quarantine_store: QuarantineStore | None = None,
     ) -> None:
         self.threshold, self.guard = threshold, guard
         self.vocab: set[str] | None = set(vocab) if vocab is not None else None
@@ -949,7 +951,8 @@ class SemanticCache:
         self.errors: int = 0
         self.verifier_timeouts: int = 0
         self.last_guard_detail: str = ""
-        self._quarantined: set[str] = set()
+        self.quarantine_store: QuarantineStore = quarantine_store or InMemoryQuarantineStore()
+        self._quarantined: set[str] = self.quarantine_store.list_quarantined()
 
     @property
     def keys(self) -> list[str]:
@@ -1008,7 +1011,11 @@ class SemanticCache:
         compatible = [c for c in candidates if self._embedder_matches(c)]
         if not compatible:
             return None, 0.0, "empty", None
-        active = [c for c in compatible if c.key_id not in self._quarantined]
+        active = [
+            c
+            for c in compatible
+            if c.key_id not in self._quarantined and not self.quarantine_store.is_quarantined(c.key_id)
+        ]
         if not active:
             return None, float(compatible[0].similarity), "quarantined", None
         if active[0].similarity < self.threshold:
@@ -1083,11 +1090,12 @@ class SemanticCache:
             self.errors += 1
             return None
 
-    def quarantine(self, entry_id: str) -> bool:
-        """Quarantine a cache entry so it is deleted and never served again."""
+    def quarantine(self, entry_id: str, reason: str = "feedback", tenant_id: str = "default") -> bool:
+        """Quarantine a cache entry so it is deleted and never served again across workers."""
         if not entry_id:
             return False
         self._quarantined.add(entry_id)
+        self.quarantine_store.quarantine(entry_id, reason=reason, tenant_id=tenant_id)
         try:
             self.store_backend.delete(entry_id)
         except Exception:

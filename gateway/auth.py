@@ -6,14 +6,20 @@ import hashlib
 import hmac
 import threading
 import time
-import uuid
 import weakref
-from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from .log_store import _open_db
+from .state_store import (
+    BudgetStore,
+    InMemoryBudgetStore,
+    InMemoryRateLimitStore,
+    RateLimitStore,
+    RedisBudgetStore,
+    RedisRateLimitStore,
+)
 
 _AUTH_SQLITE_DDL = (
     """
@@ -90,6 +96,9 @@ class ApiKeyStore:
         clock: Callable[[], float] = time.monotonic,
         wall_clock: Callable[[], float] = time.time,
         connect_fn: Callable[[str], Any] | None = None,
+        rate_limit_store: RateLimitStore | None = None,
+        budget_store: BudgetStore | None = None,
+        redis_client: Any = None,
     ) -> None:
         self.db_url = db_url
         self._clock = clock
@@ -107,10 +116,22 @@ class ApiKeyStore:
             cur.close()
         self._finalizer = weakref.finalize(self, _close_auth_db, self._conn_box)
 
-        # In-memory sliding rate windows & inflight spend reservations guarded by self._lock
-        self._rate_windows: dict[str, deque[float]] = {}
-        self._reserved: dict[tuple[str, str], float] = {}
-        self._reservations: dict[str, tuple[str, str, float]] = {}
+        if rate_limit_store is not None:
+            self.rate_limit_store: RateLimitStore = rate_limit_store
+        elif redis_client is not None:
+            self.rate_limit_store = RedisRateLimitStore(redis_client)
+        else:
+            self.rate_limit_store = InMemoryRateLimitStore(clock=clock)
+
+        if budget_store is not None:
+            self.budget_store: BudgetStore = budget_store
+        elif redis_client is not None:
+            self.budget_store = RedisBudgetStore(redis_client)
+        else:
+            self.budget_store = InMemoryBudgetStore(
+                read_spent_fn=self._db_read_spent,
+                write_spent_fn=self._db_write_spent,
+            )
 
     @property
     def _conn(self) -> Any:
@@ -200,62 +221,23 @@ class ApiKeyStore:
         )
 
     def check_rate_limit(self, key: KeyRecord) -> tuple[bool, int]:
-        if key.rate_limit_rpm is None:
-            return True, 0
-        now = self._clock()
-        cutoff = now - 60.0
-        with self._lock:
-            win = self._rate_windows.setdefault(key.key_hash, deque())
-            while win and win[0] <= cutoff:
-                win.popleft()
-            if len(win) >= key.rate_limit_rpm:
-                retry_after = max(1, int(round(60.0 - (now - win[0]) + 0.5)))
-                return False, retry_after
-            win.append(now)
-            return True, 0
+        return self.rate_limit_store.check_rate_limit(key.key_hash, key.rate_limit_rpm)
 
-    def _read_spent_locked(self, key_hash: str, month_key: str) -> float:
-        cur = self._conn.cursor()
-        try:
-            cur.execute(
-                f"SELECT spent_usd FROM monthly_spend WHERE key_hash = {self._ph} AND month_key = {self._ph}",
-                (key_hash, month_key),
-            )
-            row = cur.fetchone()
-            return float(row[0]) if row else 0.0
-        finally:
-            cur.close()
-
-    def reserve_spend(self, key: KeyRecord, est_cost_usd: float) -> tuple[str | None, bool]:
-        """Atomically reserve estimated cost against the key's monthly spend cap."""
-        month_key = self._month_key()
-        reserve_amt = max(0.0, float(est_cost_usd))
+    def _db_read_spent(self, key_hash: str, month_key: str) -> float:
         with self._lock:
-            spent = self._read_spent_locked(key.key_hash, month_key)
-            reserved = self._reserved.get((key.key_hash, month_key), 0.0)
-            cap = key.monthly_spend_cap_usd
-            if cap is not None and (spent + reserved + reserve_amt) > cap + 1e-12:
-                return None, False
-            res_id = uuid.uuid4().hex
-            self._reserved[(key.key_hash, month_key)] = reserved + reserve_amt
-            self._reservations[res_id] = (key.key_hash, month_key, reserve_amt)
-            return res_id, True
+            cur = self._conn.cursor()
+            try:
+                cur.execute(
+                    f"SELECT spent_usd FROM monthly_spend WHERE key_hash = {self._ph} AND month_key = {self._ph}",
+                    (key_hash, month_key),
+                )
+                row = cur.fetchone()
+                return float(row[0]) if row else 0.0
+            finally:
+                cur.close()
 
-    def settle_spend(self, res_id: str | None, actual_cost_usd: float) -> None:
-        if not res_id:
-            return
-        actual = max(0.0, float(actual_cost_usd))
+    def _db_write_spent(self, key_hash: str, month_key: str, new_spent: float) -> None:
         with self._lock:
-            info = self._reservations.pop(res_id, None)
-            if info is None:
-                return
-            key_hash, month_key, est = info
-            cur_res = self._reserved.get((key_hash, month_key), 0.0)
-            self._reserved[(key_hash, month_key)] = max(0.0, cur_res - est)
-            if actual <= 0.0:
-                return
-            prev_spent = self._read_spent_locked(key_hash, month_key)
-            new_spent = prev_spent + actual
             cur = self._conn.cursor()
             try:
                 if self.dialect == "postgres":
@@ -275,11 +257,22 @@ class ApiKeyStore:
             finally:
                 cur.close()
 
+    def reserve_spend(self, key: KeyRecord, est_cost_usd: float) -> tuple[str | None, bool]:
+        """Atomically reserve estimated cost against the key's monthly spend cap."""
+        return self.budget_store.reserve_spend(
+            key.key_hash,
+            self._month_key(),
+            est_cost_usd,
+            key.monthly_spend_cap_usd,
+        )
+
+    def settle_spend(self, res_id: str | None, actual_cost_usd: float) -> None:
+        self.budget_store.settle_spend(res_id, actual_cost_usd)
+
     def get_monthly_spend(self, raw_key: str) -> float:
         khash = hash_api_key(raw_key)
         month_key = self._month_key()
-        with self._lock:
-            return self._read_spent_locked(khash, month_key)
+        return self.budget_store.get_monthly_spend(khash, month_key)
 
     def dump_raw_records(self) -> list[dict[str, Any]]:
         with self._lock:
