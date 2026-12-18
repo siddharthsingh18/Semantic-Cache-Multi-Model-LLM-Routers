@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -298,5 +298,25 @@ describe("LogPage", () => {
     // fresh-1 slides in at top, while existing-a stays before existing-b (no reordering of existing rows)
     expect(orderedDomIds).toEqual(["log-row-fresh-1", "log-row-existing-a", "log-row-existing-b"]);
     expect(screen.getByTestId("log-row-fresh-1").className).toContain("newRow");
+
+    // Hovering a row freezes prepends until pointer leaves
+    fireEvent.mouseEnter(screen.getByTestId("log-row-existing-a"));
+    act(() => {
+      qc.setQueryData(
+        ["log"],
+        [
+          makeRecord({ response_id: "fresh-2", question: "Deferred while hovering" }),
+          makeRecord({ response_id: "fresh-1", question: "Brand new live request" }),
+          twoRows[1],
+          twoRows[0],
+        ],
+      );
+    });
+    expect(screen.queryByTestId("log-row-fresh-2")).not.toBeInTheDocument();
+
+    fireEvent.mouseLeave(screen.getByTestId("log-row-existing-a"));
+    await waitFor(() => {
+      expect(screen.getByTestId("log-row-fresh-2")).toBeInTheDocument();
+    });
   });
 });

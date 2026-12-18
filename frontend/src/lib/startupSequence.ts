@@ -8,13 +8,38 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export type StartupPhase = "logo" | "headline" | "cards" | "done";
 export type StartupMode = "first" | "repeat" | "skip";
 
+function readLastVisitMs(): number {
+  if (typeof window === "undefined") return 0;
+  try {
+    const ls = window.localStorage?.getItem(LAST_VISIT_KEY);
+    if (ls) {
+      const n = Number(ls);
+      if (Number.isFinite(n)) return n;
+    }
+  } catch {
+    // Ignore localStorage unavailability (e.g. restricted contexts)
+  }
+  if (typeof document !== "undefined") {
+    const m = /(?:^|;\s*)oriel_visit=(\d+)/.exec(document.cookie || "");
+    if (m?.[1]) return Number(m[1]);
+  }
+  return 0;
+}
+
 export function resetStartupSequenceForTests(): void {
   if (typeof window === "undefined") return;
   try {
     window.sessionStorage?.removeItem(STARTUP_SESSION_KEY);
+  } catch {
+    // Ignore
+  }
+  try {
     window.localStorage?.removeItem(LAST_VISIT_KEY);
   } catch {
-    // Ignore storage issues
+    // Ignore
+  }
+  if (typeof document !== "undefined") {
+    document.cookie = "oriel_visit=; Max-Age=0; Path=/; SameSite=Lax";
   }
 }
 
@@ -26,8 +51,7 @@ function detectInitialStartupState(reducedMotion: boolean): { phase: StartupPhas
     if (window.sessionStorage?.getItem(STARTUP_SESSION_KEY) === "1") {
       return { phase: "done", mode: "skip" };
     }
-    const rawLast = window.localStorage?.getItem(LAST_VISIT_KEY);
-    const lastMs = rawLast ? Number(rawLast) : 0;
+    const lastMs = readLastVisitMs();
     const isRepeat = Number.isFinite(lastMs) && lastMs > 0 && Date.now() - lastMs < DAY_MS;
     return { phase: "logo", mode: isRepeat ? "repeat" : "first" };
   } catch {
@@ -37,11 +61,19 @@ function detectInitialStartupState(reducedMotion: boolean): { phase: StartupPhas
 
 function markStartupCompleted(): void {
   if (typeof window === "undefined") return;
+  const now = String(Date.now());
   try {
     window.sessionStorage?.setItem(STARTUP_SESSION_KEY, "1");
-    window.localStorage?.setItem(LAST_VISIT_KEY, String(Date.now()));
   } catch {
-    // Ignore storage unavailability
+    // Ignore
+  }
+  try {
+    window.localStorage?.setItem(LAST_VISIT_KEY, now);
+  } catch {
+    // Ignore
+  }
+  if (typeof document !== "undefined") {
+    document.cookie = `oriel_visit=${now}; Max-Age=86400; Path=/; SameSite=Lax`;
   }
 }
 

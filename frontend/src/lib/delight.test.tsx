@@ -118,5 +118,17 @@ describe("Step 29 illustrations, milestones, and startup choreography", () => {
     });
     expect(hook3.result.current.phase).toBe("done");
     expect(screen.queryByTestId("startup-sequence")).not.toBeInTheDocument();
+    hook3.unmount();
+
+    // Returning visit within 24 hours uses compressed 400 ms entrance cadence
+    window.sessionStorage.removeItem("oriel.gateway.startup_seen.v1");
+    document.cookie = `oriel_visit=${String(Date.now() - 60_000)}; Max-Age=86400; Path=/; SameSite=Lax`;
+    const hookRepeat = renderHook(() => useStartupSequence());
+    expect(hookRepeat.result.current.mode).toBe("repeat");
+    act(() => {
+      vi.advanceTimersByTime(420);
+    });
+    expect(hookRepeat.result.current.phase).toBe("done");
+    hookRepeat.unmount();
   });
 });

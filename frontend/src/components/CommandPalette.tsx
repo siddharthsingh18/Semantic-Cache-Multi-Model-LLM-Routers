@@ -1,5 +1,18 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useLocation, useNavigate } from "react-router-dom";
+import { clearAuthCredentials, useAuthCredentials } from "../lib/authStore";
+import {
+  toggleDensityMode,
+  toggleRailCollapsed,
+  useDensityMode,
+  useRailCollapsed,
+} from "../lib/densityStore";
+import { setMoodPreferences } from "../lib/moodStore";
+import { setMotionOverride } from "../lib/motionStore";
 import { useFocusTrap } from "../lib/useFocusTrap";
+import { useTransition } from "../lib/useTransition";
+import { inferRouteDirection } from "../lib/viewTransitions";
 import styles from "./CommandPalette.module.css";
 import { PrismIcon, type PrismIconName } from "./PrismIcon";
 
@@ -16,17 +29,232 @@ export interface PaletteCommand {
 
 export interface CommandPaletteProps {
   open: boolean;
-  commands: ReadonlyArray<PaletteCommand>;
+  commands?: ReadonlyArray<PaletteCommand>;
+  onOpenShortcuts?: () => void;
   restoreFocusEl?: HTMLElement | null;
   onClose: () => void;
 }
 
 export function CommandPalette({
   open,
-  commands,
+  commands: externalCommands,
+  onOpenShortcuts,
   restoreFocusEl = null,
   onClose,
 }: CommandPaletteProps) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { startTransition } = useTransition();
+  const creds = useAuthCredentials();
+  const densityMode = useDensityMode();
+  const railCollapsed = useRailCollapsed();
+  const hasCreds = Boolean(creds.apiKey.trim() || creds.adminToken.trim());
+
+  const defaultCommands = useMemo<PaletteCommand[]>(() => {
+    const go = (to: string) => {
+      inferRouteDirection(location.pathname, to);
+      startTransition(() => {
+        navigate(to);
+      });
+    };
+    return [
+      {
+        id: "nav-overview",
+        group: "Navigate",
+        title: "Overview",
+        description: "Hero savings, prism lens, KPIs, and insights",
+        keywords: "home dashboard stats",
+        shortcut: "G O",
+        icon: "overview",
+        run: () => go("/"),
+      },
+      {
+        id: "nav-ask",
+        group: "Navigate",
+        title: "Ask",
+        description: "Send a prompt and trace cache, guard, and router",
+        keywords: "prompt test playground",
+        shortcut: "G A",
+        icon: "ask",
+        run: () => go("/ask"),
+      },
+      {
+        id: "nav-log",
+        group: "Navigate",
+        title: "Request Log",
+        description: "Inspect individual cached and routed requests",
+        keywords: "table history trace",
+        shortcut: "G L",
+        icon: "log",
+        run: () => go("/log"),
+      },
+      {
+        id: "nav-settings",
+        group: "Navigate",
+        title: "Gateway Settings",
+        description: "Session credentials, mood, density, and admin actions",
+        keywords: "auth token api key theme",
+        shortcut: "G S",
+        icon: "settings",
+        run: () => go("/settings"),
+      },
+      {
+        id: "log-hits",
+        group: "Filter Log",
+        title: "Log: Cache hits",
+        description: "Show requests resolved from semantic cache",
+        keywords: "filter semantic hit",
+        icon: "cache",
+        run: () => go("/log?filter=hits"),
+      },
+      {
+        id: "log-blocked",
+        group: "Filter Log",
+        title: "Log: Near-misses blocked",
+        description: "Show requests stopped by Slot Guard",
+        keywords: "filter guard near-miss",
+        icon: "guard",
+        run: () => go("/log?filter=blocked"),
+      },
+      {
+        id: "log-errors",
+        group: "Filter Log",
+        title: "Log: Errors & anomalies",
+        description: "Show wrong cache hits and handler failures",
+        keywords: "filter error anomaly wrong",
+        icon: "error",
+        run: () => go("/log?filter=errors"),
+      },
+      {
+        id: "theme-auto",
+        group: "Theme & Mode",
+        title: "Appearance: Live mood (Auto)",
+        description: "Adapt palette dynamically to gateway performance",
+        keywords: "theme dark light auto",
+        icon: "router",
+        run: () => {
+          setMoodPreferences({ appearance: "auto-mood", mood: "auto" });
+        },
+      },
+      {
+        id: "theme-calm",
+        group: "Theme & Mode",
+        title: "Theme: Calm (Dark purple)",
+        keywords: "mood violet dark",
+        icon: "overview",
+        run: () => {
+          setMoodPreferences({ appearance: "dark", mood: "calm" });
+        },
+      },
+      {
+        id: "theme-dawn",
+        group: "Theme & Mode",
+        title: "Theme: Dawn (Light mode)",
+        keywords: "mood light peach lavender",
+        icon: "ask",
+        run: () => {
+          setMoodPreferences({ appearance: "light", mood: "dawn" });
+        },
+      },
+      {
+        id: "theme-hit-streak",
+        group: "Theme & Mode",
+        title: "Theme: Hit streak (Teal)",
+        keywords: "mood teal cache",
+        icon: "cache",
+        run: () => {
+          setMoodPreferences({ appearance: "dark", mood: "hit-streak" });
+        },
+      },
+      {
+        id: "motion-full",
+        group: "Theme & Mode",
+        title: "Motion: Full",
+        keywords: "animation motion webgl",
+        icon: "tiers",
+        run: () => {
+          setMotionOverride("full");
+        },
+      },
+      {
+        id: "motion-reduced",
+        group: "Theme & Mode",
+        title: "Motion: Reduced",
+        keywords: "animation reduced accessibility",
+        icon: "tiers",
+        run: () => {
+          setMotionOverride("reduced");
+        },
+      },
+      {
+        id: "ws-density",
+        group: "Workspace",
+        title:
+          densityMode === "compact"
+            ? "Switch to Comfortable density"
+            : "Switch to Compact density",
+        description: "Scales global spacing tokens while keeping 44 px touch targets",
+        keywords: "compact comfortable spacing layout",
+        icon: "filter",
+        run: () => {
+          toggleDensityMode();
+        },
+      },
+      {
+        id: "ws-rail",
+        group: "Workspace",
+        title: railCollapsed ? "Expand navigation rail" : "Collapse rail to icons",
+        description: "Switch desktop navigation between wide labels and compact icons",
+        keywords: "sidebar collapse icons ultra-wide",
+        shortcut: "[",
+        icon: "back",
+        run: () => {
+          toggleRailCollapsed();
+        },
+      },
+      {
+        id: "act-refresh",
+        group: "Actions",
+        title: "Refresh gateway telemetry",
+        description: "Re-fetch stats, log, health, and config now",
+        keywords: "reload stats poll",
+        icon: "router",
+        run: () => {
+          void qc.invalidateQueries();
+        },
+      },
+      ...(onOpenShortcuts
+        ? [
+            {
+              id: "act-shortcuts",
+              group: "Actions" as const,
+              title: "Open keyboard shortcuts",
+              keywords: "help keys",
+              shortcut: "?",
+              icon: "info" as const,
+              run: onOpenShortcuts,
+            },
+          ]
+        : []),
+      ...(hasCreds
+        ? [
+            {
+              id: "act-clear-creds",
+              group: "Actions" as const,
+              title: "Clear session credentials",
+              keywords: "logout api key admin token",
+              icon: "close" as const,
+              run: () => {
+                clearAuthCredentials();
+              },
+            },
+          ]
+        : []),
+    ];
+  }, [densityMode, hasCreds, location.pathname, navigate, onOpenShortcuts, qc, railCollapsed, startTransition]);
+
+  const commands = externalCommands ?? defaultCommands;
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState("");
