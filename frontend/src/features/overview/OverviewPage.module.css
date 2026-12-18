@@ -4,6 +4,18 @@
   gap: var(--space-4);
 }
 
+.kpiGrid {
+  transition:
+    opacity var(--duration-change) var(--ease-out-expo),
+    transform var(--duration-change) var(--ease-out-expo);
+}
+
+.page[data-startup-phase="logo"] .kpiGrid,
+.page[data-startup-phase="headline"] .kpiGrid {
+  opacity: 0.92;
+  transform: translate3d(0, 8px, 0);
+}
+
 .header {
   display: flex;
   flex-direction: column;

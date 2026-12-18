@@ -1,13 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { AuthErrorBanner } from "../../components/AuthErrorBanner";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Chip } from "../../components/Chip";
-import { EmptyState } from "../../components/EmptyState";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
-import { ErrorState } from "../../components/ErrorState";
 import { GlassCard } from "../../components/GlassCard";
 import { HeadlineReveal } from "../../components/HeadlineReveal";
 import { PrismIcon } from "../../components/PrismIcon";
@@ -18,6 +15,7 @@ import { Tooltip } from "../../components/Tooltip";
 import { useConnectionStatus } from "../../lib/connectionStore";
 import { formatDurationMs, formatPercent, formatUsd } from "../../lib/format";
 import { useGatewayConfig, useReplay, useReset, useStats } from "../../lib/queries";
+import { useStartupSequence } from "../../lib/startupSequence";
 import { isPopulatedStats } from "../../lib/types";
 import { useMorphNumbers } from "../../lib/useMorphValues";
 import { useTransition } from "../../lib/useTransition";
@@ -28,6 +26,16 @@ import {
   type DeltaDirection,
   type DeltaJudgment,
 } from "./overviewTrends";
+
+const AuthErrorBanner = lazy(() =>
+  import("../../components/AuthErrorBanner").then((m) => ({ default: m.AuthErrorBanner })),
+);
+const EmptyState = lazy(() =>
+  import("../../components/EmptyState").then((m) => ({ default: m.EmptyState })),
+);
+const ErrorState = lazy(() =>
+  import("../../components/ErrorState").then((m) => ({ default: m.ErrorState })),
+);
 
 const GatewayPrism = lazy(() =>
   import("../../components/GatewayPrism").then((m) => ({ default: m.GatewayPrism })),
@@ -84,6 +92,7 @@ export function OverviewPage() {
   const replay = useReplay();
   const reset = useReset();
   const { startTransition, reducedMotion } = useTransition();
+  const startup = useStartupSequence();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const [toast, setToast] = useState<OverviewToastState | null>(null);
@@ -139,7 +148,8 @@ export function OverviewPage() {
   };
 
   const populated = isPopulatedStats(stats.data) ? stats.data : null;
-  const savedTarget = populated ? Math.max(0, populated.baseline - populated.cost) : 0;
+  const rawSavedTarget = populated ? Math.max(0, populated.baseline - populated.cost) : 0;
+  const savedTarget = !reducedMotion && startup.phase === "logo" ? 0 : rawSavedTarget;
   const [displayedSaved] = useMorphNumbers("overview-hero-saved", [savedTarget], reducedMotion);
 
   const [prismSignals, setPrismSignals] = useState({
@@ -316,7 +326,7 @@ export function OverviewPage() {
     : "";
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-startup-phase={startup.phase}>
       <section aria-labelledby="overview-headline" className={styles.header}>
         <HeadlineReveal className={styles.headline} id="overview-headline">
           Spend less. Answer cleanly.
@@ -327,40 +337,46 @@ export function OverviewPage() {
       </section>
 
       {stats.isError && !stats.data && (
-        <AuthErrorBanner
-          error={stats.error}
-          onRetry={() => {
-            void stats.refetch();
-          }}
-          retrying={stats.isFetching}
-          title="Stats unavailable"
-        />
+        <Suspense fallback={null}>
+          <AuthErrorBanner
+            error={stats.error}
+            onRetry={() => {
+              void stats.refetch();
+            }}
+            retrying={stats.isFetching}
+            title="Stats unavailable"
+          />
+        </Suspense>
       )}
 
       {(stats.isError || conn.isStale) && populated && (
-        <ErrorState
-          headingLevel="h2"
-          message={
-            stats.error instanceof Error
-              ? `${stats.error.message} — keeping last snapshot on screen.`
-              : `Updated ${String(conn.staleSeconds)} s ago. Showing cached snapshot.`
-          }
-          onRetry={() => {
-            void stats.refetch();
-          }}
-          retryLabel={stats.isFetching ? "Retrying…" : "Retry"}
-          title={stats.isError ? "Polling paused — cached view active" : "Telemetry stale"}
-        />
+        <Suspense fallback={null}>
+          <ErrorState
+            headingLevel="h2"
+            message={
+              stats.error instanceof Error
+                ? `${stats.error.message} — keeping last snapshot on screen.`
+                : `Updated ${String(conn.staleSeconds)} s ago. Showing cached snapshot.`
+            }
+            onRetry={() => {
+              void stats.refetch();
+            }}
+            retryLabel={stats.isFetching ? "Retrying…" : "Retry"}
+            title={stats.isError ? "Polling paused — cached view active" : "Telemetry stale"}
+          />
+        </Suspense>
       )}
 
       {actionError !== null && (
-        <AuthErrorBanner
-          error={actionError}
-          onRetry={() => {
-            setActionError(null);
-          }}
-          title="Action failed"
-        />
+        <Suspense fallback={null}>
+          <AuthErrorBanner
+            error={actionError}
+            onRetry={() => {
+              setActionError(null);
+            }}
+            title="Action failed"
+          />
+        </Suspense>
       )}
 
       {stats.isPending && (
@@ -401,16 +417,18 @@ export function OverviewPage() {
       )}
 
       {stats.isSuccess && !populated && (
-        <EmptyState
-          action={
-            <Button loading={replay.isPending} onClick={handleReplay} variant="primary">
-              Replay 300
-            </Button>
-          }
-          description="Run Replay 300 or send a prompt on Ask to populate metrics."
-          illustration="empty-dashboard"
-          title="No traffic recorded"
-        />
+        <Suspense fallback={null}>
+          <EmptyState
+            action={
+              <Button loading={replay.isPending} onClick={handleReplay} variant="primary">
+                Replay 300
+              </Button>
+            }
+            description="Run Replay 300 or send a prompt on Ask to populate metrics."
+            illustration="empty-dashboard"
+            title="No traffic recorded"
+          />
+        </Suspense>
       )}
 
       {populated && trends && (
@@ -501,6 +519,7 @@ export function OverviewPage() {
               <div className={styles.heroPrismSlot}>
                 <Suspense fallback={<Skeleton height="10.75rem" variant="rect" width="100%" />}>
                   <GatewayPrism
+                    assemble={startup.active}
                     blockSignal={prismSignals.block}
                     cacheShare={prismCacheShare}
                     errorSignal={prismSignals.error}

@@ -356,6 +356,18 @@
   animation: slideRowIn var(--duration-change) var(--ease-out-expo) both;
 }
 
+.exitingRow {
+  pointer-events: none;
+  animation: fadeRowOut var(--duration-exit-change) var(--ease-out-expo) both;
+}
+
+@keyframes fadeRowOut {
+  to {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scaleY(0.92);
+  }
+}
+
 @keyframes slideRowIn {
   from {
     opacity: 0;

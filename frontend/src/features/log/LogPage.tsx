@@ -215,15 +215,19 @@ export function LogPage() {
     newIds: {},
     lastAddedCount: 0,
   });
+  const [exitingRows, setExitingRows] = useState<Array<GatewayRecord>>([]);
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const rowBtnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const rowElMapRef = useRef<Map<string, HTMLElement>>(new Map());
+  const rowPositionsRef = useRef<Map<string, number>>(new Map());
+  const hoveredRowIdRef = useRef<string | null>(null);
+  const pendingIncomingRef = useRef<GatewayRecord[] | null>(null);
+  const exitTimerRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    const incoming = log.data;
-    if (!incoming) return;
-
+  const commitLogBatch = (incoming: GatewayRecord[]) => {
     if (incoming.length === 0) {
+      setExitingRows([]);
       setOrderedState({ orderedIds: [], byId: {}, newIds: {}, lastAddedCount: 0 });
       return;
     }
@@ -245,6 +249,21 @@ export function LogPage() {
         };
       }
 
+      const removed: GatewayRecord[] = [];
+      for (const oldId of prev.orderedIds) {
+        if (!(oldId in nextById) && prev.byId[oldId] && removed.length < 6) {
+          removed.push(prev.byId[oldId]);
+        }
+      }
+      if (removed.length > 0 && prev.orderedIds.length < 160) {
+        setExitingRows(removed);
+        if (exitTimerRef.current !== null) window.clearTimeout(exitTimerRef.current);
+        exitTimerRef.current = window.setTimeout(() => {
+          setExitingRows([]);
+          exitTimerRef.current = null;
+        }, 190);
+      }
+
       const brandNewIds = incomingIds.filter((id) => !(id in prev.byId));
       const keptExisting = prev.orderedIds.filter((id) => id in nextById);
       const nextNewIds: Record<string, true> = {};
@@ -259,7 +278,42 @@ export function LogPage() {
         lastAddedCount: brandNewIds.length,
       };
     });
+  };
+
+  useEffect(() => {
+    const incoming = log.data;
+    if (!incoming) return;
+    if (hoveredRowIdRef.current !== null && orderedState.orderedIds.includes(hoveredRowIdRef.current)) {
+      pendingIncomingRef.current = incoming;
+      return;
+    }
+    pendingIncomingRef.current = null;
+    commitLogBatch(incoming);
+    // Intentionally triggered only by incoming log payload updates; hover release flushes pending batch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [log.data]);
+
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current !== null) {
+        window.clearTimeout(exitTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleRowHoverStart = (rowId: string) => {
+    hoveredRowIdRef.current = rowId;
+  };
+
+  const handleRowHoverEnd = (rowId: string) => {
+    if (hoveredRowIdRef.current !== rowId) return;
+    hoveredRowIdRef.current = null;
+    const queued = pendingIncomingRef.current;
+    if (queued) {
+      pendingIncomingRef.current = null;
+      commitLogBatch(queued);
+    }
+  };
 
   const rowHeight = isDesktop ? DESKTOP_ROW_HEIGHT : MOBILE_ROW_HEIGHT;
 
@@ -316,6 +370,39 @@ export function LogPage() {
   }, [filter, orderedRows, search]);
 
   const isVirtualized = filteredRows.length > VIRTUALIZE_THRESHOLD;
+
+  useLayoutEffect(() => {
+    if (reducedMotion || isVirtualized) {
+      rowPositionsRef.current.clear();
+      return;
+    }
+    const nextPos = new Map<string, number>();
+    let animatedCount = 0;
+    for (const [id, el] of rowElMapRef.current.entries()) {
+      const top = el.getBoundingClientRect().top;
+      nextPos.set(id, top);
+      const prevTop = rowPositionsRef.current.get(id);
+      if (
+        prevTop !== undefined &&
+        !orderedState.newIds[id] &&
+        animatedCount < 16 &&
+        typeof el.animate === "function"
+      ) {
+        const dy = prevTop - top;
+        if (Math.abs(dy) >= 2 && Math.abs(dy) <= 400) {
+          animatedCount += 1;
+          el.animate(
+            [
+              { transform: `translate3d(0, ${dy.toFixed(1)}px, 0)` },
+              { transform: "translate3d(0, 0, 0)" },
+            ],
+            { duration: 300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+          );
+        }
+      }
+    }
+    rowPositionsRef.current = nextPos;
+  }, [orderedState.orderedIds, orderedState.newIds, reducedMotion, isVirtualized]);
   const visibleCount = Math.max(1, Math.ceil(viewportHeight / rowHeight));
   const startIdx = isVirtualized ? Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN) : 0;
   const endIdx = isVirtualized
@@ -654,6 +741,16 @@ export function LogPage() {
                             onClick={() => {
                               openRow(row);
                             }}
+                            onMouseEnter={() => {
+                              handleRowHoverStart(row.response_id);
+                            }}
+                            onMouseLeave={() => {
+                              handleRowHoverEnd(row.response_id);
+                            }}
+                            ref={(el) => {
+                              if (el) rowElMapRef.current.set(row.response_id, el);
+                              else rowElMapRef.current.delete(row.response_id);
+                            }}
                             style={
                               isSharedRow ? { viewTransitionName: "detail-expand-card" } : undefined
                             }
@@ -711,6 +808,19 @@ export function LogPage() {
                           </tr>
                         );
                       })}
+                      {renderedRows.length > 0 &&
+                        !isVirtualized &&
+                        exitingRows.map((row) => (
+                          <tr
+                            aria-hidden="true"
+                            className={`${styles.row} ${styles.exitingRow}`}
+                            key={`exit-${row.response_id}`}
+                          >
+                            <td colSpan={7}>
+                              <span className={styles.rowSub}>{row.question}</span>
+                            </td>
+                          </tr>
+                        ))}
                   </tbody>
                 </table>
               </div>
@@ -743,6 +853,16 @@ export function LogPage() {
                     className={isNew ? styles.newRow : undefined}
                     data-testid={`log-row-${row.response_id}`}
                     key={row.response_id}
+                    onMouseEnter={() => {
+                      handleRowHoverStart(row.response_id);
+                    }}
+                    onMouseLeave={() => {
+                      handleRowHoverEnd(row.response_id);
+                    }}
+                    ref={(el) => {
+                      if (el) rowElMapRef.current.set(row.response_id, el);
+                      else rowElMapRef.current.delete(row.response_id);
+                    }}
                     style={liStyle}
                   >
                     <GlassCard className={styles.mobileCard} tint={tierTint(row.model)}>
