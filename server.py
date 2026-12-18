@@ -26,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from gateway import CircuitOpenError, DeadlineExceededError, Gateway
 from gateway.auth import ApiKeyStore, KeyRecord
+from gateway.benchmarks import load_benchmarks
 from gateway.evaluator import SimulatedEvaluator, load_questions
 from gateway.gateway import OverloadedError
 from gateway.providers import build_providers_from_config
@@ -305,6 +306,11 @@ def get_stats() -> dict[str, Any]:
     with STATE_LOCK:
         gw = STATE["gw"]
     return stats(gw)
+
+
+@app.get("/api/benchmarks")
+def get_benchmarks() -> dict[str, Any]:
+    return load_benchmarks(ROOT)
 
 
 def _filter_memory_logs(
