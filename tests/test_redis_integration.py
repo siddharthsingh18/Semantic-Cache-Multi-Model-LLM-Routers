@@ -152,3 +152,44 @@ class TestRedisStackIntegration(unittest.IsolatedAsyncioTestCase):
                 os.environ.pop("GATEWAY_CACHE_BACKEND", None)
             else:
                 os.environ["GATEWAY_CACHE_BACKEND"] = old_backend
+
+    async def test_redis_rate_limit_budget_and_quarantine_across_workers(self) -> None:
+        import asyncio
+
+        import redis  # type: ignore[import-not-found]
+
+        from gateway.state_store import RedisBudgetStore, RedisQuarantineStore, RedisRateLimitStore
+
+        uid = uuid.uuid4().hex[:10]
+        client = redis.Redis.from_url(_REDIS_URL, decode_responses=False)
+        try:
+            rl = RedisRateLimitStore(client, prefix=f"test_rl:{uid}:")
+            self.assertTrue(rl.check_rate_limit("key1", 2)[0])
+            self.assertTrue(rl.check_rate_limit("key1", 2)[0])
+            self.assertFalse(rl.check_rate_limit("key1", 2)[0])
+
+            bstore = RedisBudgetStore(client, prefix=f"test_bud:{uid}:")
+
+            async def _reserve():
+                rid, ok = bstore.reserve_spend("k_cap", "2026-12", 0.010, 0.025)
+                if ok:
+                    await asyncio.sleep(0.01)
+                    bstore.settle_spend(rid, 0.010)
+                return ok
+
+            outcomes = await asyncio.gather(*(_reserve() for _ in range(12)))
+            self.assertEqual(sum(1 for ok in outcomes if ok), 2)
+            self.assertLessEqual(bstore.get_monthly_spend("k_cap", "2026-12"), 0.025 + 1e-9)
+
+            q1 = RedisQuarantineStore(client, set_key=f"test_q:{uid}")
+            q2 = RedisQuarantineStore(client, set_key=f"test_q:{uid}")
+            self.assertTrue(q1.quarantine("entry-alpha"))
+            self.assertTrue(q2.is_quarantined("entry-alpha"))
+            self.assertTrue(q2.unquarantine("entry-alpha"))
+            self.assertFalse(q1.is_quarantined("entry-alpha"))
+        finally:
+            for pattern in (f"test_rl:{uid}:*", f"test_bud:{uid}:*", f"test_q:{uid}*"):
+                keys = client.keys(pattern)
+                if keys:
+                    client.delete(*keys)
+            client.close()

@@ -733,6 +733,15 @@ class AsyncLogStore:
         self._queue.put(ev, timeout=timeout)
         return ev.wait(timeout=timeout)
 
+    def clear_logs(self) -> None:
+        """Delete request_logs rows on explicit dashboard reset while preserving durable feedback/quarantine."""
+
+        def _do(conn: Any, cur: Any, _dialect: str) -> None:
+            cur.execute("DELETE FROM request_logs")
+            conn.commit()
+
+        self._run_sync(_do)
+
     def close(self) -> None:
         _shutdown_worker(self._queue, self._thread, self._closed)
         self._finalizer.detach()

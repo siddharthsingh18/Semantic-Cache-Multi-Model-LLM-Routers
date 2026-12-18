@@ -2291,45 +2291,50 @@ class TestPrivacyAndSafety(unittest.IsolatedAsyncioTestCase):
                 "How much does Pro cost per month?",
             ]
         )
-        gw = Gateway(providers={"small": p, "large": p}, embedder=emb, policy="small")
+        with tempfile.TemporaryDirectory() as tmp:
+            from gateway.log_store import AsyncLogStore
 
-        with server.STATE_LOCK:
-            old_ev, old_gw = server.STATE.get("ev"), server.STATE["gw"]
-            server.STATE["ev"] = None
-            server.STATE["gw"] = gw
-        try:
-            with TestClient(server.app) as client:
-                # 1. PII in prompt -> never cached, next identical prompt misses, logs redacted
-                prompt_with_pii = "Reset password for bob@example.com with sk-proj-secretkey1234567890abcdef"
-                r1 = client.post("/api/ask", json={"question": prompt_with_pii}).json()
-                r2 = client.post("/api/ask", json={"question": prompt_with_pii}).json()
-                self.assertFalse(r1["cache_hit"])
-                self.assertFalse(r2["cache_hit"])
-                self.assertIsNone(r1["cache_entry_id"])
-                self.assertIsNone(r2["cache_entry_id"])
-                self.assertEqual(p.calls, 2)
-                self.assertEqual(gw.cache.store_backend.size(), 0)
+            ls = AsyncLogStore(db_url=f"sqlite:///{Path(tmp) / 'pii_logs.db'}")
+            gw = Gateway(providers={"small": p, "large": p}, embedder=emb, policy="small", log_store=ls)
 
-                # 2. PII in response only -> clean prompt still cannot store response, logs redact answer
-                r3 = client.post("/api/ask", json={"question": "Lookup support contact"}).json()
-                r4 = client.post("/api/ask", json={"question": "Lookup support contact"}).json()
-                self.assertFalse(r3["cache_hit"])
-                self.assertFalse(r4["cache_hit"])
-                self.assertIsNone(r3["cache_entry_id"])
-                self.assertIn("jane.doe@corp.io", r3["answer"])  # caller receives unredacted response
-                self.assertEqual(p.calls, 4)
-                self.assertEqual(gw.cache.store_backend.size(), 0)
-
-                # Check gateway log and /api/log have all PII/secrets redacted
-                logs = client.get("/api/log").json()
-                self.assertEqual(len(logs), 4)
-                for entry in logs:
-                    self.assertFalse(contains_pii(entry.get("question") or ""), msg=f"Unredacted question: {entry}")
-                    self.assertFalse(contains_pii(entry.get("answer") or ""), msg=f"Unredacted answer: {entry}")
-        finally:
             with server.STATE_LOCK:
-                server.STATE["ev"] = old_ev
-                server.STATE["gw"] = old_gw
+                old_ev, old_gw = server.STATE.get("ev"), server.STATE["gw"]
+                server.STATE["ev"] = None
+                server.STATE["gw"] = gw
+            try:
+                with TestClient(server.app) as client:
+                    # 1. PII in prompt -> never cached, next identical prompt misses, logs redacted
+                    prompt_with_pii = "Reset password for bob@example.com with sk-proj-secretkey1234567890abcdef"
+                    r1 = client.post("/api/ask", json={"question": prompt_with_pii}).json()
+                    r2 = client.post("/api/ask", json={"question": prompt_with_pii}).json()
+                    self.assertFalse(r1["cache_hit"])
+                    self.assertFalse(r2["cache_hit"])
+                    self.assertIsNone(r1["cache_entry_id"])
+                    self.assertIsNone(r2["cache_entry_id"])
+                    self.assertEqual(p.calls, 2)
+                    self.assertEqual(gw.cache.store_backend.size(), 0)
+
+                    # 2. PII in response only -> clean prompt still cannot store response, logs redact answer
+                    r3 = client.post("/api/ask", json={"question": "Lookup support contact"}).json()
+                    r4 = client.post("/api/ask", json={"question": "Lookup support contact"}).json()
+                    self.assertFalse(r3["cache_hit"])
+                    self.assertFalse(r4["cache_hit"])
+                    self.assertIsNone(r3["cache_entry_id"])
+                    self.assertIn("jane.doe@corp.io", r3["answer"])  # caller receives unredacted response
+                    self.assertEqual(p.calls, 4)
+                    self.assertEqual(gw.cache.store_backend.size(), 0)
+
+                    # Check gateway log and /api/log have all PII/secrets redacted
+                    logs = client.get("/api/log").json()
+                    self.assertEqual(len(logs), 4)
+                    for entry in logs:
+                        self.assertFalse(contains_pii(entry.get("question") or ""), msg=f"Unredacted question: {entry}")
+                        self.assertFalse(contains_pii(entry.get("answer") or ""), msg=f"Unredacted answer: {entry}")
+            finally:
+                gw.close()
+                with server.STATE_LOCK:
+                    server.STATE["ev"] = old_ev
+                    server.STATE["gw"] = old_gw
 
     async def test_streaming_pii_bypasses_cache_and_redacts_log(self):
         from gateway.privacy import contains_pii
@@ -3930,6 +3935,457 @@ class TestFrontendStaticServing(unittest.TestCase):
                     self.assertNotIn("api_key_env", str(cfg_json))
             finally:
                 server.FRONTEND_DIST = old_dist
+
+
+class TestLiveQualityAndFeedbackPersistence(unittest.IsolatedAsyncioTestCase):
+    async def test_shadow_eval_nonblocking_pii_skip_and_spend_cap(self):
+        import server
+        from gateway.log_store import AsyncLogStore
+        from gateway.providers import Completion
+        from gateway.text import TFIDFEmbedder
+
+        class ShadowProv:
+            def __init__(self, tier: str) -> None:
+                self.tier = tier
+                self.calls = 0
+
+            async def complete(self, messages, params=None) -> Completion:
+                self.calls += 1
+                if self.tier == "large":
+                    await asyncio.sleep(0.08)
+                return Completion(
+                    text=f"reply from {self.tier}: Pro is $15/mo",
+                    input_tokens=100,
+                    output_tokens=20,
+                    latency_ms=80.0 if self.tier == "large" else 4.0,
+                    model=self.tier,
+                )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db_url = f"sqlite:///{Path(tmp) / 'shadow.db'}"
+            ls = AsyncLogStore(db_url=db_url)
+            cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+            cfg["mode"] = "live"
+            # Cap ($0.010) allows 1 large shadow call (~$0.0067 est) and blocks a 2nd
+            cfg["shadow_eval"] = {
+                "enabled": True,
+                "sample_rate": 1.0,
+                "daily_spend_cap_usd": 0.010,
+                "judge_tier": None,
+            }
+            sm = ShadowProv("small")
+            lg = ShadowProv("large")
+            emb = TFIDFEmbedder().fit(["What is the price of Pro?", "Other query", "Third query"])
+            gw = Gateway(
+                providers={"small": sm, "large": lg},
+                embedder=emb,
+                config=cfg,
+                policy="small",
+                log_store=ls,
+            )
+            try:
+                t0 = time.perf_counter()
+                r1 = await gw.ask("What is the price of Pro?")
+                dt_ms = (time.perf_counter() - t0) * 1000.0
+                # User response must NOT wait for 80 ms background shadow evaluation
+                self.assertLess(dt_ms, 55.0)
+                self.assertIsNone(r1["correct"])
+
+                # PII request must NEVER trigger shadow eval
+                await gw.ask("Email alice@example.com for Pro?")
+                # Second clean request exceeds $0.0012 daily spend cap
+                await gw.ask("Third query")
+                await gw.drain_shadow_tasks(timeout=2.0)
+                gw.flush_logs(timeout=2.0)
+
+                self.assertEqual(lg.calls, 1)
+                summary = gw.get_shadow_summary()
+                self.assertEqual(summary["sample_size"], 1)
+                self.assertTrue(summary["estimated"])
+                self.assertEqual(len(summary["ci95"]), 2)
+                st = server.stats(gw)
+                self.assertIsNone(st["accuracy"])
+                self.assertEqual(st["accuracy_estimate"]["sample_size"], 1)
+            finally:
+                gw.close()
+
+    async def test_durable_feedback_quarantine_across_restart_and_export_script(self):
+        from fastapi.testclient import TestClient
+
+        import server
+        from eval.export_live_labels import export_live_labels
+        from gateway.log_store import AsyncLogStore
+        from gateway.providers import Completion
+        from gateway.text import TFIDFEmbedder
+
+        class LiveMock:
+            def __init__(self, tier: str) -> None:
+                self.tier = tier
+                self.calls = 0
+
+            async def complete(self, messages, params=None) -> Completion:
+                self.calls += 1
+                return Completion(
+                    text=f"Pro answer #{self.calls}",
+                    input_tokens=40,
+                    output_tokens=15,
+                    latency_ms=4.0,
+                    model=self.tier,
+                )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db_url = f"sqlite:///{Path(tmp) / 'fb.db'}"
+            ls1 = AsyncLogStore(db_url=db_url)
+            cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+            cfg["mode"] = "live"
+            cfg["shadow_eval"] = {"enabled": True, "sample_rate": 1.0, "daily_spend_cap_usd": 1.0}
+            cfg["cache"]["threshold"] = 0.5
+            emb = TFIDFEmbedder().fit(["How much does Pro cost per month?"])
+            p = LiveMock("small")
+            lg = LiveMock("large")
+            gw1 = Gateway(providers={"small": p, "large": lg}, embedder=emb, config=cfg, policy="small", log_store=ls1)
+            with server.STATE_LOCK:
+                old_ev, old_gw, old_ks = server.STATE.get("ev"), server.STATE["gw"], server.STATE.get("key_store")
+                server.STATE["ev"] = None
+                server.STATE["gw"] = gw1
+                server.STATE["key_store"] = None
+            try:
+                with TestClient(server.app) as client:
+                    miss = client.post("/api/ask", json={"question": "How much does Pro cost per month?"}).json()
+                    hit = client.post("/api/ask", json={"question": "How much does Pro cost per month?"}).json()
+                    self.assertTrue(hit["cache_hit"])
+                    entry_id = hit["cache_entry_id"]
+                    resp_id = hit["response_id"]
+                    self.assertIsNotNone(entry_id)
+
+                    fb = client.post(
+                        "/api/feedback",
+                        headers={"X-Tenant-ID": "default"},
+                        json={"response_id": resp_id, "thumbs_down": True},
+                    )
+                    self.assertEqual(fb.status_code, 200)
+                    self.assertTrue(fb.json()["quarantined"])
+                    self.assertIsNotNone(miss)
+            finally:
+                gw1.close()
+                with server.STATE_LOCK:
+                    server.STATE["ev"] = old_ev
+                    server.STATE["gw"] = old_gw
+                    server.STATE["key_store"] = old_ks
+
+            # Fresh Gateway after restart must load persisted quarantine from durable DB
+            ls2 = AsyncLogStore(db_url=db_url)
+            gw2 = Gateway(providers={"small": p, "large": lg}, embedder=emb, config=cfg, policy="small", log_store=ls2)
+            try:
+                self.assertTrue(gw2.quarantine_store.is_quarantined(str(entry_id)))
+                self.assertTrue(gw2.cache.quarantine_store.is_quarantined(str(entry_id)))
+            finally:
+                gw2.close()
+
+            out_dir = Path(tmp) / "live_export"
+            manifest = export_live_labels(db_url=db_url, out_dir=out_dir)
+            self.assertFalse(manifest["auto_retrained"])
+            self.assertGreaterEqual(manifest["feedback_rows"], 1)
+            self.assertGreaterEqual(manifest["cache_feedback_examples"], 1)
+            self.assertTrue((out_dir / "cache_feedback.jsonl").exists())
+            self.assertTrue((out_dir / "router_labels.jsonl").exists())
+
+
+class TestScaleCpuPoolStoresAndLogPagination(unittest.IsolatedAsyncioTestCase):
+    async def test_bounded_cpu_pool_overload_returns_503_and_batches_embeddings(self):
+        import numpy as np
+        from fastapi.testclient import TestClient
+
+        import server
+        from gateway.providers import Completion
+
+        class BatchCountingEmbedder:
+            def __init__(self, delay_s: float = 0.0) -> None:
+                self.delay_s = delay_s
+                self.single_calls = 0
+                self.batch_sizes: list[int] = []
+
+            def embed(self, text: str) -> np.ndarray:
+                self.single_calls += 1
+                if self.delay_s:
+                    time.sleep(self.delay_s)
+                return np.array([1.0, 0.0], dtype=float)
+
+            def embed_batch(self, texts):
+                lst = list(texts)
+                self.batch_sizes.append(len(lst))
+                if self.delay_s:
+                    time.sleep(self.delay_s)
+                return [np.array([1.0, 0.0], dtype=float) for _ in lst]
+
+        class FastProv:
+            async def complete(self, messages, params=None) -> Completion:
+                return Completion(text="ok", input_tokens=5, output_tokens=2, latency_ms=1.0, model="small")
+
+        # 1. Batching across 8 concurrent requests
+        b_emb = BatchCountingEmbedder(delay_s=0.01)
+        gw_batch = Gateway(
+            providers={"small": FastProv(), "large": FastProv()},
+            embedder=b_emb,
+            policy="small",
+            use_cache=False,
+            persist_logs=False,
+            cpu_workers=2,
+            cpu_queue_limit=64,
+            embed_batch_max=32,
+        )
+        try:
+            await asyncio.gather(*(gw_batch.ask(f"Concurrent query {i}") for i in range(8)))
+            self.assertTrue(b_emb.batch_sizes, "Expected concurrent requests to invoke embed_batch")
+            self.assertGreater(max(b_emb.batch_sizes), 1)
+        finally:
+            gw_batch.close()
+
+        # 2. Saturated CPU queue returns HTTP 503 cleanly
+        slow_emb = BatchCountingEmbedder(delay_s=0.08)
+        gw_over = Gateway(
+            providers={"small": FastProv(), "large": FastProv()},
+            embedder=slow_emb,
+            policy="small",
+            use_cache=False,
+            persist_logs=False,
+            cpu_workers=1,
+            cpu_queue_limit=2,
+        )
+        import httpx as httpx2
+
+        with server.STATE_LOCK:
+            old_ev, old_gw, old_ks = server.STATE.get("ev"), server.STATE["gw"], server.STATE.get("key_store")
+            server.STATE["ev"] = None
+            server.STATE["gw"] = gw_over
+            server.STATE["key_store"] = None
+        try:
+            async with httpx2.AsyncClient(
+                transport=httpx2.ASGITransport(app=server.app),
+                base_url="http://localhost:8000",
+            ) as aclient:
+                resps = await asyncio.gather(
+                    *(aclient.post("/api/ask", json={"question": f"Overload {i}"}) for i in range(8))
+                )
+            codes = [r.status_code for r in resps]
+            self.assertIn(503, codes)
+            self.assertTrue(TestClient(server.app).get("/healthz").status_code == 200)
+        finally:
+            gw_over.close()
+            with server.STATE_LOCK:
+                server.STATE["ev"] = old_ev
+                server.STATE["gw"] = old_gw
+                server.STATE["key_store"] = old_ks
+
+    async def test_atomic_redis_budget_rate_limit_and_quarantine_stores(self):
+        import threading as _threading
+
+        from gateway.state_store import RedisBudgetStore, RedisQuarantineStore, RedisRateLimitStore
+
+        class FakeAtomicRedis:
+            def __init__(self) -> None:
+                self._lock = _threading.Lock()
+                self._kv: dict[str, str] = {}
+                self._sets: dict[str, set[str]] = {}
+
+            def get(self, key: str):
+                with self._lock:
+                    return self._kv.get(key)
+
+            def incr(self, key: str):
+                with self._lock:
+                    v = int(self._kv.get(key, "0")) + 1
+                    self._kv[key] = str(v)
+                    return v
+
+            def expire(self, key: str, ttl: int) -> None:
+                return None
+
+            def sadd(self, key: str, *members: str) -> int:
+                with self._lock:
+                    s = self._sets.setdefault(key, set())
+                    before = len(s)
+                    s.update(members)
+                    return len(s) - before
+
+            def srem(self, key: str, *members: str) -> int:
+                with self._lock:
+                    s = self._sets.setdefault(key, set())
+                    removed = sum(1 for m in members if m in s)
+                    for m in members:
+                        s.discard(m)
+                    return removed
+
+            def sismember(self, key: str, member: str) -> bool:
+                with self._lock:
+                    return member in self._sets.get(key, set())
+
+            def smembers(self, key: str):
+                with self._lock:
+                    return set(self._sets.get(key, set()))
+
+            def eval(self, script: str, numkeys: int, *args):
+                with self._lock:
+                    if "INCRBY" in script and "SETEX" in script:
+                        spent_k, resv_k, res_k = str(args[0]), str(args[1]), str(args[2])
+                        est_m, cap_m, payload = int(args[3]), int(args[4]), str(args[5])
+                        spent = int(self._kv.get(spent_k, "0"))
+                        resv = int(self._kv.get(resv_k, "0"))
+                        if cap_m >= 0 and (spent + resv + est_m) > cap_m:
+                            return 0
+                        self._kv[resv_k] = str(resv + est_m)
+                        self._kv[res_k] = payload
+                        return 1
+                    if "DEL" in script:
+                        res_k = str(args[0])
+                        actual_m = int(args[1])
+                        payload = self._kv.pop(res_k, None)
+                        if not payload:
+                            return 0
+                        resv_k, spent_k, est_s = payload.split("|")
+                        new_res = max(0, int(self._kv.get(resv_k, "0")) - int(est_s))
+                        self._kv[resv_k] = str(new_res)
+                        if actual_m > 0:
+                            self._kv[spent_k] = str(int(self._kv.get(spent_k, "0")) + actual_m)
+                        return 1
+                    raise AttributeError("no eval")
+
+        rcli = FakeAtomicRedis()
+        rl = RedisRateLimitStore(rcli)
+        self.assertEqual(rl.check_rate_limit("k1", 2)[0], True)
+        self.assertEqual(rl.check_rate_limit("k1", 2)[0], True)
+        self.assertEqual(rl.check_rate_limit("k1", 2)[0], False)
+
+        # Parallel race on $0.025 cap with $0.010 requests allows at most 2
+        bstore = RedisBudgetStore(rcli)
+
+        async def _try_one():
+            rid, ok = bstore.reserve_spend("k_cap", "2026-12", 0.010, 0.025)
+            if ok:
+                await asyncio.sleep(0.005)
+                bstore.settle_spend(rid, 0.010)
+            return ok
+
+        results = await asyncio.gather(*(_try_one() for _ in range(16)))
+        self.assertEqual(sum(1 for ok in results if ok), 2)
+        self.assertLessEqual(bstore.get_monthly_spend("k_cap", "2026-12"), 0.025 + 1e-9)
+
+        # Quarantine across two workers sharing FakeAtomicRedis
+        q_w1 = RedisQuarantineStore(rcli)
+        q_w2 = RedisQuarantineStore(rcli)
+        self.assertTrue(q_w1.quarantine("entry-999", reason="thumbs_down"))
+        self.assertTrue(q_w2.is_quarantined("entry-999"))
+
+    def test_api_log_cursor_pagination_filters_limit_and_export(self):
+        from fastapi.testclient import TestClient
+
+        import server
+        from gateway.log_store import AsyncLogStore
+        from gateway.providers import Completion
+        from gateway.text import HashingEmbedder
+
+        class DummyProv:
+            async def complete(self, messages, params=None) -> Completion:
+                return Completion(text="ok", input_tokens=5, output_tokens=2, latency_ms=1.0, model="small")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ls = AsyncLogStore(db_url=f"sqlite:///{Path(tmp) / 'query_logs.db'}")
+            gw = Gateway(
+                providers={"small": DummyProv(), "large": DummyProv()},
+                embedder=HashingEmbedder(),
+                policy="small",
+                log_store=ls,
+                use_cache=False,
+            )
+            base_ts = 1_700_000_000.0
+            for idx in range(35):
+                rec = {
+                    "ts": base_ts + idx * 10.0,
+                    "tenant_id": "acme" if idx % 2 == 0 else "beta",
+                    "response_id": f"resp-{idx}",
+                    "cache_entry_id": f"ent-{idx}" if idx % 5 == 0 else None,
+                    "question": f"How does billing work step {idx}?",
+                    "answer": f"Answer #{idx}",
+                    "model": "cache" if idx % 5 == 0 else ("large" if idx % 3 == 0 else "small"),
+                    "provider_model": "small",
+                    "finish_reason": "stop",
+                    "p_hard": 0.4,
+                    "cache_hit": idx % 5 == 0,
+                    "cache_similarity": 0.9 if idx % 5 == 0 else 0.2,
+                    "cache_reason": "hit" if idx % 5 == 0 else ("blocked by slot guard" if idx % 7 == 0 else "miss"),
+                    "cached_from": None,
+                    "input_tokens": 10,
+                    "output_tokens": 5,
+                    "cost_usd": 0.0 if idx % 5 == 0 else 0.001,
+                    "baseline_cost_usd": 0.005,
+                    "latency_ms": 5.0 + idx,
+                    "wrong_cache_hit": False,
+                    "correct": None,
+                    "error": "timeout" if idx == 30 else None,
+                    "attempts": [],
+                }
+                gw.log_store.enqueue(rec)
+            gw.flush_logs(timeout=2.0)
+
+            with server.STATE_LOCK:
+                old_ev, old_gw, old_ks = server.STATE.get("ev"), server.STATE["gw"], server.STATE.get("key_store")
+                server.STATE["ev"] = None
+                server.STATE["gw"] = gw
+                server.STATE["key_store"] = None
+            try:
+                with TestClient(server.app) as client:
+                    # Default unpaginated shape returns list of last 25 rows
+                    r_def = client.get("/api/log")
+                    self.assertEqual(r_def.status_code, 200)
+                    self.assertIsInstance(r_def.json(), list)
+                    self.assertEqual(len(r_def.json()), 25)
+
+                    # Cursor pagination traverses all 35 unique response_ids cleanly
+                    seen_ids: list[str] = []
+                    cur = None
+                    while True:
+                        params = {"paginated": "true", "limit": 12}
+                        if cur is not None:
+                            params["cursor"] = cur
+                        pg = client.get("/api/log", params=params).json()
+                        seen_ids.extend(item["response_id"] for item in pg["items"])
+                        if not pg["has_more"]:
+                            break
+                        cur = pg["next_cursor"]
+                    self.assertEqual(len(seen_ids), 35)
+                    self.assertEqual(len(set(seen_ids)), 35)
+
+                    # Server-side filters: blocked, error, tenant, time range, search
+                    blocked = client.get("/api/log", params={"cache_status": "blocked", "paginated": "true"}).json()
+                    self.assertGreater(blocked["total_matched"], 0)
+                    self.assertTrue(all(x["cache_reason"] == "blocked by slot guard" for x in blocked["items"]))
+
+                    errs = client.get("/api/log", params={"error": "true"}).json()
+                    self.assertEqual(len(errs), 1)
+                    self.assertEqual(errs[0]["response_id"], "resp-30")
+
+                    tenant_srch = client.get(
+                        "/api/log",
+                        params={"tenant": "acme", "q": "step 34", "since": base_ts + 330.0},
+                    ).json()
+                    self.assertEqual(len(tenant_srch), 1)
+                    self.assertEqual(tenant_srch[0]["response_id"], "resp-34")
+
+                    # CSV & NDJSON export
+                    r_csv = client.get("/api/log", params={"format": "csv", "limit": 10})
+                    self.assertEqual(r_csv.status_code, 200)
+                    self.assertIn("text/csv", r_csv.headers["content-type"])
+                    self.assertIn("response_id", r_csv.text.splitlines()[0])
+
+                    r_ndj = client.get("/api/log", params={"format": "ndjson", "limit": 10})
+                    self.assertEqual(r_ndj.status_code, 200)
+                    self.assertEqual(len(r_ndj.text.strip().splitlines()), 10)
+            finally:
+                gw.close()
+                with server.STATE_LOCK:
+                    server.STATE["ev"] = old_ev
+                    server.STATE["gw"] = old_gw
+                    server.STATE["key_store"] = old_ks
 
 
 if __name__ == "__main__":

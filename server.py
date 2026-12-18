@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import csv
 import hmac
+import io
 import json
 import mimetypes
 import os
@@ -25,7 +27,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from gateway import CircuitOpenError, DeadlineExceededError, Gateway
 from gateway.auth import ApiKeyStore, KeyRecord
 from gateway.evaluator import SimulatedEvaluator, load_questions
+from gateway.gateway import OverloadedError
 from gateway.providers import build_providers_from_config
+from gateway.state_store import resolve_redis_client
 from gateway.text import build_embedder_from_config, verify_embedder_startup
 from gateway.traffic import make_traffic
 
@@ -43,7 +47,8 @@ _ALLOWED_CHAT_FIELDS = {"messages", "model", "temperature", "max_tokens", "strea
 def _build_initial_state() -> dict[str, Any]:
     cfg = json.loads((ROOT / "config.json").read_text())
     auth_url = os.environ.get("GATEWAY_AUTH_DB_URL", "").strip()
-    key_store = ApiKeyStore(db_url=auth_url) if auth_url else None
+    redis_cli = resolve_redis_client(cfg) if auth_url else None
+    key_store = ApiKeyStore(db_url=auth_url, redis_client=redis_cli) if auth_url else None
     max_request_bytes = int(cfg.get("server", {}).get("max_request_bytes", 65536))
     mode = cfg.get("mode", "simulated")
     if mode == "live":
@@ -203,6 +208,7 @@ def stats(gw: Gateway | None = None) -> dict[str, Any]:
     measured = [r["correct"] for r in entries if r["correct"] is not None]
     accuracy = float(np.mean(measured)) if measured else None
     wrong_hits = int(sum(bool(r.get("wrong_cache_hit")) for r in entries)) if measured else None
+    accuracy_estimate = target.get_shadow_summary()
     return dict(
         n=len(entries),
         cost=cost,
@@ -214,6 +220,7 @@ def stats(gw: Gateway | None = None) -> dict[str, Any]:
         p50=float(np.percentile(lat, 50)),
         p95=float(np.percentile(lat, 95)),
         accuracy=accuracy,
+        accuracy_estimate=accuracy_estimate,
         split=split,
         wrong_cache_hits=wrong_hits,
         blocked=int(sum(r.get("cache_reason") == "blocked by slot guard" for r in entries)),
@@ -293,13 +300,171 @@ def get_stats() -> dict[str, Any]:
     return stats(gw)
 
 
+def _filter_memory_logs(
+    entries: list[dict[str, Any]],
+    *,
+    cursor: int | None,
+    limit: int,
+    tier: str | None,
+    cache_status: str | None,
+    error: bool | None,
+    tenant: str | None,
+    since: float | None,
+    until: float | None,
+    search: str | None,
+) -> dict[str, Any]:
+    """Filter and cursor-paginate in-memory gateway logs when no durable DB store is attached."""
+    indexed = list(enumerate(entries, start=1))
+    matched: list[tuple[int, dict[str, Any]]] = []
+    q_low = search.strip().lower() if search else None
+    cs = cache_status.strip().lower() if cache_status else None
+    for idx, rec in reversed(indexed):
+        if tier and rec.get("model") != tier:
+            continue
+        if cs == "hit" and not rec.get("cache_hit"):
+            continue
+        if cs == "blocked" and rec.get("cache_reason") != "blocked by slot guard":
+            continue
+        if cs == "miss" and rec.get("cache_hit"):
+            continue
+        has_err = bool(rec.get("error"))
+        if error is True and not has_err:
+            continue
+        if error is False and has_err:
+            continue
+        if tenant and rec.get("tenant_id", "default") != tenant:
+            continue
+        ts_val = float(rec.get("ts") or 0.0)
+        if since is not None and ts_val < since:
+            continue
+        if until is not None and ts_val > until:
+            continue
+        if (
+            q_low
+            and q_low not in str(rec.get("question") or "").lower()
+            and q_low not in str(rec.get("answer") or "").lower()
+        ):
+            continue
+        matched.append((idx, rec))
+    total = len(matched)
+    if cursor is not None:
+        matched = [(idx, rec) for idx, rec in matched if idx < cursor]
+    has_more = len(matched) > limit
+    page = matched[:limit]
+    items = [{**rec, "log_id": idx} for idx, rec in page]
+    next_cursor = page[-1][0] if has_more and page else None
+    return {"items": items, "next_cursor": next_cursor, "has_more": has_more, "total_matched": total}
+
+
 @app.get("/api/log")
-def get_log() -> list[dict[str, Any]]:
+def get_log(
+    cursor: int | None = None,
+    limit: int = 25,
+    tier: str | None = None,
+    cache_status: str | None = None,
+    error: bool | None = None,
+    tenant: str | None = None,
+    since: float | None = None,
+    until: float | None = None,
+    q: str | None = None,
+    search: str | None = None,
+    format: Literal["json", "paginated", "csv", "ndjson"] = "json",
+    paginated: bool = False,
+) -> Any:
+    capped_limit = max(1, min(int(limit), 200))
+    query_text = q if q is not None else search
     with STATE_LOCK:
-        gw = STATE["gw"]
-    with gw._log_lock:
-        entries = list(gw.log)
-    return entries[-25:][::-1]
+        gw: Gateway = STATE["gw"]
+    if gw.log_store is not None:
+        try:
+            gw.log_store.flush(timeout=0.5)
+            page = gw.log_store.query_logs(
+                cursor=cursor,
+                limit=capped_limit,
+                tier=tier,
+                cache_status=cache_status,
+                error_only=error,
+                tenant_id=tenant,
+                since_ts=since,
+                until_ts=until,
+                search=query_text,
+            )
+        except Exception:
+            with gw._log_lock:
+                mem_entries = list(gw.log)
+            page = _filter_memory_logs(
+                mem_entries,
+                cursor=cursor,
+                limit=capped_limit,
+                tier=tier,
+                cache_status=cache_status,
+                error=error,
+                tenant=tenant,
+                since=since,
+                until=until,
+                search=query_text,
+            )
+    else:
+        with gw._log_lock:
+            mem_entries = list(gw.log)
+        page = _filter_memory_logs(
+            mem_entries,
+            cursor=cursor,
+            limit=capped_limit,
+            tier=tier,
+            cache_status=cache_status,
+            error=error,
+            tenant=tenant,
+            since=since,
+            until=until,
+            search=query_text,
+        )
+
+    items = page["items"]
+    if format == "csv":
+        buf = io.StringIO()
+        fieldnames = [
+            "log_id",
+            "ts",
+            "tenant_id",
+            "response_id",
+            "cache_entry_id",
+            "model",
+            "provider_model",
+            "cache_hit",
+            "cache_similarity",
+            "cache_reason",
+            "p_hard",
+            "cost_usd",
+            "baseline_cost_usd",
+            "latency_ms",
+            "question",
+            "answer",
+            "error",
+        ]
+        writer = csv.DictWriter(buf, fieldnames=fieldnames, extrasaction="ignore")
+        writer.writeheader()
+        for row in items:
+            writer.writerow(row)
+        return Response(
+            content=buf.getvalue(),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="gateway_logs.csv"'},
+        )
+    if format == "ndjson":
+        body = "".join(json.dumps(row) + "\n" for row in items)
+        return Response(
+            content=body,
+            media_type="application/x-ndjson; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="gateway_logs.ndjson"'},
+        )
+
+    headers = {"X-Total-Count": str(page["total_matched"])}
+    if page["next_cursor"] is not None:
+        headers["X-Next-Cursor"] = str(page["next_cursor"])
+    if paginated or format == "paginated":
+        return JSONResponse(page, headers=headers)
+    return JSONResponse(items, headers=headers)
 
 
 @app.get("/api/examples")
@@ -366,6 +531,8 @@ async def post_ask(req: AskRequest, request: Request) -> Any:
             rec = await gw.ask(q, tenant_id=tenant_id)
         actual_cost = float(rec.get("cost_usd", 0.0))
         return rec
+    except OverloadedError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=503, headers={"Retry-After": "1"})
     finally:
         if ks is not None and res_id is not None:
             ks.settle_spend(res_id, actual_cost)
@@ -407,26 +574,35 @@ def post_feedback(req: FeedbackRequest, request: Request) -> Any:
             return JSONResponse({"error": "Tenant mismatch"}, status_code=403)
 
     if meta is None:
-        if is_down and req.cache_entry_id:
-            quarantined = gw.quarantine_entry(req.cache_entry_id)
+        if req.cache_entry_id:
+            fb_res = gw.record_feedback(
+                req.response_id,
+                is_down,
+                cache_entry_id=req.cache_entry_id,
+                tenant_id=caller_tenant or "default",
+            )
             return {
                 "ok": True,
-                "quarantined": quarantined,
+                "quarantined": fb_res["quarantined"],
                 "response_id": req.response_id,
-                "cache_entry_id": req.cache_entry_id,
+                "cache_entry_id": fb_res["cache_entry_id"],
             }
         return JSONResponse({"error": "Unknown response_id"}, status_code=404)
 
     if req.cache_entry_id is not None and req.cache_entry_id != meta["cache_entry_id"]:
         return JSONResponse({"error": "cache_entry_id does not match response_id"}, status_code=400)
 
-    entry_id = meta["cache_entry_id"]
-    quarantined = bool(is_down and entry_id and gw.quarantine_entry(entry_id))
+    fb_res = gw.record_feedback(
+        req.response_id,
+        is_down,
+        cache_entry_id=meta["cache_entry_id"],
+        tenant_id=meta["tenant_id"],
+    )
     return {
         "ok": True,
-        "quarantined": quarantined,
+        "quarantined": fb_res["quarantined"],
         "response_id": req.response_id,
-        "cache_entry_id": entry_id,
+        "cache_entry_id": fb_res["cache_entry_id"],
     }
 
 
@@ -499,6 +675,12 @@ def post_reset(req: ResetRequest, request: Request) -> Any:
                 guard=req.guard,
                 policy=old.policy,
             )
+    if old is not None and getattr(old, "log_store", None) is not None:
+        try:
+            old.log_store.flush(timeout=0.5)
+            old.log_store.clear_logs()
+        except Exception:
+            pass
     if old is not None and hasattr(old, "close"):
         old.close()
     return {"ok": True}
@@ -566,6 +748,8 @@ async def post_chat_completions(request: Request) -> Any:
             return JSONResponse({"error": str(exc)}, status_code=504)
         except TimeoutError as exc:
             return JSONResponse({"error": str(exc) or "Upstream timeout"}, status_code=504)
+        except OverloadedError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=503, headers={"Retry-After": "1"})
         except CircuitOpenError as exc:
             return JSONResponse({"error": str(exc)}, status_code=503)
         except Exception as exc:
