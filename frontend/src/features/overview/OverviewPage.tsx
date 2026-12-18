@@ -7,6 +7,7 @@ import { Chip } from "../../components/Chip";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { GlassCard } from "../../components/GlassCard";
 import { HeadlineReveal } from "../../components/HeadlineReveal";
+import { OdometerCounter } from "../../components/OdometerCounter";
 import { PrismIcon } from "../../components/PrismIcon";
 import { Skeleton } from "../../components/Skeleton";
 import { Sparkline } from "../../components/Sparkline";
@@ -458,7 +459,7 @@ export function OverviewPage() {
                 <div className={styles.heroValueRow}>
                   <div className={styles.heroFigure}>
                     <span className={styles.heroAmount} data-testid="hero-saved">
-                      {formatUsd(displayedSaved ?? savedTarget)}
+                      <OdometerCounter value={formatUsd(displayedSaved ?? rawSavedTarget)} />
                     </span>
                     <span className={styles.heroUnit}>saved</span>
                   </div>

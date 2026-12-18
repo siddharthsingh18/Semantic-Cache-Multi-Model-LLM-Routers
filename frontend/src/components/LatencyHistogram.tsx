@@ -87,7 +87,15 @@ export function LatencyHistogram({
     }
     return arr;
   }, [latencies]);
-  const morphedCounts = useMorphNumbers("latency-hist-morph", counts, reducedMotion);
+  const rawMaxCount = Math.max(1, ...counts);
+  const plotW = Math.max(160, width - PAD.left - PAD.right);
+  const plotH = HEIGHT - PAD.top - PAD.bottom;
+  const morphedCounts = useMorphNumbers("latency-hist-morph", counts, reducedMotion, {
+    minRelChange: 0.01,
+    valueToPxScale: plotH / rawMaxCount,
+    minPxChange: 1,
+    staggerFactor: 0.055,
+  });
 
   if (loading) {
     return (
@@ -125,8 +133,6 @@ export function LatencyHistogram({
   }
 
   const maxCount = Math.max(1, ...counts, ...morphedCounts);
-  const plotW = Math.max(160, width - PAD.left - PAD.right);
-  const plotH = HEIGHT - PAD.top - PAD.bottom;
   const bucketW = plotW / LABELS.length;
   const gap = Math.min(8, bucketW * 0.2);
 
@@ -204,7 +210,11 @@ export function LatencyHistogram({
             const barGrad =
               idx <= 2 ? `url(#${uid}-cache)` : idx <= 5 ? `url(#${uid}-mid)` : `url(#${uid}-tail)`;
             return (
-              <g key={LABELS[idx]}>
+              <g
+                className={styles.donutArcGroup}
+                key={LABELS[idx]}
+                opacity={focusedBucket !== null && focusedBucket !== idx ? 0.32 : 1}
+              >
                 <rect
                   aria-label={`${LABELS[idx]}: ${String(count)} requests`}
                   className={[styles.bar, barClassForBucket(idx)].filter(Boolean).join(" ")}

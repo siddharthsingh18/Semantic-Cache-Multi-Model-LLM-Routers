@@ -39,7 +39,9 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
     () => (rawTotal > 0 ? rawEntries.map(([, c]) => c / rawTotal) : []),
     [rawEntries, rawTotal],
   );
-  const morphedFractions = useMorphNumbers("tier-donut-morph", targetFractions, reducedMotion);
+  const morphedFractions = useMorphNumbers("tier-donut-morph", targetFractions, reducedMotion, {
+    minRelChange: 0.01,
+  });
 
   if (loading) {
     return (
@@ -136,7 +138,17 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
           {segments.map((seg) => {
             const dimmed = focusTier !== null && focusTier !== seg.key;
             return (
-              <g key={seg.key} opacity={dimmed ? 0.28 : 1}>
+              <g
+                className={styles.donutArcGroup}
+                key={seg.key}
+                onMouseEnter={() => {
+                  setHoveredTier(seg.key);
+                }}
+                onMouseLeave={() => {
+                  setHoveredTier(null);
+                }}
+                opacity={dimmed ? 0.28 : 1}
+              >
                 <circle
                   cx={CX}
                   cy={CY}

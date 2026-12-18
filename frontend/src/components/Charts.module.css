@@ -241,6 +241,10 @@
   transform-origin: center bottom;
 }
 
+.donutArcGroup {
+  transition: opacity var(--duration-tap) var(--ease-out-expo);
+}
+
 .barCache {
   fill: var(--color-accent-teal);
 }

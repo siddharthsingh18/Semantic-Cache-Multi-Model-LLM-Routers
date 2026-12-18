@@ -10,7 +10,6 @@ import { useAuthCredentials } from "../lib/authStore";
 import { useConnectionStatus } from "../lib/connectionStore";
 import { toggleRailCollapsed, useRailCollapsed } from "../lib/densityStore";
 import { getTimeGreeting } from "../lib/format";
-import { getRouteTitle, syncDocumentTabStatus } from "../lib/favicon";
 import { triggerHaptic } from "../lib/haptics";
 import { useActiveMoodTheme } from "../lib/moodStore";
 import { useHealth } from "../lib/queries";
@@ -40,6 +39,13 @@ const NAV_ITEMS: NavSpec[] = [
   { to: "/log", label: "Log", icon: "log" },
   { to: "/settings", label: "Settings", icon: "settings" },
 ];
+
+function labelForPath(pathname: string): string {
+  if (pathname === "/ask") return "Ask";
+  if (pathname === "/log") return "Log";
+  if (pathname === "/settings") return "Settings";
+  return "Overview";
+}
 
 export function AppShell() {
   const qc = useQueryClient();
@@ -369,13 +375,19 @@ export function AppShell() {
         : "live";
 
   useEffect(() => {
-    syncDocumentTabStatus({ pathname: location.pathname, state: tabState });
+    let active = true;
+    void import("../lib/favicon").then((m) => {
+      if (active) m.syncDocumentTabStatus({ pathname: location.pathname, state: tabState });
+    });
+    return () => {
+      active = false;
+    };
   }, [location.pathname, tabState]);
 
   const isOverview = location.pathname === "/";
   const routeContextLabel = isOverview
     ? getTimeGreeting()
-    : `Oriel / ${getRouteTitle(location.pathname)}`;
+    : `Oriel / ${labelForPath(location.pathname)}`;
 
   return (
     <div className={styles.layout}>

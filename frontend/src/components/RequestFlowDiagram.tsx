@@ -14,17 +14,19 @@ import styles from "./RequestFlowDiagram.module.css";
 import { SemanticShape } from "./SemanticShape";
 import { Skeleton } from "./Skeleton";
 
-export const MAX_FLOW_PARTICLES = 200;
+export const MAX_FLOW_PARTICLES = 120;
 
 export interface RequestFlowBurst {
   seq: number;
   counts: Record<string, number>;
   blocked: number;
+  errors?: number;
 }
 
 export interface RequestFlowDiagramProps {
   split: Record<string, number>;
   blocked: number;
+  errors?: number;
   requestRate: number;
   tiers?: ReadonlyArray<GatewayTierConfig>;
   loading?: boolean;
@@ -49,7 +51,7 @@ interface Particle {
   t: number;
   speed: number;
   laneIdx: number;
-  kind: "cache" | "block" | "model";
+  kind: "cache" | "block" | "error" | "model";
   color: string;
   size: number;
 }
@@ -92,6 +94,7 @@ function resolveCssColor(varNameOrExpr: string, fallback: string): string {
 export function RequestFlowDiagram({
   split,
   blocked,
+  errors = 0,
   requestRate,
   tiers,
   loading = false,
@@ -108,7 +111,7 @@ export function RequestFlowDiagram({
   const budget = useFrameBudget();
   const [inView, setInView] = useState(true);
   const [focusedLane, setFocusedLane] = useState<string | null>(null);
-  const pendingBurstsRef = useRef<Array<{ laneKey: string; isBlock: boolean }>>([]);
+  const pendingBurstsRef = useRef<Array<{ laneKey: string; isBlock: boolean; isError?: boolean }>>([]);
   const lastBurstSeqRef = useRef(0);
 
   const orderedMeta = useMemo(() => resolveOrderedTiers(tiers, split), [tiers, split]);
@@ -145,10 +148,11 @@ export function RequestFlowDiagram({
     if (!burstDelta || burstDelta.seq === lastBurstSeqRef.current) return;
     lastBurstSeqRef.current = burstDelta.seq;
 
-    const queued: Array<{ laneKey: string; isBlock: boolean }> = [];
+    const queued: Array<{ laneKey: string; isBlock: boolean; isError?: boolean }> = [];
     const totalDelta =
       Object.values(burstDelta.counts).reduce((a, b) => a + Math.max(0, b), 0) +
-      Math.max(0, burstDelta.blocked);
+      Math.max(0, burstDelta.blocked) +
+      Math.max(0, burstDelta.errors ?? 0);
     const scale = totalDelta > MAX_FLOW_PARTICLES ? MAX_FLOW_PARTICLES / totalDelta : 1;
 
     for (const [key, cnt] of Object.entries(burstDelta.counts)) {
@@ -160,6 +164,13 @@ export function RequestFlowDiagram({
     const blockN = burstDelta.blocked > 0 ? Math.max(1, Math.round(burstDelta.blocked * scale)) : 0;
     for (let i = 0; i < blockN; i += 1) {
       queued.push({ laneKey: "small", isBlock: true });
+    }
+    const errorN =
+      (burstDelta.errors ?? 0) > 0
+        ? Math.max(1, Math.round((burstDelta.errors ?? 0) * scale))
+        : 0;
+    for (let i = 0; i < errorN; i += 1) {
+      queued.push({ laneKey: "large", isBlock: false, isError: true });
     }
 
     pendingBurstsRef.current.push(...queued.slice(0, MAX_FLOW_PARTICLES));
@@ -180,16 +191,19 @@ export function RequestFlowDiagram({
     };
   }, []);
 
+  const heavyTrafficGlow = requestRate >= 10 || budget.particleScale <= 0.5;
   const targetCount = useMemo(() => {
     if (total === 0) return 0;
     if (requestRate <= 0.08 && focusedLane === null) {
       return Math.min(MAX_FLOW_PARTICLES, pendingBurstsRef.current.length);
     }
-    const baseline = 10 + Math.min(30, Math.round(total / 10));
-    const rateBoost = Math.round(requestRate * 2.4);
-    const raw = Math.max(6, Math.min(MAX_FLOW_PARTICLES, baseline + rateBoost));
-    return Math.max(4, Math.min(MAX_FLOW_PARTICLES, Math.round(raw * budget.particleScale)));
-  }, [total, requestRate, focusedLane, budget.particleScale]);
+    // Under heavy traffic, cap discrete packets below 120 and express intensity via lane density glow
+    const effectiveCap = heavyTrafficGlow ? 64 : MAX_FLOW_PARTICLES;
+    const baseline = 10 + Math.min(24, Math.round(total / 12));
+    const rateBoost = Math.round(Math.min(18, requestRate) * 2.2);
+    const raw = Math.max(6, Math.min(effectiveCap, baseline + rateBoost));
+    return Math.max(4, Math.min(effectiveCap, Math.round(raw * budget.particleScale)));
+  }, [total, requestRate, focusedLane, budget.particleScale, heavyTrafficGlow]);
 
   const hasLiveWork =
     requestRate > 0.08 ||
@@ -223,6 +237,7 @@ export function RequestFlowDiagram({
 
     const palette = lanes.map((l) => resolveCssColor(l.colorCssVar, "#7c5cff"));
     const amber = resolveCssColor("--color-accent-amber", "#fbbf24");
+    const rose = resolveCssColor("--color-status-danger", "#fb7185");
     const whiteGlow = resolveCssColor("--color-text-primary", "#f4f0ff");
 
     const weights = lanes.map((l) => Math.max(0.05, l.fraction));
@@ -241,17 +256,23 @@ export function RequestFlowDiagram({
     };
 
     const blockShare = total > 0 ? Math.min(0.35, blocked / total) : 0;
+    const errorShare = total > 0 ? Math.min(0.25, errors / total) : 0;
     const particles: Particle[] = [];
 
-    const spawnFromSpec = (laneIdx: number, isBlocked: boolean, randomT: boolean): Particle => {
-      const isCache = lanes[laneIdx]?.key === "cache" && !isBlocked;
+    const spawnFromSpec = (
+      laneIdx: number,
+      isBlocked: boolean,
+      randomT: boolean,
+      isError = false,
+    ): Particle => {
+      const isCache = lanes[laneIdx]?.key === "cache" && !isBlocked && !isError;
       return {
         t: randomT ? Math.random() : 0,
-        speed: isCache ? 0.62 + Math.random() * 0.2 : 0.44 + Math.random() * 0.18,
+        speed: isCache ? 0.62 + Math.random() * 0.2 : isError ? 0.36 + Math.random() * 0.12 : 0.44 + Math.random() * 0.18,
         laneIdx,
-        kind: isCache ? "cache" : isBlocked ? "block" : "model",
-        color: isBlocked ? amber : palette[laneIdx] ?? whiteGlow,
-        size: isCache ? 2.8 : isBlocked ? 3.2 : 2.5,
+        kind: isCache ? "cache" : isBlocked ? "block" : isError ? "error" : "model",
+        color: isBlocked ? amber : isError ? rose : palette[laneIdx] ?? whiteGlow,
+        size: isCache ? 2.8 : isBlocked ? 3.2 : isError ? 2.9 : 2.5,
       };
     };
 
@@ -263,7 +284,7 @@ export function RequestFlowDiagram({
         0,
         lanes.findIndex((l) => l.key === next.laneKey),
       );
-      const p = spawnFromSpec(matchedIdx, next.isBlock, false);
+      const p = spawnFromSpec(matchedIdx, next.isBlock, false, Boolean(next.isError));
       p.t = -(particles.length * 0.018);
       particles.push(p);
     }
@@ -272,7 +293,8 @@ export function RequestFlowDiagram({
     while (particles.length < steadyTarget && particles.length < MAX_FLOW_PARTICLES) {
       const laneIdx = pickLane();
       const isBlocked = lanes[laneIdx]?.key !== "cache" && Math.random() < blockShare;
-      particles.push(spawnFromSpec(laneIdx, isBlocked, true));
+      const isError = !isBlocked && lanes[laneIdx]?.key !== "cache" && Math.random() < errorShare;
+      particles.push(spawnFromSpec(laneIdx, isBlocked, true, isError));
     }
 
     if (particles.length === 0) {
@@ -307,7 +329,7 @@ export function RequestFlowDiagram({
             0,
             lanes.findIndex((l) => l.key === next.laneKey),
           );
-          particles.push(spawnFromSpec(matchedIdx, next.isBlock, false));
+          particles.push(spawnFromSpec(matchedIdx, next.isBlock, false, Boolean(next.isError)));
         }
 
         const wantContinuous = requestRate > 0.08 || focusedLane !== null;
@@ -319,7 +341,9 @@ export function RequestFlowDiagram({
             if (wantContinuous && particles.length <= steadyTarget) {
               const laneIdx = pickLane();
               const isBlocked = lanes[laneIdx]?.key !== "cache" && Math.random() < blockShare;
-              particles[i] = spawnFromSpec(laneIdx, isBlocked, false);
+              const isError =
+                !isBlocked && lanes[laneIdx]?.key !== "cache" && Math.random() < errorShare;
+              particles[i] = spawnFromSpec(laneIdx, isBlocked, false, isError);
             } else {
               particles.splice(i, 1);
             }
@@ -350,7 +374,17 @@ export function RequestFlowDiagram({
           ctx.arc(cx, cy, p.size, 0, Math.PI * 2);
           ctx.fill();
 
-          if (p.kind === "block" && p.t >= 0.3 && p.t <= 0.44) {
+          if (p.kind === "error" && p.t >= 0.35) {
+            ctx.globalAlpha = fadeEdge * 0.72;
+            ctx.strokeStyle = rose;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(cx - 4, cy - 4);
+            ctx.lineTo(cx + 4, cy + 4);
+            ctx.moveTo(cx + 4, cy - 4);
+            ctx.lineTo(cx - 4, cy + 4);
+            ctx.stroke();
+          } else if (p.kind === "block" && p.t >= 0.3 && p.t <= 0.44) {
             ctx.globalAlpha = 0.55;
             ctx.strokeStyle = amber;
             ctx.lineWidth = 1.5;
@@ -384,6 +418,7 @@ export function RequestFlowDiagram({
     total,
     lanes,
     blocked,
+    errors,
     requestRate,
     targetCount,
     focusedLane,
@@ -448,6 +483,7 @@ export function RequestFlowDiagram({
 
       <div
         className={[styles.stage, variant === "hero" ? styles.stageHero : ""].filter(Boolean).join(" ")}
+        data-flow-density-glow={heavyTrafficGlow ? "true" : "false"}
         data-flow-mode={flowMode}
         data-particle-cap={MAX_FLOW_PARTICLES}
         data-testid="request-flow-diagram"
@@ -497,6 +533,16 @@ export function RequestFlowDiagram({
             const strokeW = 1.6 + Math.min(4.4, lane.fraction * 5);
             return (
               <g key={lane.key} opacity={isDimmed ? 0.25 : 1}>
+                {heavyTrafficGlow && lane.count > 0 && (
+                  <path
+                    d={lane.pathD}
+                    fill="none"
+                    opacity={Math.min(0.42, 0.16 + lane.fraction * 0.3)}
+                    stroke={lane.colorCssVar}
+                    strokeLinecap="round"
+                    strokeWidth={strokeW + 6}
+                  />
+                )}
                 <path
                   className={styles.lanePath}
                   d={lane.pathD}

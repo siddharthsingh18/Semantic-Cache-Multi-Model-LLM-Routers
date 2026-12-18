@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resampleSeries } from "../lib/useMorphValues";
 import { CacheHeatStrip } from "./CacheHeatStrip";
 import { CostChart } from "./CostChart";
 import { LatencyHistogram } from "./LatencyHistogram";
@@ -121,7 +122,7 @@ describe("Charts suite", () => {
     );
   });
 
-  it("RequestFlowDiagram adapts to configured backend tiers, enforces 200-particle cap, and goes static under reduced motion", () => {
+  it("RequestFlowDiagram adapts to configured backend tiers, enforces 120-particle cap + heavy density glow, and goes static under reduced motion", () => {
     const customTiers = [
       {
         key: "fast",
@@ -150,8 +151,11 @@ describe("Charts suite", () => {
       />,
     );
     const stage = screen.getByTestId("request-flow-diagram");
+    expect(MAX_FLOW_PARTICLES).toBe(120);
     expect(stage).toHaveAttribute("data-particle-cap", String(MAX_FLOW_PARTICLES));
+    expect(stage).toHaveAttribute("data-flow-density-glow", "true");
     expect(stage).toHaveAttribute("data-flow-mode", "active");
+    expect(resampleSeries([0, 10], 5)).toEqual([0, 2.5, 5, 7.5, 10]);
     expect(screen.getByRole("button", { name: /Fast: 20/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Reasoner: 10/i })).toBeInTheDocument();
     expect(screen.getByRole("table", { name: "Request flow lanes" })).toBeInTheDocument();
