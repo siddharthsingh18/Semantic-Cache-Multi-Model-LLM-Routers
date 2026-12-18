@@ -9,6 +9,16 @@ export const statsEmptySchema = z.object({
   n: z.literal(0),
 });
 
+export const accuracyEstimateSchema = z.object({
+  estimate: z.number().nullable(),
+  sample_size: z.number(),
+  ci95: z.tuple([z.number(), z.number()]).nullable(),
+  estimated: z.boolean().optional(),
+  daily_spend_usd: z.number().optional(),
+  label: z.string().optional(),
+});
+export type AccuracyEstimate = z.infer<typeof accuracyEstimateSchema>;
+
 export const statsPopulatedSchema = z.object({
   n: z.number(),
   cost: z.number(),
@@ -20,6 +30,7 @@ export const statsPopulatedSchema = z.object({
   p50: z.number(),
   p95: z.number(),
   accuracy: z.number().nullable(),
+  accuracy_estimate: accuracyEstimateSchema.nullable().optional(),
   split: z.record(z.string(), z.number()),
   wrong_cache_hits: z.number().nullable(),
   blocked: z.number(),
@@ -85,9 +96,13 @@ export type GatewayTierConfig = z.infer<typeof gatewayTierConfigSchema>;
 
 export const gatewayConfigSchema = z.object({
   mode: z.string(),
+  policy: z.string().optional(),
+  router_experimental: z.boolean().optional(),
   guard: z.boolean().nullable(),
   cache_threshold: z.number().nullable(),
   router_threshold: z.number(),
+  embedder_name: z.string().optional(),
+  embedder_version: z.string().optional(),
   tiers: z.array(gatewayTierConfigSchema),
 });
 export type GatewayConfigResponse = z.infer<typeof gatewayConfigSchema>;
