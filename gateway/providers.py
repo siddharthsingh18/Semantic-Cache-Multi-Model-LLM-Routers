@@ -25,6 +25,7 @@ class Completion:
     finish_reason: str = "stop"
     model: str = ""
     tokens_estimated: bool = False
+    mean_logprob: float | None = None
 
 
 @dataclass(frozen=True)
@@ -139,6 +140,8 @@ class OllamaProvider:
                 options["num_predict"] = params["max_tokens"]
         if options:
             payload["options"] = options
+        if params and params.get("logprobs"):
+            payload["logprobs"] = True
         return payload
 
     async def complete(
@@ -155,6 +158,12 @@ class OllamaProvider:
         in_tok = data.get("prompt_eval_count")
         out_tok = data.get("eval_count")
         estimated = in_tok is None or out_tok is None
+        raw_lps = data.get("logprobs")
+        mean_lp: float | None = None
+        if isinstance(raw_lps, list) and raw_lps:
+            vals = [float(item["logprob"]) for item in raw_lps if isinstance(item, dict) and "logprob" in item]
+            if vals:
+                mean_lp = float(sum(vals) / len(vals))
         return Completion(
             text=text,
             input_tokens=int(in_tok) if in_tok is not None else _estimate_messages_tokens(messages),
@@ -163,6 +172,7 @@ class OllamaProvider:
             finish_reason=str(data.get("done_reason") or "stop"),
             model=str(data.get("model") or self.model),
             tokens_estimated=estimated,
+            mean_logprob=mean_lp,
         )
 
     async def stream(

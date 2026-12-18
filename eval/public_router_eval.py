@@ -93,42 +93,50 @@ def score_gsm8k(response_text: str, gold_answer: str) -> tuple[bool, str | None]
     return pred == gold_norm, pred
 
 
-def score_mmlu(response_text: str, gold_letter: str) -> tuple[bool, str | None]:
-    """Extract final A/B/C/D answer letter from MMLU completion and compare against gold."""
+def score_mcq(response_text: str, gold_letter: str, letters: str = "ABCDE") -> tuple[bool, str | None]:
+    """Extract final multiple-choice answer letter (A-D or A-E) and compare against gold."""
     gold = str(gold_letter).strip().upper()
-    explicit = re.findall(r"(?i)\b(?:answer|choice|option)\s*(?:is|:)?\s*\(?([A-D])\)?\b", response_text)
+    cls = f"[{letters}]"
+    explicit = re.findall(rf"(?i)\b(?:answer|choice|option)\s*(?:is|:)?\s*\(?({cls})\)?\b", response_text)
     if explicit:
         pred = explicit[-1].upper()
         return pred == gold, pred
 
     lines = [ln.strip() for ln in response_text.splitlines() if ln.strip()]
     for ln in reversed(lines):
-        m_full = re.fullmatch(r"\(?([A-D])\)?[.)]?", ln, flags=re.IGNORECASE)
+        m_full = re.fullmatch(rf"\(?({cls})\)?[.)]?", ln, flags=re.IGNORECASE)
         if m_full:
             pred = m_full.group(1).upper()
             return pred == gold, pred
-        m_paren = re.findall(r"\(([A-D])\)", ln, flags=re.IGNORECASE)
+        m_paren = re.findall(rf"\(({cls})\)", ln, flags=re.IGNORECASE)
         if m_paren:
             pred = m_paren[-1].upper()
             return pred == gold, pred
 
-    lead = re.match(r"^\s*\(?([A-D])\)?[.):\s]", response_text, flags=re.IGNORECASE)
+    lead = re.match(rf"^\s*\(?({cls})\)?[.):\s]", response_text, flags=re.IGNORECASE)
     if lead:
         pred = lead.group(1).upper()
         return pred == gold, pred
 
-    any_letter = re.findall(r"\b([A-D])\b", response_text)
+    any_letter = re.findall(rf"\b({cls})\b", response_text)
     if not any_letter:
         return False, None
     pred = any_letter[-1].upper()
     return pred == gold, pred
 
 
+def score_mmlu(response_text: str, gold_letter: str) -> tuple[bool, str | None]:
+    """Extract final A/B/C/D answer letter from MMLU completion and compare against gold."""
+    return score_mcq(response_text, gold_letter, letters="ABCD")
+
+
 def score_response(source: str, response_text: str, gold: str) -> tuple[bool, str | None]:
     if source == "gsm8k":
         return score_gsm8k(response_text, gold)
     if source == "mmlu":
-        return score_mmlu(response_text, gold)
+        return score_mcq(response_text, gold, letters="ABCD")
+    if source in ("commonsense_qa", "ai2_arc"):
+        return score_mcq(response_text, gold, letters="ABCDE")
     raise ValueError(f"Unsupported public dataset source: {source}")
 
 
