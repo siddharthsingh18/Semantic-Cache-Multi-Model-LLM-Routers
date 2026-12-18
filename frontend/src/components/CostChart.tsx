@@ -3,7 +3,7 @@ import { formatUsd } from "../lib/format";
 import { type GatewayChartEvent, useGatewayEvents } from "../lib/gatewayEvents";
 import { useContainerWidth } from "../lib/useContainerWidth";
 import { useReducedMotion } from "../lib/useMediaQuery";
-import { useMorphNumbers } from "../lib/useMorphValues";
+import { resampleSeries, useMorphNumbers } from "../lib/useMorphValues";
 import { ChartEmptyGuide } from "./ChartEmptyGuide";
 import styles from "./Charts.module.css";
 import { ErrorState } from "./ErrorState";
@@ -22,6 +22,7 @@ export interface CostChartProps {
 
 const HEIGHT = 232;
 const PAD = { top: 24, right: 112, bottom: 32, left: 56 };
+const MORPH_SAMPLES = 48;
 
 function eventColor(kind: GatewayChartEvent["kind"]): string {
   switch (kind) {
@@ -58,23 +59,66 @@ export function CostChart({
   const [hoveredSeries, setHoveredSeries] = useState<"gateway" | "baseline" | null>(null);
   const [activeEventId, setActiveEventId] = useState<string | null>(null);
   const [pulseSeq, setPulseSeq] = useState(0);
+  const [freshArriveActive, setFreshArriveActive] = useState(false);
   const prevLenRef = useRef(0);
+  const arriveTimerRef = useRef<number | null>(null);
+  const hoverTimerRef = useRef<number | null>(null);
 
   const count = Math.min(cumCost.length, cumBase.length);
-  const rawFinalCost = count > 0 ? cumCost[count - 1] : 0;
-  const rawFinalBase = count > 0 ? cumBase[count - 1] : 0;
-  const morphedTotals = useMorphNumbers(
-    "cost-chart-morph",
-    [rawFinalCost, rawFinalBase],
-    reducedMotion,
+  const plotW = Math.max(120, width - PAD.left - PAD.right);
+  const plotH = HEIGHT - PAD.top - PAD.bottom;
+
+  const resampledCost = useMemo(
+    () => (count > 0 ? resampleSeries(cumCost.slice(0, count), MORPH_SAMPLES) : []),
+    [cumCost, count],
   );
+  const resampledBase = useMemo(
+    () => (count > 0 ? resampleSeries(cumBase.slice(0, count), MORPH_SAMPLES) : []),
+    [cumBase, count],
+  );
+
+  const rawMax = Math.max(
+    0.0001,
+    ...cumBase.slice(0, count),
+    ...cumCost.slice(0, count),
+  );
+  const morphedCostCurve = useMorphNumbers("cost-chart-cost", resampledCost, reducedMotion, {
+    minRelChange: 0.01,
+    valueToPxScale: plotH / rawMax,
+    minPxChange: 1,
+  });
+  const morphedBaseCurve = useMorphNumbers("cost-chart-base", resampledBase, reducedMotion, {
+    minRelChange: 0.01,
+    valueToPxScale: plotH / rawMax,
+    minPxChange: 1,
+  });
+
+  const targetXhairNorm = count > 1 && activeIdx !== null ? activeIdx / (count - 1) : 1;
+  const [morphedXhairNorm] = useMorphNumbers("cost-chart-xhair", [targetXhairNorm], reducedMotion, {
+    minRelChange: 0.002,
+    valueToPxScale: plotW,
+    minPxChange: 1,
+  });
 
   useEffect(() => {
     if (!reducedMotion && count > prevLenRef.current && prevLenRef.current > 0) {
       setPulseSeq((s) => s + 1);
+      setFreshArriveActive(true);
+      if (arriveTimerRef.current !== null) window.clearTimeout(arriveTimerRef.current);
+      arriveTimerRef.current = window.setTimeout(() => {
+        setFreshArriveActive(false);
+        arriveTimerRef.current = null;
+      }, 880);
     }
     prevLenRef.current = count;
   }, [count, reducedMotion]);
+
+  useEffect(() => {
+    return () => {
+      if (arriveTimerRef.current !== null) window.clearTimeout(arriveTimerRef.current);
+      if (hoverTimerRef.current !== null) window.clearTimeout(hoverTimerRef.current);
+    };
+  }, []);
 
   const visibleEvents = useMemo(() => {
     if (count === 0) return [];
@@ -123,44 +167,38 @@ export function CostChart({
     );
   }
 
-  const plotW = Math.max(120, width - PAD.left - PAD.right);
-  const plotH = HEIGHT - PAD.top - PAD.bottom;
-  const morphedTailCost = count > 0 ? Math.max(0, morphedTotals[0] ?? rawFinalCost) : 0;
-  const morphedTailBase = count > 0 ? Math.max(0, morphedTotals[1] ?? rawFinalBase) : 0;
-  const maxVal = Math.max(
-    0.0001,
-    ...cumBase.slice(0, count),
-    ...cumCost.slice(0, count),
-    morphedTailBase,
-    morphedTailCost,
-  );
+  const costCurve = morphedCostCurve.length === MORPH_SAMPLES ? morphedCostCurve : resampledCost;
+  const baseCurve = morphedBaseCurve.length === MORPH_SAMPLES ? morphedBaseCurve : resampledBase;
+  const curveLen = costCurve.length;
+  const maxVal = Math.max(0.0001, ...baseCurve, ...costCurve, rawMax);
 
   const xAt = (idx: number) =>
     count <= 1 ? PAD.left + plotW : PAD.left + (idx / (count - 1)) * plotW;
+  const xNorm = (normIdx: number) => PAD.left + (normIdx / Math.max(1, curveLen - 1)) * plotW;
   const yAt = (val: number) => PAD.top + plotH - (val / maxVal) * plotH;
 
-  const costPoints = cumCost
-    .slice(0, count)
-    .map((v, i) => `${xAt(i).toFixed(1)},${yAt(i === count - 1 ? morphedTailCost : v).toFixed(1)}`);
-  const basePoints = cumBase
-    .slice(0, count)
-    .map((v, i) => `${xAt(i).toFixed(1)},${yAt(i === count - 1 ? morphedTailBase : v).toFixed(1)}`);
+  const costPoints = costCurve.map((v, i) => `${xNorm(i).toFixed(1)},${yAt(Math.max(0, v)).toFixed(1)}`);
+  const basePoints = baseCurve.map((v, i) => `${xNorm(i).toFixed(1)},${yAt(Math.max(0, v)).toFixed(1)}`);
   const costPath =
     count === 1
-      ? `M ${PAD.left.toFixed(1)},${yAt(0).toFixed(1)} L ${costPoints[0]}`
+      ? `M ${PAD.left.toFixed(1)},${yAt(0).toFixed(1)} L ${costPoints[curveLen - 1]}`
       : `M ${costPoints.join(" L ")}`;
   const basePath =
     count === 1
-      ? `M ${PAD.left.toFixed(1)},${yAt(0).toFixed(1)} L ${basePoints[0]}`
+      ? `M ${PAD.left.toFixed(1)},${yAt(0).toFixed(1)} L ${basePoints[curveLen - 1]}`
       : `M ${basePoints.join(" L ")}`;
+  const trailPath =
+    curveLen >= 5 ? `M ${costPoints.slice(curveLen - 5).join(" L ")}` : costPath;
   const areaPath =
     count === 1
-      ? `${costPath} L ${xAt(0).toFixed(1)},${(PAD.top + plotH).toFixed(1)} L ${PAD.left.toFixed(1)},${(PAD.top + plotH).toFixed(1)} Z`
-      : `${costPath} L ${xAt(count - 1).toFixed(1)},${(PAD.top + plotH).toFixed(1)} L ${xAt(0).toFixed(1)},${(PAD.top + plotH).toFixed(1)} Z`;
+      ? `${costPath} L ${(PAD.left + plotW).toFixed(1)},${(PAD.top + plotH).toFixed(1)} L ${PAD.left.toFixed(1)},${(PAD.top + plotH).toFixed(1)} Z`
+      : `${costPath} L ${(PAD.left + plotW).toFixed(1)},${(PAD.top + plotH).toFixed(1)} L ${PAD.left.toFixed(1)},${(PAD.top + plotH).toFixed(1)} Z`;
 
   const displayIdx = activeIdx !== null ? Math.min(count - 1, activeIdx) : count - 1;
+  const xhairX = activeIdx !== null ? PAD.left + (morphedXhairNorm ?? targetXhairNorm) * plotW : xAt(displayIdx);
   const finalCost = cumCost[count - 1];
   const finalBase = cumBase[count - 1];
+  const liveEndVal = costCurve[curveLen - 1] ?? finalCost;
   const dimGateway = hoveredSeries === "baseline";
   const dimBaseline = hoveredSeries === "gateway";
 
@@ -218,13 +256,19 @@ export function CostChart({
           className={styles.svg}
           onKeyDown={handleKeyDown}
           onMouseLeave={() => {
+            if (hoverTimerRef.current !== null) window.clearTimeout(hoverTimerRef.current);
             setActiveIdx(null);
           }}
           onMouseMove={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
             const relX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * width - PAD.left;
             const norm = Math.min(1, Math.max(0, relX / plotW));
-            setActiveIdx(Math.round(norm * (count - 1)));
+            const targetSample = Math.round(norm * (count - 1));
+            if (hoverTimerRef.current !== null) window.clearTimeout(hoverTimerRef.current);
+            hoverTimerRef.current = window.setTimeout(() => {
+              setActiveIdx(targetSample);
+              hoverTimerRef.current = null;
+            }, 16);
           }}
           role="img"
           tabIndex={0}
@@ -284,28 +328,39 @@ export function CostChart({
 
           <line
             className={styles.markerLineP50}
-            x1={xAt(displayIdx)}
-            x2={xAt(displayIdx)}
+            x1={xhairX}
+            x2={xhairX}
             y1={PAD.top}
             y2={PAD.top + plotH}
           />
-          {!reducedMotion && pulseSeq > 0 && (
-            <circle
-              className={`${styles.liveHeadRing} ${styles.liveHeadPulse}`}
-              cx={endX}
-              cy={yAt(finalCost)}
-              key={pulseSeq}
-              r={7}
-            />
+          {!reducedMotion && freshArriveActive && pulseSeq > 0 && (
+            <g className={styles.liveHeadTrail} key={pulseSeq}>
+              <path
+                className={styles.liveTrailPath}
+                d={trailPath}
+              />
+              <circle
+                className={`${styles.liveHeadRing} ${styles.liveHeadPulse}`}
+                cx={endX}
+                cy={yAt(liveEndVal)}
+                r={7}
+              />
+              <circle
+                cx={endX}
+                cy={yAt(liveEndVal)}
+                fill="var(--color-accent-teal)"
+                r={5.2}
+              />
+            </g>
           )}
           <circle
-            cx={xAt(displayIdx)}
+            cx={xhairX}
             cy={yAt(cumCost[displayIdx])}
             fill="var(--color-accent-teal)"
             r={4.5}
           />
           <circle
-            cx={xAt(displayIdx)}
+            cx={xhairX}
             cy={yAt(cumBase[displayIdx])}
             fill="var(--color-text-muted)"
             r={3.5}

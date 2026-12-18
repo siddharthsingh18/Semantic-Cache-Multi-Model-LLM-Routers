@@ -132,6 +132,7 @@
   stroke: var(--color-text-muted);
   stroke-width: 2;
   stroke-dasharray: 5 5;
+  transition: opacity var(--duration-tap) var(--ease-out-expo);
 }
 
 .costLine {
@@ -164,8 +165,31 @@
   transform-origin: center;
 }
 
+.liveHeadTrail {
+  pointer-events: none;
+  animation: liveTrailFade 880ms var(--ease-out-expo) both;
+}
+
+.liveTrailPath {
+  fill: none;
+  stroke: var(--color-accent-teal);
+  stroke-width: 4;
+  stroke-linecap: round;
+  opacity: 0.45;
+  filter: drop-shadow(0 0 6px var(--color-accent-teal));
+}
+
 .liveHeadPulse {
   animation: liveHeadPulse 700ms var(--ease-out-expo) 1;
+}
+
+@keyframes liveTrailFade {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 .frostedTooltip {
