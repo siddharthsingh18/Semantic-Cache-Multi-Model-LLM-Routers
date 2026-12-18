@@ -168,3 +168,87 @@ void main() {
 }
 `;
 
+
+export const ORB_FRAG_GLSL3 = `#version 300 es
+precision highp float;
+
+in float vFresnel;
+in float vDepth;
+in float vNoise;
+in float vCrack;
+in float vPassAlpha;
+in vec4 vRipple;
+in vec3 vWorldNormal;
+
+uniform float uTime;
+uniform float uHitBias;
+uniform float uSwell;
+uniform float uErrorDim;
+uniform float uRimStrength;
+uniform float uDensityGain;
+uniform vec3 uLightDir;
+uniform vec3 uViolet;
+uniform vec3 uMagenta;
+uniform vec3 uTeal;
+uniform vec3 uIndigo;
+uniform vec3 uAmber;
+
+out vec4 fragColor;
+
+vec3 cosinePalette(float t) {
+  vec3 a = vec3(0.55, 0.44, 0.72);
+  vec3 b = vec3(0.32, 0.34, 0.28);
+  vec3 c = vec3(1.0, 1.0, 1.0);
+  vec3 d = vec3(0.76, 0.24, 0.45);
+  return a + b * cos(6.28318 * (c * t + d));
+}
+
+vec3 sampleThemePalette(float t) {
+  float s = fract(t) * 4.0;
+  if (s < 1.0) return mix(uViolet, uMagenta, s);
+  if (s < 2.0) return mix(uMagenta, uTeal, s - 1.0);
+  if (s < 3.0) return mix(uTeal, uIndigo, s - 2.0);
+  return mix(uIndigo, uViolet, s - 3.0);
+}
+
+void main() {
+  float dist = length(gl_PointCoord - vec2(0.5));
+  float alpha = smoothstep(0.5, 0.0, dist);
+  alpha *= alpha;
+  if (alpha <= 0.002) discard;
+
+  float ripEnergy = vRipple.x + vRipple.y + vRipple.z;
+  float t = fract(vNoise * 0.6 + vFresnel * 0.8 + uTime * 0.02 + ripEnergy * 0.3 + uHitBias * 0.25);
+
+  vec3 themeCol = sampleThemePalette(t);
+  vec3 thinFilm = cosinePalette(t + 0.14);
+  vec3 baseCol = mix(themeCol, thinFilm, 0.28);
+
+  // High saturation concentrated toward the rim; deeper translucent liquid core
+  float luma = dot(baseCol, vec3(0.299, 0.587, 0.114));
+  vec3 mutedCore = mix(vec3(luma * 0.48), baseCol * 0.68, 0.42);
+  vec3 col = mix(mutedCore, baseCol * 1.12, smoothstep(0.08, 0.85, vFresnel));
+
+  // Cool teal/blue highlight streak from moving light direction
+  vec3 lDir = normalize(uLightDir);
+  float spec = pow(max(0.0, dot(normalize(vWorldNormal), lDir)), 10.0);
+  col += mix(uTeal, vec3(0.68, 0.88, 1.0), 0.42) * spec * (0.28 + 0.45 * vFresnel);
+  col = mix(col, mix(uMagenta, uTeal, 0.45) * 1.25, clamp(vFresnel * uRimStrength * 0.38, 0.0, 0.72));
+
+  // Hit-rate teal bias (capped at 25%) & event reaction channels
+  col = mix(col, uTeal * 1.05, clamp(uHitBias, 0.0, 0.25) * 0.55);
+  col += uTeal * vRipple.x * 1.15;
+  col += uAmber * (vCrack * 1.35 + vRipple.y * 0.95);
+  col += uViolet * vRipple.z * 0.95;
+  col += mix(uTeal, uMagenta, 0.5) * vRipple.w * 0.55;
+  col = mix(col, uIndigo * 1.1, clamp(uSwell * 0.42, 0.0, 0.42));
+  col = mix(col, vec3(0.92, 0.32, 0.46), clamp(uErrorDim, 0.0, 0.55));
+  col *= 1.0 - clamp(uErrorDim, 0.0, 0.4) * 0.45;
+
+  // Soft filmic shoulder + calibrated per-point gain prevents clipped pure-white additive blowouts
+  col = col / (vec3(1.0) + col * 0.65);
+  float ptAlpha = alpha * vPassAlpha * uDensityGain * (0.045 + 0.105 * vDepth + 0.135 * vFresnel * uRimStrength + (ripEnergy + vCrack) * 0.11);
+  ptAlpha = clamp(ptAlpha, 0.0, 0.78);
+  fragColor = vec4(col * ptAlpha, ptAlpha);
+}
+`;
