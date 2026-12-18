@@ -1,7 +1,6 @@
 import { useId, useRef, useState } from "react";
 import { formatDurationMs } from "../lib/format";
 import { useContainerWidth } from "../lib/useContainerWidth";
-import { useReducedMotion } from "../lib/useMediaQuery";
 import { ChartEmptyGuide } from "./ChartEmptyGuide";
 import styles from "./Charts.module.css";
 import { ErrorState } from "./ErrorState";
@@ -74,7 +73,6 @@ export function LatencyHistogram({
 }: LatencyHistogramProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const width = useContainerWidth(wrapRef, 520);
-  const reducedMotion = useReducedMotion();
   const uid = useId();
   const [focusedBucket, setFocusedBucket] = useState<number | null>(null);
   const [hoveredMarker, setHoveredMarker] = useState<"p50" | "p95" | null>(null);
@@ -201,13 +199,7 @@ export function LatencyHistogram({
               <g key={LABELS[idx]}>
                 <rect
                   aria-label={`${LABELS[idx]}: ${String(count)} requests`}
-                  className={[
-                    styles.bar,
-                    barClassForBucket(idx),
-                    !reducedMotion ? styles.animateBar : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
+                  className={[styles.bar, barClassForBucket(idx)].filter(Boolean).join(" ")}
                   fill={barGrad}
                   height={Math.max(2, barH)}
                   onBlur={() => {
@@ -343,7 +335,7 @@ export function LatencyHistogram({
           }}
           type="button"
         >
-          <span style={{ color: "var(--color-status-guard)", display: "inline-flex" }}>
+          <span style={{ color: "var(--color-text-muted)", display: "inline-flex" }}>
             <SemanticShape kind="guard" size={12} />
           </span>
           <span>p95 ({formatDurationMs(p95)})</span>
@@ -356,23 +348,25 @@ export function LatencyHistogram({
         </div>
       )}
 
-      <table className="srOnly">
-        <caption>Latency histogram buckets</caption>
-        <thead>
-          <tr>
-            <th>Bucket</th>
-            <th>Count</th>
-          </tr>
-        </thead>
-        <tbody>
-          {LABELS.map((label, idx) => (
-            <tr key={label}>
-              <td>{label}</td>
-              <td>{counts[idx]}</td>
+      <div className="srOnly">
+        <table>
+          <caption>Latency histogram buckets</caption>
+          <thead>
+            <tr>
+              <th>Bucket</th>
+              <th>Count</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {LABELS.map((label, idx) => (
+              <tr key={label}>
+                <td>{label}</td>
+                <td>{counts[idx]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </GlassCard>
   );
 }

@@ -25,87 +25,45 @@
 }
 
 .violet {
-  top: -18%;
-  left: -12%;
-  width: 62vw;
-  height: 62vw;
-  max-width: 780px;
-  max-height: 780px;
-  min-width: 340px;
-  min-height: 340px;
+  top: -22%;
+  left: -14%;
+  width: 58vw;
+  height: 58vw;
+  max-width: 720px;
+  max-height: 720px;
+  min-width: 320px;
+  min-height: 320px;
   background: radial-gradient(circle at 40% 40%, var(--color-aurora-primary), transparent 68%);
-  opacity: 0.24;
-  animation: driftViolet var(--duration-aurora-a) var(--ease-out-expo) infinite alternate;
+  opacity: 0.16;
 }
 
 .magenta {
   top: 12%;
-  right: -16%;
-  width: 56vw;
-  height: 56vw;
-  max-width: 720px;
-  max-height: 720px;
-  min-width: 300px;
-  min-height: 300px;
+  right: -18%;
+  width: 52vw;
+  height: 52vw;
+  max-width: 680px;
+  max-height: 680px;
+  min-width: 280px;
+  min-height: 280px;
   background: radial-gradient(circle at 55% 45%, var(--color-aurora-secondary), transparent 70%);
-  opacity: 0.16;
-  animation: driftMagenta var(--duration-aurora-b) var(--ease-out-expo) infinite alternate;
+  opacity: 0.08;
 }
 
 .teal {
-  bottom: -24%;
+  bottom: -26%;
   left: 18%;
-  width: 58vw;
-  height: 58vw;
-  max-width: 740px;
-  max-height: 740px;
-  min-width: 320px;
-  min-height: 320px;
+  width: 56vw;
+  height: 56vw;
+  max-width: 700px;
+  max-height: 700px;
+  min-width: 300px;
+  min-height: 300px;
   background: radial-gradient(circle at 50% 50%, var(--color-aurora-tertiary), transparent 70%);
-  opacity: 0.12;
-  animation: driftTeal var(--duration-aurora-c) var(--ease-out-expo) infinite alternate;
+  opacity: 0.1;
 }
 
 .paused .orb,
 .static .orb {
-  animation-play-state: paused;
   will-change: auto;
-}
-
-.static .orb {
-  animation: none;
-}
-
-@keyframes driftViolet {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  100% {
-    transform: translate3d(10vw, 7vh, 0) scale(1.08);
-  }
-}
-
-@keyframes driftMagenta {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  100% {
-    transform: translate3d(-11vw, 9vh, 0) scale(0.94);
-  }
-}
-
-@keyframes driftTeal {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  100% {
-    transform: translate3d(7vw, -9vh, 0) scale(1.06);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .orb {
-    animation: none;
-    will-change: auto;
-  }
 }

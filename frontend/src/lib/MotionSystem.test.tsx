@@ -75,21 +75,21 @@ describe("Motion system", () => {
     }
   });
 
-  it("GlassCard applies 60 ms stagger index when motion is active and omits stagger under reduced motion", () => {
+  it("GlassCard supports pressable interaction without decorative stagger entrance", () => {
     mockMotion(false);
     const { unmount } = render(
-      <GlassCard data-testid="stagger-card" enterIndex={3} pressable>
+      <GlassCard data-testid="stagger-card" pressable>
         Hello
       </GlassCard>,
     );
     const card = screen.getByTestId("stagger-card");
-    expect(card).toHaveAttribute("data-enter-index", "3");
+    expect(card).not.toHaveAttribute("data-enter-index");
     expect(card).toHaveAttribute("data-pressable", "true");
     unmount();
 
     mockMotion(true);
     render(
-      <GlassCard data-testid="stagger-card" enterIndex={3} pressable>
+      <GlassCard data-testid="stagger-card" pressable>
         Hello
       </GlassCard>,
     );

@@ -41,8 +41,7 @@
   max-width: 760px;
   max-height: 760px;
   background: radial-gradient(circle at 40% 40%, var(--color-accent-violet), transparent 68%);
-  opacity: 0.3;
-  animation: floatA 68s var(--ease-out-expo) infinite alternate;
+  opacity: 0.14;
 }
 
 .auroraMagenta {
@@ -53,8 +52,7 @@
   max-width: 700px;
   max-height: 700px;
   background: radial-gradient(circle at 55% 45%, var(--color-accent-magenta), transparent 70%);
-  opacity: 0.22;
-  animation: floatB 80s var(--ease-out-expo) infinite alternate;
+  opacity: 0.08;
 }
 
 .auroraTeal {
@@ -65,26 +63,7 @@
   max-width: 720px;
   max-height: 720px;
   background: radial-gradient(circle at 50% 50%, var(--color-accent-teal), transparent 70%);
-  opacity: 0.16;
-  animation: floatC 90s var(--ease-out-expo) infinite alternate;
-}
-
-@keyframes floatA {
-  to {
-    transform: translate3d(8vw, 6vh, 0) scale(1.06);
-  }
-}
-
-@keyframes floatB {
-  to {
-    transform: translate3d(-9vw, 8vh, 0) scale(0.94);
-  }
-}
-
-@keyframes floatC {
-  to {
-    transform: translate3d(6vw, -8vh, 0) scale(1.05);
-  }
+  opacity: 0.1;
 }
 
 .container {
@@ -249,16 +228,6 @@
 
 .revealLine {
   display: block;
-  transform: translate3d(0, 18px, 0);
-  opacity: 0.1;
-  transition:
-    transform var(--duration-hero) var(--ease-out-expo),
-    opacity var(--duration-hero) var(--ease-out-expo);
-}
-
-.revealLine.isVisible {
-  transform: translate3d(0, 0, 0);
-  opacity: 1;
 }
 
 .heroLead {

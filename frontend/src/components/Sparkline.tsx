@@ -1,7 +1,7 @@
 import { useId } from "react";
 import styles from "./Sparkline.module.css";
 
-export type SparklineTone = "teal" | "violet" | "indigo" | "amber";
+export type SparklineTone = "teal" | "violet" | "indigo" | "amber" | "neutral";
 
 export interface SparklineProps {
   values: number[];
@@ -16,6 +16,7 @@ const STROKE_MAP: Record<SparklineTone, string> = {
   violet: "var(--color-tier-small)",
   indigo: "var(--color-tier-large)",
   amber: "var(--color-status-guard)",
+  neutral: "var(--color-text-muted)",
 };
 
 function downsample(values: number[], maxPoints = 24): number[] {

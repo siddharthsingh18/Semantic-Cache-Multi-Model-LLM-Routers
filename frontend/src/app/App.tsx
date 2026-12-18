@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuroraBackground } from "../components/AuroraBackground";
-import { BrandMark } from "../components/BrandMark";
+import { Spinner } from "../components/Spinner";
 import { GlassCard } from "../components/GlassCard";
 import { Skeleton } from "../components/Skeleton";
 import { OverviewPage } from "../features/overview/OverviewPage";
@@ -39,7 +39,7 @@ function RouteFallback() {
       style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
-        <BrandMark label="Loading Oriel" size={26} />
+        <Spinner size="sm" />
         <Skeleton height="2.25rem" width="14rem" />
       </div>
       <GlassCard tint="violet">

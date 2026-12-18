@@ -635,25 +635,27 @@ export function RequestFlowDiagram({
         })}
       </div>
 
-      <table className="srOnly">
-        <caption>Request flow lanes</caption>
-        <thead>
-          <tr>
-            <th>Lane</th>
-            <th>Requests</th>
-            <th>Share</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lanes.map((lane) => (
-            <tr key={lane.key}>
-              <td>{lane.label}</td>
-              <td>{lane.count}</td>
-              <td>{formatPercent(lane.fraction)}</td>
+      <div className="srOnly">
+        <table>
+          <caption>Request flow lanes</caption>
+          <thead>
+            <tr>
+              <th>Lane</th>
+              <th>Requests</th>
+              <th>Share</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {lanes.map((lane) => (
+              <tr key={lane.key}>
+                <td>{lane.label}</td>
+                <td>{lane.count}</td>
+                <td>{formatPercent(lane.fraction)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 

@@ -27,7 +27,7 @@ function eventColor(kind: GatewayChartEvent["kind"]): string {
     case "replay":
       return "var(--color-accent-violet)";
     case "guard":
-      return "var(--color-status-guard)";
+      return "var(--color-text-muted)";
     case "error_spike":
       return "var(--color-status-danger)";
     case "reset":
@@ -52,7 +52,6 @@ export function CostChart({
   const uid = useId();
   const gradId = `${uid}-area`;
   const strokeGradId = `${uid}-stroke`;
-  const glowFilterId = `${uid}-glow`;
 
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
   const [hoveredSeries, setHoveredSeries] = useState<"gateway" | "baseline" | null>(null);
@@ -217,16 +216,13 @@ export function CostChart({
         >
           <defs>
             <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-tier-cache)" stopOpacity="0.22" />
+              <stop offset="0%" stopColor="var(--color-tier-cache)" stopOpacity="0.11" />
               <stop offset="100%" stopColor="var(--color-tier-cache)" stopOpacity="0" />
             </linearGradient>
             <linearGradient id={strokeGradId} x1="0" x2="1" y1="0" y2="0">
               <stop offset="0%" stopColor="var(--color-tier-cache)" />
               <stop offset="100%" stopColor="var(--color-tier-small)" />
             </linearGradient>
-            <filter height="140%" id={glowFilterId} width="120%" x="-10%" y="-20%">
-              <feGaussianBlur stdDeviation="2.5" />
-            </filter>
           </defs>
 
           <text className={styles.axisUnit} x={PAD.left} y={13}>
@@ -263,19 +259,7 @@ export function CostChart({
             d={basePath}
           />
           <path
-            className={[styles.costGlowLine, dimGateway ? styles.dimmedSeries : ""]
-              .filter(Boolean)
-              .join(" ")}
-            d={costPath}
-            filter={`url(#${glowFilterId})`}
-            stroke={`url(#${strokeGradId})`}
-          />
-          <path
-            className={[
-              styles.costLine,
-              !reducedMotion ? styles.animateStroke : "",
-              dimGateway ? styles.dimmedSeries : "",
-            ]
+            className={[styles.costLine, dimGateway ? styles.dimmedSeries : ""]
               .filter(Boolean)
               .join(" ")}
             d={costPath}
@@ -401,25 +385,27 @@ export function CostChart({
         {activeEvent ? ` · ${activeEvent.label}` : ""}
       </div>
 
-      <table className="srOnly">
-        <caption>Cumulative spend series</caption>
-        <thead>
-          <tr>
-            <th>Sample</th>
-            <th>Gateway cost</th>
-            <th>Baseline cost</th>
-          </tr>
-        </thead>
-        <tbody>
-          {cumCost.slice(0, count).map((c, idx) => (
-            <tr key={idx}>
-              <td>{idx + 1}</td>
-              <td>{formatUsd(c)}</td>
-              <td>{formatUsd(cumBase[idx])}</td>
+      <div className="srOnly">
+        <table>
+          <caption>Cumulative spend series</caption>
+          <thead>
+            <tr>
+              <th>Sample</th>
+              <th>Gateway cost</th>
+              <th>Baseline cost</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {cumCost.slice(0, count).map((c, idx) => (
+              <tr key={idx}>
+                <td>{idx + 1}</td>
+                <td>{formatUsd(c)}</td>
+                <td>{formatUsd(cumBase[idx])}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </GlassCard>
   );
 }

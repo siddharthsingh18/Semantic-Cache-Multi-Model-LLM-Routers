@@ -95,6 +95,7 @@ describe("gatewayOrbShader", () => {
     expect(handle).not.toBeNull();
     expect(drawArrays).toHaveBeenCalled();
 
+    handle?.resume();
     handle?.setQualityTier("low");
     expect(handle?.getQualityTier()).toBe("low");
     expect(onTier).toHaveBeenCalledWith("low");

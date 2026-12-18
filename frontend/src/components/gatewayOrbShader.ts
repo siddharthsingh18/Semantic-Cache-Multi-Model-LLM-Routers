@@ -497,8 +497,6 @@ export function createOrbWebGlShader(
     gl.drawArrays(gl.POINTS, 0, TIER_COUNTS[tier]);
   };
 
-  let lastDrawMs = performance.now();
-
   const loop = (now: number) => {
     if (destroyed || paused) {
       rafId = 0;
@@ -510,22 +508,23 @@ export function createOrbWebGlShader(
       sim.hitPulse > 0.02 ||
       sim.blockPulse > 0.02 ||
       sim.largePulse > 0.02 ||
-      Math.abs(sim.targetX - spring.tiltX) > 0.005 ||
-      Math.abs(sim.targetY - spring.tiltY) > 0.005;
+      Math.abs(sim.targetX - spring.tiltX) > 0.004 ||
+      Math.abs(sim.targetY - spring.tiltY) > 0.004 ||
+      Math.abs(spring.velX) > 0.01 ||
+      Math.abs(spring.velY) > 0.01;
 
-    const minIntervalMs = isActiveMotion ? 0 : 120;
-    if (now - lastDrawMs < minIntervalMs) {
-      rafId = window.requestAnimationFrame(loop);
+    if (!isActiveMotion) {
+      // Settle cleanly at rest (0 idle WebGL rAF loops) until telemetry or pointer wakes it
+      rafId = 0;
       return;
     }
-    lastDrawMs = now;
 
     const rawDeltaMs = now - lastTime;
     const dt = Math.min(0.05, Math.max(0.001, rawDeltaMs / 1000));
     lastTime = now;
 
-    // Auto-adapt quality tier only under active 60 fps load so intentional idle pacing never downgrades
-    if (isActiveMotion && rawDeltaMs > 24) {
+    // Auto-adapt quality tier only under active 60 fps load
+    if (rawDeltaMs > 24) {
       slowFrames += 1;
       calmFrames = 0;
       if (slowFrames >= 30) {
@@ -533,7 +532,7 @@ export function createOrbWebGlShader(
         if (tier === "high") setTier("medium");
         else if (tier === "medium") setTier("low");
       }
-    } else if (isActiveMotion && rawDeltaMs < 18) {
+    } else if (rawDeltaMs < 18) {
       calmFrames += 1;
       slowFrames = 0;
       if (calmFrames >= 240) {
@@ -559,7 +558,6 @@ export function createOrbWebGlShader(
   canvas.addEventListener("webglcontextlost", handleContextLost);
 
   drawFrame(0.016);
-  rafId = window.requestAnimationFrame(loop);
 
   return {
     pause: () => {
@@ -570,7 +568,7 @@ export function createOrbWebGlShader(
       }
     },
     resume: () => {
-      if (!paused || destroyed) return;
+      if (destroyed) return;
       paused = false;
       lastTime = performance.now();
       if (!rafId) {

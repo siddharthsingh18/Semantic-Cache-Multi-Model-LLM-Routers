@@ -100,6 +100,19 @@ function initWelcomeOrb(): void {
   if (reduced) return;
 
   const hoverCapable = window.matchMedia("(hover: hover)").matches;
+  const loop = (now: number) => {
+    const moving =
+      Math.abs(pointer.tx - pointer.cx) > 0.005 || Math.abs(pointer.ty - pointer.cy) > 0.005;
+    if (!isVisible || document.hidden || !moving) {
+      rafId = 0;
+      return;
+    }
+    pointer.cx += (pointer.tx - pointer.cx) * 0.14;
+    pointer.cy += (pointer.ty - pointer.cy) * 0.14;
+    renderFrame(now);
+    rafId = window.requestAnimationFrame(loop);
+  };
+
   if (hoverCapable) {
     window.addEventListener(
       "pointermove",
@@ -108,70 +121,33 @@ function initWelcomeOrb(): void {
         if (rect.width === 0 || rect.height === 0) return;
         pointer.tx = Math.max(-1, Math.min(1, ((ev.clientX - rect.left) / rect.width) * 2 - 1));
         pointer.ty = Math.max(-1, Math.min(1, ((ev.clientY - rect.top) / rect.height) * 2 - 1));
+        if (isVisible && !document.hidden && !rafId) {
+          rafId = window.requestAnimationFrame(loop);
+        }
       },
       { passive: true },
     );
   }
 
-  const loop = (now: number) => {
-    if (!isVisible || document.hidden) {
-      rafId = 0;
-      return;
-    }
-    pointer.cx += (pointer.tx - pointer.cx) * 0.08;
-    pointer.cy += (pointer.ty - pointer.cy) * 0.08;
-    renderFrame(now);
-    rafId = window.requestAnimationFrame(loop);
-  };
-
   const io = new IntersectionObserver((entries) => {
     isVisible = entries[0]?.isIntersecting ?? true;
-    if (isVisible && !document.hidden && !rafId) {
-      rafId = window.requestAnimationFrame(loop);
-    }
   });
   io.observe(canvas);
 
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && isVisible && !rafId) {
-      rafId = window.requestAnimationFrame(loop);
-    }
-  });
-
   window.addEventListener("resize", () => {
     size = sizeCanvas();
+    renderFrame(0);
   });
-
-  rafId = window.requestAnimationFrame(loop);
 }
 
 function initReveals(): void {
-  const lines = Array.from(document.querySelectorAll<HTMLElement>(".revealLine"));
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    lines.forEach((el) => el.classList.add("isVisible"));
-    return;
-  }
-  lines.forEach((el, idx) => {
-    window.setTimeout(() => el.classList.add("isVisible"), 80 + idx * 110);
-  });
+  document.querySelectorAll<HTMLElement>(".revealLine").forEach((el) => el.classList.add("isVisible"));
 }
 
 function initDesktopPointerEffects(): void {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const hoverCapable = window.matchMedia("(hover: hover)").matches;
   if (reduced || !hoverCapable) return;
-
-  document.querySelectorAll<HTMLElement>(".magneticBtn").forEach((btn) => {
-    btn.addEventListener("pointermove", (ev) => {
-      const r = btn.getBoundingClientRect();
-      const dx = Math.max(-6, Math.min(6, ((ev.clientX - r.left) / r.width - 0.5) * 12));
-      const dy = Math.max(-6, Math.min(6, ((ev.clientY - r.top) / r.height - 0.5) * 12));
-      btn.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
-    });
-    btn.addEventListener("pointerleave", () => {
-      btn.style.transform = "";
-    });
-  });
 
   document.querySelectorAll<HTMLElement>(".tiltCard").forEach((card) => {
     card.addEventListener("pointermove", (ev) => {
@@ -184,28 +160,6 @@ function initDesktopPointerEffects(): void {
       card.style.transform = "";
     });
   });
-
-  const parallaxEls = Array.from(document.querySelectorAll<HTMLElement>("[data-parallax]"));
-  if (parallaxEls.length > 0 && window.innerWidth >= 900) {
-    let ticking = false;
-    window.addEventListener(
-      "scroll",
-      () => {
-        if (ticking) return;
-        ticking = true;
-        window.requestAnimationFrame(() => {
-          const y = window.scrollY;
-          for (const el of parallaxEls) {
-            const factor = Number(el.dataset.parallax ?? "0");
-            const offset = Math.max(-28, Math.min(28, -y * factor));
-            el.style.transform = `translate3d(0, ${offset.toFixed(1)}px, 0)`;
-          }
-          ticking = false;
-        });
-      },
-      { passive: true },
-    );
-  }
 }
 
 function initStoryObserver(): void {

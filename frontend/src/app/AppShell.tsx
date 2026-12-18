@@ -11,12 +11,11 @@ import { clearAuthCredentials, useAuthCredentials } from "../lib/authStore";
 import { useConnectionStatus } from "../lib/connectionStore";
 import { toggleDensityMode, toggleRailCollapsed, useDensityMode, useRailCollapsed } from "../lib/densityStore";
 import { getTimeGreeting } from "../lib/format";
-import { syncDocumentTabStatus } from "../lib/favicon";
+import { getRouteTitle, syncDocumentTabStatus } from "../lib/favicon";
 import { triggerHaptic } from "../lib/haptics";
 import { setMoodPreferences, useActiveMoodTheme } from "../lib/moodStore";
 import { setMotionOverride } from "../lib/motionStore";
 import { useHealth } from "../lib/queries";
-import { useStartupSequence } from "../lib/startupSequence";
 import { useGlidingIndicator } from "../lib/useGlidingIndicator";
 import { useTransition } from "../lib/useTransition";
 import styles from "./AppShell.module.css";
@@ -50,7 +49,6 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const { startTransition, reducedMotion } = useTransition();
-  const startup = useStartupSequence();
   const navListRef = useRef<HTMLElement | null>(null);
   const navItemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const hasCreds = Boolean(creds.apiKey.trim() || creds.adminToken.trim());
@@ -576,29 +574,13 @@ export function AppShell() {
     syncDocumentTabStatus({ pathname: location.pathname, state: tabState });
   }, [location.pathname, tabState]);
 
+  const isOverview = location.pathname === "/";
+  const routeContextLabel = isOverview
+    ? getTimeGreeting()
+    : `Oriel / ${getRouteTitle(location.pathname)}`;
+
   return (
-    <div className={styles.layout} data-startup-phase={startup.phase}>
-      {startup.active && (
-        <div
-          aria-live="polite"
-          className={styles.startupBanner}
-          data-testid="startup-sequence"
-          role="status"
-        >
-          <div className={styles.startupPill}>
-            <BrandMark label="Oriel waking up" size={20} />
-            <span>Initializing gateway lens</span>
-            <button
-              aria-label="Skip startup animation"
-              className={styles.startupSkip}
-              onClick={startup.skip}
-              type="button"
-            >
-              Skip
-            </button>
-          </div>
-        </div>
-      )}
+    <div className={styles.layout}>
       <a className={styles.skipLink} href="#main-content">
         Skip to main content
       </a>
@@ -727,7 +709,7 @@ export function AppShell() {
               <BrandMark animate={false} size={16} />
               <span>Oriel · LLM Gateway</span>
             </span>
-            <p className={styles.greeting}>{getTimeGreeting()}</p>
+            <p className={isOverview ? styles.greeting : styles.breadcrumb}>{routeContextLabel}</p>
           </div>
 
           <div className={styles.statusRow}>

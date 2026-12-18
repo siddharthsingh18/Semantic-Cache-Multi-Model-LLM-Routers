@@ -26,7 +26,7 @@ describe("Step 24 micro-interactions", () => {
     vi.restoreAllMocks();
   });
 
-  it("Button applies desktop-only magnetic pull up to 6 px and triggers optional haptic", async () => {
+  it("Button omits decorative magnetic pointer pull and triggers optional haptic", async () => {
     const vibrate = vi.fn(() => true);
     Object.defineProperty(navigator, "vibrate", { configurable: true, value: vibrate });
     Object.defineProperty(window, "matchMedia", {
@@ -53,11 +53,8 @@ describe("Step 24 micro-interactions", () => {
     });
 
     fireEvent.pointerMove(btn, { clientX: 250, clientY: 160, pointerType: "mouse" });
-    expect(btn.style.getPropertyValue("--mag-x")).toBe("6.00px");
-    expect(btn.style.getPropertyValue("--mag-y")).toBe("6.00px");
-
-    fireEvent.pointerLeave(btn);
-    expect(btn.style.getPropertyValue("--mag-x")).toBe("0px");
+    expect(btn.style.getPropertyValue("--mag-x")).toBe("");
+    expect(btn.style.getPropertyValue("--mag-y")).toBe("");
 
     await userEvent.click(btn);
     expect(onClick).toHaveBeenCalledTimes(1);
@@ -116,7 +113,7 @@ describe("Step 24 micro-interactions", () => {
     expect(onChange).toHaveBeenCalledWith("hits");
   });
 
-  it("OdometerCounter exposes clean exact text while rendering digit wheels", () => {
+  it("OdometerCounter exposes clean exact text statically without digit reel duplication", () => {
     Object.defineProperty(window, "matchMedia", {
       configurable: true,
       value: vi.fn(() => ({
@@ -129,7 +126,8 @@ describe("Step 24 micro-interactions", () => {
 
     const { container } = render(<OdometerCounter value="$14.20" />);
     expect(container.textContent).toBe("$14.20");
-    expect(container.querySelectorAll('[data-digit-value="4"]')).toHaveLength(1);
+    expect(container.querySelector('[data-odometer="static"]')).toBeInTheDocument();
+    expect(container.querySelectorAll('[data-digit-value="4"]')).toHaveLength(0);
   });
 
   it("Toast dismisses when swiped horizontally past 64 px", () => {

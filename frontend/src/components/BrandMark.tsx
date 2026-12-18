@@ -1,5 +1,4 @@
 import { useId } from "react";
-import { useReducedMotion } from "../lib/useMediaQuery";
 import styles from "./BrandMark.module.css";
 
 export type BrandMarkVariant = "facet" | "monolith" | "aperture";
@@ -18,13 +17,10 @@ export function BrandMark({
   variant = "facet",
   tone = "gradient",
   size = 32,
-  animate = true,
   label,
   className,
 }: BrandMarkProps) {
   const uid = useId().replace(/:/g, "");
-  const reducedMotion = useReducedMotion();
-  const shouldAnimate = animate && !reducedMotion;
 
   const ringGradId = `oriel-ring-${uid}`;
   const beamCacheId = `oriel-cache-${uid}`;
@@ -39,12 +35,7 @@ export function BrandMark({
   const smallStroke = tone === "gradient" ? `url(#${beamSmallId})` : "currentColor";
   const largeStroke = tone === "gradient" ? `url(#${beamLargeId})` : "currentColor";
 
-  const rootClass = [
-    styles.mark,
-    toneClass,
-    shouldAnimate ? styles.animated : styles.staticMark,
-    className ?? "",
-  ]
+  const rootClass = [styles.mark, toneClass, styles.staticMark, className ?? ""]
     .filter(Boolean)
     .join(" ");
 
@@ -55,7 +46,7 @@ export function BrandMark({
       aria-hidden={label ? undefined : true}
       aria-label={label}
       className={rootClass}
-      data-animate={shouldAnimate ? "true" : "false"}
+      data-animate="false"
       data-tone={tone}
       data-variant={variant}
       fill="none"

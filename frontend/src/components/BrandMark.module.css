@@ -22,18 +22,7 @@
 .animated .strokeIn,
 .animated .strokeOutA,
 .animated .strokeOutB,
-.animated .strokeOutC {
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
-  animation: drawStroke var(--duration-delight) var(--ease-out-expo) forwards;
-}
-
-.animated .nodeCore {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: popCore var(--duration-state) var(--ease-out-expo) both;
-}
-
+.animated .strokeOutC,
 .staticMark .strokeRing,
 .staticMark .strokeLens,
 .staticMark .strokeIn,
@@ -85,41 +74,10 @@
 .tagline {
   font-family: var(--font-sans);
   font-size: var(--type-caption);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.025em;
   text-transform: uppercase;
   white-space: nowrap;
   opacity: 0.82;
 }
 
-@keyframes drawStroke {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes popCore {
-  from {
-    opacity: 0;
-    transform: scale(0.4);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animated .strokeRing,
-  .animated .strokeLens,
-  .animated .strokeIn,
-  .animated .strokeOutA,
-  .animated .strokeOutB,
-  .animated .strokeOutC,
-  .animated .nodeCore {
-    animation: none !important;
-    stroke-dasharray: none !important;
-    stroke-dashoffset: 0 !important;
-    opacity: 1 !important;
-    transform: none !important;
-  }
-}
+/* Static geometric vector mark rendered cleanly on frame 1 */

@@ -206,7 +206,14 @@ export function GatewayOrb({
     if (budget.qualityTier > 0) {
       handle.setQualityTier(budget.orbTierCap);
     }
-    if (visible && inView && !reducedMotion && !budget.saveData && orbAllowed) {
+    if (
+      visible &&
+      inView &&
+      !reducedMotion &&
+      !budget.saveData &&
+      orbAllowed &&
+      (requestRate > 0.05 || hitSignal > 0 || blockSignal > 0 || largeSignal > 0)
+    ) {
       handle.resume();
     } else {
       handle.pause();
@@ -219,6 +226,10 @@ export function GatewayOrb({
     budget.orbTierCap,
     budget.saveData,
     orbAllowed,
+    requestRate,
+    hitSignal,
+    blockSignal,
+    largeSignal,
   ]);
 
   // Synchronous Canvas 2D fallback (and static reduced-motion renderer)
@@ -349,17 +360,32 @@ export function GatewayOrb({
     let lastTime = performance.now();
 
     const loop = (now: number) => {
+      const sim = simRef.current;
+      const active =
+        sim.requestRate > 0.05 ||
+        sim.hitPulse > 0.02 ||
+        sim.blockPulse > 0.02 ||
+        sim.largePulse > 0.02 ||
+        Math.abs(sim.targetX - sim.tiltX) > 0.004 ||
+        Math.abs(sim.targetY - sim.tiltY) > 0.004;
+      if (!active) {
+        rafId = 0;
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       renderFrame(dt);
       rafId = window.requestAnimationFrame(loop);
     };
 
-    rafId = window.requestAnimationFrame(loop);
+    renderFrame(0);
+    if (requestRate > 0.05 || hitSignal > 0 || blockSignal > 0 || largeSignal > 0) {
+      rafId = window.requestAnimationFrame(loop);
+    }
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [canUseWebGl, inView, points, reducedMotion, size, visible]);
+  }, [canUseWebGl, inView, points, reducedMotion, size, visible, requestRate, hitSignal, blockSignal, largeSignal]);
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -367,11 +393,17 @@ export function GatewayOrb({
     const ny = ((event.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
     simRef.current.targetX = Math.max(-0.42, Math.min(0.42, nx * 0.38));
     simRef.current.targetY = Math.max(-0.42, Math.min(0.42, -ny * 0.34));
+    if (visible && inView && !reducedMotion && !budget.saveData && orbAllowed) {
+      webglHandleRef.current?.resume();
+    }
   };
 
   const resetPointer = () => {
     simRef.current.targetX = 0;
     simRef.current.targetY = 0;
+    if (visible && inView && !reducedMotion && !budget.saveData && orbAllowed) {
+      webglHandleRef.current?.resume();
+    }
   };
 
   const rateText = requestRate > 0 ? `${requestRate.toFixed(1)} requests per second` : "idle";

@@ -23,7 +23,7 @@
   backdrop-filter: blur(var(--elev-raised-blur));
 }
 
-/* Top ambient wash + anti-banding fractal noise + pointer spotlight */
+/* Anti-banding micro grain only so text never sits on bright spotlight glare */
 .card::before {
   content: "";
   position: absolute;
@@ -31,20 +31,11 @@
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  background-image:
-    radial-gradient(
-      280px circle at var(--mx, 50%) var(--my, -80px),
-      var(--spot-color),
-      transparent 72%
-    ),
-    linear-gradient(180deg, var(--light-ambient-top) 0%, transparent 44%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
-  background-repeat: no-repeat, no-repeat, repeat;
-  opacity: calc(0.65 + (var(--spot-active, 0) * 0.35));
-  transition: opacity var(--duration-change) var(--ease-out-expo);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.028'/%3E%3C/svg%3E");
+  background-repeat: repeat;
 }
 
-/* 1 px gradient perimeter border brighter on the top lit edge */
+/* 1 px gradient perimeter border gently catching pointer light only on the edge */
 .card::after {
   content: "";
   position: absolute;
@@ -53,12 +44,18 @@
   border-radius: inherit;
   padding: 1px;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    var(--edge-top) 0%,
-    var(--edge-mid) 36%,
-    var(--edge-bottom) 100%
-  );
+  background:
+    radial-gradient(
+      220px circle at var(--mx, 50%) var(--my, -120px),
+      var(--edge-top),
+      transparent 72%
+    ),
+    linear-gradient(
+      180deg,
+      var(--edge-top) 0%,
+      var(--edge-mid) 36%,
+      var(--edge-bottom) 100%
+    );
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -119,33 +116,12 @@
   opacity: 0.6;
 }
 
-.entering {
-  animation: cardEnter var(--duration-change) var(--ease-out-expo) both;
-  animation-delay: calc(var(--enter-index, 0) * var(--duration-stagger));
-}
-
-@keyframes cardEnter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .card,
-  .card::before {
+  .card {
     transition: none;
   }
 
   .pressable:active:not(:disabled) {
     transform: none;
-  }
-
-  .entering {
-    animation: none;
   }
 }

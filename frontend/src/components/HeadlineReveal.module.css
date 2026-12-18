@@ -24,30 +24,7 @@
   overflow: hidden;
 }
 
-.lineInner {
-  display: inline-block;
-  animation: lineReveal var(--duration-hero) var(--ease-out-expo) both;
-}
-
+.lineInner,
 .lineStatic {
   display: inline-block;
-}
-
-@keyframes lineReveal {
-  from {
-    opacity: 0.05;
-    transform: translate3d(0, 100%, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lineInner {
-    animation: none;
-    transform: none;
-    opacity: 1;
-  }
 }

@@ -116,7 +116,7 @@ describe("Charts suite", () => {
 
     mockMotion(false);
     render(<LatencyHistogram latencies={[2, 5, 18, 250, 1400]} p50={18} p95={1400} />);
-    expect(screen.getByLabelText("10–30ms: 1 requests").getAttribute("class")).toContain(
+    expect(screen.getByLabelText("10–30ms: 1 requests").getAttribute("class")).not.toContain(
       "animateBar",
     );
   });

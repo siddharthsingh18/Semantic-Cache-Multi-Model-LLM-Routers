@@ -274,7 +274,6 @@ export function SettingsPage() {
             <GlassCard
               className={`${styles.bannerCard} ${styles.spanWide}`}
               data-testid="mode-banner-simulated"
-              enterIndex={0}
               role="status"
               tint="violet"
             >
@@ -290,7 +289,6 @@ export function SettingsPage() {
             <GlassCard
               className={`${styles.bannerCard} ${styles.spanWide}`}
               data-testid="mode-banner-live"
-              enterIndex={0}
               role="status"
               tint="teal"
             >
@@ -307,7 +305,6 @@ export function SettingsPage() {
           <GlassCard
             className={`${styles.bannerCard} ${styles.spanWide}`}
             data-testid="mode-banner-idle"
-            enterIndex={0}
             role="status"
             tint="indigo"
           >
@@ -322,7 +319,7 @@ export function SettingsPage() {
         )}
 
         <div className={styles.colPrimary}>
-          <GlassCard className={styles.stack} enterIndex={1} tint="violet">
+          <GlassCard className={styles.stack} tint="violet">
         <div className={styles.cardHead}>
           <h2 className={styles.sectionTitle}>Credentials &amp; Tenant</h2>
           <Badge
@@ -421,179 +418,6 @@ export function SettingsPage() {
         </form>
       </GlassCard>
 
-      <GlassCard className={styles.stack} tint="teal">
-        <div className={styles.cardHead}>
-          <h2 className={styles.sectionTitle}>Routing &amp; Cache Policy</h2>
-          <Badge tone={guardExposed ? (guardEnabled ? "cache" : "warning") : "neutral"}>
-            {guardExposed ? (guardEnabled ? "Guard on" : "Guard off") : "Read-only"}
-          </Badge>
-        </div>
-
-        <div className={styles.field}>
-          <Switch
-            checked={guardEnabled}
-            disabled={!guardExposed || actionBusy}
-            label="Slot guard protection"
-            onCheckedChange={(nextGuard) => {
-              openConfirmation(
-                { kind: "guard", nextGuard },
-                document.activeElement as HTMLElement | null,
-              );
-            }}
-          />
-          <span className={styles.hint}>
-            {guardExposed
-              ? "Toggling applies immediately and clears cached telemetry metrics."
-              : "Unavailable until gateway telemetry reports an active guard state."}
-          </span>
-        </div>
-
-        <div className={styles.divider} />
-
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor={thresholdId}>
-            Similarity threshold (server-configured)
-          </label>
-          <input
-            aria-describedby={`${thresholdId}-note`}
-            className={styles.rangeInput}
-            disabled
-            id={thresholdId}
-            max={1}
-            min={0.5}
-            step={0.01}
-            type="range"
-            value={config.data?.cache_threshold ?? 0.8}
-          />
-          <span
-            className={styles.hint}
-            data-testid="threshold-disabled-reason"
-            id={`${thresholdId}-note`}
-          >
-            Configured statically in config.json; read-only over HTTP.
-          </span>
-        </div>
-
-        <div className={styles.divider} />
-
-        <div className={styles.field}>
-          <Switch
-            checked={hapticsOn}
-            label="Haptic feedback (mobile)"
-            onCheckedChange={setHapticsEnabled}
-          />
-          <span className={styles.hint}>
-            Triggers a subtle 10 ms vibration pulse via navigator.vibrate on key actions.
-          </span>
-        </div>
-      </GlassCard>
-      </div>
-
-      <div className={styles.colSecondary}>
-        <GlassCard className={styles.stack} tint="violet">
-        <div className={styles.cardHead}>
-          <h2 className={styles.sectionTitle}>Theme &amp; Mood</h2>
-          <Badge
-            tone={
-              activeTheme === "alert" ? "warning" : activeTheme === "hit-streak" ? "cache" : "small"
-            }
-          >
-            {THEME_LABELS[activeTheme]}
-          </Badge>
-        </div>
-
-        <div className={styles.field}>
-          <span className={styles.label}>Appearance mode</span>
-          <ChipGroup<AppearanceMode>
-            ariaLabel="Appearance mode"
-            onChange={(appearance) => {
-              setMoodPreferences({ appearance });
-            }}
-            options={[
-              { value: "auto-mood", label: "Live mood" },
-              { value: "system", label: "System" },
-              { value: "time-of-day", label: "Time of day" },
-              { value: "dark", label: "Dark" },
-              { value: "light", label: "Dawn light" },
-            ]}
-            value={moodPrefs.appearance}
-          />
-        </div>
-
-        <div className={styles.field}>
-          <span className={styles.label}>Pinned mood theme</span>
-          <ChipGroup<MoodPin>
-            ariaLabel="Pinned mood theme"
-            onChange={(mood) => {
-              setMoodPreferences({ mood });
-            }}
-            options={[
-              { value: "auto", label: "Auto" },
-              { value: "calm", label: "Calm" },
-              { value: "hit-streak", label: "Hit streak" },
-              { value: "alert", label: "Alert" },
-              { value: "dawn", label: "Dawn" },
-            ]}
-            value={moodPrefs.mood}
-          />
-          <span className={styles.hint}>
-            Transitions surface, aurora shader, 3D orb, logo glow, and chart colors smoothly over
-            700 ms.
-          </span>
-        </div>
-
-        <div className={styles.divider} />
-
-        <div className={styles.field}>
-          <div className={styles.cardHead}>
-            <span className={styles.label}>Effects &amp; Motion</span>
-            <Badge tone="neutral">
-              {motionOverride ? `Override: ${motionMode}` : `OS: ${motionMode}`}
-            </Badge>
-          </div>
-          <ChipGroup<MotionMode>
-            ariaLabel="Motion preference"
-            onChange={(mode) => {
-              setMotionOverride(mode);
-            }}
-            options={[
-              { value: "full", label: "Full" },
-              { value: "reduced", label: "Reduced" },
-              { value: "off", label: "Off" },
-            ]}
-            value={motionMode}
-          />
-          <span className={styles.hint} data-testid="motion-mode-hint">
-            Overrides the system reduced-motion setting across CSS transitions, View Transitions,
-            canvases, and WebGL shaders.
-          </span>
-        </div>
-
-        <div className={styles.divider} />
-
-        <div className={styles.field}>
-          <div className={styles.cardHead}>
-            <span className={styles.label}>Interface density</span>
-            <Badge tone="neutral">{densityMode === "compact" ? "Compact" : "Comfortable"}</Badge>
-          </div>
-          <ChipGroup<DensityMode>
-            ariaLabel="Interface density"
-            onChange={(nextDensity) => {
-              setDensityMode(nextDensity);
-            }}
-            options={[
-              { value: "comfortable", label: "Comfortable" },
-              { value: "compact", label: "Compact" },
-            ]}
-            value={densityMode}
-          />
-          <span className={styles.hint} data-testid="density-mode-hint">
-            Adjusts global spacing tokens across cards, tables, and controls while keeping 44 px
-            touch targets.
-          </span>
-        </div>
-      </GlassCard>
-
       <GlassCard className={styles.stack} tint="indigo">
         <div className={styles.cardHead}>
           <h2 className={styles.sectionTitle}>Admin Controls</h2>
@@ -682,6 +506,180 @@ export function SettingsPage() {
           >
             Purge cache
           </Button>
+        </div>
+      </GlassCard>
+      </div>
+
+      <div className={styles.colSecondary}>
+        <GlassCard className={styles.stack} tint="violet">
+        <div className={styles.cardHead}>
+          <h2 className={styles.sectionTitle}>Theme &amp; Mood</h2>
+          <Badge
+            tone={
+              activeTheme === "alert" ? "warning" : activeTheme === "hit-streak" ? "cache" : "small"
+            }
+          >
+            {THEME_LABELS[activeTheme]}
+          </Badge>
+        </div>
+
+        <div className={styles.field}>
+          <span className={styles.label}>Appearance mode</span>
+          <ChipGroup<AppearanceMode>
+            ariaLabel="Appearance mode"
+            onChange={(appearance) => {
+              setMoodPreferences({ appearance });
+            }}
+            options={[
+              { value: "auto-mood", label: "Live mood" },
+              { value: "system", label: "System" },
+              { value: "time-of-day", label: "Time of day" },
+              { value: "dark", label: "Dark" },
+              { value: "light", label: "Dawn light" },
+            ]}
+            value={moodPrefs.appearance}
+          />
+        </div>
+
+        <div className={styles.field}>
+          <span className={styles.label}>Pinned mood theme</span>
+          <ChipGroup<MoodPin>
+            ariaLabel="Pinned mood theme"
+            onChange={(mood) => {
+              setMoodPreferences({ mood });
+            }}
+            options={[
+              { value: "auto", label: "Auto" },
+              { value: "calm", label: "Calm" },
+              { value: "hit-streak", label: "Hit streak" },
+              { value: "alert", label: "Alert" },
+              { value: "dawn", label: "Dawn" },
+            ]}
+            value={moodPrefs.mood}
+          />
+          <span className={styles.hint}>
+            Transitions surfaces, backdrop hues, and chart accents smoothly over 700 ms.
+          </span>
+        </div>
+
+        <div className={styles.divider} />
+
+        <div className={styles.field}>
+          <div className={styles.cardHead}>
+            <span className={styles.label}>Effects &amp; Motion</span>
+            <Badge tone="neutral">
+              {motionOverride ? `Override: ${motionMode}` : `OS: ${motionMode}`}
+            </Badge>
+          </div>
+          <ChipGroup<MotionMode>
+            ariaLabel="Motion preference"
+            onChange={(mode) => {
+              setMotionOverride(mode);
+            }}
+            options={[
+              { value: "full", label: "Full" },
+              { value: "reduced", label: "Reduced" },
+              { value: "off", label: "Off" },
+            ]}
+            value={motionMode}
+          />
+          <span className={styles.hint} data-testid="motion-mode-hint">
+            Overrides the system reduced-motion setting across CSS transitions and charts.
+          </span>
+        </div>
+
+        <div className={styles.divider} />
+
+        <div className={styles.field}>
+          <div className={styles.cardHead}>
+            <span className={styles.label}>Interface density</span>
+            <Badge tone="neutral">{densityMode === "compact" ? "Compact" : "Comfortable"}</Badge>
+          </div>
+          <ChipGroup<DensityMode>
+            ariaLabel="Interface density"
+            onChange={(nextDensity) => {
+              setDensityMode(nextDensity);
+            }}
+            options={[
+              { value: "comfortable", label: "Comfortable" },
+              { value: "compact", label: "Compact" },
+            ]}
+            value={densityMode}
+          />
+          <span className={styles.hint} data-testid="density-mode-hint">
+            Adjusts global spacing tokens across cards, tables, and controls while keeping 44 px
+            touch targets.
+          </span>
+        </div>
+      </GlassCard>
+
+      <GlassCard className={styles.stack} tint="teal">
+        <div className={styles.cardHead}>
+          <h2 className={styles.sectionTitle}>Routing &amp; Cache Policy</h2>
+          <Badge tone={guardExposed ? (guardEnabled ? "cache" : "warning") : "neutral"}>
+            {guardExposed ? (guardEnabled ? "Guard on" : "Guard off") : "Read-only"}
+          </Badge>
+        </div>
+
+        <div className={styles.field}>
+          <Switch
+            checked={guardEnabled}
+            disabled={!guardExposed || actionBusy}
+            label="Slot guard protection"
+            onCheckedChange={(nextGuard) => {
+              openConfirmation(
+                { kind: "guard", nextGuard },
+                document.activeElement as HTMLElement | null,
+              );
+            }}
+          />
+          <span className={styles.hint}>
+            {guardExposed
+              ? "Toggling applies immediately and clears cached telemetry metrics."
+              : "Unavailable until gateway telemetry reports an active guard state."}
+          </span>
+        </div>
+
+        <div className={styles.divider} />
+
+        <div className={styles.field}>
+          <div className={styles.fieldHead}>
+            <label className={styles.label} htmlFor={thresholdId}>
+              Similarity threshold (server-configured)
+            </label>
+            <Badge tone="neutral">{(config.data?.cache_threshold ?? 0.8).toFixed(2)}</Badge>
+          </div>
+          <input
+            aria-describedby={`${thresholdId}-note`}
+            className={styles.rangeInput}
+            disabled
+            id={thresholdId}
+            max={1}
+            min={0.5}
+            step={0.01}
+            type="range"
+            value={config.data?.cache_threshold ?? 0.8}
+          />
+          <span
+            className={styles.hint}
+            data-testid="threshold-disabled-reason"
+            id={`${thresholdId}-note`}
+          >
+            Configured statically in config.json; read-only over HTTP.
+          </span>
+        </div>
+
+        <div className={styles.divider} />
+
+        <div className={styles.field}>
+          <Switch
+            checked={hapticsOn}
+            label="Haptic feedback (mobile)"
+            onCheckedChange={setHapticsEnabled}
+          />
+          <span className={styles.hint}>
+            Triggers a subtle 10 ms vibration pulse via navigator.vibrate on key actions.
+          </span>
         </div>
       </GlassCard>
       </div>

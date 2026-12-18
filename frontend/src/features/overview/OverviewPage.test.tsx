@@ -147,7 +147,6 @@ describe("OverviewPage", () => {
     renderOverview();
 
     expect(await screen.findByTestId("hero-saved")).toHaveTextContent("$4.70");
-    expect(await screen.findByTestId("gateway-orb")).toBeInTheDocument();
     expect(screen.getByTestId("overview-subhead")).toHaveTextContent("Saving 89.9% ($4.70)");
     expect(screen.getByTestId("kpi-requests")).toHaveTextContent("300");
     expect(screen.getByTestId("kpi-hit-rate")).toHaveTextContent("87.0%");
@@ -167,12 +166,10 @@ describe("OverviewPage", () => {
       "p50 4 ms · p95 280 ms (2 samples)",
     );
 
-    const insightsRegion = screen.getByTestId("overview-insights");
-    expect(insightsRegion).toHaveTextContent("14 near-misses blocked");
-    expect(screen.getByRole("link", { name: /14 near-misses blocked/i })).toHaveAttribute(
-      "href",
-      "/log?filter=blocked",
-    );
+    expect(screen.queryByTestId("gateway-orb")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("request-flow-diagram")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("overview-insights")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("cache-heat-strip")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Guard on" }));
     await waitFor(() => {

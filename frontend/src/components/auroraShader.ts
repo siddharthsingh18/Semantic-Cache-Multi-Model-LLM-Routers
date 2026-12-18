@@ -58,15 +58,15 @@ void main() {
   float nDetail = valueNoise(uv * 2.7 + vec2(-t * 0.55, t * 0.85) + nLow * 0.65);
   float blend = nLow * 0.62 + nDetail * 0.38;
 
-  float ribbonViolet = smoothstep(0.24, 0.84, blend);
-  float ribbonMagenta = smoothstep(0.36, 0.90, nDetail) * smoothstep(0.72, -0.35, uv.x * 0.5);
-  float ribbonTeal = smoothstep(0.42, 0.92, 1.0 - nLow * 0.85 + sin(uv.x * 2.1 + t) * 0.14) *
+  float ribbonViolet = smoothstep(0.32, 0.88, blend);
+  float ribbonMagenta = smoothstep(0.44, 0.94, nDetail) * smoothstep(0.72, -0.35, uv.x * 0.5);
+  float ribbonTeal = smoothstep(0.48, 0.94, 1.0 - nLow * 0.85 + sin(uv.x * 2.1 + t) * 0.14) *
                      smoothstep(-0.6, 0.55, -uv.y + 0.15);
 
   vec3 col = uBase;
-  col = mix(col, uViolet, ribbonViolet * 0.18);
-  col = mix(col, uMagenta, ribbonMagenta * 0.12);
-  col = mix(col, uTeal, ribbonTeal * 0.08);
+  col = mix(col, uViolet, ribbonViolet * 0.12);
+  col = mix(col, uMagenta, ribbonMagenta * 0.04);
+  col = mix(col, uTeal, ribbonTeal * 0.06);
 
   float dist = length((vUv - 0.5) * vec2(1.25, 1.1));
   float vignette = smoothstep(1.08, 0.18, dist);
@@ -281,9 +281,6 @@ export function createAuroraShader(
   let batteryRef: BatteryLike | null = null;
   let destroyed = false;
   let paused = false;
-  let rafId = 0;
-  let lastDrawTime = -1000;
-  const MIN_FRAME_MS = 1000 / 8; // Calm 8 fps atmospheric drift so Hero Lens leads
 
   const drawSingle = (nowMs: number) => {
     if (!gl || destroyed) return;
@@ -295,32 +292,13 @@ export function createAuroraShader(
     options.onFrameMeasured?.(drawMs);
   };
 
-  const loop = (nowMs: number) => {
-    if (destroyed || paused || lowPower) {
-      rafId = 0;
-      return;
-    }
-    if (nowMs - lastDrawTime >= MIN_FRAME_MS) {
-      lastDrawTime = nowMs;
-      drawSingle(nowMs);
-    }
-    rafId = window.requestAnimationFrame(loop);
-  };
-
-  const scheduleLoop = () => {
-    if (!destroyed && !paused && !lowPower && !rafId) {
-      rafId = window.requestAnimationFrame(loop);
-    }
-  };
-
-  // Draw one initial frame so first paint is never blank even under low-power mode
+  // Draw one calm static backdrop frame (0 idle background rAF loops)
   drawSingle(0);
 
   const onBatteryChange = () => {
     if (!batteryRef) return;
     const batteryLow = !batteryRef.charging && batteryRef.level <= 0.2;
     lowPower = detectSaveDataHint() || batteryLow;
-    if (!lowPower) scheduleLoop();
   };
 
   const navWithBattery = navigator as Navigator & { getBattery?: () => Promise<BatteryLike> };
@@ -340,53 +318,41 @@ export function createAuroraShader(
   const handleContextLost = (event: Event) => {
     event.preventDefault();
     paused = true;
-    if (rafId) {
-      window.cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
     options.onContextLost();
   };
   canvas.addEventListener("webglcontextlost", handleContextLost);
-  window.addEventListener("resize", resize);
-
-  if (!lowPower) {
-    scheduleLoop();
-  }
+  const handleResize = () => {
+    resize();
+    if (!paused) drawSingle(0);
+  };
+  window.addEventListener("resize", handleResize);
 
   return {
     pause: () => {
       paused = true;
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
     },
     resume: () => {
       paused = false;
-      scheduleLoop();
+      drawSingle(0);
     },
     refreshColors: () => {
       applyColors();
-      drawSingle(Math.max(0, lastDrawTime));
+      drawSingle(0);
     },
     setResolutionScale: (scale: number) => {
       const clamped = Math.max(0.25, Math.min(0.6, scale));
       if (Math.abs(clamped - resFactor) > 0.02) {
         resFactor = clamped;
         resize();
-        drawSingle(performance.now());
+        drawSingle(0);
       }
     },
     isLowPower: () => lowPower,
     destroy: () => {
       if (destroyed) return;
       destroyed = true;
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
       canvas.removeEventListener("webglcontextlost", handleContextLost);
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", handleResize);
       batteryRef?.removeEventListener?.("levelchange", onBatteryChange);
       batteryRef?.removeEventListener?.("chargingchange", onBatteryChange);
       if (gl) {

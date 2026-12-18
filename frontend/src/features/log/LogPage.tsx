@@ -1,4 +1,12 @@
-import { type UIEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type UIEvent,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -6,6 +14,7 @@ import {
   Badge,
   type BadgeTone,
   BrandMark,
+  Button,
   ChipGroup,
   EmptyState,
   ErrorState,
@@ -92,6 +101,7 @@ function formatCacheStatus(row: GatewayRecord): string {
     return "Hit";
   }
   if (isBlockedRecord(row)) return "Blocked";
+  if (row.cache_reason === "below threshold") return "Miss (<thresh)";
   return row.cache_reason ?? "Miss";
 }
 
@@ -519,6 +529,17 @@ export function LogPage() {
 
       {orderedRows.length > 0 && filteredRows.length === 0 && (
         <EmptyState
+          action={
+            <Button
+              onClick={() => {
+                setFilter("all");
+                setSearch("");
+              }}
+              variant="ghost"
+            >
+              Clear filters
+            </Button>
+          }
           description="Clear the active filter or search query to show rows."
           illustration="no-log-rows"
           title="No matching rows"
@@ -547,7 +568,47 @@ export function LogPage() {
             {isDesktop ? (
               <GlassCard className={styles.listCard} tint="indigo">
                 <div className={styles.tableWrap}>
-                  <table aria-label="Gateway request log" className={styles.table}>
+                  <table
+                    aria-label="Gateway request log"
+                    className={styles.table}
+                    onKeyDown={(event: KeyboardEvent<HTMLTableElement>) => {
+                      if (
+                        event.key !== "ArrowDown" &&
+                        event.key !== "ArrowUp" &&
+                        event.key !== "Home" &&
+                        event.key !== "End"
+                      ) {
+                        return;
+                      }
+                      const activeTrigger = (event.target as HTMLElement | null)?.closest(
+                        "[data-testid^='log-trigger-']",
+                      );
+                      const activeId = activeTrigger
+                        ?.getAttribute("data-testid")
+                        ?.replace("log-trigger-", "");
+                      const curIdx = activeId
+                        ? renderedRows.findIndex((r) => r.response_id === activeId)
+                        : -1;
+                      if (curIdx === -1 || renderedRows.length === 0) return;
+                      let nextIdx = curIdx;
+                      if (event.key === "ArrowDown") {
+                        nextIdx = Math.min(renderedRows.length - 1, curIdx + 1);
+                      } else if (event.key === "ArrowUp") {
+                        nextIdx = Math.max(0, curIdx - 1);
+                      } else if (event.key === "Home") {
+                        nextIdx = 0;
+                      } else if (event.key === "End") {
+                        nextIdx = renderedRows.length - 1;
+                      }
+                      if (nextIdx === curIdx) return;
+                      const nextRow = renderedRows[nextIdx];
+                      const nextBtn = nextRow ? rowBtnRefs.current.get(nextRow.response_id) : null;
+                      if (nextBtn) {
+                        event.preventDefault();
+                        nextBtn.focus();
+                      }
+                    }}
+                  >
                     <thead>
                       <tr>
                         <th scope="col">Question</th>

@@ -133,6 +133,16 @@
     position: sticky;
     top: calc(var(--space-12) + var(--space-4));
   }
+
+  .logSplit .table th,
+  .logSplit .table td {
+    padding: var(--space-2) var(--space-2);
+  }
+
+  .logSplit .questionText {
+    max-width: 18ch;
+    -webkit-line-clamp: 1;
+  }
 }
 
 .virtualViewport {

@@ -26,9 +26,9 @@ test.describe("Performance & bundle budgets", () => {
     expect(allJsFiles.some((f) => f.startsWith("LogPage-"))).toBe(true);
     expect(allJsFiles.some((f) => f.startsWith("SettingsPage-"))).toBe(true);
     expect(allJsFiles.some((f) => f.startsWith("auroraShader-"))).toBe(true);
-    expect(allJsFiles.some((f) => f.startsWith("gatewayOrbShader-"))).toBe(true);
+    expect(allJsFiles.some((f) => f.startsWith("gatewayOrbShader-"))).toBe(false);
+    expect(allJsFiles.some((f) => f.startsWith("GatewayOrb-"))).toBe(false);
     expect(assetMatches.some((f) => f.startsWith("auroraShader-"))).toBe(false);
-    expect(assetMatches.some((f) => f.startsWith("gatewayOrbShader-"))).toBe(false);
 
     // Budget: total initial HTML-preloaded/entry JS strictly < 200 kB gzipped
     console.log("Initial JS gzip bytes:", initialJsGzipBytes, chunkBreakdown);
@@ -193,7 +193,7 @@ test.describe("Performance & bundle budgets", () => {
     expect(reducedMode).toBe("css-fallback");
   });
 
-  test("Orb v2 lazy-loads WebGL shader in active motion and drops cleanly to static canvas under reduced motion", async ({
+  test("Overview omits heavy 3D orb on main screen and aurora drops cleanly to CSS under reduced motion", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -224,16 +224,18 @@ test.describe("Performance & bundle budgets", () => {
     await page.goto("/", { waitUntil: "networkidle" });
     await page.waitForTimeout(300);
 
-    const orb = page.getByTestId("gateway-orb");
-    await expect(orb).toBeVisible();
-    await expect(orb).toHaveAttribute("data-orb-renderer", "webgl");
-    const renderer = await orb.getAttribute("data-orb-renderer");
-    const tier = await orb.getAttribute("data-orb-tier");
-    console.log("Orb v2 active mode:", { renderer, tier });
-    expect(["high", "medium", "low"]).toContain(tier);
+    await expect(page.getByTestId("gateway-orb")).toHaveCount(0);
+    await expect(page.getByTestId("aurora-background")).toBeVisible();
+    const activeAnimCount = await page.evaluate(
+      () => document.getAnimations().filter((a) => a.playState === "running").length,
+    );
+    expect(activeAnimCount).toBeLessThanOrEqual(2);
 
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await expect(orb).toHaveAttribute("data-orb-renderer", "canvas2d");
+    await expect(page.getByTestId("aurora-background")).toHaveAttribute(
+      "data-aurora-mode",
+      "css-fallback",
+    );
   });
 
   test("scrolling 250-row Log on throttled mobile keeps <= 3 backdrop-filter layers and zero long tasks > 50 ms", async ({

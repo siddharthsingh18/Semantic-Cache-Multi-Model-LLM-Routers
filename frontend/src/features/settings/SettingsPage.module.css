@@ -48,12 +48,12 @@
   }
 
   .colPrimary {
-    grid-column: span 7;
+    grid-column: span 6;
     gap: var(--space-6);
   }
 
   .colSecondary {
-    grid-column: span 5;
+    grid-column: span 6;
     gap: var(--space-6);
   }
 }
@@ -110,6 +110,14 @@
 .field {
   display: flex;
   flex-direction: column;
+  gap: var(--space-2);
+}
+
+.fieldHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
 }
 

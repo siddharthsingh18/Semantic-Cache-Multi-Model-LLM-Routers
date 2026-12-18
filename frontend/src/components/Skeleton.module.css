@@ -3,23 +3,7 @@
   display: block;
   overflow: hidden;
   background: var(--elev-raised-fill);
-}
-
-.skeleton::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    110deg,
-    transparent 12%,
-    var(--color-accent-violet-soft) 38%,
-    var(--color-accent-magenta-soft) 50%,
-    var(--color-accent-teal-soft) 64%,
-    transparent 88%
-  );
-  transform: translate3d(-100%, 0, 0);
-  animation: auroraSweep 1.65s var(--ease-out-expo) infinite;
+  border: 1px solid var(--elev-base-border);
 }
 
 .text {
@@ -33,25 +17,4 @@
 
 .circle {
   border-radius: 50%;
-}
-
-@keyframes auroraSweep {
-  from {
-    transform: translate3d(-100%, 0, 0);
-  }
-  to {
-    transform: translate3d(100%, 0, 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .skeleton {
-    opacity: 0.72;
-  }
-
-  .skeleton::after {
-    animation: none;
-    transform: none;
-    opacity: 0.35;
-  }
 }

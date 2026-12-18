@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import { formatPercent } from "../lib/format";
 import { resolveOrderedTiers } from "../lib/tiers";
 import type { GatewayTierConfig } from "../lib/types";
@@ -27,8 +27,6 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 export function TierDonut({ split, tiers, loading = false, error, onRetry }: TierDonutProps) {
   const [selectedTier, setSelectedTier] = useState<string | null>(null);
   const [hoveredTier, setHoveredTier] = useState<string | null>(null);
-  const uid = useId();
-  const glowId = `${uid}-donut-glow`;
 
   if (loading) {
     return (
@@ -122,36 +120,10 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
           viewBox={`0 0 ${String(SIZE)} ${String(SIZE)}`}
           width={SIZE}
         >
-          <defs>
-            <filter height="140%" id={glowId} width="140%" x="-20%" y="-20%">
-              <feGaussianBlur stdDeviation="3" />
-            </filter>
-          </defs>
-          <circle
-            cx={CX}
-            cy={CY}
-            fill="none"
-            r={RADIUS}
-            stroke="var(--color-border-glass)"
-            strokeWidth={16}
-          />
           {segments.map((seg) => {
             const dimmed = focusTier !== null && focusTier !== seg.key;
             return (
               <g key={seg.key} opacity={dimmed ? 0.28 : 1}>
-                <circle
-                  cx={CX}
-                  cy={CY}
-                  fill="none"
-                  filter={`url(#${glowId})`}
-                  opacity={0.38}
-                  r={RADIUS}
-                  stroke={seg.colorCssVar}
-                  strokeDasharray={`${String(seg.len)} ${String(CIRCUMFERENCE - seg.len)}`}
-                  strokeDashoffset={-seg.offset}
-                  strokeWidth={18}
-                  transform={`rotate(-90 ${String(CX)} ${String(CY)})`}
-                />
                 <circle
                   cx={CX}
                   cy={CY}
@@ -250,25 +222,27 @@ export function TierDonut({ split, tiers, loading = false, error, onRetry }: Tie
         </div>
       </div>
 
-      <table className="srOnly">
-        <caption>Request distribution by model tier</caption>
-        <thead>
-          <tr>
-            <th>Tier</th>
-            <th>Requests</th>
-            <th>Share</th>
-          </tr>
-        </thead>
-        <tbody>
-          {segments.map((seg) => (
-            <tr key={seg.key}>
-              <td>{seg.key}</td>
-              <td>{seg.count}</td>
-              <td>{formatPercent(seg.fraction)}</td>
+      <div className="srOnly">
+        <table>
+          <caption>Request distribution by model tier</caption>
+          <thead>
+            <tr>
+              <th>Tier</th>
+              <th>Requests</th>
+              <th>Share</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {segments.map((seg) => (
+              <tr key={seg.key}>
+                <td>{seg.key}</td>
+                <td>{seg.count}</td>
+                <td>{formatPercent(seg.fraction)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </GlassCard>
   );
 }

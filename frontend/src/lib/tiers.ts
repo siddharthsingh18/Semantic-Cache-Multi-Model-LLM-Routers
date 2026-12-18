@@ -15,15 +15,15 @@ export interface ResolvedTierMeta {
 const MODEL_COLORS = [
   "var(--color-tier-small)",
   "var(--color-tier-large)",
-  "var(--color-accent-magenta)",
-  "var(--color-status-guard)",
+  "var(--color-text-muted)",
+  "var(--color-text-subtle)",
 ];
 
 const MODEL_SOFT_COLORS = [
   "var(--color-tier-small-soft)",
   "var(--color-tier-large-soft)",
-  "var(--color-accent-magenta-soft)",
-  "var(--color-status-guard-soft)",
+  "var(--elev-base-fill)",
+  "var(--elev-base-fill)",
 ];
 
 const MODEL_TINTS: GlassCardTint[] = ["violet", "indigo", "violet", "indigo"];

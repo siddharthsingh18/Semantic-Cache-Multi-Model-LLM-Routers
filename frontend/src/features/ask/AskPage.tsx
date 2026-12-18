@@ -3,7 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   AuthErrorBanner,
   Button,
-  Chip,
   EmptyState,
   GlassCard,
   HeadlineReveal,
@@ -147,7 +146,7 @@ export function AskPage() {
 
       <div className={styles.askGrid}>
         <div className={styles.askLeft}>
-          <GlassCard enterIndex={0} tint="violet">
+          <GlassCard tint="violet">
             <form className={styles.composer} onSubmit={handleSubmit}>
           <label className={styles.label} htmlFor={textareaId}>
             Prompt
@@ -198,19 +197,28 @@ export function AskPage() {
               )}
               {samplePrompts.length > 0 && (
                 <>
-                  <span className={styles.examplesLabel}>Try an example</span>
-                  <div className={styles.chips}>
-                    {samplePrompts.map((sample) => (
-                      <Chip
+                  <span className={styles.examplesLabel}>Sample prompts</span>
+                  <div className={styles.promptList}>
+                    {samplePrompts.map((sample, idx) => (
+                      <button
+                        className={[
+                          styles.promptItem,
+                          question === sample ? styles.promptItemSelected : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
                         key={sample}
                         onClick={() => {
                           setQuestion(sample);
                           void submitPrompt(sample);
                         }}
-                        selected={question === sample}
+                        type="button"
                       >
-                        {sample}
-                      </Chip>
+                        <span aria-hidden="true" className={styles.promptIndex}>
+                          {String(idx + 1).padStart(2, "0")}
+                        </span>
+                        <span className={styles.promptText}>{sample}</span>
+                      </button>
                     ))}
                   </div>
                 </>

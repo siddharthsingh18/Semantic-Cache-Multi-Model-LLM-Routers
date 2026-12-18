@@ -235,7 +235,11 @@ test.describe("Accessibility & responsive matrix", () => {
 
     await page.goto("/", { waitUntil: "networkidle" });
     await page.waitForTimeout(300);
-    await expect(page.getByTestId("gateway-orb")).toHaveAttribute("data-orb-renderer", "webgl");
+    await expect(page.getByTestId("aurora-background")).toHaveAttribute(
+      "data-aurora-paused",
+      "false",
+    );
+    await expect(page.getByTestId("gateway-orb")).toHaveCount(0);
 
     // Switch back to Off in Settings -> stops all active canvas animations cleanly
     await page.goto("/settings", { waitUntil: "networkidle" });
@@ -246,11 +250,6 @@ test.describe("Accessibility & responsive matrix", () => {
     await expect(page.getByTestId("aurora-background")).toHaveAttribute(
       "data-aurora-paused",
       "true",
-    );
-    await expect(page.getByTestId("gateway-orb")).toHaveAttribute("data-orb-renderer", "canvas2d");
-    await expect(page.getByTestId("request-flow-diagram")).toHaveAttribute(
-      "data-flow-mode",
-      "static",
     );
 
     // Verify all canvas pixel snapshots stay static over 250 ms when motion is Off

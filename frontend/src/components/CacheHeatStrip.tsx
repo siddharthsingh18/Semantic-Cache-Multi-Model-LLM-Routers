@@ -138,23 +138,25 @@ export function CacheHeatStrip({ hitSeries, fallbackHitRate }: CacheHeatStripPro
         </div>
       </div>
 
-      <table className="srOnly">
-        <caption>Cache hit rate over recent windows</caption>
-        <thead>
-          <tr>
-            <th>Window</th>
-            <th>Hit rate</th>
-          </tr>
-        </thead>
-        <tbody>
-          {series.map((rate, idx) => (
-            <tr key={idx}>
-              <td>{idx + 1}</td>
-              <td>{formatPercent(rate)}</td>
+      <div className="srOnly">
+        <table>
+          <caption>Cache hit rate over recent windows</caption>
+          <thead>
+            <tr>
+              <th>Window</th>
+              <th>Hit rate</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {series.map((rate, idx) => (
+              <tr key={idx}>
+                <td>{idx + 1}</td>
+                <td>{formatPercent(rate)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </GlassCard>
   );
 }

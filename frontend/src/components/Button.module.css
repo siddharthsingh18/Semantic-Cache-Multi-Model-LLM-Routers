@@ -12,7 +12,6 @@
   font-weight: var(--font-weight-medium);
   cursor: pointer;
   white-space: nowrap;
-  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0);
   transition:
     transform var(--duration-tap) var(--ease-out-expo),
     background-color var(--duration-tap) var(--ease-out-expo),
@@ -34,25 +33,6 @@
   box-shadow: var(--elev-raised-shadow);
 }
 
-.primary::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  box-shadow: var(--light-halo-primary);
-  opacity: 0.44;
-  transition:
-    opacity var(--duration-tap) var(--ease-out-expo),
-    box-shadow var(--duration-tap) var(--ease-out-expo);
-}
-
-.primary:disabled::after {
-  animation: none;
-  opacity: 0;
-}
-
 .ghost {
   background: var(--elev-base-fill);
   border-color: var(--elev-base-border);
@@ -71,10 +51,6 @@
 @media (hover: hover) and (pointer: fine) {
   .primary:hover:not(:disabled) {
     background-color: var(--comp-pill-hover);
-  }
-
-  .primary:hover:not(:disabled)::after {
-    opacity: 1;
     box-shadow: var(--light-halo-primary-bright);
   }
 
@@ -88,10 +64,6 @@
 
 .previewHover.primary {
   background-color: var(--comp-pill-hover);
-}
-
-.previewHover.primary::after {
-  opacity: 1;
   box-shadow: var(--light-halo-primary-bright);
 }
 
@@ -122,7 +94,7 @@
 }
 
 .button:active:not(:disabled) {
-  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(0.97);
+  transform: scale(0.97);
 }
 
 .button:disabled {
@@ -132,13 +104,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .button {
-    transform: none;
     transition: none;
-  }
-
-  .primary::after {
-    transform: none;
-    opacity: 0.5;
   }
 
   .button:active:not(:disabled),
