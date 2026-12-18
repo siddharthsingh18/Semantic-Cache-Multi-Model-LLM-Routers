@@ -78,8 +78,17 @@
   "logging": {
     "db_url": "sqlite:///data/gateway_logs.db"
   },
+  "shadow_eval": {
+    "enabled": false,
+    "sample_rate": 0.02,
+    "daily_spend_cap_usd": 1.0,
+    "judge_tier": null
+  },
   "server": {
-    "max_request_bytes": 65536
+    "max_request_bytes": 65536,
+    "cpu_workers": 4,
+    "cpu_queue_limit": 256,
+    "embed_batch_max": 32
   },
   "fault_tolerance": {
     "call_timeout_s": 10.0,

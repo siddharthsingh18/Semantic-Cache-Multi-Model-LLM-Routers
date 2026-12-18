@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import json
 import logging
 import random
@@ -10,13 +11,16 @@ import threading
 import time
 import uuid
 import warnings
+import weakref
 from collections import OrderedDict, deque
 from collections.abc import AsyncIterator, Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from .cache import CacheStore, SemanticCache, build_cache_store_from_config, build_namespace
-from .log_store import AsyncLogStore, build_log_store_from_config
+from .log_store import AsyncLogStore, build_log_store_from_config, wilson_ci
 from .privacy import contains_pii, messages_contain_pii, redact_pii
 from .providers import Completion, Provider, StreamEvent, token_cost
 from .resilience import (
@@ -32,6 +36,12 @@ from .resilience import (
 )
 from .router import Router, UtilityRouter, load_domain_router_plugin
 from .slots import SlotExtractor, resolve_slots_path
+from .state_store import (
+    InMemoryQuarantineStore,
+    QuarantineStore,
+    RedisQuarantineStore,
+    resolve_redis_client,
+)
 from .telemetry import GatewayMetrics, GatewayTracer
 from .text import (
     Embedder,
@@ -45,6 +55,17 @@ from .text import (
 from .verifier import AnswerVerifier, HeuristicVerifier
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+class OverloadedError(RuntimeError):
+    """Raised when the bounded CPU queue rejects work because the worker pool is saturated."""
+
+
+def _shutdown_cpu_executor(pool: concurrent.futures.ThreadPoolExecutor) -> None:
+    try:
+        pool.shutdown(wait=False, cancel_futures=True)
+    except Exception:
+        pass
 
 
 class Gateway:
@@ -68,6 +89,10 @@ class Gateway:
         persist_logs: bool = True,
         metrics: GatewayMetrics | None = None,
         tracer: GatewayTracer | None = None,
+        quarantine_store: QuarantineStore | None = None,
+        cpu_workers: int | None = None,
+        cpu_queue_limit: int | None = None,
+        embed_batch_max: int | None = None,
     ) -> None:
         self.cfg: dict[str, Any] = config or json.loads((ROOT / "config.json").read_text())
         self.models: dict[str, Provider] = dict(providers)
@@ -134,6 +159,19 @@ class Gateway:
         self.cascade_band_low: float = float(casc.get("band_low", 0.35))
         self.cascade_band_high: float = float(casc.get("band_high", 0.65))
         self.verifier: AnswerVerifier = verifier or HeuristicVerifier()
+        self.log: deque[dict[str, Any]] = deque(maxlen=max_log)
+        self.log_store: AsyncLogStore | None = (
+            log_store if log_store is not None else (build_log_store_from_config(self.cfg) if persist_logs else None)
+        )
+        if quarantine_store is not None:
+            self.quarantine_store: QuarantineStore = quarantine_store
+        else:
+            redis_cli = resolve_redis_client(self.cfg) if (use_cache and cache_store is None) else None
+            self.quarantine_store = (
+                RedisQuarantineStore(redis_cli, log_store=self.log_store)
+                if redis_cli is not None
+                else InMemoryQuarantineStore(log_store=self.log_store)
+            )
         vocab = getattr(self.embedder, "index", None) or None
         c_cfg = self.cfg.get("cache", {})
         resolved_slots_ref = slots_path if slots_path is not None else c_cfg.get("slots_path") or c_cfg.get("domain")
@@ -158,14 +196,37 @@ class Gateway:
                 verifier_kind=str(c_cfg.get("guard_verifier", c_cfg.get("verifier_kind", "lexical"))),
                 verifier_model=c_cfg.get("verifier_model"),
                 verifier_budget_ms=float(c_cfg.get("verifier_budget_ms", 25.0)),
+                quarantine_store=self.quarantine_store,
             )
             if use_cache
             else None
         )
-        self.log: deque[dict[str, Any]] = deque(maxlen=max_log)
-        self.log_store: AsyncLogStore | None = (
-            log_store if log_store is not None else (build_log_store_from_config(self.cfg) if persist_logs else None)
+        srv_cfg = self.cfg.get("server", {})
+        self.cpu_workers = max(1, int(cpu_workers if cpu_workers is not None else srv_cfg.get("cpu_workers", 4)))
+        self.cpu_queue_limit = max(
+            1, int(cpu_queue_limit if cpu_queue_limit is not None else srv_cfg.get("cpu_queue_limit", 256))
         )
+        self.embed_batch_max = max(
+            1, int(embed_batch_max if embed_batch_max is not None else srv_cfg.get("embed_batch_max", 32))
+        )
+        self._cpu_executor = concurrent.futures.ThreadPoolExecutor(
+            max_workers=self.cpu_workers,
+            thread_name_prefix="gw-cpu",
+        )
+        self._cpu_finalizer = weakref.finalize(self, _shutdown_cpu_executor, self._cpu_executor)
+        self._cpu_pending_lock = threading.Lock()
+        self._cpu_pending: int = 0
+        self._embed_batches: dict[int, tuple[list[tuple[str, asyncio.Future[np.ndarray]]], list[bool]]] = {}
+
+        sh_cfg = self.cfg.get("shadow_eval", {})
+        self.shadow_eval_enabled: bool = bool(sh_cfg.get("enabled", False))
+        self.shadow_sample_rate: float = float(sh_cfg.get("sample_rate", 0.02))
+        self.shadow_daily_spend_cap_usd: float = float(sh_cfg.get("daily_spend_cap_usd", 1.0))
+        self.shadow_judge_tier: str | None = sh_cfg.get("judge_tier")
+        self._shadow_tasks: set[asyncio.Task[Any]] = set()
+        self._shadow_lock = threading.Lock()
+        self._shadow_outcomes: deque[dict[str, Any]] = deque(maxlen=max_log)
+        self._shadow_daily_spend: dict[str, float] = {}
         self.metrics: GatewayMetrics = metrics or GatewayMetrics()
         self.tracer: GatewayTracer = tracer or GatewayTracer()
         self._clock = clock
@@ -295,12 +356,19 @@ class Gateway:
         cache_entry_id: str | None,
         tenant_id: str,
         namespace: str,
+        rec: dict[str, Any] | None = None,
     ) -> None:
         with self._responses_lock:
             self._responses[response_id] = {
                 "cache_entry_id": cache_entry_id,
                 "tenant_id": tenant_id,
                 "namespace": namespace,
+                "question": rec.get("question") if rec else None,
+                "answer": rec.get("answer") if rec else None,
+                "model": rec.get("model") if rec else None,
+                "cache_hit": bool(rec.get("cache_hit")) if rec else False,
+                "cached_from": rec.get("cached_from") if rec else None,
+                "p_hard": rec.get("p_hard") if rec else None,
             }
             self._responses.move_to_end(response_id)
             while len(self._responses) > self._max_responses:
@@ -311,11 +379,347 @@ class Gateway:
             meta = self._responses.get(response_id)
             return dict(meta) if meta is not None else None
 
-    def quarantine_entry(self, entry_id: str) -> bool:
-        if self.cache is None:
+    def quarantine_entry(self, entry_id: str, reason: str = "feedback", tenant_id: str = "default") -> bool:
+        if not entry_id:
             return False
+        if self.cache is not None:
+            with self._cache_lock:
+                return self.cache.quarantine(entry_id, reason=reason, tenant_id=tenant_id)
+        return self.quarantine_store.quarantine(entry_id, reason=reason, tenant_id=tenant_id)
+
+    def record_feedback(
+        self,
+        response_id: str,
+        thumbs_down: bool,
+        *,
+        cache_entry_id: str | None = None,
+        tenant_id: str = "default",
+    ) -> dict[str, Any]:
+        """Persist thumbs feedback, quarantine bad cache hits, and store labelled example."""
+        meta = self.get_response_meta(response_id)
+        eff_entry = cache_entry_id if cache_entry_id is not None else (meta["cache_entry_id"] if meta else None)
+        eff_tenant = meta["tenant_id"] if meta else tenant_id
+        quarantined = bool(
+            thumbs_down and eff_entry and self.quarantine_entry(eff_entry, reason="feedback", tenant_id=eff_tenant)
+        )
+        if self.log_store is not None:
+            self.log_store.record_feedback(
+                {
+                    "ts": time.time(),
+                    "response_id": response_id,
+                    "cache_entry_id": eff_entry,
+                    "tenant_id": eff_tenant,
+                    "thumbs_down": bool(thumbs_down),
+                    "question": meta.get("question") if meta else None,
+                    "answer": meta.get("answer") if meta else None,
+                    "model": meta.get("model") if meta else None,
+                    "cache_hit": bool(meta.get("cache_hit")) if meta else False,
+                    "cached_from": meta.get("cached_from") if meta else None,
+                    "p_hard": meta.get("p_hard") if meta else None,
+                }
+            )
+        return {"quarantined": quarantined, "cache_entry_id": eff_entry}
+
+    async def _run_cpu(self, fn: Callable[..., Any], *args: Any) -> Any:
+        with self._cpu_pending_lock:
+            if self._cpu_pending >= self.cpu_queue_limit:
+                raise OverloadedError("CPU worker queue overloaded")
+            self._cpu_pending += 1
+        loop = asyncio.get_running_loop()
+        try:
+            return await loop.run_in_executor(self._cpu_executor, fn, *args)
+        finally:
+            with self._cpu_pending_lock:
+                self._cpu_pending -= 1
+
+    async def _embed_async(self, text: str) -> np.ndarray:
+        loop = asyncio.get_running_loop()
+        loop_key = id(loop)
+        with self._cpu_pending_lock:
+            if self._cpu_pending >= self.cpu_queue_limit:
+                raise OverloadedError("CPU worker queue overloaded")
+            self._cpu_pending += 1
+            bucket = self._embed_batches.get(loop_key)
+            if bucket is None:
+                bucket = ([], [False])
+                self._embed_batches[loop_key] = bucket
+            waiters, scheduled = bucket
+            fut: asyncio.Future[np.ndarray] = loop.create_future()
+            waiters.append((text, fut))
+            should_schedule = not scheduled[0]
+            if should_schedule:
+                scheduled[0] = True
+
+        if should_schedule:
+
+            def _dispatch() -> None:
+                asyncio.ensure_future(self._flush_embed_batch(loop_key), loop=loop)
+
+            loop.call_soon(_dispatch)
+
+        try:
+            return await fut
+        finally:
+            with self._cpu_pending_lock:
+                self._cpu_pending -= 1
+
+    async def _flush_embed_batch(self, loop_key: int) -> None:
+        loop = asyncio.get_running_loop()
+        while True:
+            with self._cpu_pending_lock:
+                bucket = self._embed_batches.get(loop_key)
+                if bucket is None or not bucket[0]:
+                    if bucket is not None:
+                        bucket[1][0] = False
+                    return
+                waiters, _ = bucket
+                batch = waiters[: self.embed_batch_max]
+                del waiters[: self.embed_batch_max]
+                more = bool(waiters)
+                if not more:
+                    bucket[1][0] = False
+
+            texts = [t for t, _ in batch]
+            try:
+                batch_fn = getattr(self.embedder, "embed_batch", None)
+                if callable(batch_fn) and len(texts) > 1:
+                    vecs = await loop.run_in_executor(self._cpu_executor, batch_fn, texts)
+                elif len(texts) > 1:
+                    vecs = await loop.run_in_executor(
+                        self._cpu_executor,
+                        lambda ts: [self.embedder.embed(x) for x in ts],
+                        texts,
+                    )
+                else:
+                    vecs = [await loop.run_in_executor(self._cpu_executor, self.embedder.embed, texts[0])]
+            except BaseException as exc:
+                for _, fut in batch:
+                    if not fut.done():
+                        fut.set_exception(exc)
+            else:
+                for (_, fut), vec in zip(batch, vecs):
+                    if not fut.done():
+                        fut.set_result(vec)
+            if not more:
+                return
+
+    def _locked_cache_lookup(
+        self,
+        text: str,
+        vec: np.ndarray,
+        namespace: str,
+    ) -> tuple[dict[str, Any] | None, float, str, str | None]:
+        assert self.cache is not None
         with self._cache_lock:
-            return self.cache.quarantine(entry_id)
+            return self.cache.lookup_entry(text, vec, namespace=namespace)
+
+    def _locked_cache_store(
+        self,
+        text: str,
+        vec: np.ndarray,
+        payload: dict[str, Any],
+        namespace: str,
+    ) -> str | None:
+        assert self.cache is not None
+        with self._cache_lock:
+            return self.cache.store(text, vec, payload, namespace=namespace)
+
+    def _shadow_other_tier(self, served_tier: str) -> str | None:
+        names = list(self.models.keys())
+        if not names:
+            return None
+        if served_tier == "cache":
+            return "large" if "large" in self.models else names[-1]
+        if served_tier != "large" and "large" in self.models:
+            return "large"
+        if served_tier == "large" and "small" in self.models:
+            return "small"
+        others = [n for n in names if n != served_tier]
+        return others[0] if others else None
+
+    def get_shadow_summary(self) -> dict[str, Any]:
+        if self.log_store is not None:
+            try:
+                return self.log_store.get_shadow_summary()
+            except Exception:
+                pass
+        with self._shadow_lock:
+            rows = list(self._shadow_outcomes)
+            today = time.strftime("%Y-%m-%d", time.gmtime())
+            daily_spend = float(self._shadow_daily_spend.get(today, 0.0))
+        n = len(rows)
+        if n == 0:
+            return {
+                "estimate": None,
+                "sample_size": 0,
+                "ci95": None,
+                "estimated": True,
+                "daily_spend_usd": round(daily_spend, 6),
+                "label": "Estimated from sampled shadow evaluation (no samples yet)",
+            }
+        n_ok = sum(1 for r in rows if r.get("served_ok"))
+        lo, hi = wilson_ci(n_ok, n)
+        return {
+            "estimate": round(n_ok / n, 4),
+            "sample_size": n,
+            "ci95": [round(lo, 4), round(hi, 4)],
+            "estimated": True,
+            "daily_spend_usd": round(daily_spend, 6),
+            "label": "Estimated from sampled shadow evaluation",
+        }
+
+    async def drain_shadow_tasks(self, timeout: float = 5.0) -> None:
+        with self._shadow_lock:
+            tasks = list(self._shadow_tasks)
+        if tasks:
+            await asyncio.wait(tasks, timeout=timeout)
+
+    def _maybe_schedule_shadow_eval(
+        self,
+        *,
+        messages: list[dict[str, Any]],
+        rec: dict[str, Any],
+        has_pii: bool,
+        tenant_id: str,
+    ) -> None:
+        if not self.shadow_eval_enabled or has_pii or rec.get("error"):
+            return
+        if self._rng.random() >= self.shadow_sample_rate:
+            return
+        served_tier = str(rec.get("model") or "")
+        other_tier = self._shadow_other_tier(served_tier)
+        if other_tier is None or other_tier not in self.models:
+            return
+        today = time.strftime("%Y-%m-%d", time.gmtime())
+        text = str(rec.get("question") or "")
+        p_hard = rec.get("p_hard")
+        est_cost = self.estimate_request_cost(text, requested_model=other_tier, p_hard=p_hard)
+        db_spent = self.log_store.get_daily_shadow_spend(today) if self.log_store is not None else 0.0
+        with self._shadow_lock:
+            mem_spent = self._shadow_daily_spend.get(today, 0.0)
+            current_spent = max(db_spent, mem_spent)
+            if current_spent + est_cost > self.shadow_daily_spend_cap_usd + 1e-12:
+                return
+            self._shadow_daily_spend[today] = current_spent + est_cost
+
+        loop = asyncio.get_running_loop()
+        task = loop.create_task(
+            self._run_shadow_eval(
+                request_id=str(rec.get("response_id") or uuid.uuid4().hex),
+                tenant_id=tenant_id,
+                messages=list(messages),
+                question=text,
+                served_tier=served_tier,
+                served_answer=str(rec.get("answer") or ""),
+                other_tier=other_tier,
+                p_hard=p_hard,
+                reserved_cost=est_cost,
+                day_key=today,
+            )
+        )
+        with self._shadow_lock:
+            self._shadow_tasks.add(task)
+        task.add_done_callback(lambda t: self._discard_shadow_task(t))
+
+    def _discard_shadow_task(self, task: asyncio.Task[Any]) -> None:
+        with self._shadow_lock:
+            self._shadow_tasks.discard(task)
+
+    async def _run_shadow_eval(
+        self,
+        *,
+        request_id: str,
+        tenant_id: str,
+        messages: list[dict[str, Any]],
+        question: str,
+        served_tier: str,
+        served_answer: str,
+        other_tier: str,
+        p_hard: float | None,
+        reserved_cost: float,
+        day_key: str,
+    ) -> None:
+        prov = self.models[other_tier]
+        m_cfg = self.cfg.get("models", {}).get(other_tier, {})
+        shadow_cost = 0.0
+        try:
+            comp = await asyncio.wait_for(prov.complete(messages, {"temperature": 0}), timeout=self.call_timeout_s)
+            shadow_cost += token_cost(m_cfg, comp.input_tokens, comp.output_tokens)
+            shadow_answer = comp.text
+            verdict = "reference_free_agree"
+            served_ok = True
+
+            if self.shadow_judge_tier and self.shadow_judge_tier in self.models:
+                j_tier = self.shadow_judge_tier
+                j_prov = self.models[j_tier]
+                j_cfg = self.cfg.get("models", {}).get(j_tier, {})
+                judge_prompt = (
+                    "Compare Response A (served) and Response B (shadow reference) for correctness "
+                    "and completeness. Reply with PASS if Response A is accurate/equivalent, or FAIL "
+                    "if Response A is wrong or incomplete.\n\n"
+                    f"Question: {question}\nResponse A: {served_answer}\nResponse B: {shadow_answer}"
+                )
+                j_comp = await asyncio.wait_for(
+                    j_prov.complete([{"role": "user", "content": judge_prompt}], {"temperature": 0, "max_tokens": 32}),
+                    timeout=self.call_timeout_s,
+                )
+                shadow_cost += token_cost(j_cfg, j_comp.input_tokens, j_comp.output_tokens)
+                up = j_comp.text.strip().upper()
+                served_ok = not ("FAIL" in up and "PASS" not in up)
+                verdict = "judge_pass" if served_ok else "judge_fail"
+            else:
+                # Reference-free comparison: check truncation/refusal + semantic agreement between answers
+                issue = classify_completion(
+                    Completion(
+                        text=served_answer,
+                        input_tokens=1,
+                        output_tokens=max(1, len(served_answer.split())),
+                        latency_ms=1.0,
+                    )
+                )
+                if issue is not None:
+                    served_ok = False
+                    verdict = f"served_{issue}"
+                elif served_answer.strip().lower() == shadow_answer.strip().lower():
+                    served_ok = True
+                    verdict = "exact_agree"
+                else:
+                    v_a = await self._run_cpu(self.embedder.embed, served_answer)
+                    v_b = await self._run_cpu(self.embedder.embed, shadow_answer)
+                    if v_a.size and v_b.size and float(v_a @ v_b) < 0.55:
+                        if other_tier == "large" and served_tier != "large":
+                            served_ok = False
+                            verdict = "shadow_large_diverged"
+                        else:
+                            verdict = "diverged_large_served"
+                    else:
+                        verdict = "semantic_agree"
+
+            outcome = {
+                "ts": time.time(),
+                "day_key": day_key,
+                "request_id": request_id,
+                "tenant_id": tenant_id,
+                "served_tier": served_tier,
+                "shadow_tier": other_tier,
+                "judge_verdict": verdict,
+                "served_ok": bool(served_ok),
+                "cost_usd": round(shadow_cost, 8),
+                "question": redact_pii(question)[0],
+                "served_answer": redact_pii(served_answer)[0],
+                "shadow_answer": redact_pii(shadow_answer)[0],
+                "p_hard": p_hard,
+            }
+            with self._shadow_lock:
+                self._shadow_outcomes.append(outcome)
+                self._shadow_daily_spend[day_key] = max(
+                    0.0, self._shadow_daily_spend.get(day_key, 0.0) - reserved_cost + shadow_cost
+                )
+            if self.log_store is not None:
+                self.log_store.enqueue_shadow_outcome(outcome)
+        except Exception:
+            with self._shadow_lock:
+                self._shadow_daily_spend[day_key] = max(0.0, self._shadow_daily_spend.get(day_key, 0.0) - reserved_cost)
 
     def purge_entry(self, entry_id: str) -> bool:
         if self.cache is None:
@@ -379,6 +783,13 @@ class Gateway:
         return True
 
     def close(self) -> None:
+        with self._shadow_lock:
+            for t in list(self._shadow_tasks):
+                if not t.done():
+                    t.cancel()
+            self._shadow_tasks.clear()
+        self._cpu_finalizer.detach()
+        _shutdown_cpu_executor(self._cpu_executor)
         if self.log_store is not None:
             self.log_store.close()
         if self.cache is not None:
@@ -829,7 +1240,8 @@ class Gateway:
         t0 = time.perf_counter()
         response_id = uuid.uuid4().hex
         text = self._extract_user_text(messages)
-        vec = self.embedder.embed(text)
+        vec = await self._embed_async(text)
+        has_msg_pii = messages_contain_pii(messages)
         rec: dict[str, Any] = dict(
             question=text,
             qid=None,
@@ -845,8 +1257,9 @@ class Gateway:
         with self.tracer.span("gateway.request", {"gateway.stream": True}) as req_span:
             with self.tracer.span("cache", {"cache.eligible": cache_eligible}) as c_span:
                 if cache_eligible and self.cache is not None:
-                    with self._cache_lock:
-                        hit, sim, reason, hit_entry_id = self.cache.lookup_entry(text, vec, namespace=namespace)
+                    hit, sim, reason, hit_entry_id = await self._run_cpu(
+                        self._locked_cache_lookup, text, vec, namespace
+                    )
                     rec.update(cache_similarity=round(sim, 3), cache_reason=reason)
                     c_span.set_attribute("cache.hit", hit is not None)
                     c_span.set_attribute("cache.reason", reason)
@@ -864,8 +1277,11 @@ class Gateway:
                         self.metrics.inc_router_decision("cache")
                         self.metrics.add_cost(0.0, float(rec.get("baseline_cost_usd", 0.0)))
                         req_span.set_attribute("gateway.tier", "cache")
-                        self._register_response(response_id, hit_entry_id, tenant_id, namespace)
+                        self._register_response(response_id, hit_entry_id, tenant_id, namespace, rec=rec)
                         self._append_log(rec, tenant_id=tenant_id)
+                        self._maybe_schedule_shadow_eval(
+                            messages=messages, rec=rec, has_pii=has_msg_pii, tenant_id=tenant_id
+                        )
                         if rec["answer"]:
                             yield {"type": "delta", "delta": rec["answer"]}
                         yield {"type": "done", "record": rec}
@@ -1019,10 +1435,13 @@ class Gateway:
                                 and self.cache is not None
                                 and completion.finish_reason != "tool_calls"
                             ):
-                                with self._cache_lock:
-                                    stored_entry_id = self.cache.store(
-                                        text, vec, self._cache_payload(text, completion), namespace=namespace
-                                    )
+                                stored_entry_id = await self._run_cpu(
+                                    self._locked_cache_store,
+                                    text,
+                                    vec,
+                                    self._cache_payload(text, completion),
+                                    namespace,
+                                )
                             elif issue is not None and self.cache is not None:
                                 rec["cache_reason"] = issue
                             self._record_miss(
@@ -1037,8 +1456,14 @@ class Gateway:
                             )
                             p_span.set_attribute("provider.final_tier", tier)
                             self._record_upstream_metrics(resolved_model, tier, attempts, rec)
-                            self._register_response(response_id, stored_entry_id, tenant_id, namespace)
+                            self._register_response(response_id, stored_entry_id, tenant_id, namespace, rec=rec)
                             self._append_log(rec, tenant_id=tenant_id)
+                            self._maybe_schedule_shadow_eval(
+                                messages=messages,
+                                rec=rec,
+                                has_pii=has_msg_pii or has_resp_pii,
+                                tenant_id=tenant_id,
+                            )
                             yield {"type": "done", "record": rec}
                             return
                         last_exc = None
@@ -1094,7 +1519,8 @@ class Gateway:
         t0 = time.perf_counter()
         response_id = uuid.uuid4().hex
         text = self._extract_user_text(messages)
-        vec = self.embedder.embed(text)
+        vec = await self._embed_async(text)
+        has_msg_pii = messages_contain_pii(messages)
         rec: dict[str, Any] = dict(
             question=text,
             qid=None,
@@ -1107,8 +1533,9 @@ class Gateway:
         with self.tracer.span("gateway.request", {"gateway.stream": False}) as req_span:
             with self.tracer.span("cache", {"cache.eligible": cache_eligible}) as c_span:
                 if cache_eligible and self.cache is not None:
-                    with self._cache_lock:
-                        hit, sim, reason, hit_entry_id = self.cache.lookup_entry(text, vec, namespace=namespace)
+                    hit, sim, reason, hit_entry_id = await self._run_cpu(
+                        self._locked_cache_lookup, text, vec, namespace
+                    )
                     rec.update(cache_similarity=round(sim, 3), cache_reason=reason)
                     c_span.set_attribute("cache.hit", hit is not None)
                     c_span.set_attribute("cache.reason", reason)
@@ -1126,8 +1553,11 @@ class Gateway:
                         self.metrics.inc_router_decision("cache")
                         self.metrics.add_cost(0.0, float(rec.get("baseline_cost_usd", 0.0)))
                         req_span.set_attribute("gateway.tier", "cache")
-                        self._register_response(response_id, hit_entry_id, tenant_id, namespace)
+                        self._register_response(response_id, hit_entry_id, tenant_id, namespace, rec=rec)
                         self._append_log(rec, tenant_id=tenant_id)
+                        self._maybe_schedule_shadow_eval(
+                            messages=messages, rec=rec, has_pii=has_msg_pii, tenant_id=tenant_id
+                        )
                         return rec
                 elif self.cache is not None:
                     c_span.set_attribute("cache.hit", False)
@@ -1159,7 +1589,8 @@ class Gateway:
                         self._append_log(rec, tenant_id=tenant_id)
                         raise err.cause
                     p_span.set_attribute("provider.final_tier", final_tier)
-                if self.cache is not None and contains_pii(completion.text):
+                has_resp_pii = contains_pii(completion.text)
+                if self.cache is not None and has_resp_pii:
                     rec["cache_reason"] = "pii detected"
                 self._record_miss(
                     rec,
@@ -1173,8 +1604,14 @@ class Gateway:
                 )
                 self._record_upstream_metrics(resolved_model, final_tier, attempts, rec)
                 req_span.set_attribute("gateway.tier", final_tier)
-                self._register_response(response_id, None, tenant_id, namespace)
+                self._register_response(response_id, None, tenant_id, namespace, rec=rec)
                 self._append_log(rec, tenant_id=tenant_id)
+                self._maybe_schedule_shadow_eval(
+                    messages=messages,
+                    rec=rec,
+                    has_pii=has_msg_pii or has_resp_pii,
+                    tenant_id=tenant_id,
+                )
                 return rec
 
             key = self._coalesce_key(text, resolved_model, namespace, params)
@@ -1195,7 +1632,8 @@ class Gateway:
 
             if not is_leader:
                 completion, final_tier, _, _, _, entry_id = await fut
-                reason = "pii detected" if contains_pii(completion.text) else "coalesced"
+                has_resp_pii = contains_pii(completion.text)
+                reason = "pii detected" if has_resp_pii else "coalesced"
                 self._record_hit(
                     rec,
                     self._cache_payload(text, completion),
@@ -1206,11 +1644,18 @@ class Gateway:
                 )
                 self.metrics.inc_cache_hit()
                 self.metrics.add_cost(0.0, float(rec.get("baseline_cost_usd", 0.0)))
-                self._register_response(response_id, entry_id, tenant_id, namespace)
+                self._register_response(response_id, entry_id, tenant_id, namespace, rec=rec)
                 self._append_log(rec, tenant_id=tenant_id)
+                self._maybe_schedule_shadow_eval(
+                    messages=messages,
+                    rec=rec,
+                    has_pii=has_msg_pii or has_resp_pii,
+                    tenant_id=tenant_id,
+                )
                 return rec
 
             stored_entry_id: str | None = None
+            has_leader_resp_pii = False
             with self.tracer.span("provider", {"provider.initial_tier": resolved_model}) as p_span:
                 try:
                     final_tier, completion, attempts, total_cost = await self._call_with_resilience(
@@ -1221,13 +1666,17 @@ class Gateway:
                         allow_cascade=allow_cascade,
                     )
                     issue = classify_completion(completion)
-                    if contains_pii(completion.text):
+                    has_leader_resp_pii = contains_pii(completion.text)
+                    if has_leader_resp_pii:
                         rec["cache_reason"] = "pii detected"
                     elif issue is None and completion.finish_reason != "tool_calls":
-                        with self._cache_lock:
-                            stored_entry_id = self.cache.store(
-                                text, vec, self._cache_payload(text, completion), namespace=namespace
-                            )
+                        stored_entry_id = await self._run_cpu(
+                            self._locked_cache_store,
+                            text,
+                            vec,
+                            self._cache_payload(text, completion),
+                            namespace,
+                        )
                     elif issue is not None:
                         rec["cache_reason"] = issue
                 except _ExecutionError as err:
@@ -1275,8 +1724,14 @@ class Gateway:
             )
             self._record_upstream_metrics(resolved_model, final_tier, attempts, rec)
             req_span.set_attribute("gateway.tier", final_tier)
-            self._register_response(response_id, stored_entry_id, tenant_id, namespace)
+            self._register_response(response_id, stored_entry_id, tenant_id, namespace, rec=rec)
             self._append_log(rec, tenant_id=tenant_id)
+            self._maybe_schedule_shadow_eval(
+                messages=messages,
+                rec=rec,
+                has_pii=has_msg_pii or has_leader_resp_pii,
+                tenant_id=tenant_id,
+            )
             return rec
 
 

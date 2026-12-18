@@ -8,7 +8,7 @@ import logging
 import math
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
@@ -112,6 +112,9 @@ class TFIDFEmbedder:
         n = float(np.linalg.norm(v))
         return v / n if n else v
 
+    def embed_batch(self, texts: Sequence[str]) -> list[np.ndarray]:
+        return [self.embed(t) for t in texts]
+
     def save(self, path: str | Path) -> None:
         if not self.is_fitted:
             raise ValueError("Cannot save unfitted TFIDFEmbedder")
@@ -195,6 +198,9 @@ class HashingEmbedder:
         n = float(np.linalg.norm(v))
         return v / n if n else v
 
+    def embed_batch(self, texts: Sequence[str]) -> list[np.ndarray]:
+        return [self.embed(t) for t in texts]
+
 
 class SentenceTransformerEmbedder:
     """Dense neural embedder backed by sentence-transformers (optional extra)."""
@@ -245,6 +251,24 @@ class SentenceTransformerEmbedder:
         vec = np.asarray(self._model.encode(text, normalize_embeddings=True), dtype=float)
         n = float(np.linalg.norm(vec))
         return vec / n if n else vec
+
+    def embed_batch(self, texts: Sequence[str]) -> list[np.ndarray]:
+        items = list(texts)
+        if not items:
+            return []
+        try:
+            mat = np.asarray(
+                self._model.encode(items, batch_size=min(32, len(items)), normalize_embeddings=True),
+                dtype=float,
+            )
+            if mat.ndim == 2 and mat.shape[0] == len(items):
+                norms = np.linalg.norm(mat, axis=1, keepdims=True)
+                norms = np.where(norms > 0, norms, 1.0)
+                normed = mat / norms
+                return [normed[i] for i in range(len(items))]
+        except Exception:
+            pass
+        return [self.embed(t) for t in items]
 
 
 def _normalize_embedder_kind(raw: str | None) -> str:
