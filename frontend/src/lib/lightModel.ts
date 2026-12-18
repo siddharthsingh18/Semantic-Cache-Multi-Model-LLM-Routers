@@ -1,16 +1,20 @@
+import { motionClock } from "./motionClock";
+
 /**
- * Shared single-listener rAF-throttled directional pointer light model.
- * Updates `--mx` and `--my` CSS custom properties only on the active lit card surface
- * so N cards incur zero per-card event listeners and sub-millisecond frame scripting.
+ * Shared single-listener directional pointer light model routed through MotionClock.
+ * Batches DOM reads (`getBoundingClientRect`) in the read phase before CSS var writes
+ * so N cards incur zero per-card event listeners and zero layout thrash.
  */
 
 let listenerCount = 0;
-let rafId = 0;
+let unsubRead: (() => void) | null = null;
+let unsubWrite: (() => void) | null = null;
 let pendingX = 0;
 let pendingY = 0;
 let pendingTarget: EventTarget | null = null;
 let lastActiveSurface: HTMLElement | null = null;
 let attached = false;
+let pendingWrite: { surface: HTMLElement | null; mx: string; my: string } | null = null;
 
 function supportsHoverSpotlight(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
@@ -21,30 +25,47 @@ function supportsHoverSpotlight(): boolean {
   return hover && !reduced;
 }
 
-function flushPointerLight(): void {
-  rafId = 0;
-  if (!supportsHoverSpotlight()) return;
+function readPointerLight(): boolean {
+  unsubRead = null;
+  pendingWrite = null;
+  if (!supportsHoverSpotlight()) return false;
 
   const targetEl = pendingTarget instanceof Element ? pendingTarget : null;
   const surface = targetEl?.closest<HTMLElement>("[data-light-surface='true']") ?? null;
+  if (!surface) {
+    pendingWrite = { surface: null, mx: "0px", my: "0px" };
+    return false;
+  }
 
-  if (lastActiveSurface && lastActiveSurface !== surface) {
+  const rect = surface.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return false;
+
+  pendingWrite = {
+    surface,
+    mx: `${Math.round(pendingX - rect.left)}px`,
+    my: `${Math.round(pendingY - rect.top)}px`,
+  };
+  return false;
+}
+
+function writePointerLight(): boolean {
+  unsubWrite = null;
+  const job = pendingWrite;
+  pendingWrite = null;
+  if (!job) return false;
+
+  if (lastActiveSurface && lastActiveSurface !== job.surface) {
     lastActiveSurface.style.setProperty("--spot-active", "0");
     lastActiveSurface = null;
   }
 
-  if (!surface) return;
+  if (!job.surface) return false;
 
-  const rect = surface.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) return;
-
-  const mx = `${Math.round(pendingX - rect.left)}px`;
-  const my = `${Math.round(pendingY - rect.top)}px`;
-
-  surface.style.setProperty("--mx", mx);
-  surface.style.setProperty("--my", my);
-  surface.style.setProperty("--spot-active", "1");
-  lastActiveSurface = surface;
+  job.surface.style.setProperty("--mx", job.mx);
+  job.surface.style.setProperty("--my", job.my);
+  job.surface.style.setProperty("--spot-active", "1");
+  lastActiveSurface = job.surface;
+  return false;
 }
 
 function onPointerMove(event: PointerEvent): void {
@@ -53,8 +74,21 @@ function onPointerMove(event: PointerEvent): void {
   pendingY = event.clientY;
   pendingTarget = event.target;
 
-  if (!rafId) {
-    rafId = window.requestAnimationFrame(flushPointerLight);
+  if (!unsubRead) {
+    unsubRead = motionClock.subscribe({
+      id: "light-model-read",
+      phase: "read",
+      priority: 95,
+      tick: readPointerLight,
+    });
+  }
+  if (!unsubWrite) {
+    unsubWrite = motionClock.subscribe({
+      id: "light-model-write",
+      phase: "write",
+      priority: 95,
+      tick: writePointerLight,
+    });
   }
 }
 
@@ -77,10 +111,11 @@ function detachGlobalLightListener(): void {
   window.removeEventListener("pointermove", onPointerMove);
   document.removeEventListener("pointerleave", onPointerLeaveWindow);
   attached = false;
-  if (rafId) {
-    window.cancelAnimationFrame(rafId);
-    rafId = 0;
-  }
+  unsubRead?.();
+  unsubRead = null;
+  unsubWrite?.();
+  unsubWrite = null;
+  pendingWrite = null;
   onPointerLeaveWindow();
 }
 

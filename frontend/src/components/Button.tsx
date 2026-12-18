@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from "react";
+import { type ButtonHTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode, useState } from "react";
 import { triggerHaptic } from "../lib/haptics";
 import styles from "./Button.module.css";
 import { Spinner } from "./Spinner";
@@ -22,11 +22,16 @@ export function Button({
   type = "button",
   className,
   onClick,
+  onPointerDown,
+  onPointerUp,
+  onPointerCancel,
+  onPointerLeave,
   children,
   ...rest
 }: ButtonProps) {
   const isBusy = loading || previewState === "loading";
   const isDisabled = disabled || isBusy || previewState === "disabled";
+  const [pressed, setPressed] = useState(false);
 
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     if (!isDisabled) {
@@ -35,11 +40,20 @@ export function Button({
     onClick?.(event);
   };
 
+  const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    if (!isDisabled) setPressed(true);
+    onPointerDown?.(event);
+  };
+
+  const clearPressed = () => {
+    if (pressed) setPressed(false);
+  };
+
   const classes = [
     styles.button,
     styles[variant],
     previewState === "hover" ? styles.previewHover : "",
-    previewState === "pressed" ? styles.previewPressed : "",
+    previewState === "pressed" || pressed ? styles.previewPressed : "",
     previewState === "focus" ? styles.previewFocus : "",
     className ?? "",
   ]
@@ -50,9 +64,26 @@ export function Button({
     <button
       aria-busy={isBusy ? "true" : undefined}
       className={classes}
+      data-pressed={pressed && !isDisabled ? "true" : undefined}
       data-preview-state={previewState}
       disabled={isDisabled}
+      onBlur={() => {
+        clearPressed();
+      }}
       onClick={handleClick}
+      onPointerCancel={(e) => {
+        clearPressed();
+        onPointerCancel?.(e);
+      }}
+      onPointerDown={handlePointerDown}
+      onPointerLeave={(e) => {
+        clearPressed();
+        onPointerLeave?.(e);
+      }}
+      onPointerUp={(e) => {
+        clearPressed();
+        onPointerUp?.(e);
+      }}
       type={type}
       {...rest}
     >

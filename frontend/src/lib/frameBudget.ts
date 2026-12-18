@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { motionClock } from "./motionClock";
 
 export type FrameQualityTier = 0 | 1 | 2 | 3 | 4;
 
@@ -8,6 +9,7 @@ export interface FrameBudgetSnapshot {
   qualityTier: FrameQualityTier;
   particleScale: number;
   shaderScale: number;
+  adaptiveDprScale: number;
   blurPx: number;
   glowBlurPx: number;
   parallax: boolean;
@@ -34,6 +36,7 @@ const TIER_PRESETS: Record<
   {
     particleScale: number;
     shaderScale: number;
+    adaptiveDprScale: number;
     blurPx: number;
     glowBlurPx: number;
     parallax: boolean;
@@ -43,6 +46,7 @@ const TIER_PRESETS: Record<
   0: {
     particleScale: 1,
     shaderScale: 0.5,
+    adaptiveDprScale: 1.0,
     blurPx: 24,
     glowBlurPx: 36,
     parallax: true,
@@ -51,6 +55,7 @@ const TIER_PRESETS: Record<
   1: {
     particleScale: 0.5,
     shaderScale: 0.5,
+    adaptiveDprScale: 0.85,
     blurPx: 24,
     glowBlurPx: 36,
     parallax: true,
@@ -59,6 +64,7 @@ const TIER_PRESETS: Record<
   2: {
     particleScale: 0.5,
     shaderScale: 0.32,
+    adaptiveDprScale: 0.7,
     blurPx: 20,
     glowBlurPx: 28,
     parallax: true,
@@ -67,6 +73,7 @@ const TIER_PRESETS: Record<
   3: {
     particleScale: 0.35,
     shaderScale: 0.32,
+    adaptiveDprScale: 0.55,
     blurPx: 14,
     glowBlurPx: 14,
     parallax: true,
@@ -75,6 +82,7 @@ const TIER_PRESETS: Record<
   4: {
     particleScale: 0.25,
     shaderScale: 0.32,
+    adaptiveDprScale: 0.5,
     blurPx: 12,
     glowBlurPx: 10,
     parallax: false,
@@ -99,14 +107,24 @@ class FrameBudgetService {
   private qualityTier: FrameQualityTier = 0;
   private overBudgetMs = 0;
   private calmMs = 0;
-  private rafId = 0;
-  private lastRafTs = 0;
+  private unsubProbe: (() => void) | null = null;
+  private unsubSample: (() => void) | null = null;
   private animations = new Map<string, ActiveEntry>();
   private listeners = new Set<() => void>();
   private snapshot: FrameBudgetSnapshot;
 
   constructor() {
     this.snapshot = this.computeSnapshot();
+    this.attachClockObserver();
+  }
+
+  private attachClockObserver(): void {
+    if (this.unsubSample) return;
+    this.unsubSample = motionClock.onFrameSample((deltaMs) => {
+      if (this.animations.size > 0 && deltaMs > 0 && deltaMs < 250) {
+        this.pushSample(deltaMs);
+      }
+    });
   }
 
   private computeSnapshot(): FrameBudgetSnapshot {
@@ -127,6 +145,7 @@ class FrameBudgetService {
       qualityTier: this.qualityTier,
       particleScale: constrained ? 0.25 : preset.particleScale,
       shaderScale: constrained ? 0.32 : preset.shaderScale,
+      adaptiveDprScale: constrained ? 0.5 : preset.adaptiveDprScale,
       blurPx: preset.blurPx,
       glowBlurPx: preset.glowBlurPx,
       parallax: constrained ? false : preset.parallax,
@@ -143,8 +162,6 @@ class FrameBudgetService {
     const root = document.documentElement;
     root.dataset.qualityTier = String(snap.qualityTier);
     root.dataset.parallax = snap.parallax ? "on" : "off";
-    root.style.setProperty("--elev-raised-blur", `${String(snap.blurPx)}px`);
-    root.style.setProperty("--elev-overlay-blur", `${String(Math.max(snap.blurPx, 12))}px`);
     root.style.setProperty("--blur-glow", `${String(snap.glowBlurPx)}px`);
   }
 
@@ -168,26 +185,14 @@ class FrameBudgetService {
   }
 
   private ensureLoop(): void {
-    if (typeof window === "undefined" || this.rafId || this.animations.size === 0) return;
-    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-    this.lastRafTs = performance.now();
-    const tick = (now: number) => {
-      if (this.animations.size === 0) {
-        this.rafId = 0;
-        return;
-      }
-      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
-        this.rafId = 0;
-        return;
-      }
-      const delta = now - this.lastRafTs;
-      this.lastRafTs = now;
-      if (delta > 0 && delta < 250) {
-        this.pushSample(delta);
-      }
-      this.rafId = window.requestAnimationFrame(tick);
-    };
-    this.rafId = window.requestAnimationFrame(tick);
+    if (typeof window === "undefined" || this.unsubProbe || this.animations.size === 0) return;
+    this.attachClockObserver();
+    this.unsubProbe = motionClock.subscribe({
+      id: "frame-budget-probe",
+      phase: "update",
+      priority: 10,
+      tick: () => this.animations.size > 0,
+    });
   }
 
   pushSample(deltaMs: number): void {
@@ -234,9 +239,9 @@ class FrameBudgetService {
     this.notify();
     return () => {
       this.animations.delete(id);
-      if (this.animations.size === 0 && this.rafId && typeof window !== "undefined") {
-        window.cancelAnimationFrame(this.rafId);
-        this.rafId = 0;
+      if (this.animations.size === 0 && this.unsubProbe) {
+        this.unsubProbe();
+        this.unsubProbe = null;
       }
       this.notify();
     };
@@ -268,10 +273,8 @@ class FrameBudgetService {
   }
 
   resetForTests(): void {
-    if (this.rafId && typeof window !== "undefined") {
-      window.cancelAnimationFrame(this.rafId);
-      this.rafId = 0;
-    }
+    this.unsubProbe?.();
+    this.unsubProbe = null;
     this.samples = [];
     this.qualityTier = 0;
     this.overBudgetMs = 0;

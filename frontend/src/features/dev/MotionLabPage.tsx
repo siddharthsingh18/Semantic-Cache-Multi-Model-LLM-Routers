@@ -12,6 +12,7 @@ import {
   type SpringSpec,
   stepSpringValue,
 } from "../../lib/motionLanguage";
+import { motionClock } from "../../lib/motionClock";
 import { useReducedMotion } from "../../lib/useMediaQuery";
 import styles from "./MotionLabPage.module.css";
 
@@ -72,50 +73,49 @@ export function MotionLabPage() {
       return;
     }
 
-    let rafId = 0;
-    let lastTs = performance.now();
     const deltas: number[] = [];
 
-    const tick = (now: number) => {
-      const dtMs = Math.max(1, now - lastTs);
-      lastTs = now;
-      deltas.push(dtMs);
-      if (deltas.length > 60) deltas.shift();
+    const unsub = motionClock.subscribe({
+      id: "motion-lab-springs",
+      phase: "update",
+      priority: 80,
+      tick: (dtSec) => {
+        const dtMs = dtSec * 1000;
+        deltas.push(dtMs);
+        if (deltas.length > 60) deltas.shift();
 
-      let anyMoving = false;
-      const nextPucks: Record<SpringPresetKey, number> = { ...pucks };
+        let anyMoving = false;
+        const nextPucks: Record<SpringPresetKey, number> = { ...pucks };
 
-      for (const key of Object.keys(presets) as SpringPresetKey[]) {
-        const goal = targets[key] ? 1 : 0;
-        const cur = springStateRef.current[key];
-        const stepped = stepSpringValue(cur, goal, presets[key], dtMs / 1000);
-        springStateRef.current[key] = stepped;
-        nextPucks[key] = stepped.value;
-        if (Math.abs(stepped.value - goal) > 0.001 || Math.abs(stepped.velocity) > 0.002) {
-          anyMoving = true;
+        for (const key of Object.keys(presets) as SpringPresetKey[]) {
+          const goal = targets[key] ? 1 : 0;
+          const cur = springStateRef.current[key];
+          const stepped = stepSpringValue(cur, goal, presets[key], dtSec);
+          springStateRef.current[key] = stepped;
+          nextPucks[key] = stepped.value;
+          if (Math.abs(stepped.value - goal) > 0.001 || Math.abs(stepped.velocity) > 0.002) {
+            anyMoving = true;
+          }
         }
-      }
 
-      setPucks(nextPucks);
-      if (deltas.length >= 6) {
-        const sorted = [...deltas].sort((a, b) => a - b);
-        const p50 = sorted[Math.floor(sorted.length * 0.5)] ?? 16.7;
-        const p95 = sorted[Math.floor(sorted.length * 0.95)] ?? 16.7;
-        setFrameReadout({
-          p50: Number(p50.toFixed(1)),
-          p95: Number(p95.toFixed(1)),
-          fps: Math.max(1, Math.min(240, Math.round(1000 / Math.max(1, p50)))),
-        });
-      }
+        setPucks(nextPucks);
+        if (deltas.length >= 6) {
+          const sorted = [...deltas].sort((a, b) => a - b);
+          const p50 = sorted[Math.floor(sorted.length * 0.5)] ?? 16.7;
+          const p95 = sorted[Math.floor(sorted.length * 0.95)] ?? 16.7;
+          setFrameReadout({
+            p50: Number(p50.toFixed(1)),
+            p95: Number(p95.toFixed(1)),
+            fps: Math.max(1, Math.min(240, Math.round(1000 / Math.max(1, p50)))),
+          });
+        }
 
-      if (anyMoving) {
-        rafId = window.requestAnimationFrame(tick);
-      }
-    };
+        return anyMoving;
+      },
+    });
 
-    rafId = window.requestAnimationFrame(tick);
     return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
+      unsub();
     };
     // Intentionally re-arms when targets, presets, or reducedMotion change cleanly
     // eslint-disable-next-line react-hooks/exhaustive-deps
