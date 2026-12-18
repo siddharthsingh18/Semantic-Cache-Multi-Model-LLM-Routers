@@ -309,7 +309,7 @@ class Gateway:
                 raise ValueError(f"Unknown policy/tier: {self.policy}")
             return self.policy, None
         assert self.router is not None
-        if self._use_utility_routing:
+        if self._use_utility_routing and hasattr(self.router, "p_hard"):
             self.utility_router.base_router = self.router
             tier, p_hard, _ = self.utility_router.select_tier(
                 text,

@@ -852,7 +852,10 @@ class UtilityRouter:
         remaining_budget_usd: float | None = None,
     ) -> tuple[str, float, dict[str, Any]]:
         if p_hard is None:
-            p_hard = float(self.base_router.p_hard(text)) if self.base_router is not None else 0.5
+            if self.base_router is not None and hasattr(self.base_router, "p_hard"):
+                p_hard = float(self.base_router.p_hard(text))
+            else:
+                p_hard = 0.5
         scored: list[dict[str, Any]] = []
         feasible: list[dict[str, Any]] = []
         for t in self.tiers:

@@ -59,9 +59,9 @@
           "grey_zone_rate": 0.2222,
           "grey_zone_candidate_share": 0.2754,
           "latency": {
-            "mean_ms": 0.0493,
-            "p50_ms": 0.0513,
-            "p95_ms": 0.0657,
+            "mean_ms": 0.0476,
+            "p50_ms": 0.0484,
+            "p95_ms": 0.0661,
             "n_queries": 207
           }
         },
@@ -80,9 +80,9 @@
           "grey_zone_rate": 0.1353,
           "grey_zone_candidate_share": 0.56,
           "latency": {
-            "mean_ms": 0.1133,
-            "p50_ms": 0.0619,
-            "p95_ms": 0.2314,
+            "mean_ms": 0.1047,
+            "p50_ms": 0.0594,
+            "p95_ms": 0.2122,
             "n_queries": 207
           }
         },
@@ -101,9 +101,9 @@
           "grey_zone_rate": 0.2222,
           "grey_zone_candidate_share": 0.2754,
           "latency": {
-            "mean_ms": 0.0463,
-            "p50_ms": 0.0481,
-            "p95_ms": 0.0627,
+            "mean_ms": 0.0461,
+            "p50_ms": 0.0476,
+            "p95_ms": 0.0611,
             "n_queries": 207
           }
         },
@@ -122,9 +122,9 @@
           "grey_zone_rate": 0.1353,
           "grey_zone_candidate_share": 0.56,
           "latency": {
-            "mean_ms": 0.1313,
-            "p50_ms": 0.0631,
-            "p95_ms": 0.3378,
+            "mean_ms": 0.1201,
+            "p50_ms": 0.0623,
+            "p95_ms": 0.3004,
             "n_queries": 207
           }
         }
@@ -250,9 +250,9 @@
           "grey_zone_rate": 0.2126,
           "grey_zone_candidate_share": 0.2839,
           "latency": {
-            "mean_ms": 0.0527,
-            "p50_ms": 0.0516,
-            "p95_ms": 0.0787,
+            "mean_ms": 0.0517,
+            "p50_ms": 0.0515,
+            "p95_ms": 0.0758,
             "n_queries": 207
           }
         },
@@ -271,9 +271,9 @@
           "grey_zone_rate": 0.1546,
           "grey_zone_candidate_share": 0.6531,
           "latency": {
-            "mean_ms": 0.12,
-            "p50_ms": 0.0727,
-            "p95_ms": 0.249,
+            "mean_ms": 0.1113,
+            "p50_ms": 0.0687,
+            "p95_ms": 0.227,
             "n_queries": 207
           }
         },
@@ -292,9 +292,9 @@
           "grey_zone_rate": 0.2126,
           "grey_zone_candidate_share": 0.2839,
           "latency": {
-            "mean_ms": 0.0531,
-            "p50_ms": 0.052,
-            "p95_ms": 0.0787,
+            "mean_ms": 0.0521,
+            "p50_ms": 0.0512,
+            "p95_ms": 0.0756,
             "n_queries": 207
           }
         },
@@ -313,9 +313,9 @@
           "grey_zone_rate": 0.1546,
           "grey_zone_candidate_share": 0.6531,
           "latency": {
-            "mean_ms": 0.1385,
-            "p50_ms": 0.0706,
-            "p95_ms": 0.3576,
+            "mean_ms": 0.1291,
+            "p50_ms": 0.0692,
+            "p95_ms": 0.3186,
             "n_queries": 207
           }
         }
@@ -441,9 +441,9 @@
           "grey_zone_rate": 0.0531,
           "grey_zone_candidate_share": 0.0531,
           "latency": {
-            "mean_ms": 5.3415,
-            "p50_ms": 3.5416,
-            "p95_ms": 12.5576,
+            "mean_ms": 3.1895,
+            "p50_ms": 3.048,
+            "p95_ms": 3.8396,
             "n_queries": 207
           }
         },
@@ -462,9 +462,9 @@
           "grey_zone_rate": 0.0435,
           "grey_zone_candidate_share": 0.0957,
           "latency": {
-            "mean_ms": 4.2836,
-            "p50_ms": 3.9476,
-            "p95_ms": 7.144,
+            "mean_ms": 3.2935,
+            "p50_ms": 3.1542,
+            "p95_ms": 3.8738,
             "n_queries": 207
           }
         },
@@ -483,9 +483,9 @@
           "grey_zone_rate": 0.0531,
           "grey_zone_candidate_share": 0.0531,
           "latency": {
-            "mean_ms": 5.5784,
-            "p50_ms": 5.284,
-            "p95_ms": 7.6173,
+            "mean_ms": 3.1739,
+            "p50_ms": 3.015,
+            "p95_ms": 3.8055,
             "n_queries": 207
           }
         },
@@ -504,9 +504,9 @@
           "grey_zone_rate": 0.0435,
           "grey_zone_candidate_share": 0.0957,
           "latency": {
-            "mean_ms": 3.7318,
-            "p50_ms": 3.5959,
-            "p95_ms": 4.4162,
+            "mean_ms": 3.2854,
+            "p50_ms": 3.1676,
+            "p95_ms": 3.8843,
             "n_queries": 207
           }
         }
@@ -632,9 +632,9 @@
           "grey_zone_rate": 0.0531,
           "grey_zone_candidate_share": 0.0531,
           "latency": {
-            "mean_ms": 8.0147,
-            "p50_ms": 6.5595,
-            "p95_ms": 15.3412,
+            "mean_ms": 3.2175,
+            "p50_ms": 3.0554,
+            "p95_ms": 3.8584,
             "n_queries": 207
           }
         },
@@ -653,9 +653,9 @@
           "grey_zone_rate": 0.0435,
           "grey_zone_candidate_share": 0.0957,
           "latency": {
-            "mean_ms": 7.0102,
-            "p50_ms": 5.2325,
-            "p95_ms": 14.2677,
+            "mean_ms": 3.3274,
+            "p50_ms": 3.1917,
+            "p95_ms": 3.912,
             "n_queries": 207
           }
         },
@@ -674,9 +674,9 @@
           "grey_zone_rate": 0.0531,
           "grey_zone_candidate_share": 0.0531,
           "latency": {
-            "mean_ms": 3.5431,
-            "p50_ms": 3.3352,
-            "p95_ms": 4.197,
+            "mean_ms": 3.2257,
+            "p50_ms": 3.0743,
+            "p95_ms": 3.8907,
             "n_queries": 207
           }
         },
@@ -695,9 +695,9 @@
           "grey_zone_rate": 0.0435,
           "grey_zone_candidate_share": 0.0957,
           "latency": {
-            "mean_ms": 8.0311,
-            "p50_ms": 5.4375,
-            "p95_ms": 18.8241,
+            "mean_ms": 3.4908,
+            "p50_ms": 3.2167,
+            "p95_ms": 4.0771,
             "n_queries": 207
           }
         }
