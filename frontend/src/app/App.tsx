@@ -24,6 +24,9 @@ const NotFoundPage = lazy(() =>
 const DevDesignPage = import.meta.env.DEV
   ? lazy(() => import("../features/design/DesignPage").then((m) => ({ default: m.DesignPage })))
   : null;
+const DevLabPage = import.meta.env.DEV
+  ? lazy(() => import("../features/dev/MotionLabPage").then((m) => ({ default: m.MotionLabPage })))
+  : null;
 const DevPerfOverlay = import.meta.env.DEV
   ? lazy(() =>
       import("../features/dev/PerfDebugOverlay").then((m) => ({ default: m.PerfDebugOverlay })),
@@ -79,6 +82,7 @@ export function AppRoutes() {
           <Route element={<NotFoundPage />} path="*" />
         </Route>
         {DevDesignPage && <Route element={<DevDesignPage />} path="/design" />}
+        {DevLabPage && <Route element={<DevLabPage />} path="/lab" />}
       </Routes>
     </Suspense>
   );
