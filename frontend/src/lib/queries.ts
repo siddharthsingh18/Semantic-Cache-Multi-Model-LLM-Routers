@@ -24,6 +24,7 @@ export function useHealth() {
   return useQuery({
     queryKey: queryKeys.health,
     queryFn: ({ signal }) => fetchHealth(signal),
+    staleTime: 5_000,
     retry: false,
     refetchInterval: (q) =>
       computePollIntervalMs(10_000, q.state.errorUpdateCount, visible, conn.online),
@@ -36,6 +37,7 @@ export function useStats() {
   return useQuery({
     queryKey: queryKeys.stats,
     queryFn: ({ signal }) => fetchStats(signal),
+    staleTime: 1_500,
     retry: false,
     placeholderData: keepPreviousData,
     refetchInterval: (q) =>

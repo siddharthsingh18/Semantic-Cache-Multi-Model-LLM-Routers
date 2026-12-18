@@ -1,5 +1,4 @@
 import { type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode, useEffect } from "react";
-import { retainLightSurface } from "../lib/lightModel";
 import styles from "./GlassCard.module.css";
 
 export type GlassCardTint = "neutral" | "violet" | "teal" | "indigo";
@@ -34,7 +33,22 @@ export function GlassCard(props: GlassCardProps) {
   const { tint, blur = false, pressable = false, className, children } = props;
   const interactive = isInteractive(props);
 
-  useEffect(() => retainLightSurface(), []);
+  useEffect(() => {
+    let cancelled = false;
+    let dispose: (() => void) | undefined;
+    const bootTimer = window.setTimeout(() => {
+      void import("../lib/lightModel").then(({ retainLightSurface }) => {
+        if (!cancelled) {
+          dispose = retainLightSurface();
+        }
+      });
+    }, 200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(bootTimer);
+      dispose?.();
+    };
+  }, []);
 
   const classes = [
     styles.card,

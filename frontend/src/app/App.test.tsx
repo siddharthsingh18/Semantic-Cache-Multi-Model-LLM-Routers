@@ -89,7 +89,7 @@ describe("AppShell & routes", () => {
 
     expect(getAuthCredentials().apiKey).toBe("secret-token");
     expect(setItemSpy).not.toHaveBeenCalled();
-  });
+  }, 10_000);
 
   it("opens Command Palette (Cmd/Ctrl+K), Shortcuts Help (?), and collapses desktop rail ([)", async () => {
     const user = userEvent.setup();

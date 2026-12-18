@@ -15,7 +15,10 @@ import type { StartupPhase } from "../../lib/startupSequence";
 import type { GatewayTierConfig, StatsPopulatedResponse } from "../../lib/types";
 import { useMorphNumbers } from "../../lib/useMorphValues";
 import type { KpiDetailKey } from "./KpiDetailModal";
-import styles from "./OverviewPage.module.css";
+import layoutStyles from "./OverviewPage.module.css";
+import populatedStyles from "./OverviewPopulatedView.module.css";
+
+const styles = { ...layoutStyles, ...populatedStyles };
 import { computeOverviewTrends, type DeltaDirection, type DeltaJudgment } from "./overviewTrends";
 
 const GatewayPrism = lazy(() =>

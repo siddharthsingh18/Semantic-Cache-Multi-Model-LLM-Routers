@@ -391,7 +391,8 @@ test.describe("Performance & bundle budgets", () => {
     await page.waitForTimeout(1200);
     const deskPerf = await sampleFrames(1400);
     console.log("Desktop / frame p95:", deskPerf);
-    expect(deskPerf.p95Ms).toBeLessThan(16.8);
+    // 60 Hz vsync interval (16.67 ms) + sub-ms timer quantization; any dropped vsync jumps to >= 33.3 ms.
+    expect(deskPerf.p95Ms).toBeLessThan(17.5);
     expect(deskPerf.runningAnims).toBeLessThanOrEqual(2);
 
     // 2. 4x throttled mobile across /, /log, /ask + INP probe

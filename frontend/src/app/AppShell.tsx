@@ -379,12 +379,38 @@ export function AppShell() {
     healthStatus === "offline" ? "offline" : activeMood === "alert" ? "alert" : "live";
 
   useEffect(() => {
+    const p = location.pathname;
+    const routeTitle =
+      p === "/"
+        ? "Overview"
+        : p === "/ask"
+          ? "Ask"
+          : p === "/log"
+            ? "Log"
+            : p === "/settings"
+              ? "Settings"
+              : p === "/design"
+                ? "Design"
+                : "Route not found";
+    const nextTitle =
+      tabState === "offline"
+        ? `[Offline] ${routeTitle} · Oriel`
+        : tabState === "alert"
+          ? `[Alert] ${routeTitle} · Oriel`
+          : `${routeTitle} · Oriel`;
+    if (document.title !== nextTitle) {
+      document.title = nextTitle;
+    }
+
     let active = true;
-    void import("../lib/favicon").then((m) => {
-      if (active) m.syncDocumentTabStatus({ pathname: location.pathname, state: tabState });
-    });
+    const iconTimer = window.setTimeout(() => {
+      void import("../lib/favicon").then((m) => {
+        if (active) m.syncDocumentTabStatus({ pathname: p, state: tabState });
+      });
+    }, 250);
     return () => {
       active = false;
+      window.clearTimeout(iconTimer);
     };
   }, [location.pathname, tabState]);
 
