@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "../../components/Badge";
 import { Chip } from "../../components/Chip";
@@ -11,6 +11,7 @@ import { Sparkline } from "../../components/Sparkline";
 import { Tooltip } from "../../components/Tooltip";
 import { formatDurationMs, formatPercent, formatUsd } from "../../lib/format";
 import { setPrismLightCast } from "../../lib/lightModel";
+import { useOrbSignals } from "../../lib/useOrbSignals";
 import type { StartupPhase } from "../../lib/startupSequence";
 import type { GatewayTierConfig, StatsPopulatedResponse } from "../../lib/types";
 import { useMorphNumbers } from "../../lib/useMorphValues";
@@ -21,8 +22,8 @@ import populatedStyles from "./OverviewPopulatedView.module.css";
 const styles = { ...layoutStyles, ...populatedStyles };
 import { computeOverviewTrends, type DeltaDirection, type DeltaJudgment } from "./overviewTrends";
 
-const GatewayPrism = lazy(() =>
-  import("../../components/GatewayPrism").then((m) => ({ default: m.GatewayPrism })),
+const GatewayOrb = lazy(() =>
+  import("../../components/GatewayOrb").then((m) => ({ default: m.GatewayOrb })),
 );
 const HeroRefractionLayer = lazy(() =>
   import("./HeroRefractionLayer").then((m) => ({ default: m.HeroRefractionLayer })),
@@ -72,7 +73,6 @@ export interface OverviewPopulatedViewProps {
   onRefetchStats: () => void;
   guardEnabled: boolean;
   startupPhase: StartupPhase;
-  startupActive: boolean;
   reducedMotion: boolean;
 }
 
@@ -90,71 +90,12 @@ export function OverviewPopulatedView({
   onRefetchStats,
   guardEnabled,
   startupPhase,
-  startupActive,
   reducedMotion,
 }: OverviewPopulatedViewProps) {
   const rawSavedTarget = Math.max(0, populated.baseline - populated.cost);
   const savedTarget = !reducedMotion && startupPhase === "logo" ? 0 : rawSavedTarget;
   const [displayedSaved] = useMorphNumbers("overview-hero-saved", [savedTarget], reducedMotion);
-
-  const [prismSignals, setPrismSignals] = useState({
-    rate: 0,
-    hit: 0,
-    block: 0,
-    error: 0,
-    large: 0,
-  });
-  const prevSnapRef = useRef<{
-    ts: number;
-    n: number;
-    cache: number;
-    blocked: number;
-    large: number;
-    errors: number;
-  } | null>(null);
-
-  const curN = populated.n;
-  const curCache = populated.split.cache ?? 0;
-  const curBlocked = populated.blocked;
-  const curLarge = populated.split.large ?? 0;
-  const curErrors = (populated.wrong_cache_hits ?? 0) + populated.cache_errors;
-
-  useEffect(() => {
-    const now = Date.now();
-    const prev = prevSnapRef.current;
-    if (!prev || curN < prev.n) {
-      prevSnapRef.current = {
-        ts: now,
-        n: curN,
-        cache: curCache,
-        blocked: curBlocked,
-        large: curLarge,
-        errors: curErrors,
-      };
-      return;
-    }
-    if (curN > prev.n) {
-      const dtSec = Math.max(0.5, (now - prev.ts) / 1000);
-      const rate = (curN - prev.n) / dtSec;
-      setPrismSignals((s) => ({
-        rate,
-        hit: s.hit + (curCache > prev.cache ? 1 : 0),
-        block: s.block + (curBlocked > prev.blocked ? 1 : 0),
-        error: s.error + (curErrors > prev.errors ? 1 : 0),
-        large: s.large + (curLarge > prev.large ? 1 : 0),
-      }));
-      prevSnapRef.current = {
-        ts: now,
-        n: curN,
-        cache: curCache,
-        blocked: curBlocked,
-        large: curLarge,
-        errors: curErrors,
-      };
-    } else {
-      setPrismSignals((s) => (s.rate > 0.05 ? { ...s, rate: s.rate * 0.65 } : { ...s, rate: 0 }));
-    }
-  }, [curN, curCache, curBlocked, curLarge, curErrors]);
+  const orbSignals = useOrbSignals({ statsOverride: populated });
 
   const prismTotal = Math.max(1, populated.n);
   const prismCacheShare = (populated.split.cache ?? 0) / prismTotal;
@@ -272,19 +213,14 @@ export function OverviewPopulatedView({
           </div>
 
           <div className={styles.heroPrismSlot}>
-            <Suspense fallback={<Skeleton height="10.75rem" variant="rect" width="100%" />}>
-              <GatewayPrism
-                assemble={startupActive}
-                blockSignal={prismSignals.block}
-                cacheShare={prismCacheShare}
-                errorSignal={prismSignals.error}
-                height={172}
-                hitSignal={prismSignals.hit}
-                largeShare={prismLargeShare}
-                largeSignal={prismSignals.large}
-                requestRate={prismSignals.rate}
-                smallShare={prismSmallShare}
-                width={256}
+            <Suspense fallback={<Skeleton height="13.75rem" variant="circle" width="13.75rem" />}>
+              <GatewayOrb
+                events={orbSignals.events}
+                hitRate={orbSignals.hitRate}
+                latestLabel={orbSignals.latestLabel}
+                requestRate={orbSignals.requestRate}
+                shimmerLoad={orbSignals.shimmerLoad}
+                size={220}
               />
             </Suspense>
           </div>

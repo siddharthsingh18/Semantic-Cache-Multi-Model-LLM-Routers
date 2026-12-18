@@ -50,7 +50,7 @@ function OverviewSkeleton() {
             <Skeleton height="2.25rem" width="22rem" />
           </div>
           <div className={styles.heroPrismSlot}>
-            <Skeleton height="10.75rem" variant="rect" width="100%" />
+            <Skeleton height="13.75rem" variant="circle" width="13.75rem" />
           </div>
         </div>
       </GlassCard>
@@ -315,7 +315,6 @@ export function OverviewPage() {
             replayPending={replay.isPending}
             resetPending={reset.isPending}
             sharedKpi={sharedKpi}
-            startupActive={startup.active}
             startupPhase={startup.phase}
             tiers={config.data?.tiers}
           />
