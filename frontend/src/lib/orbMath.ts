@@ -50,3 +50,57 @@ export function buildFibonacciLattice(count: number): Float32Array {
   }
   return out;
 }
+
+export type Vec3 = readonly [number, number, number];
+export type Quat = readonly [number, number, number, number];
+
+export const QUAT_IDENTITY: Quat = [0, 0, 0, 1];
+
+/** Build quaternion from small pitch/yaw Euler angles (radians, YXZ). */
+export function quatFromAxisAngle(ax: number, ay: number, az: number, rad: number): Quat {
+  const half = rad * 0.5;
+  const s = Math.sin(half);
+  const len = Math.hypot(ax, ay, az) || 1;
+  return [(ax / len) * s, (ay / len) * s, (az / len) * s, Math.cos(half)];
+}
+
+export function quatMultiply(a: Quat, b: Quat): Quat {
+  const [ax, ay, az, aw] = a;
+  const [bx, by, bz, bw] = b;
+  return [
+    aw * bx + ax * bw + ay * bz - az * by,
+    aw * by - ax * bz + ay * bw + az * bx,
+    aw * bz + ax * by - ay * bx + az * bw,
+    aw * bw - ax * bx - ay * by - az * bz,
+  ];
+}
+
+export function quatNormalize(q: Quat): Quat {
+  const len = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+  return [q[0] / len, q[1] / len, q[2] / len, q[3] / len];
+}
+
+/** Column-major 3x3 rotation matrix for WebGL uniformMatrix3fv. */
+export function quatToMat3(q: Quat): Float32Array {
+  const [x, y, z, w] = q;
+  const xx = x * x;
+  const yy = y * y;
+  const zz = z * z;
+  const xy = x * y;
+  const xz = x * z;
+  const yz = y * z;
+  const wx = w * x;
+  const wy = w * y;
+  const wz = w * z;
+  return new Float32Array([
+    1 - 2 * (yy + zz),
+    2 * (xy + wz),
+    2 * (xz - wy),
+    2 * (xy - wz),
+    1 - 2 * (xx + zz),
+    2 * (yz + wx),
+    2 * (xz + wy),
+    2 * (yz - wx),
+    1 - 2 * (xx + yy),
+  ]);
+}
