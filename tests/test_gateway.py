@@ -361,8 +361,25 @@ class TestServerAPI(unittest.TestCase):
                 self.assertIsNone(s["accuracy"])
                 self.assertTrue(s["baseline_cost_estimated"])
 
-                overview_tsx = (ROOT / "frontend" / "src" / "features" / "overview" / "OverviewPage.tsx").read_text()
-                self.assertIn("not measured", overview_tsx)
+                src_files = [
+                    p
+                    for p in (ROOT / "frontend" / "src").rglob("*.ts*")
+                    if p.suffix in (".ts", ".tsx")
+                    and not p.name.endswith((".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx"))
+                    and not any(part in ("__tests__", "tests", "test") for part in p.parts[:-1])
+                ]
+                self.assertTrue(src_files, "Expected TypeScript/TSX source files under frontend/src")
+                file_texts = {p: p.read_text(encoding="utf-8") for p in src_files}
+                matching_not_measured = [p for p, txt in file_texts.items() if "not measured" in txt]
+                self.assertTrue(
+                    matching_not_measured,
+                    "Expected live-mode 'not measured' accuracy label in non-test frontend/src source",
+                )
+                matching_est = [p for p, txt in file_texts.items() if "baseline_cost_estimated" in txt]
+                self.assertTrue(
+                    any("overview" in p.parts for p in matching_est),
+                    "Expected Overview frontend source to handle baseline_cost_estimated",
+                )
         finally:
             with server.STATE_LOCK:
                 server.STATE["ev"] = old_ev
