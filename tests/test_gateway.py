@@ -3034,6 +3034,107 @@ class TestPublicRouterAndCalibration(unittest.IsolatedAsyncioTestCase):
         self.assertLess(res["oracle"]["cost_per_1k"], res["always_large"]["cost_per_1k"])
         self.assertAlmostEqual(res["router"]["accuracy"], 0.8)
 
+    def test_router_general_features_have_no_saas_keywords_and_plugin_loads(self):
+        from gateway.router import DIM, features, load_domain_router_plugin
+
+        f_plain = features("What is the storage limit on foo?")
+        f_saas = features("What is the storage limit on pro?")
+        # Without a loaded domain plugin, index DIM + 2 must be identical (0.0)
+        self.assertEqual(float(f_plain[DIM + 2]), 0.0)
+        self.assertEqual(float(f_saas[DIM + 2]), 0.0)
+
+        p_name, p_kws = load_domain_router_plugin("domains/saas/router_plugin.json")
+        self.assertEqual(p_name, "saas")
+        self.assertIn("pro", p_kws)
+        f_plugin = features("What is the storage limit on pro enterprise?", domain_keywords=p_kws)
+        self.assertGreater(float(f_plugin[DIM + 2]), 0.0)
+
+    def test_router_load_requires_threshold_and_warns_on_config_mismatch(self):
+        import json as _json
+        import warnings as _warnings
+
+        from gateway.providers import Completion
+        from gateway.router import Router
+        from gateway.text import HashingEmbedder
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_path = Path(tmp) / "bad_router.json"
+            bad_path.write_text(_json.dumps({"w": [0.0] * 2054, "use_length": False}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                Router.load(bad_path)
+
+            good_path = Path(tmp) / "good_router.json"
+            r = Router(threshold=0.68, lambda_cost=45.0, domain_keywords=("pro",), domain_plugin="domains/saas")
+            r.save(good_path)
+            loaded = Router.load(good_path)
+            self.assertAlmostEqual(loaded.threshold, 0.68)
+            self.assertAlmostEqual(loaded.lambda_cost, 45.0)
+
+        class StubProv:
+            async def complete(self, messages, params=None) -> Completion:
+                return Completion(text="ok", input_tokens=5, output_tokens=2, latency_ms=1.0, model="small")
+
+        cfg = _json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+        cfg["router"]["threshold"] = 0.25  # Differs from Router(threshold=0.68)
+        with _warnings.catch_warnings(record=True) as caught:
+            _warnings.simplefilter("always", UserWarning)
+            gw = Gateway(
+                providers={"small": StubProv(), "large": StubProv()},
+                embedder=HashingEmbedder(),
+                router=Router(threshold=0.68),
+                config=cfg,
+                use_cache=False,
+                persist_logs=False,
+            )
+        self.assertIsNotNone(gw.router_threshold_warning)
+        self.assertTrue(any("differs from saved router threshold" in str(w.message) for w in caught))
+
+    def test_cross_val_calibrator_and_mlp_pairwise_routers_and_ci(self):
+        import numpy as np
+
+        from eval.public_router_eval import score_response
+        from gateway.router import (
+            EmbeddingMLPRouter,
+            PairwisePreferenceRouter,
+            bootstrap_diff_ci,
+            cross_val_select_calibrator,
+        )
+
+        # Noisy probabilities where isotonic can overfit while Platt/none stays well-behaved
+        rng = np.random.default_rng(7)
+        probs = np.linspace(0.05, 0.95, 120)
+        labels = (rng.random(120) < probs).astype(float)
+        chosen, _cal, rep = cross_val_select_calibrator(probs, labels, n_splits=5, seed=7)
+        self.assertIn(chosen, ("none", "platt", "isotonic"))
+        self.assertIn("cv_logloss", rep)
+        self.assertIn("rejected_isotonic_overfit", rep)
+
+        class ToyEmb2:
+            def embed(self, text: str) -> np.ndarray:
+                if "hard" in text:
+                    return np.array([1.0, 0.0], dtype=float)
+                return np.array([0.0, 1.0], dtype=float)
+
+        texts = ["easy item" if i < 20 else "hard problem" for i in range(40)]
+        y_sm = [1 if i < 20 else 0 for i in range(40)]
+        y_lg = [1 for _ in range(40)]
+        y_hard = [int((not s) and lg) for s, lg in zip(y_sm, y_lg)]
+
+        mlp = EmbeddingMLPRouter(ToyEmb2(), hidden_dim=8)
+        mlp.fit(texts, y_hard, epochs=120)
+        self.assertLess(mlp.p_hard("easy item"), mlp.p_hard("hard problem"))
+
+        pw = PairwisePreferenceRouter(ToyEmb2())
+        pw.fit(texts, y_sm, y_lg, epochs=150)
+        self.assertLess(pw.p_hard("easy item"), pw.p_hard("hard problem"))
+
+        # Support A-E choices (CommonsenseQA / ARC)
+        self.assertTrue(score_response("commonsense_qa", "Reasoning...\nAnswer: E", "E")[0])
+        self.assertTrue(score_response("ai2_arc", "Answer: C", "C")[0])
+
+        diff = bootstrap_diff_ci([1.0] * 30, [0.5] * 30, n_boot=500)
+        self.assertTrue(diff["beats_baseline_ci"])
+
 
 class TestNTierAndCascade(unittest.IsolatedAsyncioTestCase):
     async def test_n_tier_utility_routing_and_latency_budget_limits(self):

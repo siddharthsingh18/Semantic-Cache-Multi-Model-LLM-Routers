@@ -37,11 +37,15 @@ if str(ROOT) not in sys.path:
 
 from gateway.providers import Completion, OllamaProvider, Provider, token_cost  # noqa: E402
 from gateway.router import (  # noqa: E402
+    EmbeddingMLPRouter,
     EmbeddingRouter,
-    IsotonicCalibrator,
-    PlattCalibrator,
+    PairwisePreferenceRouter,
     Router,
+    bootstrap_diff_ci,
+    bootstrap_metric_ci,
     brier_score,
+    cross_val_select_calibrator,
+    log_loss,
     reliability_bins,
 )
 from gateway.verifier import HeuristicVerifier, VerificationResult  # noqa: E402
@@ -49,10 +53,14 @@ from gateway.verifier import HeuristicVerifier, VerificationResult  # noqa: E402
 DATASET_LICENSES: dict[str, str] = {
     "gsm8k": "MIT License (openai/gsm8k)",
     "mmlu": "MIT License (cais/mmlu)",
+    "commonsense_qa": "MIT License (tau/commonsense_qa)",
+    "ai2_arc": "CC-BY-SA-4.0 (allenai/ai2_arc, ARC-Challenge)",
 }
 
 DEFAULT_QUESTIONS_PATH = ROOT / "data" / "public_eval" / "questions_600.jsonl"
+DEFAULT_QUESTIONS_1600_PATH = ROOT / "data" / "public_eval" / "questions_1600.jsonl"
 DEFAULT_CACHE_PATH = ROOT / "data" / "public_eval" / "raw_outputs.jsonl"
+DEFAULT_LOGPROBS_PATH = ROOT / "data" / "public_eval" / "small_logprobs.jsonl"
 DEFAULT_RESULTS_PATH = ROOT / "eval" / "public_router_results.json"
 
 
@@ -353,6 +361,24 @@ class CachedLabeler:
         return labeled
 
 
+def _eval_choice_vectors(
+    rows: list[dict[str, Any]],
+    choose_large: Sequence[bool],
+    small_cfg: dict[str, Any],
+    large_cfg: dict[str, Any],
+) -> tuple[np.ndarray, np.ndarray]:
+    accs = np.zeros(len(rows), dtype=float)
+    costs = np.zeros(len(rows), dtype=float)
+    for i, (row, use_lg) in enumerate(zip(rows, choose_large)):
+        if use_lg:
+            accs[i] = float(bool(row["large"]["correct"]))
+            costs[i] = token_cost(large_cfg, row["large"]["input_tokens"], row["large"]["output_tokens"])
+        else:
+            accs[i] = float(bool(row["small"]["correct"]))
+            costs[i] = token_cost(small_cfg, row["small"]["input_tokens"], row["small"]["output_tokens"])
+    return accs, costs
+
+
 def _eval_choice(
     rows: list[dict[str, Any]],
     choose_large: Sequence[bool],
@@ -360,21 +386,14 @@ def _eval_choice(
     large_cfg: dict[str, Any],
 ) -> dict[str, float]:
     n = len(rows)
-    correct_sum = 0.0
-    total_cost = 0.0
-    n_large = 0
-    for row, use_lg in zip(rows, choose_large):
-        if use_lg:
-            n_large += 1
-            correct_sum += float(bool(row["large"]["correct"]))
-            total_cost += token_cost(large_cfg, row["large"]["input_tokens"], row["large"]["output_tokens"])
-        else:
-            correct_sum += float(bool(row["small"]["correct"]))
-            total_cost += token_cost(small_cfg, row["small"]["input_tokens"], row["small"]["output_tokens"])
+    if not n:
+        return {"accuracy": 0.0, "cost_per_1k": 0.0, "large_share": 0.0}
+    accs, costs = _eval_choice_vectors(rows, choose_large, small_cfg, large_cfg)
+    n_large = sum(1 for u in choose_large if u)
     return {
-        "accuracy": correct_sum / n if n else 0.0,
-        "cost_per_1k": (total_cost / n * 1000.0) if n else 0.0,
-        "large_share": n_large / n if n else 0.0,
+        "accuracy": float(np.mean(accs)),
+        "cost_per_1k": float(np.mean(costs) * 1000.0),
+        "large_share": n_large / n,
     }
 
 
@@ -383,28 +402,25 @@ def _tune_threshold_on_val(
     val_probs: np.ndarray,
     small_cfg: dict[str, Any],
     large_cfg: dict[str, Any],
+    lambda_cost: float = 60.0,
 ) -> tuple[float, dict[str, Any]]:
-    """Select threshold on validation split balancing accuracy and routing cost."""
+    """Select threshold on validation split maximizing utility = accuracy - lambda_cost * cost_usd."""
     best_th = 0.5
-    best_key = (-1.0, -1.0)
+    best_key = (-1e9, -1.0)
     best_metrics: dict[str, Any] = {}
-    sm_metrics = _eval_choice(val_rows, [False] * len(val_rows), small_cfg, large_cfg)
-    lg_metrics = _eval_choice(val_rows, [True] * len(val_rows), small_cfg, large_cfg)
-    cost_span = max(1e-9, lg_metrics["cost_per_1k"] - sm_metrics["cost_per_1k"])
 
-    # Combine coarse fixed cutoffs and validation probability quantiles
     q_pts = [round(float(x), 4) for x in np.quantile(val_probs, np.linspace(0.05, 0.95, 19))]
     candidates = sorted(set([round(s / 100.0, 2) for s in range(5, 96, 5)] + q_pts))
     for th in candidates:
         choices = [bool(p >= th) for p in val_probs]
         m = _eval_choice(val_rows, choices, small_cfg, large_cfg)
-        norm_cost = (m["cost_per_1k"] - sm_metrics["cost_per_1k"]) / cost_span
-        utility = m["accuracy"] - 0.15 * norm_cost
+        mean_cost_usd = m["cost_per_1k"] / 1000.0
+        utility = m["accuracy"] - float(lambda_cost) * mean_cost_usd
         key = (round(utility, 6), round(m["accuracy"], 6))
         if key > best_key:
             best_key = key
             best_th = th
-            best_metrics = m
+            best_metrics = {**m, "utility": round(float(utility), 6), "lambda_cost": float(lambda_cost)}
     return best_th, best_metrics
 
 
@@ -415,42 +431,68 @@ def compare_models_on_records(
     probs_by_id: dict[str, dict[str, float]],
     thresholds: dict[str, float],
     seed: int = 42,
+    n_boot: int = 2000,
 ) -> dict[str, dict[str, Any]]:
-    """Compute test metrics for always_small, always_large, oracle, routers, and random@share."""
+    """Compute test metrics + 95% bootstrap CIs for baselines, routers, and matched random."""
+    sm_choices = [False] * len(rows)
+    lg_choices = [True] * len(rows)
+    or_choices = [(not r["small"]["correct"]) and bool(r["large"]["correct"]) for r in rows]
+
+    def _with_ci(choices: Sequence[bool], base: dict[str, Any]) -> dict[str, Any]:
+        accs, costs = _eval_choice_vectors(rows, choices, small_cfg, large_cfg)
+        acc_ci = bootstrap_metric_ci(accs, n_boot=n_boot, seed=seed)
+        cost_ci = bootstrap_metric_ci(costs * 1000.0, n_boot=n_boot, seed=seed)
+        return {
+            **base,
+            "accuracy_ci95": [round(acc_ci["ci_low"], 4), round(acc_ci["ci_high"], 4)],
+            "cost_per_1k_ci95": [round(cost_ci["ci_low"], 4), round(cost_ci["ci_high"], 4)],
+        }
+
     out: dict[str, dict[str, Any]] = {
-        "always_small": _eval_choice(rows, [False] * len(rows), small_cfg, large_cfg),
-        "always_large": _eval_choice(rows, [True] * len(rows), small_cfg, large_cfg),
-        "oracle": _eval_choice(
-            rows,
-            [(not r["small"]["correct"]) and bool(r["large"]["correct"]) for r in rows],
-            small_cfg,
-            large_cfg,
-        ),
+        "always_small": _with_ci(sm_choices, _eval_choice(rows, sm_choices, small_cfg, large_cfg)),
+        "always_large": _with_ci(lg_choices, _eval_choice(rows, lg_choices, small_cfg, large_cfg)),
+        "oracle": _with_ci(or_choices, _eval_choice(rows, or_choices, small_cfg, large_cfg)),
     }
     y_true = np.array([float(r["y_hard"]) for r in rows], dtype=float)
     for name, id_to_prob in probs_by_id.items():
         th = thresholds[name]
         p_arr = np.array([id_to_prob[r["id"]] for r in rows], dtype=float)
         choices = [bool(p >= th) for p in p_arr]
-        m = _eval_choice(rows, choices, small_cfg, large_cfg)
+        accs_r, _ = _eval_choice_vectors(rows, choices, small_cfg, large_cfg)
+        m = _with_ci(choices, _eval_choice(rows, choices, small_cfg, large_cfg))
         m["threshold"] = th
         m["brier_score"] = brier_score(p_arr, y_true)
-        out[name] = m
+        m["log_loss"] = log_loss(p_arr, y_true)
 
-        # Random baseline matched to the exact same large share (averaged over 500 draws)
+        # Random baseline matched to the exact same large share (averaged over 500 draws + per-item expectation)
         target_share = m["large_share"]
         rng = random.Random(seed)
         k_large = int(round(target_share * len(rows)))
         rand_accs: list[float] = []
         rand_costs: list[float] = []
+        rand_item_acc = np.zeros(len(rows), dtype=float)
         indices = list(range(len(rows)))
         for _ in range(500):
             chosen = set(rng.sample(indices, k_large)) if k_large > 0 else set()
-            rm = _eval_choice(rows, [i in chosen for i in indices], small_cfg, large_cfg)
+            mask = [i in chosen for i in indices]
+            rm = _eval_choice(rows, mask, small_cfg, large_cfg)
             rand_accs.append(rm["accuracy"])
             rand_costs.append(rm["cost_per_1k"])
+            ia, _ = _eval_choice_vectors(rows, mask, small_cfg, large_cfg)
+            rand_item_acc += ia
+        rand_item_acc /= 500.0
+        diff_ci = bootstrap_diff_ci(accs_r, rand_item_acc, n_boot=n_boot, seed=seed)
+        m["vs_random_diff_ci95"] = {
+            "mean_diff": round(float(diff_ci["mean_diff"]), 4),
+            "ci_low": round(float(diff_ci["ci_low"]), 4),
+            "ci_high": round(float(diff_ci["ci_high"]), 4),
+            "beats_random_with_ci": bool(diff_ci["beats_baseline_ci"]),
+        }
+        out[name] = m
+        rand_ci = bootstrap_metric_ci(rand_item_acc, n_boot=n_boot, seed=seed)
         out[f"random_at_{name}_share"] = {
             "accuracy": float(np.mean(rand_accs)),
+            "accuracy_ci95": [round(rand_ci["ci_low"], 4), round(rand_ci["ci_high"], 4)],
             "cost_per_1k": float(np.mean(rand_costs)),
             "large_share": k_large / len(rows) if rows else 0.0,
         }
@@ -689,6 +731,9 @@ def _plot_calibration_and_cost(
         ("always_large", "Always large (llama3.2:3b)", "#dc2626", "D"),
         ("current_logreg", "Current logreg (val-tuned)", "#2563eb", "o"),
         ("embedding_logreg", "Embedding + logreg (val-tuned)", "#16a34a", "^"),
+        ("embedding_mlp", "Embedding + MLP (val-tuned)", "#d97706", "P"),
+        ("pairwise_preference", "Pairwise preference (val-tuned)", "#9333ea", "X"),
+        ("small_confidence", "Small answer confidence", "#0d9488", "v"),
         ("oracle", "Oracle (upper bound)", "#7c3aed", "*"),
     ]
     for key, label, col, mk in markers:
@@ -705,29 +750,50 @@ def _plot_calibration_and_cost(
             )
     ax2.set_xlabel("Model cost per 1,000 requests (USD)")
     ax2.set_ylabel("Accuracy on held-out public test (%)")
-    ax2.set_title("Cost vs Accuracy on Public Test Split (GSM8K + MMLU)")
-    ax2.legend(fontsize=8.5, loc="lower right")
+    ax2.set_title("Cost vs Accuracy on Held-Out Public Test Split")
+    ax2.legend(fontsize=8.0, loc="lower right")
     ax2.grid(alpha=0.3)
     fig2.tight_layout()
     fig2.savefig(ROOT / "screenshots" / "public_router_comparison.png", dpi=140)
     plt.close(fig2)
 
 
+def _load_cached_logprobs(lp_path: Path = DEFAULT_LOGPROBS_PATH) -> dict[str, float]:
+    out: dict[str, float] = {}
+    if not lp_path.exists():
+        return out
+    for ln in lp_path.read_text(encoding="utf-8").splitlines():
+        if not ln.strip():
+            continue
+        row = json.loads(ln)
+        if row.get("mean_logprob") is not None:
+            out[str(row["id"])] = float(row["mean_logprob"])
+    return out
+
+
 async def run_pipeline(
-    n_per_source: int = 300,
+    n_per_source: int = 400,
     small_model: str = "qwen2.5:0.5b",
     large_model: str = "llama3.2:3b",
     base_url: str = "http://localhost:11434",
 ) -> dict[str, Any]:
+    import math
+
     from gateway.text import SentenceTransformerEmbedder
 
     cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
     small_cfg = cfg["models"]["small"]
     large_cfg = cfg["models"]["large"]
+    lambda_cost = float(cfg.get("router", {}).get("lambda_cost", 60.0))
 
-    print(f"Fetching/loading {n_per_source * 2} MIT-licensed questions (GSM8K + MMLU)...")
-    items = fetch_or_load_public_questions(n_per_source=n_per_source)
-    print("Split counts:", dict(Counter((it["source"], it["split"]) for it in items)))
+    if DEFAULT_QUESTIONS_1600_PATH.exists() and n_per_source >= 400:
+        items = [
+            json.loads(ln) for ln in DEFAULT_QUESTIONS_1600_PATH.read_text(encoding="utf-8").splitlines() if ln.strip()
+        ]
+    else:
+        items = fetch_or_load_public_questions(n_per_source=n_per_source)
+    print(f"Loaded {len(items)} public questions across {sorted({it['source'] for it in items})}")
+    print("Split counts:", dict(sorted(Counter((it["source"], it["split"]) for it in items).items())))
 
     providers: dict[str, Provider] = {
         "small": OllamaProvider(model=small_model, base_url=base_url, timeout=120.0),
@@ -735,6 +801,10 @@ async def run_pipeline(
     }
     labeler = CachedLabeler(providers=providers, model_names={"small": small_model, "large": large_model})
     labeled = await labeler.label_all(items)
+    lp_map = _load_cached_logprobs()
+    for row in labeled:
+        if row["small"].get("mean_logprob") is None and row["id"] in lp_map:
+            row["small"]["mean_logprob"] = lp_map[row["id"]]
 
     train_rows = [r for r in labeled if r["split"] == "train"]
     val_rows = [r for r in labeled if r["split"] == "val"]
@@ -742,26 +812,21 @@ async def run_pipeline(
 
     tr_x = [r["raw_question"] for r in train_rows]
     tr_y = np.array([r["y_hard"] for r in train_rows], dtype=float)
+    tr_sm = np.array([float(bool(r["small"]["correct"])) for r in train_rows], dtype=float)
+    tr_lg = np.array([float(bool(r["large"]["correct"])) for r in train_rows], dtype=float)
+
     va_x = [r["raw_question"] for r in val_rows]
     va_y = np.array([r["y_hard"] for r in val_rows], dtype=float)
     te_x = [r["raw_question"] for r in test_rows]
     te_y = np.array([r["y_hard"] for r in test_rows], dtype=float)
 
-    # 1. Current hashed n-gram logistic regression router
-    cur_router = Router(use_length=False)
+    # 1. General hashed n-gram logistic regression router (no SaaS keywords)
+    cur_router = Router(use_length=False, lambda_cost=lambda_cost)
     cur_router.fit(tr_x, tr_y, epochs=400, lr=0.6, l2=1e-3)
     cur_val_raw = np.array([cur_router.raw_p_hard(t) for t in va_x])
-    cur_platt = PlattCalibrator.fit(cur_val_raw, va_y)
-    cur_iso = IsotonicCalibrator.fit(cur_val_raw, va_y)
-    cur_val_platt = cur_platt.predict(cur_val_raw)
-    cur_val_iso = cur_iso.predict(cur_val_raw)
-    cur_router.calibrator = cur_platt
-
     cur_test_raw = np.array([cur_router.raw_p_hard(t) for t in te_x])
-    cur_test_platt = cur_platt.predict(cur_test_raw)
-    cur_th, _ = _tune_threshold_on_val(val_rows, cur_val_platt, small_cfg, large_cfg)
 
-    # 2. Embedding (all-MiniLM-L6-v2) + logistic regression router
+    # 2. Frozen sentence-embedding models (all-MiniLM-L6-v2)
     embedder = SentenceTransformerEmbedder("all-MiniLM-L6-v2")
     X_tr = np.vstack([embedder.embed(t) for t in tr_x])
     X_va = np.vstack([embedder.embed(t) for t in va_x])
@@ -770,65 +835,102 @@ async def run_pipeline(
     emb_router = EmbeddingRouter(embedder=embedder)
     emb_router.fit(tr_x, tr_y, epochs=500, lr=1.0, l2=1e-3, X_precomputed=X_tr)
     emb_val_raw = np.array([emb_router.raw_p_hard(t, vec=X_va[i]) for i, t in enumerate(va_x)])
-    emb_platt = PlattCalibrator.fit(emb_val_raw, va_y)
-    emb_iso = IsotonicCalibrator.fit(emb_val_raw, va_y)
-    emb_val_platt = emb_platt.predict(emb_val_raw)
-    emb_val_iso = emb_iso.predict(emb_val_raw)
-    emb_router.calibrator = emb_platt
-
     emb_test_raw = np.array([emb_router.raw_p_hard(t, vec=X_te[i]) for i, t in enumerate(te_x)])
-    emb_test_platt = emb_platt.predict(emb_test_raw)
-    emb_test_iso = emb_iso.predict(emb_test_raw)
-    emb_th, _ = _tune_threshold_on_val(val_rows, emb_val_platt, small_cfg, large_cfg)
+
+    mlp_router = EmbeddingMLPRouter(embedder=embedder, hidden_dim=48, seed=42)
+    mlp_router.fit(tr_x, tr_y, epochs=350, lr=0.04, l2=5e-3, X_precomputed=X_tr)
+    mlp_val_raw = np.array([mlp_router.raw_p_hard(t, vec=X_va[i]) for i, t in enumerate(va_x)])
+    mlp_test_raw = np.array([mlp_router.raw_p_hard(t, vec=X_te[i]) for i, t in enumerate(te_x)])
+
+    pair_router = PairwisePreferenceRouter(embedder=embedder)
+    pair_router.fit(tr_x, tr_sm, tr_lg, epochs=500, lr=0.8, l2=1e-3, pairwise_weight=1.0, X_precomputed=X_tr)
+    pair_val_raw = np.array([pair_router.raw_p_hard(t, vec=X_va[i]) for i, t in enumerate(va_x)])
+    pair_test_raw = np.array([pair_router.raw_p_hard(t, vec=X_te[i]) for i, t in enumerate(te_x)])
+
+    raw_models: dict[str, tuple[np.ndarray, np.ndarray]] = {
+        "current_logreg": (cur_val_raw, cur_test_raw),
+        "embedding_logreg": (emb_val_raw, emb_test_raw),
+        "embedding_mlp": (mlp_val_raw, mlp_test_raw),
+        "pairwise_preference": (pair_val_raw, pair_test_raw),
+    }
+
+    # Optional native confidence baseline from small model logprobs
+    has_lp_val = all(r["small"].get("mean_logprob") is not None for r in val_rows)
+    has_lp_test = all(r["small"].get("mean_logprob") is not None for r in test_rows)
+    if has_lp_val and has_lp_test:
+        conf_val = np.array([1.0 - math.exp(min(0.0, float(r["small"]["mean_logprob"]))) for r in val_rows])
+        conf_test = np.array([1.0 - math.exp(min(0.0, float(r["small"]["mean_logprob"]))) for r in test_rows])
+        raw_models["small_confidence"] = (conf_val, conf_test)
+
+    cal_metrics: dict[str, Any] = {}
+    val_cal_probs: dict[str, np.ndarray] = {}
+    test_cal_probs: dict[str, np.ndarray] = {}
+    thresholds: dict[str, float] = {}
+    cal_curves: dict[str, tuple[np.ndarray, float]] = {}
+
+    for mname, (v_raw, t_raw) in raw_models.items():
+        chosen_cal, cal_obj, cv_rep = cross_val_select_calibrator(v_raw, va_y, n_splits=5, seed=42)
+        v_cal = cal_obj.predict(v_raw) if cal_obj is not None else v_raw
+        t_cal = cal_obj.predict(t_raw) if cal_obj is not None else t_raw
+        val_cal_probs[mname] = v_cal
+        test_cal_probs[mname] = t_cal
+
+        th, val_util = _tune_threshold_on_val(val_rows, v_cal, small_cfg, large_cfg, lambda_cost=lambda_cost)
+        thresholds[mname] = th
+        cal_metrics[mname] = {
+            **cv_rep,
+            "val_utility_at_threshold": val_util,
+            "test_brier_raw": round(brier_score(t_raw, te_y), 6),
+            "test_brier_calibrated": round(brier_score(t_cal, te_y), 6),
+            "test_logloss_raw": round(log_loss(t_raw, te_y), 6),
+            "test_logloss_calibrated": round(log_loss(t_cal, te_y), 6),
+        }
+        if mname == "current_logreg":
+            cur_router.calibrator = cal_obj
+            cur_router.threshold = th
+        if mname in ("current_logreg", "embedding_logreg", "pairwise_preference"):
+            cal_curves[f"{mname} (raw)"] = (t_raw, cal_metrics[mname]["test_brier_raw"])
+            cal_curves[f"{mname} ({chosen_cal})"] = (t_cal, cal_metrics[mname]["test_brier_calibrated"])
 
     probs_by_id = {
-        "current_logreg": {r["id"]: float(cur_test_platt[i]) for i, r in enumerate(test_rows)},
-        "embedding_logreg": {r["id"]: float(emb_test_platt[i]) for i, r in enumerate(test_rows)},
+        mname: {r["id"]: float(p_arr[i]) for i, r in enumerate(test_rows)} for mname, p_arr in test_cal_probs.items()
     }
-    thresholds = {"current_logreg": cur_th, "embedding_logreg": emb_th}
     test_summary = compare_models_on_records(test_rows, small_cfg, large_cfg, probs_by_id, thresholds)
 
-    # Also evaluate default 0.5 threshold & per-dataset test breakdown
     default_05 = {
-        "current_logreg_th0.5": _eval_choice(test_rows, [bool(p >= 0.5) for p in cur_test_platt], small_cfg, large_cfg),
-        "embedding_logreg_th0.5": _eval_choice(
-            test_rows, [bool(p >= 0.5) for p in emb_test_platt], small_cfg, large_cfg
-        ),
+        f"{mname}_th0.5": _eval_choice(test_rows, [bool(p >= 0.5) for p in p_arr], small_cfg, large_cfg)
+        for mname, p_arr in test_cal_probs.items()
     }
 
     per_source: dict[str, Any] = {}
-    for src in ("gsm8k", "mmlu"):
+    for src in sorted({r["source"] for r in test_rows}):
         sub_rows = [r for r in test_rows if r["source"] == src]
         per_source[src] = compare_models_on_records(sub_rows, small_cfg, large_cfg, probs_by_id, thresholds)
 
     cascade_cmp = {
-        name: tune_and_compare_cascade(
+        mname: tune_and_compare_cascade(
             val_rows,
             test_rows,
-            {
-                r["id"]: float((cur_val_platt if name == "current_logreg" else emb_val_platt)[i])
-                for i, r in enumerate(val_rows)
-            },
-            probs_by_id[name],
+            {r["id"]: float(val_cal_probs[mname][i]) for i, r in enumerate(val_rows)},
+            probs_by_id[mname],
             small_cfg,
             large_cfg,
-            single_shot_th=thresholds[name],
+            single_shot_th=thresholds[mname],
         )
-        for name in ("current_logreg", "embedding_logreg")
+        for mname in raw_models
     }
 
     sweeps = {}
-    for name, p_arr, vp_arr in (
-        ("current_logreg", cur_test_platt, cur_val_platt),
-        ("embedding_logreg", emb_test_platt, emb_val_platt),
-    ):
+    for mname in ("current_logreg", "embedding_logreg", "pairwise_preference"):
+        p_arr = test_cal_probs[mname]
+        vp_arr = val_cal_probs[mname]
         pts = sorted(
             set(
                 [round(s / 100.0, 2) for s in range(5, 96, 5)]
                 + [round(float(x), 4) for x in np.quantile(vp_arr, np.linspace(0.05, 0.95, 19))]
             )
         )
-        sweeps[name] = [
+        sweeps[mname] = [
             {
                 "threshold": th,
                 **_eval_choice(test_rows, [bool(p >= th) for p in p_arr], small_cfg, large_cfg),
@@ -836,48 +938,29 @@ async def run_pipeline(
             for th in pts
         ]
 
-    cal_metrics = {
-        "current_logreg": {
-            "val_brier_raw": brier_score(cur_val_raw, va_y),
-            "val_brier_platt": brier_score(cur_val_platt, va_y),
-            "val_brier_isotonic": brier_score(cur_val_iso, va_y),
-            "test_brier_raw": brier_score(cur_test_raw, te_y),
-            "test_brier_platt": brier_score(cur_test_platt, te_y),
-        },
-        "embedding_logreg": {
-            "val_brier_raw": brier_score(emb_val_raw, va_y),
-            "val_brier_platt": brier_score(emb_val_platt, va_y),
-            "val_brier_isotonic": brier_score(emb_val_iso, va_y),
-            "test_brier_raw": brier_score(emb_test_raw, te_y),
-            "test_brier_platt": brier_score(emb_test_platt, te_y),
-            "test_brier_isotonic": brier_score(emb_test_iso, te_y),
-        },
-    }
+    _plot_calibration_and_cost(test_rows, cal_curves, test_summary, sweeps)
 
-    _plot_calibration_and_cost(
-        test_rows,
-        {
-            "current_logreg (raw)": (cur_test_raw, cal_metrics["current_logreg"]["test_brier_raw"]),
-            "current_logreg (Platt)": (cur_test_platt, cal_metrics["current_logreg"]["test_brier_platt"]),
-            "embedding_logreg (raw)": (emb_test_raw, cal_metrics["embedding_logreg"]["test_brier_raw"]),
-            "embedding_logreg (Platt)": (emb_test_platt, cal_metrics["embedding_logreg"]["test_brier_platt"]),
-            "embedding_logreg (Isotonic)": (emb_test_iso, cal_metrics["embedding_logreg"]["test_brier_isotonic"]),
-        },
-        test_summary,
-        sweeps,
+    router_names = [k for k in raw_models if k != "small_confidence"]
+    any_beats_random_ci = any(
+        bool(test_summary[k].get("vs_random_diff_ci95", {}).get("beats_random_with_ci")) for k in router_names
     )
+
+    # Save standalone public logistic router artifact with persisted threshold + lambda_cost
+    cur_router.save(ROOT / "models" / "public_router.json")
 
     output = {
         "licenses": DATASET_LICENSES,
         "models": {"small": small_model, "large": large_model},
+        "lambda_cost": lambda_cost,
         "splits": {"train": len(train_rows), "val": len(val_rows), "test": len(test_rows)},
         "positive_rate_y_hard": {
             "train": float(np.mean(tr_y)),
             "val": float(np.mean(va_y)),
             "test": float(np.mean(te_y)),
         },
-        "calibration_brier": cal_metrics,
+        "calibration_cv": cal_metrics,
         "test_summary": test_summary,
+        "any_router_beats_random_with_ci": any_beats_random_ci,
         "test_at_threshold_0_5": default_05,
         "per_source_test": per_source,
         "cascade_comparison": cascade_cmp,
@@ -885,22 +968,27 @@ async def run_pipeline(
     }
     DEFAULT_RESULTS_PATH.write_text(json.dumps(output, indent=2) + "\n", encoding="utf-8")
 
-    print("\n=== Public Test Split Results (GSM8K + MMLU) ===")
+    print(f"\n=== Public Test Split Results (n={len(test_rows)}, lambda={lambda_cost}) ===")
     for k, m in test_summary.items():
-        print(
-            f"  {k:32s} acc={m['accuracy'] * 100:5.1f}%  cost=${m['cost_per_1k']:.3f}/1k  "
-            f"large={m['large_share'] * 100:5.1f}%"
+        ci = m.get("accuracy_ci95", [0.0, 0.0])
+        diff = m.get("vs_random_diff_ci95")
+        diff_str = (
+            f"  diff_vs_rand={diff['mean_diff']:+.3f} [{diff['ci_low']:+.3f},{diff['ci_high']:+.3f}] "
+            f"win={diff['beats_random_with_ci']}"
+            if diff
+            else ""
         )
-    print("\n=== Single-Shot vs Cascade (Test) ===")
-    print(json.dumps(cascade_cmp, indent=2))
-    print("\n=== Calibration Brier Scores (lower is better) ===")
-    print(json.dumps(cal_metrics, indent=2))
+        print(
+            f"  {k:32s} acc={m['accuracy'] * 100:5.1f}% [{ci[0] * 100:4.1f},{ci[1] * 100:4.1f}] "
+            f"cost=${m['cost_per_1k']:.3f}/1k large={m['large_share'] * 100:5.1f}%{diff_str}"
+        )
+    print(f"\nAny trained router beats random@share with 95% CI: {any_beats_random_ci}")
     return output
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--n-per-source", type=int, default=300)
+    parser.add_argument("--n-per-source", type=int, default=400)
     parser.add_argument("--small", default="qwen2.5:0.5b")
     parser.add_argument("--large", default="llama3.2:3b")
     parser.add_argument("--base-url", default="http://localhost:11434")
