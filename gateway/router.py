@@ -47,20 +47,39 @@ CUES: list[str] = [
 ]
 
 
-def features(text: str, use_length: bool = False) -> np.ndarray:
-    """Hashed unigrams + bigrams, plus structural signals: how many plans and numbers are mentioned.
-    use_length=True adds length/cue-count features (version 1). They turned out to be a shortcut:
-    the model learned "long question = hard" and failed on chatty easy questions."""
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_domain_router_plugin(plugin_ref: str | Path | None) -> tuple[str | None, tuple[str, ...]]:
+    """Load domain-specific router keywords from config plugin; returns (None, ()) when unset."""
+    if not plugin_ref:
+        return None, ()
+    raw_path = Path(plugin_ref)
+    target = raw_path if raw_path.is_absolute() else (ROOT / raw_path)
+    if not target.exists():
+        raise FileNotFoundError(f"Router domain plugin not found: {target}")
+    data = json.loads(target.read_text(encoding="utf-8"))
+    name = str(data.get("name") or target.stem)
+    kws = tuple(str(k).strip().lower() for k in data.get("keywords", []) if str(k).strip())
+    return name, kws
+
+
+def features(
+    text: str,
+    use_length: bool = False,
+    domain_keywords: Sequence[str] = (),
+) -> np.ndarray:
+    """Hashed unigrams + bigrams plus general structural signals and optional plugin keywords."""
     x = np.zeros(DIM + 6)
     ws = words(text)
     for g in ws + [a + "_" + b for a, b in zip(ws, ws[1:])]:
         x[zlib.crc32(g.encode()) % DIM] += 1
     low = " " + text.lower() + " "
-    plans = sum(p in low for p in [" free ", " starter ", " pro ", " team ", " enterprise "])
+    domain_hits = sum(f" {kw.lower()} " in low for kw in domain_keywords) if domain_keywords else 0
     x[DIM:] = [
         len(ws) / 20 if use_length else 0,
         len(re.findall(r"\d+", text)) / 2,
-        plans / 2,
+        domain_hits / 2,
         sum(c in low for c in CUES) / 3 if use_length else 0,
         text.count(",") / 2 if use_length else 0,
         1.0,
@@ -116,6 +135,13 @@ def brier_score(probs: Sequence[float] | np.ndarray, labels: Sequence[bool | int
     p = np.asarray(probs, dtype=float)
     y = np.asarray(labels, dtype=float)
     return float(np.mean((p - y) ** 2))
+
+
+def log_loss(probs: Sequence[float] | np.ndarray, labels: Sequence[bool | int | float] | np.ndarray) -> float:
+    """Binary cross-entropy loss with safe clipping."""
+    p = np.clip(np.asarray(probs, dtype=float), 1e-6, 1.0 - 1e-6)
+    y = np.asarray(labels, dtype=float)
+    return float(-np.mean(y * np.log(p) + (1.0 - y) * np.log(1.0 - p)))
 
 
 def reliability_bins(
@@ -227,6 +253,88 @@ class IsotonicCalibrator:
         out = np.interp(arr, self.x_knots, self.y_vals)
         return float(out) if np.ndim(probs) == 0 else out
 
+    def to_dict(self) -> dict[str, Any]:
+        return {"type": "isotonic", "x_knots": self.x_knots.tolist(), "y_vals": self.y_vals.tolist()}
+
+
+def cross_val_select_calibrator(
+    probs: Sequence[float] | np.ndarray,
+    labels: Sequence[bool | int | float] | np.ndarray,
+    n_splits: int = 5,
+    seed: int = 42,
+    overfit_tol: float = 0.015,
+) -> tuple[str, PlattCalibrator | IsotonicCalibrator | None, dict[str, Any]]:
+    """Select among ('none', 'platt', 'isotonic') via validation K-fold CV log loss.
+
+    Rejects isotonic calibration when its CV log loss worsens vs uncalibrated/Platt
+    or when its in-fold -> out-of-fold log loss gap indicates overfitting.
+    """
+    p = np.asarray(probs, dtype=float)
+    y = np.asarray(labels, dtype=float)
+    n = len(p)
+    if n < 10:
+        return "none", None, {"cv_logloss": {"none": log_loss(p, y)}, "rejected_isotonic_overfit": False}
+
+    k = min(n_splits, max(2, n // 5))
+    rng = np.random.default_rng(seed)
+    idx = np.arange(n)
+    # Stratified fold assignment
+    pos_idx = idx[y >= 0.5]
+    neg_idx = idx[y < 0.5]
+    rng.shuffle(pos_idx)
+    rng.shuffle(neg_idx)
+    folds: list[list[int]] = [[] for _ in range(k)]
+    for i, ii in enumerate(pos_idx):
+        folds[i % k].append(int(ii))
+    for i, ii in enumerate(neg_idx):
+        folds[i % k].append(int(ii))
+
+    oof_platt = np.zeros(n, dtype=float)
+    oof_iso = np.zeros(n, dtype=float)
+    iso_in_losses: list[float] = []
+    iso_out_losses: list[float] = []
+    for f in range(k):
+        va_i = np.array(folds[f], dtype=int)
+        tr_i = np.array([x for j, fl in enumerate(folds) if j != f for x in fl], dtype=int)
+        pl = PlattCalibrator.fit(p[tr_i], y[tr_i])
+        oof_platt[va_i] = pl.predict(p[va_i])
+        iso = IsotonicCalibrator.fit(p[tr_i], y[tr_i])
+        oof_iso[va_i] = iso.predict(p[va_i])
+        iso_in_losses.append(log_loss(iso.predict(p[tr_i]), y[tr_i]))
+        iso_out_losses.append(log_loss(oof_iso[va_i], y[va_i]))
+
+    ll_none = log_loss(p, y)
+    ll_platt = log_loss(oof_platt, y)
+    ll_iso = log_loss(oof_iso, y)
+    iso_overfit_gap = float(np.mean(iso_out_losses) - np.mean(iso_in_losses))
+    iso_rejected = bool(iso_overfit_gap > overfit_tol or ll_iso > min(ll_none, ll_platt) + 1e-6)
+
+    scores: dict[str, float] = {"none": ll_none, "platt": ll_platt}
+    if not iso_rejected:
+        scores["isotonic"] = ll_iso
+
+    chosen = min(scores, key=lambda name: scores[name])
+    cal: PlattCalibrator | IsotonicCalibrator | None = None
+    if chosen == "platt":
+        cal = PlattCalibrator.fit(p, y)
+    elif chosen == "isotonic":
+        cal = IsotonicCalibrator.fit(p, y)
+
+    report = {
+        "chosen": chosen,
+        "cv_logloss": {"none": round(ll_none, 6), "platt": round(ll_platt, 6), "isotonic": round(ll_iso, 6)},
+        "cv_brier": {
+            "none": round(brier_score(p, y), 6),
+            "platt": round(brier_score(oof_platt, y), 6),
+            "isotonic": round(brier_score(oof_iso, y), 6),
+        },
+        "isotonic_in_fold_logloss": round(float(np.mean(iso_in_losses)), 6),
+        "isotonic_out_fold_logloss": round(float(np.mean(iso_out_losses)), 6),
+        "isotonic_overfit_gap": round(iso_overfit_gap, 6),
+        "rejected_isotonic_overfit": iso_rejected,
+    }
+    return chosen, cal, report
+
 
 class Router:
     def __init__(
@@ -234,13 +342,19 @@ class Router:
         threshold: float = 0.5,
         use_length: bool = False,
         calibrator: PlattCalibrator | IsotonicCalibrator | None = None,
+        domain_keywords: Sequence[str] = (),
+        domain_plugin: str | None = None,
+        lambda_cost: float = 60.0,
     ) -> None:
         self.w: np.ndarray = np.zeros(DIM + 6)
-        self.threshold, self.use_length = threshold, use_length
+        self.threshold, self.use_length = float(threshold), use_length
         self.calibrator = calibrator
+        self.domain_keywords: tuple[str, ...] = tuple(str(k).strip().lower() for k in domain_keywords if str(k).strip())
+        self.domain_plugin: str | None = domain_plugin
+        self.lambda_cost: float = float(lambda_cost)
 
     def raw_p_hard(self, text: str) -> float:
-        return float(_sigmoid(features(text, self.use_length) @ self.w))
+        return float(_sigmoid(features(text, self.use_length, domain_keywords=self.domain_keywords) @ self.w))
 
     def p_hard(self, text: str) -> float:
         raw = self.raw_p_hard(text)
@@ -259,7 +373,7 @@ class Router:
         l2: float = 1e-3,
         val: tuple[Sequence[str], Sequence[bool | int | float]] | None = None,
     ) -> list[dict[str, Any]]:
-        X = np.array([features(t, self.use_length) for t in texts])
+        X = np.array([features(t, self.use_length, domain_keywords=self.domain_keywords) for t in texts])
         y = np.array(labels, float)
         history: list[dict[str, Any]] = []
         for ep in range(epochs):
@@ -270,7 +384,7 @@ class Router:
                 loss = -np.mean(y * np.log(p + 1e-9) + (1 - y) * np.log(1 - p + 1e-9))
                 row: dict[str, Any] = dict(epoch=ep, loss=float(loss), train_acc=float(np.mean((p >= 0.5) == y)))
                 if val:
-                    Xv = np.array([features(t, self.use_length) for t in val[0]])
+                    Xv = np.array([features(t, self.use_length, domain_keywords=self.domain_keywords) for t in val[0]])
                     pv = _sigmoid(Xv @ self.w)
                     row["val_acc"] = float(np.mean((pv >= 0.5) == np.array(val[1])))
                 history.append(row)
@@ -279,10 +393,15 @@ class Router:
     def save(self, path: str | Path) -> None:
         payload: dict[str, Any] = dict(
             w=self.w.round(6).tolist(),
-            threshold=self.threshold,
+            threshold=float(self.threshold),
+            lambda_cost=float(self.lambda_cost),
             use_length=self.use_length,
         )
-        if isinstance(self.calibrator, PlattCalibrator):
+        if self.domain_plugin:
+            payload["domain_plugin"] = self.domain_plugin
+        if self.domain_keywords:
+            payload["domain_keywords"] = list(self.domain_keywords)
+        if isinstance(self.calibrator, (PlattCalibrator, IsotonicCalibrator)):
             payload["calibrator"] = self.calibrator.to_dict()
         with open(path, "w", encoding="utf-8") as f:
             json.dump(payload, f)
@@ -291,13 +410,35 @@ class Router:
     def load(cls, path: str | Path) -> Router:
         with open(path, "r", encoding="utf-8") as f:
             d = json.load(f)
+        if "threshold" not in d or d["threshold"] is None:
+            raise ValueError(f"Router artifact {path} missing required persisted 'threshold' key.")
+        if "w" not in d:
+            raise ValueError(f"Router artifact {path} missing required weights 'w'.")
         cal_cfg = d.get("calibrator")
-        cal = (
-            PlattCalibrator(coef=cal_cfg["coef"], intercept=cal_cfg["intercept"])
-            if isinstance(cal_cfg, dict) and cal_cfg.get("type") == "platt"
-            else None
+        cal: PlattCalibrator | IsotonicCalibrator | None = None
+        if isinstance(cal_cfg, dict):
+            if cal_cfg.get("type") == "platt":
+                cal = PlattCalibrator(coef=cal_cfg["coef"], intercept=cal_cfg["intercept"])
+            elif cal_cfg.get("type") == "isotonic":
+                cal = IsotonicCalibrator(
+                    x_knots=np.asarray(cal_cfg["x_knots"], dtype=float),
+                    y_vals=np.asarray(cal_cfg["y_vals"], dtype=float),
+                )
+        plugin_path = d.get("domain_plugin")
+        kws = tuple(d.get("domain_keywords") or ())
+        if plugin_path and not kws:
+            try:
+                _, kws = load_domain_router_plugin(plugin_path)
+            except FileNotFoundError:
+                kws = ()
+        r = cls(
+            float(d["threshold"]),
+            d.get("use_length", False),
+            calibrator=cal,
+            domain_keywords=kws,
+            domain_plugin=plugin_path,
+            lambda_cost=float(d.get("lambda_cost", 60.0)),
         )
-        r = cls(d["threshold"], d.get("use_length", False), calibrator=cal)
         r.w = np.array(d["w"])
         return r
 
@@ -357,6 +498,224 @@ class EmbeddingRouter:
     def route(self, text: str) -> tuple[str, float]:
         p = self.p_hard(text)
         return ("large" if p >= self.threshold else "small"), p
+
+
+class EmbeddingMLPRouter:
+    """Two-layer ReLU MLP classifier over frozen embeddings + optional calibrator."""
+
+    def __init__(
+        self,
+        embedder: Any,
+        hidden_dim: int = 48,
+        threshold: float = 0.5,
+        calibrator: PlattCalibrator | IsotonicCalibrator | None = None,
+        seed: int = 42,
+    ) -> None:
+        self.embedder = embedder
+        self.hidden_dim = int(hidden_dim)
+        self.threshold = float(threshold)
+        self.calibrator = calibrator
+        self.seed = seed
+        self.w1: np.ndarray | None = None
+        self.b1: np.ndarray | None = None
+        self.w2: np.ndarray | None = None
+        self.b2: float = 0.0
+
+    def _encode_matrix(self, texts: Sequence[str]) -> np.ndarray:
+        return np.vstack([np.asarray(self.embedder.embed(t), dtype=float) for t in texts])
+
+    def fit(
+        self,
+        texts: Sequence[str],
+        labels: Sequence[bool | int | float],
+        epochs: int = 350,
+        lr: float = 0.04,
+        l2: float = 5e-3,
+        X_precomputed: np.ndarray | None = None,
+    ) -> None:
+        X = np.asarray(X_precomputed, dtype=float) if X_precomputed is not None else self._encode_matrix(texts)
+        y = np.asarray(labels, dtype=float)
+        n, d = X.shape
+        rng = np.random.default_rng(self.seed)
+        w1 = rng.normal(0.0, np.sqrt(2.0 / max(1, d)), size=(d, self.hidden_dim))
+        b1 = np.zeros(self.hidden_dim, dtype=float)
+        w2 = rng.normal(0.0, np.sqrt(1.0 / max(1, self.hidden_dim)), size=self.hidden_dim)
+        pos_rate = float(np.clip(np.mean(y), 1e-4, 1.0 - 1e-4)) if n else 0.5
+        b2 = float(np.log(pos_rate / (1.0 - pos_rate)))
+
+        # Adam optimizer over full batch for deterministic stability on small/medium splits
+        mw1, vw1 = np.zeros_like(w1), np.zeros_like(w1)
+        mb1, vb1 = np.zeros_like(b1), np.zeros_like(b1)
+        mw2, vw2 = np.zeros_like(w2), np.zeros_like(w2)
+        mb2, vb2 = 0.0, 0.0
+        beta1, beta2, eps = 0.9, 0.999, 1e-8
+        inv_n = 1.0 / max(1, n)
+
+        for step in range(1, epochs + 1):
+            z1 = X @ w1 + b1
+            h1 = np.maximum(0.0, z1)
+            logits = h1 @ w2 + b2
+            p = _sigmoid(logits)
+            dz2 = (p - y) * inv_n
+            gw2 = h1.T @ dz2 + l2 * w2
+            gb2 = float(np.sum(dz2))
+            dh1 = np.outer(dz2, w2)
+            dz1 = dh1 * (z1 > 0.0)
+            gw1 = X.T @ dz1 + l2 * w1
+            gb1 = np.sum(dz1, axis=0)
+
+            mw1 = beta1 * mw1 + (1.0 - beta1) * gw1
+            vw1 = beta2 * vw1 + (1.0 - beta2) * (gw1 * gw1)
+            mw2 = beta1 * mw2 + (1.0 - beta1) * gw2
+            vw2 = beta2 * vw2 + (1.0 - beta2) * (gw2 * gw2)
+            mb1 = beta1 * mb1 + (1.0 - beta1) * gb1
+            vb1 = beta2 * vb1 + (1.0 - beta2) * (gb1 * gb1)
+            mb2 = beta1 * mb2 + (1.0 - beta1) * gb2
+            vb2 = beta2 * vb2 + (1.0 - beta2) * (gb2 * gb2)
+
+            b1_c = 1.0 - beta1**step
+            b2_c = 1.0 - beta2**step
+            w1 -= lr * (mw1 / b1_c) / (np.sqrt(vw1 / b2_c) + eps)
+            b1 -= lr * (mb1 / b1_c) / (np.sqrt(vb1 / b2_c) + eps)
+            w2 -= lr * (mw2 / b1_c) / (np.sqrt(vw2 / b2_c) + eps)
+            b2 -= lr * (mb2 / b1_c) / (np.sqrt(vb2 / b2_c) + eps)
+
+        self.w1, self.b1, self.w2, self.b2 = w1, b1, w2, b2
+
+    def raw_p_hard(self, text: str, vec: np.ndarray | None = None) -> float:
+        assert self.w1 is not None and self.b1 is not None and self.w2 is not None
+        v = np.asarray(vec if vec is not None else self.embedder.embed(text), dtype=float)
+        h1 = np.maximum(0.0, v @ self.w1 + self.b1)
+        return float(_sigmoid(np.asarray(h1 @ self.w2 + self.b2, dtype=float)))
+
+    def p_hard(self, text: str, vec: np.ndarray | None = None) -> float:
+        raw = self.raw_p_hard(text, vec=vec)
+        return float(self.calibrator.predict(raw)) if self.calibrator is not None else raw
+
+    def route(self, text: str) -> tuple[str, float]:
+        p = self.p_hard(text)
+        return ("large" if p >= self.threshold else "small"), p
+
+
+class PairwisePreferenceRouter:
+    """Bradley-Terry / RouteLLM-style pairwise preference router over small vs large outcomes.
+
+    Trains two linear heads (small capability and large capability) jointly with pairwise
+    preference log-likelihood on disagreed examples (small != large), and outputs
+    the predicted probability that large succeeds while small fails: P(large=1, small=0).
+    """
+
+    def __init__(
+        self,
+        embedder: Any,
+        threshold: float = 0.5,
+        calibrator: PlattCalibrator | IsotonicCalibrator | None = None,
+    ) -> None:
+        self.embedder = embedder
+        self.threshold = float(threshold)
+        self.calibrator = calibrator
+        self.w_small: np.ndarray | None = None
+        self.w_large: np.ndarray | None = None
+
+    def _encode_matrix(self, texts: Sequence[str], X_precomputed: np.ndarray | None = None) -> np.ndarray:
+        mat = (
+            np.asarray(X_precomputed, dtype=float)
+            if X_precomputed is not None
+            else np.vstack([np.asarray(self.embedder.embed(t), dtype=float) for t in texts])
+        )
+        return np.hstack([mat, np.ones((mat.shape[0], 1), dtype=float)])
+
+    def fit(
+        self,
+        texts: Sequence[str],
+        small_correct: Sequence[bool | int | float],
+        large_correct: Sequence[bool | int | float],
+        epochs: int = 500,
+        lr: float = 0.8,
+        l2: float = 1e-3,
+        pairwise_weight: float = 1.0,
+        X_precomputed: np.ndarray | None = None,
+    ) -> None:
+        X = self._encode_matrix(texts, X_precomputed=X_precomputed)
+        ys = np.asarray(small_correct, dtype=float)
+        yl = np.asarray(large_correct, dtype=float)
+        disagree = np.abs(yl - ys) > 0.5
+        y_pref = (yl > ys).astype(float)
+
+        ws = np.zeros(X.shape[1], dtype=float)
+        wl = np.zeros(X.shape[1], dtype=float)
+        n = max(1, len(X))
+        n_dis = max(1, int(np.sum(disagree)))
+
+        for _ in range(epochs):
+            ps = _sigmoid(X @ ws)
+            pl = _sigmoid(X @ wl)
+            gs = X.T @ (ps - ys) / n + l2 * np.r_[ws[:-1], 0.0]
+            gl = X.T @ (pl - yl) / n + l2 * np.r_[wl[:-1], 0.0]
+            if pairwise_weight > 0.0 and np.any(disagree):
+                Xd = X[disagree]
+                p_pref = _sigmoid(Xd @ (wl - ws))
+                g_diff = Xd.T @ (p_pref - y_pref[disagree]) / n_dis
+                gl = gl + pairwise_weight * g_diff
+                gs = gs - pairwise_weight * g_diff
+            ws -= lr * gs
+            wl -= lr * gl
+
+        self.w_small = ws
+        self.w_large = wl
+
+    def raw_p_hard(self, text: str, vec: np.ndarray | None = None) -> float:
+        assert self.w_small is not None and self.w_large is not None
+        v = np.asarray(vec if vec is not None else self.embedder.embed(text), dtype=float)
+        x = np.r_[v, 1.0]
+        p_small = float(_sigmoid(np.asarray(x @ self.w_small, dtype=float)))
+        p_large = float(_sigmoid(np.asarray(x @ self.w_large, dtype=float)))
+        p_gain = p_large * (1.0 - p_small)
+        return float(np.clip(p_gain, 1e-6, 1.0 - 1e-6))
+
+    def p_hard(self, text: str, vec: np.ndarray | None = None) -> float:
+        raw = self.raw_p_hard(text, vec=vec)
+        return float(self.calibrator.predict(raw)) if self.calibrator is not None else raw
+
+    def route(self, text: str) -> tuple[str, float]:
+        p = self.p_hard(text)
+        return ("large" if p >= self.threshold else "small"), p
+
+
+def bootstrap_metric_ci(
+    values: Sequence[float] | np.ndarray,
+    n_boot: int = 2000,
+    alpha: float = 0.05,
+    seed: int = 42,
+) -> dict[str, float]:
+    """Compute non-parametric bootstrap mean and (1 - alpha) CI."""
+    arr = np.asarray(values, dtype=float)
+    if arr.size == 0:
+        return {"mean": 0.0, "ci_low": 0.0, "ci_high": 0.0}
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, arr.size, size=(n_boot, arr.size))
+    means = np.mean(arr[idx], axis=1)
+    lo = float(np.quantile(means, alpha / 2.0))
+    hi = float(np.quantile(means, 1.0 - alpha / 2.0))
+    return {"mean": float(np.mean(arr)), "ci_low": lo, "ci_high": hi}
+
+
+def bootstrap_diff_ci(
+    a: Sequence[float] | np.ndarray,
+    b: Sequence[float] | np.ndarray,
+    n_boot: int = 2000,
+    alpha: float = 0.05,
+    seed: int = 42,
+) -> dict[str, float | bool]:
+    """Paired bootstrap CI for mean(a - b), plus significant_win flag when ci_low > 0."""
+    da = np.asarray(a, dtype=float) - np.asarray(b, dtype=float)
+    res = bootstrap_metric_ci(da, n_boot=n_boot, alpha=alpha, seed=seed)
+    return {
+        "mean_diff": res["mean"],
+        "ci_low": res["ci_low"],
+        "ci_high": res["ci_high"],
+        "beats_baseline_ci": bool(res["ci_low"] > 0.0),
+    }
 
 
 @dataclass(frozen=True)

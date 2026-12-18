@@ -1,0 +1,6 @@
+{
+  "name": "saas",
+  "version": 1,
+  "description": "SaaS domain router keyword features loaded via config plugin.",
+  "keywords": ["free", "starter", "pro", "team", "enterprise"]
+}

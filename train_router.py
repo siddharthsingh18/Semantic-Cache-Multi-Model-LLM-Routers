@@ -18,7 +18,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from gateway.evaluator import load_questions
-from gateway.router import PlattCalibrator, Router, augment, brier_score
+from gateway.router import PlattCalibrator, Router, augment, brier_score, load_domain_router_plugin
 
 ROOT = Path(__file__).resolve().parent
 
@@ -44,6 +44,9 @@ def evaluate_versions(
     train_rows: list[tuple[str, bool]],
     val_rows: list[tuple[str, bool]],
     test_rows: list[tuple[str, bool]],
+    domain_keywords: tuple[str, ...] = (),
+    domain_plugin: str | None = None,
+    lambda_cost: float = 60.0,
 ) -> tuple[dict[str, dict[str, Any]], str]:
     texts, labels = [t for t, _ in train_rows], [y for _, y in train_rows]
     val_texts, val_labels = [t for t, _ in val_rows], [y for _, y in val_rows]
@@ -57,7 +60,12 @@ def evaluate_versions(
         ("v2: n-grams, no length features", False, False),
         ("v3: v2 + length augmentation", False, True),
     ]:
-        r = Router(use_length=use_len)
+        r = Router(
+            use_length=use_len,
+            domain_keywords=domain_keywords,
+            domain_plugin=domain_plugin,
+            lambda_cost=lambda_cost,
+        )
         tt, yy = augment(texts, labels, random.Random(0)) if aug else (texts, labels)
         hist = r.fit(tt, yy, val=(val_texts, val_labels))
 
@@ -91,9 +99,23 @@ def evaluate_versions(
 
 
 def main() -> None:
+    cfg_path = ROOT / "config.json"
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8")) if cfg_path.exists() else {}
+    r_cfg = cfg.get("router", {})
+    plugin_ref = r_cfg.get("domain_plugin")
+    _, domain_kws = load_domain_router_plugin(plugin_ref)
+    lambda_cost = float(r_cfg.get("lambda_cost", 60.0))
+
     qs = load_questions()
     train_rows, val_rows, test_rows = build_splits(qs)
-    versions, best = evaluate_versions(train_rows, val_rows, test_rows)
+    versions, best = evaluate_versions(
+        train_rows,
+        val_rows,
+        test_rows,
+        domain_keywords=domain_kws,
+        domain_plugin=plugin_ref,
+        lambda_cost=lambda_cost,
+    )
 
     for name, info in versions.items():
         print(
@@ -105,7 +127,13 @@ def main() -> None:
     # Fit selected version on train, calibrate Platt scaling on validation, then save.
     texts, labels = [t for t, _ in train_rows], [y for _, y in train_rows]
     val_texts, val_labels = [t for t, _ in val_rows], [y for _, y in val_rows]
-    r = Router(use_length="v1" in best)
+    r = Router(
+        threshold=float(r_cfg.get("threshold", 0.5)),
+        use_length="v1" in best,
+        domain_keywords=domain_kws,
+        domain_plugin=plugin_ref,
+        lambda_cost=lambda_cost,
+    )
     tt, yy = augment(texts, labels, random.Random(0)) if "v3" in best else (texts, labels)
     r.fit(tt, yy)
     pv_raw = np.array([r.raw_p_hard(t) for t in val_texts])

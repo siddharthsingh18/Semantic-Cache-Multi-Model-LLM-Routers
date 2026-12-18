@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import random
 import threading
 import time
 import uuid
+import warnings
 from collections import OrderedDict, deque
 from collections.abc import AsyncIterator, Callable, Mapping
 from pathlib import Path
@@ -28,7 +30,7 @@ from .resilience import (
     is_timeout_error,
     parse_retry_after,
 )
-from .router import Router, UtilityRouter
+from .router import Router, UtilityRouter, load_domain_router_plugin
 from .slots import SlotExtractor, resolve_slots_path
 from .telemetry import GatewayMetrics, GatewayTracer
 from .text import (
@@ -86,16 +88,39 @@ class Gateway:
             verify_embedder_startup(self.embedder)
 
         self.embedder_name, self.embedder_version = embedder_identity(self.embedder)
+        r_cfg = self.cfg.get("router", {})
+        self.router_threshold_warning: str | None = None
         self.router: Any = router
         if self.router is None and policy == "router" and (ROOT / "models" / "router.json").exists():
             self.router = Router.load(ROOT / "models" / "router.json")
+        if self.router is not None and not getattr(self.router, "domain_keywords", ()):
+            plugin_ref = r_cfg.get("domain_plugin")
+            if plugin_ref:
+                try:
+                    p_name, p_kws = load_domain_router_plugin(plugin_ref)
+                    if hasattr(self.router, "domain_keywords"):
+                        self.router.domain_keywords = p_kws
+                    if hasattr(self.router, "domain_plugin"):
+                        self.router.domain_plugin = p_name
+                except FileNotFoundError:
+                    pass
+        if self.router is not None and "threshold" in r_cfg and r_cfg["threshold"] is not None:
+            cfg_th = float(r_cfg["threshold"])
+            saved_th = float(getattr(self.router, "threshold", cfg_th))
+            if abs(cfg_th - saved_th) > 1e-6:
+                msg = (
+                    f"Configured router.threshold={cfg_th:.4f} differs from saved router threshold="
+                    f"{saved_th:.4f}; using saved threshold."
+                )
+                self.router_threshold_warning = msg
+                logging.getLogger("gateway").warning(msg)
+                warnings.warn(msg, UserWarning, stacklevel=2)
         self.policy = policy  # "router" or any explicit tier name in self.models
         self.utility_router = UtilityRouter.from_config(
             self.cfg,
             base_router=self.router,
             tier_names=list(self.models.keys()),
         )
-        r_cfg = self.cfg.get("router", {})
         self._use_utility_routing: bool = (
             len(self.models) > 2
             or r_cfg.get("mode") == "utility"

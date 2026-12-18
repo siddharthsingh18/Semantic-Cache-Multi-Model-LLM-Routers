@@ -66,6 +66,8 @@
   },
   "router": {
     "threshold": 0.5,
+    "lambda_cost": 60.0,
+    "domain_plugin": "domains/saas/router_plugin.json",
     "cascade": {
       "enabled": false,
       "band_low": 0.35,
