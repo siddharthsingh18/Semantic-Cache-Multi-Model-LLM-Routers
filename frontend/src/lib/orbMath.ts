@@ -104,3 +104,55 @@ export function quatToMat3(q: Quat): Float32Array {
     1 - 2 * (xx + yy),
   ]);
 }
+
+/** Critically damped quaternion step toward target (`omega` rad/s) preserving angular velocity. */
+export function stepQuatCriticallyDamped(
+  current: Quat,
+  target: Quat,
+  velocity: [number, number, number],
+  omega: number,
+  dt: number,
+): Quat {
+  const h = Math.min(0.05, Math.max(0.0001, dt));
+  const aligned: Quat =
+    current[0] * target[0] +
+      current[1] * target[1] +
+      current[2] * target[2] +
+      current[3] * target[3] <
+    0
+      ? [-target[0], -target[1], -target[2], -target[3]]
+      : target;
+  // Relative rotation err = aligned^-1 * current (half-angle imaginary offset)
+  const ex =
+    aligned[3] * current[0] -
+    aligned[0] * current[3] -
+    aligned[1] * current[2] +
+    aligned[2] * current[1];
+  const ey =
+    aligned[3] * current[1] +
+    aligned[0] * current[2] -
+    aligned[1] * current[3] -
+    aligned[2] * current[0];
+  const ez =
+    aligned[3] * current[2] -
+    aligned[0] * current[1] +
+    aligned[1] * current[0] -
+    aligned[2] * current[3];
+
+  const exp = Math.exp(-omega * h);
+  const cx = velocity[0] + omega * ex;
+  const cy = velocity[1] + omega * ey;
+  const cz = velocity[2] + omega * ez;
+
+  const nx = (ex + cx * h) * exp;
+  const ny = (ey + cy * h) * exp;
+  const nz = (ez + cz * h) * exp;
+
+  velocity[0] = (velocity[0] - cx * omega * h) * exp;
+  velocity[1] = (velocity[1] - cy * omega * h) * exp;
+  velocity[2] = (velocity[2] - cz * omega * h) * exp;
+
+  const sq = Math.min(0.99, nx * nx + ny * ny + nz * nz);
+  const delta: Quat = [nx, ny, nz, Math.sqrt(Math.max(0.0001, 1 - sq))];
+  return quatNormalize(quatMultiply(aligned, delta));
+}
