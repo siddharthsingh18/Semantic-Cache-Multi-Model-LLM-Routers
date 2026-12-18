@@ -1,0 +1,80 @@
+.root {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-min);
+  cursor: pointer;
+  user-select: none;
+}
+
+.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+.box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--elev-base-fill);
+  color: var(--color-text-inverse);
+  transition:
+    background-color var(--duration-tap) var(--ease-out-expo),
+    border-color var(--duration-tap) var(--ease-out-expo),
+    transform var(--duration-tap) var(--ease-out-expo),
+    box-shadow var(--duration-tap) var(--ease-out-expo);
+}
+
+.input:focus-visible + .box {
+  box-shadow: var(--shadow-focus-glow);
+  border-color: var(--color-border-violet);
+}
+
+.root:active:not(.disabled) .box {
+  transform: scale(0.95);
+}
+
+.boxChecked {
+  background: var(--color-accent-teal);
+  border-color: var(--color-border-teal);
+}
+
+.svg {
+  width: 14px;
+  height: 14px;
+}
+
+.tick {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transition: stroke-dashoffset var(--duration-change) var(--ease-out-expo);
+}
+
+.boxChecked .tick {
+  stroke-dashoffset: 0;
+}
+
+.label {
+  font-size: var(--type-label);
+  color: var(--color-text-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .box,
+  .tick {
+    transition: none;
+  }
+}

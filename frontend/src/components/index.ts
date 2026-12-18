@@ -16,6 +16,7 @@ export {
 } from "./BrandMark";
 export { Button, type ButtonProps, type ButtonVariant, type ControlPreviewState } from "./Button";
 export { CacheHeatStrip, type CacheHeatStripProps } from "./CacheHeatStrip";
+export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { Chip, type ChipProps } from "./Chip";
 export { ChipGroup, type ChipGroupOption, type ChipGroupProps } from "./ChipGroup";
 export {
@@ -53,6 +54,7 @@ export {
 export { SendMorphButton, type SendMorphButtonProps } from "./SendMorphButton";
 export { ShortcutsModal, type ShortcutsModalProps } from "./ShortcutsModal";
 export { Skeleton, type SkeletonProps, type SkeletonVariant } from "./Skeleton";
+export { Slider, type SliderProps } from "./Slider";
 export { Sparkline, type SparklineProps, type SparklineTone } from "./Sparkline";
 export { Spinner, type SpinnerProps, type SpinnerSize } from "./Spinner";
 export { Switch, type SwitchProps } from "./Switch";

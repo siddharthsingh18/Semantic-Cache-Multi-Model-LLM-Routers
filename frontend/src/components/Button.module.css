@@ -1,5 +1,6 @@
 .button {
   position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -13,11 +14,47 @@
   cursor: pointer;
   white-space: nowrap;
   transition:
-    transform var(--duration-tap) var(--ease-out-expo),
+    transform var(--duration-tap) var(--ease-spring-snappy),
     background-color var(--duration-tap) var(--ease-out-expo),
     border-color var(--duration-tap) var(--ease-out-expo),
     box-shadow var(--duration-tap) var(--ease-out-expo),
     opacity var(--duration-tap) var(--ease-out-expo);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .button::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      115deg,
+      transparent 35%,
+      rgba(255, 255, 255, 0.22) 50%,
+      transparent 65%
+    );
+    transform: translate3d(-130%, 0, 0);
+    transition: transform var(--duration-change) var(--ease-out-expo);
+  }
+
+  .button:hover:not(:disabled)::after {
+    transform: translate3d(130%, 0, 0);
+  }
+}
+
+.successCheck path {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  animation: drawBtnCheck var(--duration-change) var(--ease-out-expo) both;
+}
+
+@keyframes drawBtnCheck {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 .inner {
@@ -108,8 +145,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .button {
+  .button,
+  .button::after {
     transition: none;
+  }
+
+  .button::after {
+    display: none;
+  }
+
+  .successCheck path {
+    animation: none;
   }
 
   .button:active:not(:disabled),

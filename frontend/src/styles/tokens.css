@@ -196,6 +196,8 @@
 
   /* Motion Purposes & Spring Presets (1 duration + 1 curve per purpose) */
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring-snappy: cubic-bezier(0.22, 1.04, 0.36, 1);
+  --ease-spring-overshoot: cubic-bezier(0.34, 1.075, 0.64, 1);
   --duration-feedback: 150ms;
   --duration-state: 300ms;
   --duration-orientation: 300ms;

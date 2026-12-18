@@ -10,6 +10,7 @@ export type ControlPreviewState =
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   loading?: boolean;
+  success?: boolean;
   previewState?: ControlPreviewState;
   children: ReactNode;
 }
@@ -17,6 +18,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export function Button({
   variant = "primary",
   loading = false,
+  success = false,
   previewState,
   disabled = false,
   type = "button",
@@ -66,6 +68,7 @@ export function Button({
       className={classes}
       data-pressed={pressed && !isDisabled ? "true" : undefined}
       data-preview-state={previewState}
+      data-success={success ? "true" : undefined}
       disabled={isDisabled}
       onBlur={() => {
         clearPressed();
@@ -88,6 +91,25 @@ export function Button({
       {...rest}
     >
       {isBusy && <Spinner decorative size="sm" />}
+      {!isBusy && success && (
+        <svg
+          aria-hidden="true"
+          className={styles.successCheck}
+          fill="none"
+          height="16"
+          viewBox="0 0 18 18"
+          width="16"
+        >
+          <path
+            d="M4 9.5L7.4 12.9L14.2 5.6"
+            pathLength={100}
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+          />
+        </svg>
+      )}
       <span className={styles.inner}>{children}</span>
     </button>
   );
