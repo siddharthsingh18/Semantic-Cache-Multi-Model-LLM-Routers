@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
 
 from gateway.cache import GreyZoneVerifier, SemanticCache  # noqa: E402
 from gateway.evaluator import load_questions  # noqa: E402
+from gateway.log_store import wilson_ci  # noqa: E402
 from gateway.slots import (  # noqa: E402
     _NEG_CANON,
     NegationsSpec,
@@ -162,10 +163,14 @@ def _metrics_from_records(
     precision = tp / (tp + fp) if (tp + fp) else 0.0
     recall = tp / (tp + fn) if (tp + fn) else 0.0
     f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0.0
+    p_lo, p_hi = wilson_ci(tp, tp + fp) if (tp + fp) else (0.0, 0.0)
+    r_lo, r_hi = wilson_ci(tp, tp + fn) if (tp + fn) else (0.0, 0.0)
     return {
         "threshold": round(threshold, 4),
         "precision": round(precision, 4),
+        "precision_ci95": [round(p_lo, 4), round(p_hi, 4)],
         "recall": round(recall, 4),
+        "recall_ci95": [round(r_lo, 4), round(r_hi, 4)],
         "f1": round(f1, 4),
         "wrong_hits": fp,
         "tp": tp,
