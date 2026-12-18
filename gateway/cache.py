@@ -7,6 +7,7 @@ prompt hash, policy, params, embedder version) and blocks near-miss swaps.
 
 from __future__ import annotations
 
+import concurrent.futures
 import hashlib
 import heapq
 import json
@@ -26,9 +27,14 @@ from .slots import (
     DEFAULT_SLOTS_PATH,
     SlotExtractor,
     Slots,
+    canonicalize_tokens,
+    extract_attribute_tags,
+    extract_comparatives,
+    extract_math_ops,
     resolve_slots_path,
     slots_from_json,
     slots_to_json,
+    stage1_compatible,
 )
 
 _DEFAULT_EXTRACTOR: SlotExtractor | None = None
@@ -49,9 +55,198 @@ def slots(
     return (extractor or _get_default_extractor()).extract(text, vocab)
 
 
-def slots_compatible(a: Slots, b: Slots) -> bool:
-    """Entities, normalised units, intents, ordered from/to pairs, OOV, and negations must match."""
-    return a == b
+def slots_compatible(
+    a: Slots,
+    b: Slots,
+    *,
+    text_a: str = "",
+    text_b: str = "",
+    extractor: SlotExtractor | None = None,
+) -> bool:
+    """Stage 1 hard checks: entities, normalised units, ordered pairs, OOV, negations, and optional text checks."""
+    return stage1_compatible(a, b, text_a=text_a, text_b=text_b, extractor=extractor)
+
+
+_LEXICAL_ANTONYM_PAIRS: tuple[tuple[str, str], ...] = (
+    ("always", "never"),
+    ("include", "exclude"),
+    ("enable", "disable"),
+    ("allow", "block"),
+    ("upgrade", "downgrade"),
+    ("increase", "decrease"),
+    ("more", "less"),
+    ("fewer", "more"),
+    ("most", "least"),
+    ("highest", "lowest"),
+    ("largest", "smallest"),
+    ("fastest", "slowest"),
+    ("longest", "shortest"),
+    ("cheapest", "expensive"),
+    ("before", "after"),
+    ("under", "over"),
+    ("above", "below"),
+    ("even", "odd"),
+    ("positive", "negative"),
+    ("born", "die"),
+    ("capital", "currency"),
+    ("area", "perimeter"),
+    ("gcd", "lcm"),
+    ("new", "used"),
+)
+
+
+@dataclass(frozen=True)
+class GreyZoneResult:
+    verified: bool
+    reason: str
+    latency_ms: float
+    timed_out: bool = False
+    used_model: str = "lexical"
+
+
+class GreyZoneVerifier:
+    """Optional, lazy-loaded Stage 2 verifier for borderline candidates in [threshold, threshold + delta).
+
+    Uses a configured CrossEncoder/NLI model if installed and enabled, falling back cleanly
+    to a fast lexical-overlap contradiction check, always enforcing a strict latency budget.
+    """
+
+    def __init__(
+        self,
+        kind: str = "lexical",
+        model_name: str | None = None,
+        budget_ms: float = 25.0,
+        min_overlap: float = 0.35,
+        nli_threshold: float = 0.50,
+        extractor: SlotExtractor | None = None,
+        custom_fn: Callable[[str, str], bool] | None = None,
+    ) -> None:
+        self.kind = (kind or "lexical").strip().lower()
+        self.model_name = model_name
+        self.budget_ms = max(0.1, float(budget_ms))
+        self.min_overlap = float(min_overlap)
+        self.nli_threshold = float(nli_threshold)
+        self.extractor = extractor
+        self.custom_fn = custom_fn
+        self._model: Any = None
+        self._model_failed: bool = False
+
+    _MODEL_CACHE: dict[str, Any] = {}
+
+    def _get_extractor(self) -> SlotExtractor:
+        return self.extractor or _get_default_extractor()
+
+    def _lazy_model(self) -> Any:
+        if self._model is not None or self._model_failed:
+            return self._model
+        if self.kind not in ("nli", "cross-encoder") or not self.model_name:
+            return None
+        if self.model_name in self._MODEL_CACHE:
+            self._model = self._MODEL_CACHE[self.model_name]
+            return self._model
+        try:
+            from sentence_transformers import CrossEncoder
+
+            try:
+                self._model = CrossEncoder(self.model_name, local_files_only=True)
+            except Exception:
+                self._model = CrossEncoder(self.model_name)
+            self._MODEL_CACHE[self.model_name] = self._model
+        except Exception:
+            self._model_failed = True
+            self._model = None
+        return self._model
+
+    def verify_lexical(self, query_text: str, cand_text: str) -> tuple[bool, str]:
+        ext = self._get_extractor()
+        if extract_comparatives(query_text) != extract_comparatives(cand_text):
+            return False, "comparative_contradiction"
+        if extract_math_ops(query_text) != extract_math_ops(cand_text):
+            return False, "operator_contradiction"
+        if extract_attribute_tags(query_text) != extract_attribute_tags(cand_text):
+            return False, "attribute_contradiction"
+
+        ta = set(canonicalize_tokens(query_text, synonyms=ext.synonyms, filler_words=ext.filler_words))
+        tb = set(canonicalize_tokens(cand_text, synonyms=ext.synonyms, filler_words=ext.filler_words))
+        if not ta or not tb:
+            return ta == tb, "empty_tokens"
+
+        for w1, w2 in _LEXICAL_ANTONYM_PAIRS:
+            if (w1 in ta and w2 in tb) or (w2 in ta and w1 in tb):
+                if not (w1 in ta and w1 in tb) and not (w2 in ta and w2 in tb):
+                    return False, f"antonym:{w1}/{w2}"
+
+        inter = len(ta & tb)
+        overlap = inter / max(1, min(len(ta), len(tb)))
+        if overlap < self.min_overlap:
+            return False, "low_lexical_overlap"
+        return True, "lexical_pass"
+
+    def _run_model(self, query_text: str, cand_text: str) -> tuple[bool, str]:
+        model = self._lazy_model()
+        if model is None:
+            ok, why = self.verify_lexical(query_text, cand_text)
+            return ok, why
+        scores = model.predict([(query_text, cand_text), (cand_text, query_text)])
+        arr = np.asarray(scores, dtype=float)
+        # Support 3-class NLI logits [contradiction, entailment, neutral] or scalar logit
+        if arr.ndim == 2 and arr.shape[1] >= 3:
+            exps = np.exp(arr - np.max(arr, axis=1, keepdims=True))
+            probs = exps / np.sum(exps, axis=1, keepdims=True)
+            contradiction = float(np.max(probs[:, 0]))
+            entail = float(np.min(probs[:, 1]))
+            if contradiction > 0.35 or entail < self.nli_threshold:
+                return False, "nli_contradiction"
+            return True, "nli_entail"
+        mean_score = float(np.mean(arr))
+        ok_lex, why_lex = self.verify_lexical(query_text, cand_text)
+        if not ok_lex:
+            return False, why_lex
+        return mean_score >= self.nli_threshold, "cross_encoder_pass" if mean_score >= self.nli_threshold else "low_ce"
+
+    def verify(self, query_text: str, cand_text: str) -> GreyZoneResult:
+        t0 = time.perf_counter()
+        if self.custom_fn is not None or self.kind in ("nli", "cross-encoder"):
+            target_fn: Callable[[], tuple[bool, str]] = (
+                (lambda: (bool(self.custom_fn(query_text, cand_text)), "custom"))
+                if self.custom_fn is not None
+                else (lambda: self._run_model(query_text, cand_text))
+            )
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+                fut = pool.submit(target_fn)
+                try:
+                    ok, why = fut.result(timeout=self.budget_ms / 1000.0)
+                except concurrent.futures.TimeoutError:
+                    dt = (time.perf_counter() - t0) * 1000.0
+                    return GreyZoneResult(
+                        verified=False,
+                        reason="verifier_timeout",
+                        latency_ms=dt,
+                        timed_out=True,
+                        used_model=self.kind,
+                    )
+            dt = (time.perf_counter() - t0) * 1000.0
+            if dt > self.budget_ms:
+                return GreyZoneResult(
+                    verified=False,
+                    reason="verifier_timeout",
+                    latency_ms=dt,
+                    timed_out=True,
+                    used_model=self.kind,
+                )
+            return GreyZoneResult(verified=ok, reason=why, latency_ms=dt, timed_out=False, used_model=self.kind)
+
+        ok, why = self.verify_lexical(query_text, cand_text)
+        dt = (time.perf_counter() - t0) * 1000.0
+        if dt > self.budget_ms:
+            return GreyZoneResult(
+                verified=False,
+                reason="verifier_timeout",
+                latency_ms=dt,
+                timed_out=True,
+                used_model="lexical",
+            )
+        return GreyZoneResult(verified=ok, reason=why, latency_ms=dt, timed_out=False, used_model="lexical")
 
 
 def build_namespace(
@@ -711,6 +906,13 @@ class SemanticCache:
         slots_path: str | Path | None = None,
         embedder_name: str = "",
         embedder_version: str = "",
+        grey_zone_delta: float = 0.25,
+        verifier_enabled: bool = True,
+        verifier_kind: str = "lexical",
+        verifier_model: str | None = None,
+        verifier_budget_ms: float = 25.0,
+        verifier_fn: Callable[[str, str], bool] | None = None,
+        verifier: GreyZoneVerifier | None = None,
     ) -> None:
         self.threshold, self.guard = threshold, guard
         self.vocab: set[str] | None = set(vocab) if vocab is not None else None
@@ -718,6 +920,8 @@ class SemanticCache:
         self.top_k = max(1, top_k)
         self.embedder_name = str(embedder_name or "")
         self.embedder_version = str(embedder_version or "")
+        self.grey_zone_delta = max(0.0, float(grey_zone_delta))
+        self.verifier_enabled = bool(verifier_enabled)
         self.slot_extractor: SlotExtractor = (
             slot_extractor
             if slot_extractor is not None
@@ -727,7 +931,24 @@ class SemanticCache:
                 else _get_default_extractor()
             )
         )
+        self.grey_zone_verifier: GreyZoneVerifier | None = (
+            verifier
+            if verifier is not None
+            else (
+                GreyZoneVerifier(
+                    kind=verifier_kind,
+                    model_name=verifier_model,
+                    budget_ms=verifier_budget_ms,
+                    extractor=self.slot_extractor,
+                    custom_fn=verifier_fn,
+                )
+                if self.verifier_enabled
+                else None
+            )
+        )
         self.errors: int = 0
+        self.verifier_timeouts: int = 0
+        self.last_guard_detail: str = ""
         self._quarantined: set[str] = set()
 
     @property
@@ -794,15 +1015,40 @@ class SemanticCache:
             return None, float(active[0].similarity), "below threshold", None
 
         s = self.slot_extractor.extract(text, self.vocab)
+        self.last_guard_detail = ""
         for cand in active:
             if cand.similarity < self.threshold:
                 break
-            if not self.guard or slots_compatible(s, cand.slots):
-                try:
-                    self.store_backend.touch(cand.key_id)
-                except Exception:
-                    self.errors += 1
-                return cand.value, float(cand.similarity), "hit", cand.key_id
+            if self.guard and not slots_compatible(
+                s,
+                cand.slots,
+                text_a=text,
+                text_b=cand.text,
+                extractor=self.slot_extractor,
+            ):
+                self.last_guard_detail = "stage1:slot_mismatch"
+                continue
+            in_grey = (
+                self.guard
+                and self.verifier_enabled
+                and self.grey_zone_verifier is not None
+                and self.grey_zone_delta > 0.0
+                and cand.similarity < (self.threshold + self.grey_zone_delta)
+            )
+            if in_grey:
+                assert self.grey_zone_verifier is not None
+                gres = self.grey_zone_verifier.verify(text, cand.text)
+                if not gres.verified:
+                    if gres.timed_out:
+                        self.verifier_timeouts += 1
+                    self.last_guard_detail = f"stage2:{gres.reason}"
+                    continue
+                self.last_guard_detail = f"stage2:{gres.reason}"
+            try:
+                self.store_backend.touch(cand.key_id)
+            except Exception:
+                self.errors += 1
+            return cand.value, float(cand.similarity), "hit", cand.key_id
         return None, float(active[0].similarity), "blocked by slot guard", None
 
     def lookup(

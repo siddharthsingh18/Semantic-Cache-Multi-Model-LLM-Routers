@@ -1551,6 +1551,185 @@ class TestEmbedderProtocolAndPairsEval(unittest.IsolatedAsyncioTestCase):
         self.assertAlmostEqual(metrics["recall"], 1.0)
         self.assertEqual(metrics["wrong_hits"], 0)
 
+    def test_multidomain_pairs_dataset_and_disjoint_splits(self):
+        import json as _json
+        from collections import Counter
+
+        pairs_path = ROOT / "eval" / "pairs" / "pairs.jsonl"
+        self.assertTrue(pairs_path.exists())
+        rows = [_json.loads(line) for line in pairs_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        self.assertGreaterEqual(len(rows), 600)
+
+        domains = Counter(r["domain"] for r in rows)
+        for req_dom in ("saas", "ecommerce", "general_knowledge", "math"):
+            self.assertGreater(domains[req_dom], 0, msg=f"Missing domain {req_dom}")
+
+        gen_counts = Counter(bool(r["generated"]) for r in rows)
+        self.assertGreater(gen_counts[True], 0)
+        self.assertGreater(gen_counts[False], 0)
+
+        splits = Counter(r["split"] for r in rows)
+        for sp in ("tune", "validation", "test"):
+            self.assertGreater(splits[sp], 0)
+            self.assertGreater(sum(1 for r in rows if r["split"] == sp and r["should_hit"]), 0)
+            self.assertGreater(sum(1 for r in rows if r["split"] == sp and not r["should_hit"]), 0)
+
+        seen_texts: dict[str, set[str]] = {}
+        seen_groups: dict[str, set[str]] = {}
+        for r in rows:
+            sp = r["split"]
+            seen_texts.setdefault(sp, set()).update((r["a"].strip().lower(), r["b"].strip().lower()))
+            seen_groups.setdefault(sp, set()).add(str(r.get("group_id", r["id"])))
+        for s1, s2 in (("tune", "validation"), ("tune", "test"), ("validation", "test")):
+            self.assertFalse(seen_groups[s1] & seen_groups[s2], msg=f"Group overlap between {s1} and {s2}")
+            self.assertFalse(seen_texts[s1] & seen_texts[s2], msg=f"Prompt overlap between {s1} and {s2}")
+
+    def test_stage1_hard_checks_and_recall_normalization(self):
+        from gateway.slots import SlotExtractor, load_slot_config, stage1_compatible
+
+        saas_ext = SlotExtractor(load_slot_config(ROOT / "domains" / "saas" / "slots.yaml"))
+        ecom_ext = SlotExtractor(load_slot_config(ROOT / "domains" / "ecommerce" / "slots.yaml"))
+
+        # Greetings, sign-offs, domain synonyms, and compound unit equivalences pass Stage 1
+        q1 = "What is the price of the Pro plan?"
+        q2 = "Hi! Quick question: how much does the Pro subscription cost? thx"
+        self.assertTrue(
+            stage1_compatible(saas_ext.extract(q1), saas_ext.extract(q2), text_a=q1, text_b=q2, extractor=saas_ext)
+        )
+        self.assertEqual(saas_ext.extract("180 seconds timeout"), saas_ext.extract("3 minutes timeout"))
+        self.assertEqual(saas_ext.extract("1 TB storage"), saas_ext.extract("1000 GB storage"))
+
+        # Rate mismatches, comparatives, and multi-word ordered swaps are blocked
+        bad_pairs = [
+            (saas_ext, "Limit is 500 req/sec?", "Limit is 500 req/min?"),
+            (saas_ext, "Did it happen before 2020?", "Did it happen after 2020?"),
+            (ecom_ext, "What is the cheapest laptop?", "What is the most expensive laptop?"),
+            (ecom_ext, "How do I exchange size M for XL?", "How do I exchange size XL for M?"),
+            (saas_ext, "Train from Mexico City to Buenos Aires?", "Train from Buenos Aires to Mexico City?"),
+            (saas_ext, "Divide 100 by 4.", "Divide 4 by 100."),
+            (saas_ext, "Subtract 18 from 50.", "Subtract 50 from 18."),
+            (saas_ext, "Which is the closest star?", "Which is the farthest star?"),
+        ]
+        for ext, a, b in bad_pairs:
+            self.assertFalse(
+                stage1_compatible(ext.extract(a), ext.extract(b), text_a=a, text_b=b, extractor=ext),
+                msg=f"Stage 1 failed to block: {a!r} vs {b!r}",
+            )
+
+    def test_stage2_grey_zone_verifier_and_timeout_treated_as_miss(self):
+        import time as _time
+
+        import numpy as np
+
+        from gateway.cache import SemanticCache
+
+        v_base = np.array([1.0, 0.0], dtype=float)
+        # sim = 0.65 falls inside [0.5, 0.75) grey zone; sim = 0.85 bypasses grey zone
+        v_grey = np.array([0.65, float(np.sqrt(1.0 - 0.65**2))], dtype=float)
+        v_high = np.array([0.85, float(np.sqrt(1.0 - 0.85**2))], dtype=float)
+
+        calls = 0
+
+        def accept_fn(a: str, b: str) -> bool:
+            nonlocal calls
+            calls += 1
+            return "allowed" in a.lower()
+
+        cache = SemanticCache(
+            threshold=0.50,
+            guard=True,
+            grey_zone_delta=0.25,
+            verifier_enabled=True,
+            verifier_budget_ms=50.0,
+            verifier_fn=accept_fn,
+        )
+        cache.store("How does Pro storage work?", v_base, {"answer": "100GB"})
+
+        # High similarity >= 0.75 skips Stage 2 verifier
+        val_hi, _, reason_hi, _ = cache.lookup_entry("How does Pro storage allowed high?", v_high)
+        self.assertIsNotNone(val_hi)
+        self.assertEqual(reason_hi, "hit")
+        self.assertEqual(calls, 0)
+
+        # Grey zone accepted
+        val_ok, _, reason_ok, _ = cache.lookup_entry("How does Pro storage allowed?", v_grey)
+        self.assertIsNotNone(val_ok)
+        self.assertEqual(reason_ok, "hit")
+        self.assertEqual(calls, 1)
+
+        # Grey zone rejected
+        val_rej, _, reason_rej, _ = cache.lookup_entry("How does Pro storage denied?", v_grey)
+        self.assertIsNone(val_rej)
+        self.assertEqual(reason_rej, "blocked by slot guard")
+        self.assertTrue(cache.last_guard_detail.startswith("stage2:"))
+
+        # Grey zone timeout treated as miss (never a false hit)
+        def slow_fn(a: str, b: str) -> bool:
+            _time.sleep(0.05)
+            return True
+
+        slow_cache = SemanticCache(
+            threshold=0.50,
+            guard=True,
+            grey_zone_delta=0.25,
+            verifier_enabled=True,
+            verifier_budget_ms=5.0,
+            verifier_fn=slow_fn,
+        )
+        slow_cache.store("How does Pro storage work?", v_base, {"answer": "100GB"})
+        val_to, _, reason_to, _ = slow_cache.lookup_entry("How does Pro storage work?", v_grey)
+        self.assertIsNone(val_to)
+        self.assertEqual(reason_to, "blocked by slot guard")
+        self.assertEqual(slow_cache.verifier_timeouts, 1)
+        self.assertEqual(slow_cache.last_guard_detail, "stage2:verifier_timeout")
+
+    def test_validated_threshold_selection_respects_precision_target_and_safe_fallback(self):
+        import numpy as np
+
+        from eval.eval_embedders import pick_threshold_validated
+
+        class SplitEmbedder:
+            def embed(self, text: str) -> np.ndarray:
+                if "pos" in text:
+                    return np.array([0.8, 0.6], dtype=float)
+                if "bad_hi" in text:
+                    return np.array([0.7, 0.71414284], dtype=float)
+                return np.array([0.0, 1.0], dtype=float)
+
+        base = np.array([1.0, 0.0], dtype=float)
+
+        class PairedEmb(SplitEmbedder):
+            def embed(self, text: str) -> np.ndarray:
+                return base if text == "anchor" else super().embed(text)
+
+        tune = [
+            {"a": "anchor", "b": "pos one", "should_hit": True, "domain": "saas"},
+            {"a": "anchor", "b": "bad_hi one", "should_hit": False, "domain": "saas"},
+        ]
+        val_good = [
+            {"a": "anchor", "b": "pos two", "should_hit": True, "domain": "saas"},
+            {"a": "anchor", "b": "bad_hi two", "should_hit": False, "domain": "saas"},
+        ]
+        sel_good = pick_threshold_validated(PairedEmb(), tune, val_good, use_stage1=False, use_stage2=False)
+        self.assertTrue(sel_good["target_met"])
+        self.assertGreater(sel_good["threshold"], 0.70)
+        self.assertLessEqual(sel_good["threshold"], 0.80)
+
+        # Unattainable precision -> safe fallback >= high-precision threshold
+        tune_impossible = [
+            {"a": "anchor", "b": "pos one", "should_hit": True, "domain": "saas"},
+            {"a": "anchor", "b": "pos neg", "should_hit": False, "domain": "saas"},
+        ]
+        val_impossible = [
+            {"a": "anchor", "b": "pos two", "should_hit": True, "domain": "saas"},
+            {"a": "anchor", "b": "pos neg2", "should_hit": False, "domain": "saas"},
+        ]
+        sel_safe = pick_threshold_validated(
+            PairedEmb(), tune_impossible, val_impossible, use_stage1=False, use_stage2=False
+        )
+        self.assertFalse(sel_safe["target_met"])
+        self.assertEqual(sel_safe["validation_metrics"]["wrong_hits"], 0)
+
 
 class FakeRedisClient:
     """In-process fake Redis + RediSearch client supporting HSET, PEXPIRE, ZSET LRU, DEL, and FT.SEARCH KNN."""

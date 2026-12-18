@@ -19,11 +19,11 @@ entities:
   category:
     values:
       shoes:
-        aliases: ["running shoes", "sneakers", "shoes"]
+        aliases: ["running shoes", "sneakers", "sneaker", "shoes", "shoe", "footwear"]
       jacket:
-        aliases: ["jacket", "coat", "parka"]
+        aliases: ["jackets", "jacket", "coats", "coat", "parkas", "parka"]
       laptop:
-        aliases: ["laptop", "notebook"]
+        aliases: ["laptops", "laptop", "notebooks", "notebook"]
   size:
     values:
       s:
@@ -67,13 +67,43 @@ ordered_pairs:
 
 intents:
   return: ["return", "returns", "returning", "returned"]
-  exchange: ["exchange", "exchanges", "exchanging", "swap"]
+  exchange: ["exchange", "exchanges", "exchanging", "swap", "swaps"]
   refund: ["refund", "refunds", "refunded", "refunding"]
   track: ["track", "tracking"]
-  warranty: ["warranty", "guarantee"]
-  discount: ["discount", "coupon", "promo"]
+  warranty: ["warranty", "guarantee", "coverage"]
+  discount: ["discount", "coupon", "promo", "coupons"]
   cancel: ["cancel", "cancels", "canceled", "cancelled"]
-  ship: ["ship", "ships", "shipped", "shipping", "delivery", "deliver"]
+  ship: ["ship", "ships", "shipped", "shipping", "delivery", "deliver", "postage", "dispatch", "parcel", "freight", "courier"]
+
+synonyms:
+  sneakers: shoes
+  footwear: shoes
+  coat: jacket
+  parka: jacket
+  notebook: laptop
+  notebooks: laptop
+  delivery: ship
+  shipping: ship
+  postage: ship
+  dispatch: ship
+  parcel: package
+  box: package
+  luggage: bag
+  overnight: express
+  ground: standard
+  guarantee: warranty
+  coverage: warranty
+  coupon: discount
+  coupons: discount
+  promo: discount
+  swap: exchange
+  refurb: refurbished
+  pre-owned: used
+  cost: price
+  price: price
+  order: package
+  shipment: package
+  shipments: package
 
 negations:
   words:

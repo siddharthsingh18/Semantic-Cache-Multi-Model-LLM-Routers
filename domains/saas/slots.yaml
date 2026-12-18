@@ -26,6 +26,7 @@ filler_words:
   - sorry
   - fyi
   - just
+  - cloudnote
 
 entities:
   plan:
@@ -45,6 +46,7 @@ entities:
           - '\ba\s+team\s+of\b'
           - '\b(?:our|my|your)\s+(?:\w+\s+){0,2}team\b'
           - '\b(?:finance|marketing|sales|engineering|support|product|legal|ops|hr)\s+team\b'
+          - '\bteam\s+members?\b'
           - '\b(?:part\s+of|on|for)\s+the\s+team\b(?!\s+(?:plan|tier|edition|subscription)\b)'
       enterprise:
         aliases: ["enterprise"]
@@ -54,16 +56,66 @@ ordered_pairs:
     - plan
 
 intents:
-  cancel: ["cancel", "cancels", "canceled", "cancelled", "canceling", "cancelling", "cancellation"]
-  pause: ["pause", "pauses", "paused", "pausing"]
-  refund: ["refund", "refunds", "refunded", "refunding"]
-  export: ["export", "exports", "exported", "exporting"]
+  cancel: ["cancel", "cancels", "canceled", "cancelled", "canceling", "cancelling", "cancellation", "terminate", "terminates"]
+  pause: ["pause", "pauses", "paused", "pausing", "freeze", "freezes"]
+  refund: ["refund", "refunds", "refunded", "refunding", "reimburse", "reimburses", "reimbursement"]
+  export: ["export", "exports", "exported", "exporting", "download", "downloads", "fetch"]
   upgrade: ["upgrade", "upgrades", "upgraded", "upgrading"]
   downgrade: ["downgrade", "downgrades", "downgraded", "downgrading"]
-  price: ["price", "prices", "pricing", "cost", "costs"]
-  storage: ["storage", "gb", "tb", "mb", "space"]
-  sso: ["sso", "single sign-on", "single sign on", "single"]
-  api: ["api", "apis"]
+  price: ["price", "prices", "pricing", "cost", "costs", "fee", "fees", "billed", "billing", "charge", "charges", "spend", "monthly", "yearly", "annual"]
+  storage: ["storage", "gb", "tb", "mb", "space", "disk"]
+  sso: ["sso", "single sign-on", "single sign on", "saml"]
+  api: ["api", "apis", "webhook", "webhooks"]
+
+synonyms:
+  cost: price
+  costs: price
+  pricing: price
+  fee: price
+  fees: price
+  charge: price
+  charges: price
+  billed: price
+  spend: price
+  tier: plan
+  tiers: plan
+  edition: plan
+  subscription: plan
+  package: plan
+  plans: plan
+  seat: user
+  seats: user
+  users: user
+  employee: user
+  employees: user
+  staff: user
+  people: user
+  person: user
+  member: user
+  members: user
+  monthly: month
+  months: month
+  yearly: year
+  annual: year
+  annually: year
+  years: year
+  space: storage
+  disk: storage
+  capacity: storage
+  cap: limit
+  quota: limit
+  allowance: limit
+  download: export
+  terminate: cancel
+  freeze: pause
+  reimburse: refund
+  requests: request
+  calls: request
+  moving: switch
+  switching: switch
+  migrating: switch
+  gap: difference
+  delta: difference
 
 negations:
   words:
@@ -117,11 +169,13 @@ units:
     min: { unit: s, factor: 60.0 }
     minute: { unit: s, factor: 60.0 }
     minutes: { unit: s, factor: 60.0 }
-    hr: { unit: h, factor: 1.0 }
-    hour: { unit: h, factor: 1.0 }
-    hours: { unit: h, factor: 1.0 }
+    hr: { unit: s, factor: 3600.0 }
+    hour: { unit: s, factor: 3600.0 }
+    hours: { unit: s, factor: 3600.0 }
     day: { unit: day, factor: 1.0 }
     days: { unit: day, factor: 1.0 }
+    week: { unit: day, factor: 7.0 }
+    weeks: { unit: day, factor: 7.0 }
     month: { unit: month, factor: 1.0 }
     months: { unit: month, factor: 1.0 }
     year: { unit: year, factor: 1.0 }

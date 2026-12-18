@@ -128,6 +128,11 @@ class Gateway:
                 slot_extractor=self.slot_extractor,
                 embedder_name=self.embedder_name,
                 embedder_version=self.embedder_version,
+                grey_zone_delta=float(c_cfg.get("grey_zone_delta", 0.25)),
+                verifier_enabled=bool(c_cfg.get("verifier_enabled", True)),
+                verifier_kind=str(c_cfg.get("guard_verifier", c_cfg.get("verifier_kind", "lexical"))),
+                verifier_model=c_cfg.get("verifier_model"),
+                verifier_budget_ms=float(c_cfg.get("verifier_budget_ms", 25.0)),
             )
             if use_cache
             else None
