@@ -1,3 +1,4 @@
+import { benchmarksResponseSchema, type BenchmarksResponse } from "../features/analytics/schemas";
 import { requestJson, trackPolling } from "./api";
 import { getAuthCredentials } from "./authStore";
 import {
@@ -16,12 +17,21 @@ import type {
   GatewayRecord,
 } from "./types";
 
-export function fetchLog(signal?: AbortSignal): Promise<GatewayRecord[]> {
-  return trackPolling(requestJson("/api/log", logResponseSchema, { signal }));
+export function fetchLog(signal?: AbortSignal, limit?: number): Promise<GatewayRecord[]> {
+  const url =
+    limit && limit > 0 ? `/api/log?limit=${String(Math.min(200, Math.round(limit)))}` : "/api/log";
+  return trackPolling(requestJson(url, logResponseSchema, { signal }));
 }
 
 export function fetchExamples(signal?: AbortSignal): Promise<string[]> {
   return requestJson("/api/examples", examplesResponseSchema, { signal });
+}
+
+export function fetchBenchmarks(signal?: AbortSignal): Promise<BenchmarksResponse> {
+  return requestJson("/api/benchmarks", benchmarksResponseSchema, {
+    signal,
+    timeoutMs: 20_000,
+  });
 }
 
 export function askGateway(req: AskRequest, signal?: AbortSignal): Promise<GatewayRecord> {

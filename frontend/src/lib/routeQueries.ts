@@ -1,7 +1,14 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { computePollIntervalMs, useConnectionStatus } from "./connectionStore";
 import { queryKeys } from "./queries";
-import { askGateway, fetchExamples, fetchLog, purgeAdminCache, sendFeedback } from "./routeApi";
+import {
+  askGateway,
+  fetchBenchmarks,
+  fetchExamples,
+  fetchLog,
+  purgeAdminCache,
+  sendFeedback,
+} from "./routeApi";
 import type { AdminPurgeRequest, AskRequest, FeedbackRequest } from "./types";
 import { useDocumentVisible } from "./useDocumentVisible";
 
@@ -24,6 +31,15 @@ export function useExamples() {
     queryKey: queryKeys.examples,
     queryFn: ({ signal }) => fetchExamples(signal),
     staleTime: 60_000,
+  });
+}
+
+export function useBenchmarks() {
+  return useQuery({
+    queryKey: queryKeys.benchmarks,
+    queryFn: ({ signal }) => fetchBenchmarks(signal),
+    staleTime: 5 * 60_000,
+    retry: false,
   });
 }
 

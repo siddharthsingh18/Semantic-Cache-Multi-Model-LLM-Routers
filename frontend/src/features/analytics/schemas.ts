@@ -113,3 +113,182 @@ export const embedderPairsDataSchema = z.object({
     }),
   ),
 });
+
+/* --- Source 3: eval/public_router_results.json (Public QA, Experimental) --- */
+const vsRandomDiffSchema = z.object({
+  mean_diff: z.number(),
+  ci_low: z.number(),
+  ci_high: z.number(),
+  beats_random_with_ci: z.boolean(),
+});
+
+const routerStrategySummarySchema = z.object({
+  accuracy: z.number(),
+  cost_per_1k: z.number(),
+  large_share: z.number(),
+  accuracy_ci95: ciTupleSchema.optional(),
+  cost_per_1k_ci95: ciTupleSchema.optional(),
+  threshold: z.number().optional(),
+  brier_score: z.number().optional(),
+  log_loss: z.number().optional(),
+  vs_random_diff_ci95: vsRandomDiffSchema.optional(),
+});
+
+const calibrationCvEntrySchema = z.object({
+  chosen: z.string(),
+  cv_logloss: z.record(z.string(), z.number()).optional(),
+  cv_brier: z.record(z.string(), z.number()).optional(),
+  isotonic_in_fold_logloss: z.number().optional(),
+  isotonic_out_fold_logloss: z.number().optional(),
+  isotonic_overfit_gap: z.number().optional(),
+  rejected_isotonic_overfit: z.boolean().optional(),
+  test_brier_raw: z.number().optional(),
+  test_brier_calibrated: z.number().optional(),
+});
+
+const cascadeArmSchema = z.object({
+  accuracy: z.number(),
+  cost_per_1k: z.number(),
+  p50_ms: z.number().optional(),
+  p95_ms: z.number().optional(),
+  large_share: z.number(),
+  verify_rate: z.number().optional(),
+});
+
+export const publicRouterDataSchema = z.object({
+  licenses: z.record(z.string(), z.string()).optional(),
+  models: z.object({ small: z.string(), large: z.string() }).optional(),
+  lambda_cost: z.number().optional(),
+  splits: z.object({ train: z.number(), val: z.number(), test: z.number() }).optional(),
+  positive_rate_y_hard: z.record(z.string(), z.number()).optional(),
+  calibration_cv: z.record(z.string(), calibrationCvEntrySchema).optional(),
+  test_summary: z.record(z.string(), routerStrategySummarySchema).optional(),
+  any_router_beats_random_with_ci: z.boolean().optional(),
+  test_at_threshold_0_5: z
+    .record(
+      z.string(),
+      z.object({ accuracy: z.number(), cost_per_1k: z.number(), large_share: z.number() }),
+    )
+    .optional(),
+  per_source_test: z
+    .record(z.string(), z.record(z.string(), routerStrategySummarySchema))
+    .optional(),
+  cascade_comparison: z
+    .record(
+      z.string(),
+      z.object({
+        single_shot: cascadeArmSchema,
+        cascade: cascadeArmSchema,
+        cascade_wins: z.boolean(),
+        default_cascade_enabled: z.boolean().optional(),
+      }),
+    )
+    .optional(),
+  threshold_sweeps: z
+    .record(
+      z.string(),
+      z.array(
+        z.object({
+          threshold: z.number(),
+          accuracy: z.number(),
+          cost_per_1k: z.number(),
+          large_share: z.number(),
+        }),
+      ),
+    )
+    .optional(),
+});
+
+/* --- Sources 4–7: eval/http_batching_results.json & eval/load_c*.json --- */
+const loadMetricSchema = z.object({
+  endpoint: z.string().optional(),
+  requests: z.number(),
+  concurrency: z.number(),
+  ok: z.number(),
+  errors: z.number(),
+  elapsed_s: z.number(),
+  throughput_rps: z.number(),
+  cache_hit_rate: z.number().optional(),
+  p50_ms: z.number().nullable(),
+  p95_ms: z.number().nullable(),
+  p99_ms: z.number().nullable().optional(),
+  mean_ms: z.number().nullable().optional(),
+});
+
+export const httpBatchingDataSchema = z.object({
+  machine_specs: machineSpecsSchema.optional(),
+  modes: z.record(z.string(), z.record(z.string(), loadMetricSchema)).optional(),
+  asgi: z.record(z.string(), z.record(z.string(), loadMetricSchema)).optional(),
+});
+
+export const loadResultDataSchema = z.object({
+  machine_specs: machineSpecsSchema.optional(),
+  results: loadMetricSchema.optional(),
+});
+
+/* --- Source 8: models/training.json (Simulated synthetic training curves) --- */
+export const routerTrainingDataSchema = z.object({
+  chosen: z.string().optional(),
+  selected_on: z.string().optional(),
+  n_test: z.number().optional(),
+  versions: z.record(
+    z.string(),
+    z.object({
+      val_accuracy: z.number(),
+      val_brier_raw: z.number().optional(),
+      val_brier_cal: z.number().optional(),
+      test_accuracy: z.number(),
+      test_brier_cal: z.number().optional(),
+      n_train: z.number().optional(),
+      n_val: z.number().optional(),
+      n_test: z.number().optional(),
+      easy_sent_to_large: z.number().optional(),
+      hard_sent_to_small: z.number().optional(),
+      history: z
+        .array(
+          z.object({
+            epoch: z.number(),
+            loss: z.number(),
+            train_acc: z.number(),
+            val_acc: z.number(),
+          }),
+        )
+        .optional(),
+    }),
+  ),
+});
+
+function sourceEnvelopeSchema<T extends z.ZodTypeAny>(dataSchema: T) {
+  return z.object({
+    data: dataSchema.nullable(),
+    simulated: z.boolean(),
+    measured_on: z.string(),
+    n: z.number().nullable(),
+    file: z.string(),
+    updated_at: z.string().nullable().optional(),
+    error: z.string().nullable(),
+  });
+}
+
+export const benchmarksResponseSchema = z.object({
+  generated_at: z.string(),
+  machine_specs: machineSpecsSchema.nullable().optional(),
+  sources: z.object({
+    simulated_eval: sourceEnvelopeSchema(simulatedEvalDataSchema),
+    embedder_pairs: sourceEnvelopeSchema(embedderPairsDataSchema),
+    public_router: sourceEnvelopeSchema(publicRouterDataSchema),
+    http_batching: sourceEnvelopeSchema(httpBatchingDataSchema),
+    load_c1: sourceEnvelopeSchema(loadResultDataSchema),
+    load_c8: sourceEnvelopeSchema(loadResultDataSchema),
+    load_c64: sourceEnvelopeSchema(loadResultDataSchema),
+    router_training: sourceEnvelopeSchema(routerTrainingDataSchema),
+  }),
+});
+
+export type BenchmarksResponse = z.infer<typeof benchmarksResponseSchema>;
+export type SimulatedEvalData = z.infer<typeof simulatedEvalDataSchema>;
+export type EmbedderPairsData = z.infer<typeof embedderPairsDataSchema>;
+export type PublicRouterData = z.infer<typeof publicRouterDataSchema>;
+export type HttpBatchingData = z.infer<typeof httpBatchingDataSchema>;
+export type LoadResultData = z.infer<typeof loadResultDataSchema>;
+export type RouterTrainingData = z.infer<typeof routerTrainingDataSchema>;

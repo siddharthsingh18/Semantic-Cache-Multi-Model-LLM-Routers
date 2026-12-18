@@ -13,6 +13,7 @@ import { useDocumentVisible } from "./useDocumentVisible";
 export const queryKeys = {
   health: ["health"] as const,
   config: ["config"] as const,
+  benchmarks: ["benchmarks"] as const,
   stats: ["stats"] as const,
   log: ["log"] as const,
   examples: ["examples"] as const,
