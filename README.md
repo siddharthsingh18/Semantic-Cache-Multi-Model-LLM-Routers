@@ -174,40 +174,68 @@ curl -s http://127.0.0.1:8000/metrics
 
 ## Results
 
-Simulated evaluations and hardware/live-model runs are kept strictly separate. All numbers below were reproduced directly by the stated commands.
+Simulated evaluations, held-out multi-domain cache pair ablations, public-dataset router benchmarks, and hardware load tests are kept strictly separate. Every figure below is reproduced by an exact command in [docs/accuracy/commands.md](docs/accuracy/commands.md).
 
-### Table 1: Simulated Benchmark Results (`mode: "simulated"`, Non-Live Synthetic Models)
+### Table 1: Simulated Benchmark Results (`mode: "simulated"`, Synthetic Models)
 
 > [!NOTE]
-> `eval/run_eval.py` uses synthetic accuracy/latency profiles (`config.json`, 10× small/large price ratio, `cache.lookup_ms: 4`) across 3,000 Zipf support prompts (`2,327` unique phrasings, 55% easy). `train_router.py` evaluates across disjoint synthetic SaaS splits (`290` train / `38` val / `37` held-out test, plus `75` `test_variants`).
+> `eval/run_eval.py` uses synthetic accuracy/latency profiles (`config.json`, 10× small/large price ratio, `cache.lookup_ms: 4`) across 3,000 Zipf support prompts (`2,327` unique phrasings, `54.6%` easy on seed 1). `train_router.py` evaluates across disjoint synthetic SaaS splits (`290` train / `38` val / `37` held-out test).
 
 | Benchmark & Command | Variant / Strategy | Measured Outcome |
 |---|---|---|
 | **Simulated SaaS (10 seeds mean [range])**<br>`.venv/bin/python eval/run_eval.py` | Always large model (`baseline`) | `$5.23 ($4.62–$5.64)/1k` · acc `95.3% (93.1–97.4)` · p50 `3,424 ms` · cache `0%` · wrong hits `0` |
 | `.venv/bin/python eval/run_eval.py` | Always small model | `$0.52 ($0.46–$0.56)/1k` · acc `70.9% (59.3–85.2)` · p50 `1,091 ms` · cache `0%` · wrong hits `0` |
 | `.venv/bin/python eval/run_eval.py` | Router (no cache) | `$3.09 ($1.65–$4.07)/1k` · acc `95.0% (92.2–96.5)` · p50 `2,147 ms` · cache `0%` · wrong hits `0` |
-| `.venv/bin/python eval/run_eval.py` | Router + cache (**no guard**) | `$0.17 ($0.15–$0.18)/1k` · acc `53.9% (45.7–61.3)` · p50 `4 ms` · cache `95%` · wrong hits `1,300` (`1,299.6` mean) |
-| `.venv/bin/python eval/run_eval.py` | **Router + cache + slot guard** | **`$0.53 ($0.46–$0.58)/1k` (−90%)** · acc **`95.1% (93.2–96.9)`** · p50 **`4 ms`** · cache **`87%`** · wrong hits **`0`** |
+| `.venv/bin/python eval/run_eval.py` | Router + cache (**no guard**) | `$0.17 ($0.15–$0.18)/1k` · acc `53.9% (45.7–61.3)` · p50 `4.2 ms` · cache `95.0%` · wrong hits `1,300` (`1,299.6` mean) |
+| `.venv/bin/python eval/run_eval.py` | **Router + cache + slot guard** | **`$0.53 ($0.46–$0.58)/1k` (−90%)** · acc **`95.1% (93.2–96.9)`** · p50 **`4.6 ms`** · cache **`87.1%`** · wrong hits **`0`** |
 | `.venv/bin/python eval/run_eval.py` | Perfect router (upper bound) | `$3.01 ($1.43–$4.05)/1k` · acc `95.0% (92.2–96.5)` · p50 `2,140 ms` · cache `0%` · wrong hits `0` |
-| **Single-seed threshold sweep (`eval/results.json`)**<br>`.venv/bin/python eval/run_eval.py` | No guard at `th=0.80` / `th=0.95` / `th=0.99` | `th=0.80`: `95.0%` hit, `1,167` wrong hits, `58.5%` acc<br>`th=0.95`: `83.6%` hit, `282` wrong hits, `86.4%` acc<br>`th=0.99`: `76.2%` hit, **`0` wrong hits**, `95.4%` acc |
-| `.venv/bin/python eval/run_eval.py` | Slot guard at `th=0.80` / `th=0.99` | `th=0.80`: **`86.7%` hit, `0` wrong hits, `95.4%` acc** (`p95 6,013 ms`, warmup hits: `34%`@100 → `74%`@1k → `86.7%`@3k)<br>`th=0.99`: `76.2%` hit, `0` wrong hits, `95.4%` acc |
-| **Router validation selection (`train_router.py` / `eval/results.json`)**<br>`.venv/bin/python train_router.py` | `v1` (n-grams + length/cues) / `v2` (no length) / **`v3` (length-aug)** | `v1`: val `60.5%`, held-out test `48.6%` (`6` hard→small)<br>`v2`: val `94.7%`, held-out test `78.4%` (`0` hard→small)<br>**`v3`**: val `94.7%` (raw Brier `0.0392`, cal `0.0089`), held-out `78.4%` (`8` easy→large, `0` hard→small)<br>All `75` `test_variants`: `94.7%` acc (`4` easy→large, `0` hard→small) |
+| **Single-seed sweep (`eval/results.json`)**<br>`.venv/bin/python eval/run_eval.py` | No guard vs Slot guard (`th=0.80`) | No guard: `95.0%` hit, `1,167` wrong hits, `58.5%` acc<br>Slot guard: **`86.7%` hit, `0` wrong hits, `95.4%` acc** (`p50 4.5 ms`, `p95 6,013 ms`) |
+| **Router validation selection**<br>`.venv/bin/python train_router.py` | `v1` (length) / `v2` (n-grams) / **`v3` (length-aug)** | `v1`: val `60.5%`, held-out test `48.6%` (`6` hard→small)<br>`v2`: val `94.7%`, held-out test `78.4%` (`0` hard→small)<br>**`v3`**: val `94.7%` (val Brier `0.0392 -> 0.0089`), held-out `78.4%` (`8` easy→large, `0` hard→small) |
 
-### Table 2: Live Model Outputs, Real Embedders & Hardware HTTP Benchmarks
+### Table 2: Held-Out Cache Pairs, Public QA Router & Hardware Benchmarks
 
 > [!IMPORTANT]
-> Public router numbers use **cached completions generated from live local Ollama models** (`qwen2.5:0.5b` small + `llama3.2:3b` large on `600` MIT-licensed GSM8K/MMLU questions, pricing modeled via `config.json` rates). Pair eval, vector lookup microbenchmarks, and HTTP load tests ran directly on **Apple M5 · 10 CPU cores · 16.0 GB RAM · Python 3.14.6 · macOS-27.0-arm64**.
+> Held-out cache metrics report **95% Wilson CIs** (`eval/pairs/pairs.jsonl`, `n=207` test after tuning on `n=222` + `n=206` val). Public QA router metrics report **95% bootstrap CIs** over **`1,600` questions** (`n=400` test across `gsm8k`, `mmlu`, `commonsense_qa`, `ai2_arc`, local Ollama `qwen2.5:0.5b` + `llama3.2:3b`). Hardware runs executed on **Apple M5 · 10 CPU cores · 16.0 GB RAM · Python 3.14.6 · macOS-27.0-arm64**.
 
-| Benchmark & Command | Configuration / Split | Measured Result |
+#### Table 2A — Held-Out Multi-Domain Cache Pair Ablation (`.venv/bin/python eval/eval_embedders.py`, `test n=207`)
+
+| Embedder (`tuned th`) | Stage Config | Precision `[95% Wilson CI]` | Recall `[95% Wilson CI]` | Wrong Hits | F1 | Latency (`p50 / p95`) |
+|---|---|---|---|---|---|---|
+| `tfidf` (`0.30`) | `no_guard` | `35.3% [28.5, 42.8]` | `60.8% [50.9, 70.0]` | `108` | `0.447` | `0.081 / 0.104 ms` |
+| `tfidf` (`0.30`) | `stage1_only` / `stage1+stage2` | `98.0% [89.5, 99.7]` | `50.5% [40.7, 60.3]` | `1` | `0.667` | `0.110 / 0.589 ms` |
+| `hashing` (`0.30`) | `no_guard` | `32.9% [26.0, 40.6]` | `52.6% [42.7, 62.2]` | `104` | `0.405` | `0.105 / 0.159 ms` |
+| `hashing` (`0.30`) | `stage1+stage2` | `98.0% [89.3, 99.6]` | `49.5% [39.8, 59.3]` | `1` | `0.658` | `0.169 / 0.848 ms` |
+| `all-MiniLM-L6-v2` (`0.30`) | `no_guard` | `46.9% [40.2, 53.7]` | `100.0% [96.2, 100.0]` | `110` | `0.638` | `4.297 / 4.863 ms` |
+| `all-MiniLM-L6-v2` (`0.30`) | `stage1_only` | `98.9% [94.2, 99.8]` | `95.9% [89.9, 98.4]` | `1` | `0.974` | `5.966 / 8.780 ms` |
+| `all-MiniLM-L6-v2` (`0.30`) | **`stage1+stage2` (lexical)** | **`98.9% [94.1, 99.8]`** | **`93.8% [87.2, 97.1]`** | **`1`** | **`0.963`** | **`5.531 / 7.606 ms`** |
+| `all-MiniLM-L6-v2 + ce` (`0.30`) | `stage1+stage2` (`ms-marco-ce`) | `98.8% [93.6, 99.8]` | `86.6% [78.4, 92.0]` | `1` | `0.923` | `5.412 / 6.487 ms` |
+
+#### Table 2B — Public QA Router (`Experimental` · `.venv/bin/python eval/public_router_eval.py --n-per-source 400`, `test n=400`)
+
+> [!WARNING]
+> **Router Marked Experimental:** Aggregate result `any_router_beats_random_with_ci: false`. No trained router or logprob threshold beat `random@share` within a 95% bootstrap CI on `n=400` test questions. Consequently, [config.json](config.json) pins live-mode default routing to **`large`** (`"default_live_policy": "large", "experimental": true`).
+
+| Strategy / Router (`CV Calibrator`, `th`) | Test Accuracy `[95% CI]` | Cost / 1k | Large Share | `diff vs random@share [95% CI]` |
+|---|---|---|---|---|
+| `always_small` (`qwen2.5:0.5b`) | `44.2% [39.5, 49.0]` | `$0.180` | `0.0%` | — |
+| `always_large` (`llama3.2:3b`) | `73.5% [69.0, 77.5]` | `$1.221` | `100.0%` | — |
+| `oracle` (upper bound) | `80.5% [76.5, 84.2]` | `$0.568` | `36.2%` | — |
+| `current_logreg` (`platt`, `0.05`) | `73.5% [69.0, 77.5]` | `$1.221` | `100.0%` | `+0.0% [+0.0, +0.0]` (`win=False`, at `th=0.50`: `44.2%`, `0.0%` large) |
+| `embedding_logreg` (`none`, `0.20`) | `71.5% [66.8, 75.8]` | `$1.181` | `93.5%` | `-0.1% [-1.6, +1.3]` vs random `71.6%` (`win=False`) |
+| `embedding_mlp` (`platt`, `0.25`) | `72.8% [68.2, 77.0]` | `$1.213` | `98.8%` | `-0.4% [-1.4, +0.4]` vs random `73.1%` (`win=False`) |
+| `pairwise_preference` (`platt`, `0.2899`) | `70.5% [66.0, 74.8]` | `$1.126` | `87.2%` | `+0.7% [-1.5, +2.7]` vs random `69.8%` (`win=False`) |
+| `small_confidence` (mean logprob, `platt`, `0.15`) | `73.0% [68.5, 77.2]` | `$1.208` | `98.2%` | `+0.0% [-0.7, +0.6]` vs random `73.0%` (`win=False`) |
+| Cascade (`HeuristicVerifier`) | `current` `71.2%` / `emb` `70.2%` | `$1.178` / `$1.147` | `93.0%` / `88.0%` | `cascade_wins: false` across all 4 trained routers (kept **off**) |
+
+#### Table 2C — Cache Microbenchmark, Concurrency & Verification Suites
+
+| Benchmark & Command | Configuration | Measured Outcome |
 |---|---|---|
-| **Public QA (`GSM8K` + `MMLU`, test `n=150`)**<br>`.venv/bin/python eval/public_router_eval.py` | `always_small` (`qwen2.5:0.5b`) / `always_large` (`llama3.2:3b`) / `oracle` | `always_small`: `41.3%` acc, `$0.301/1k`, `0.0%` large<br>`always_large`: `67.3%` acc, `$1.653/1k`, `100.0%` large<br>`oracle`: `76.0%` acc, `$0.811/1k`, `34.7%` large |
-| `.venv/bin/python eval/public_router_eval.py` | `current_logreg` (`th=0.2768`) vs random at `94.0%` share | Router: `64.7%` acc, `$1.498/1k`, test Brier `0.2425 -> 0.2291` (Platt)<br>Random (`94.0%`): **`65.8%`** acc, `$1.570/1k` (router trails random) |
-| `.venv/bin/python eval/public_router_eval.py` | `embedding_logreg` (`th=0.2892`) vs random at `70.7%` share | Router: `60.7%` acc, `$1.369/1k`, test Brier `0.2284 -> 0.2262` (Platt; Isotonic overfit: `0.2108` val → `0.2361` test)<br>Random (`70.7%`): `59.7%` acc, `$1.255/1k` (at `th=0.50`: both route `0%` large, `41.3%` acc) |
-| **Single-shot vs Cascade (`HeuristicVerifier`)**<br>`.venv/bin/python eval/public_router_eval.py` | `current_logreg` / `embedding_logreg` | `current_logreg`: single `64.7%` (`$1.498`, p95 `4,787.5 ms`) vs cascade `[0.25, 0.285]` `63.3%` (`$1.433`, p95 `4,787.5 ms`, `8.7%` verified) → `cascade_wins: false`<br>`embedding_logreg`: single `60.7%` (`$1.369`, p95 `4,926.6 ms`) vs cascade `[0.05, 0.2923]` `60.7%` (`$1.251`, p95 `4,787.5 ms`, `36.0%` verified) → `cascade_wins: true`, kept **off by default** |
-| **Held-out near-miss pairs (`n=162`, `eval/pairs.jsonl`)**<br>`.venv/bin/python eval/eval_embedders.py` | `tfidf` (`th=0.30`) vs `all-MiniLM-L6-v2` (`th=0.52`) | `tfidf`: no guard `P=0.265, R=0.329, wrong=75`; **with guard** `P=1.000, R=0.183, F1=0.309, wrong=0` (embed `0.003 ms` mean / `0.005 ms` p95)<br>`MiniLM`: no guard `P=0.490, R=0.939, wrong=80`; **with guard** `P=0.769, R=0.610, F1=0.680, wrong=15` (embed `8.189 ms` mean / `16.116 ms` p95) |
-| **In-memory cache lookup (`384-dim`, `200` queries)**<br>`.venv/bin/python eval/bench_cache.py` | `1,000` / `10,000` / `100,000` entries | `1k`: `0.0185 ms` mean (`p50 0.0180`, `p95 0.0237`)<br>`10k`: `0.1802 ms` mean (`p50 0.1820`, `p95 0.2228`)<br>`100k`: `3.7297 ms` mean (`p50 3.7320`, `p95 4.3066`) |
-| **HTTP Loopback Load Test (`uvicorn`, single worker)**<br>`.venv/bin/python eval/load_test.py -n 1000 -c 16`<br>`.venv/bin/python eval/load_test.py -n 2000 -c 64` | `/api/ask` (simulated Zipf, SQLite off-path logger) | `n=1000, c=16`: **1,120.6 req/s**, **p95 41.16 ms** (`p50 6.92 ms`, `80.9%` cache hit, `0` errors)<br>`n=2000, c=64`: **543.7 req/s**, **p95 339.97 ms** (`p50 78.86 ms`, `86.5%` cache hit, `0` errors) |
-| **Test suite & lint**<br>`.venv/bin/pytest -W error::ResourceWarning -v`<br>`.venv/bin/ruff check . && .venv/bin/ruff format --check .` | Unit, concurrency, auth, security, Redis fake | **72 passed, 2 skipped** (`test_redis_integration.py` skipped locally without `REDIS_URL`), zero `ResourceWarning`s, all ruff checks clean |
+| **In-memory cache (`bench_cache.py`)** | `384-dim`, `200` queries | `1k`: `0.0186 ms` (`p95 0.0224`) · `10k`: `0.1355 ms` (`p95 0.1601`) · `100k`: `2.4749 ms` (`p95 2.7408`) |
+| **Simulated loopback (`load_test.py`)** | `/api/ask`, single `uvicorn` worker | `c=1`: **`800.3 req/s`** (`p95 1.62 ms`) · `c=8`: **`1,246.3 req/s`** (`p95 8.18 ms`) · `c=64`: **`324.5 req/s`** (`p95 790.0 ms`, `0` errors; Step 0 `c=64` was `177.9 req/s`, `p95 1,177.3 ms`) |
+| **Dense MiniLM ASGI (`bench_http_batching.py`)** | `all-MiniLM-L6-v2` + slot guard, mock provider | `sync`: `206.6 / 265.4 / 269.0 req/s` (`c=1/8/64`, `p95 7.81 / 30.79 / 244.09 ms`)<br>`pool` (`embed_batch`): **`238.9 / 599.2 / 790.7 req/s`** (`c=1/8/64`, `p95 4.71 / 14.63 / 156.43 ms`, **`2.94×` at `c=64`**) |
+| **Dense MiniLM HTTP (`bench_http_batching.py`)** | Single `uvicorn` TCP worker (no `uvloop`, MPS GPU) | `sync`: `117.6 / 249.7 / 246.8 req/s` (`p95 7.85 / 36.93 / 316.99 ms`)<br>`pool`: `210.3 / 230.6 / 183.3 req/s` (`p95 5.25 / 107.67 / 928.79 ms`) |
+| **Backend tests & lint (`pytest`, `ruff`)** | `.venv/bin/pytest -W error::ResourceWarning -rs -v` | **`89 passed, 3 skipped`** (`test_redis_integration.py` skipped without `REDIS_URL`), zero `ResourceWarning`s, all ruff checks pass |
 
 ---
 
