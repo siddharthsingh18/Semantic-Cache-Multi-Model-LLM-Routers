@@ -159,19 +159,17 @@ export function stepQuatCriticallyDamped(
 
 export function rotateVecByQuatConjugate(v: Vec3, q: Quat): Vec3 {
   const [vx, vy, vz] = v;
-  const [qx, qy, qz, qw] = q;
-  // q^-1 * (v, 0) * q for unit q; negate imaginary part for conjugate
-  const ix = -qx;
-  const iy = -qy;
-  const iz = -qz;
-  const tx = iy * vz - iz * vy + qw * vx;
-  const ty = iz * vx - ix * vz + qw * vy;
-  const tz = ix * vy - iy * vx + qw * vz;
-  const tw = -ix * vx - iy * vy - iz * vz;
+  const ix = -q[0];
+  const iy = -q[1];
+  const iz = -q[2];
+  const qw = q[3];
+  const tx = 2 * (iy * vz - iz * vy);
+  const ty = 2 * (iz * vx - ix * vz);
+  const tz = 2 * (ix * vy - iy * vx);
   return [
-    tw * -qx + ty * -qz - tz * -qy + tx * qw,
-    tw * -qy + tz * -qx - tx * -qz + ty * qw,
-    tw * -qz + tx * -qy - ty * -qx + tz * qw,
+    vx + qw * tx + (iy * tz - iz * ty),
+    vy + qw * ty + (iz * tx - ix * tz),
+    vz + qw * tz + (ix * ty - iy * tx),
   ];
 }
 
@@ -202,4 +200,37 @@ export function intersectRaySphere(
   const hy = (t * ry) / sphereRadius;
   const hz = (cameraZ + t * rz) / sphereRadius;
   return rotateVecByQuatConjugate([hx, hy, hz], orbQuat);
+}
+
+export interface OrbTierSignals {
+  hardwareConcurrency?: number;
+  deviceMemory?: number;
+  dpr?: number;
+  gpuRenderer?: string;
+  saveData?: boolean;
+  p95Ms?: number;
+}
+
+const SOFTWARE_OR_LOW_GPU_RE = /swiftshader|llvmpipe|software|mali-g3|mali-4|adreno 3|adreno 4/i;
+
+/** Choose initial or adaptive orb quality tier (`40k` / `18k` / `7k`) from hardware & frame budget. */
+export function selectOrbQualityTier(signals: OrbTierSignals = {}): OrbQualityTier {
+  const nav =
+    typeof navigator !== "undefined"
+      ? (navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } })
+      : null;
+  const cores = signals.hardwareConcurrency ?? nav?.hardwareConcurrency ?? 8;
+  const mem = signals.deviceMemory ?? nav?.deviceMemory ?? 8;
+  const dpr = signals.dpr ?? (typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
+  const saveData = signals.saveData ?? Boolean(nav?.connection?.saveData);
+  const renderer = signals.gpuRenderer ?? "";
+  const p95 = signals.p95Ms ?? 16.67;
+
+  if (saveData || cores <= 2 || mem <= 2 || SOFTWARE_OR_LOW_GPU_RE.test(renderer) || p95 > 24) {
+    return "low";
+  }
+  if (cores <= 4 || mem <= 4 || p95 > 20 || (dpr > 2 && cores <= 6)) {
+    return "medium";
+  }
+  return "high";
 }
