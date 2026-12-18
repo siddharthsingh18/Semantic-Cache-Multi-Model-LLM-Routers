@@ -2,15 +2,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuroraBackground } from "../components/AuroraBackground";
-import { Spinner } from "../components/Spinner";
 import { GlassCard } from "../components/GlassCard";
 import { Skeleton } from "../components/Skeleton";
-import { OverviewPage } from "../features/overview/OverviewPage";
+import { Spinner } from "../components/Spinner";
 import { applyMoodTheme, resolveMoodTheme, useMoodPreferences } from "../lib/moodStore";
 import { useStats } from "../lib/queries";
 import { createQueryClient } from "../lib/queryClient";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { AppShell } from "./AppShell";
+
+const OverviewPage = lazy(() =>
+  import("../features/overview/OverviewPage").then((m) => ({ default: m.OverviewPage })),
+);
 
 const AskPage = lazy(() => import("../features/ask/AskPage").then((m) => ({ default: m.AskPage })));
 const LogPage = lazy(() => import("../features/log/LogPage").then((m) => ({ default: m.LogPage })));

@@ -738,8 +738,14 @@ export function LogPage() {
                             data-selected={isSelected ? "true" : undefined}
                             data-testid={`log-row-${row.response_id}`}
                             key={row.response_id}
+                            onBlur={() => {
+                              handleRowHoverEnd(row.response_id);
+                            }}
                             onClick={() => {
                               openRow(row);
+                            }}
+                            onFocus={() => {
+                              handleRowHoverStart(row.response_id);
                             }}
                             onMouseEnter={() => {
                               handleRowHoverStart(row.response_id);
@@ -853,6 +859,12 @@ export function LogPage() {
                     className={isNew ? styles.newRow : undefined}
                     data-testid={`log-row-${row.response_id}`}
                     key={row.response_id}
+                    onBlur={() => {
+                      handleRowHoverEnd(row.response_id);
+                    }}
+                    onFocus={() => {
+                      handleRowHoverStart(row.response_id);
+                    }}
                     onMouseEnter={() => {
                       handleRowHoverStart(row.response_id);
                     }}

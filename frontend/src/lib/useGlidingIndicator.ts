@@ -44,7 +44,7 @@ export function useGlidingIndicator(
           clearTimerRef.current = window.setTimeout(() => {
             setStretching("none");
             clearTimerRef.current = null;
-          }, 190);
+          }, 150);
         }
       }
       prevBoxRef.current = { x: nx, y: ny, idx: activeIndex };
@@ -77,9 +77,9 @@ export function useGlidingIndicator(
 
   const stretchTransform =
     stretching === "x"
-      ? " scale(1.16, 0.88)"
+      ? " scale(1.11, 0.92)"
       : stretching === "y"
-        ? " scale(0.9, 1.16)"
+        ? " scale(0.92, 1.11)"
         : " scale(1)";
 
   const style: CSSProperties = {

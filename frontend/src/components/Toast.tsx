@@ -31,7 +31,7 @@ export interface ToastProps {
 }
 
 const SWIPE_DISMISS_PX = 64;
-const RUBBER_ANCHOR_PX = 100;
+const RUBBER_ANCHOR_PX = 76;
 const VELOCITY_FLING_PX_MS = 0.45;
 
 function applyRubberBand(dx: number): number {

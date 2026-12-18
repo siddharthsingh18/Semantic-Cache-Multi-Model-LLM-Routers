@@ -85,7 +85,7 @@
 .textarea:focus-visible {
   outline: none;
   box-shadow: var(--shadow-focus-glow);
-  border: var(--border-emphasis);
+  border-color: var(--color-border-strong);
 }
 
 .composerFooter {

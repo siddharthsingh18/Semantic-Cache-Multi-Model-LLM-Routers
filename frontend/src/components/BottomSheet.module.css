@@ -39,6 +39,7 @@
 
 .sheet[data-dragging="true"] {
   will-change: transform;
+  border-color: var(--color-border-strong);
 }
 
 .desktopDrawer {

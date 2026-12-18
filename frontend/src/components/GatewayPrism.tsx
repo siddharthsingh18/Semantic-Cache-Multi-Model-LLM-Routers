@@ -569,6 +569,9 @@ export function GatewayPrism({
   const handlePointerLeave = () => {
     const p = physRef.current;
     p.hoverTiltActive = false;
+    if (!p.dragging) {
+      p.lastInteractionMs = 0;
+    }
     p.targetX = CANONICAL_ROT_X;
     p.targetY = CANONICAL_ROT_Y;
     setWakeSeq((s) => s + 1);

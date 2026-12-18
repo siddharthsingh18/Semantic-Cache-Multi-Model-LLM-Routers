@@ -72,6 +72,10 @@
   transform: translate3d(-50%, -50%, 0) scale(1.06);
 }
 
+.wrap:has(.native:active:not(:disabled)) .thumbRail {
+  transition: none;
+}
+
 .wrap:has(.native:active:not(:disabled)) .thumb {
   transform: translate3d(-50%, -50%, 0) scale(1.05);
 }

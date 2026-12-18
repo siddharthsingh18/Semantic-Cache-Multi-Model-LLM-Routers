@@ -12,8 +12,8 @@
 
 .page[data-startup-phase="logo"] .kpiGrid,
 .page[data-startup-phase="headline"] .kpiGrid {
-  opacity: 0.92;
-  transform: translate3d(0, 8px, 0);
+  opacity: 0.8;
+  transform: translate3d(0, 10px, 0);
 }
 
 .header {
