@@ -15,7 +15,8 @@ function Harness({ stats }: { stats?: StatsResponse }) {
   const sig = useOrbSignals({ statsOverride: stats, logsOverride: [], paused: true });
   return (
     <div data-testid="sig">
-      {sig.tierShares.cache.toFixed(2)}:{sig.hitRate.toFixed(2)}:{sig.events.length}:{sig.latestLabel}
+      {sig.tierShares.cache.toFixed(2)}:{sig.hitRate.toFixed(2)}:{sig.events.length}:
+      {sig.latestLabel}
     </div>
   );
 }
@@ -46,7 +47,15 @@ describe("useOrbSignals & orbSimulation", () => {
     expect(out.emitted).toHaveLength(12);
     expect(out.mergedShimmer).toBeGreaterThan(0);
 
-    const prev = { n: 10, cache: 5, blocked: 1, large: 2, errors: 0, lastResponseId: null, ts: 1000 };
+    const prev = {
+      n: 10,
+      cache: 5,
+      blocked: 1,
+      large: 2,
+      errors: 0,
+      lastResponseId: null,
+      ts: 1000,
+    };
     const inc = extractIncrementalEvents(
       prev,
       {

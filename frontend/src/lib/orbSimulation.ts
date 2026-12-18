@@ -8,7 +8,11 @@ import {
   type Quat,
   type Vec3,
 } from "./orbMath";
-import type { OrbFrameUniforms, OrbPaletteUniforms, OrbRippleUniform } from "../components/orbRenderer";
+import type {
+  OrbFrameUniforms,
+  OrbPaletteUniforms,
+  OrbRippleUniform,
+} from "../components/orbRenderer";
 import { mapSignalsToOrbTargets, type OrbEventType } from "./orbSignalsCore";
 
 export interface OrbSimInputs {
@@ -59,7 +63,12 @@ export interface OrbSimulationState {
 }
 
 export function createInitialOrbSim(inputs: OrbSimInputs): OrbSimulationState {
-  const zeroRipple = (): OrbRippleUniform => ({ origin: [0, 0, 1], startTime: -10, strength: 0, colorIndex: 0 });
+  const zeroRipple = (): OrbRippleUniform => ({
+    origin: [0, 0, 1],
+    startTime: -10,
+    strength: 0,
+    colorIndex: 0,
+  });
   return {
     timeSec: 0,
     breathPhase: 0,
@@ -102,7 +111,13 @@ function easeSmooth01(x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-function stepCD(val: number, vel: number, goal: number, omega: number, dt: number): [number, number] {
+function stepCD(
+  val: number,
+  vel: number,
+  goal: number,
+  omega: number,
+  dt: number,
+): [number, number] {
   const err = val - goal;
   const exp = Math.exp(-omega * dt);
   const c = vel + omega * err;
@@ -147,8 +162,20 @@ export function stepOrbSimulation(
     inputs.idleBreathRate,
     inputs.idleNoiseSpeed,
   );
-  [sim.breathRate, sim.breathRateVel] = stepCD(sim.breathRate, sim.breathRateVel, targets.breathRate, 5.5, dt);
-  [sim.noiseSpeed, sim.noiseSpeedVel] = stepCD(sim.noiseSpeed, sim.noiseSpeedVel, targets.noiseSpeed, 4.5, dt);
+  [sim.breathRate, sim.breathRateVel] = stepCD(
+    sim.breathRate,
+    sim.breathRateVel,
+    targets.breathRate,
+    5.5,
+    dt,
+  );
+  [sim.noiseSpeed, sim.noiseSpeedVel] = stepCD(
+    sim.noiseSpeed,
+    sim.noiseSpeedVel,
+    targets.noiseSpeed,
+    4.5,
+    dt,
+  );
   [sim.hitBias, sim.hitBiasVel] = stepCD(sim.hitBias, sim.hitBiasVel, targets.hitBias, 3.2, dt);
   [sim.shimmer] = stepCD(sim.shimmer, 0, inputs.shimmerLoad, 6.0, dt);
 
@@ -193,10 +220,20 @@ export function stepOrbSimulation(
 
   sim.tiltQuat = stepQuatCriticallyDamped(sim.tiltQuat, sim.tiltTargetQuat, sim.tiltVel, 9.5, dt);
   for (let i = 0; i < 3; i += 1) {
-    [sim.lightDir[i], sim.lightVel[i]] = stepCD(sim.lightDir[i], sim.lightVel[i], sim.lightTarget[i], 4.2, dt);
+    [sim.lightDir[i], sim.lightVel[i]] = stepCD(
+      sim.lightDir[i],
+      sim.lightVel[i],
+      sim.lightTarget[i],
+      4.2,
+      dt,
+    );
   }
   const lLen = Math.hypot(sim.lightDir[0], sim.lightDir[1], sim.lightDir[2]) || 1;
-  const normLight: [number, number, number] = [sim.lightDir[0] / lLen, sim.lightDir[1] / lLen, sim.lightDir[2] / lLen];
+  const normLight: [number, number, number] = [
+    sim.lightDir[0] / lLen,
+    sim.lightDir[1] / lLen,
+    sim.lightDir[2] / lLen,
+  ];
 
   const totalQuat = quatNormalize(quatMultiply(sim.tiltQuat, sim.spinQuat));
   return {

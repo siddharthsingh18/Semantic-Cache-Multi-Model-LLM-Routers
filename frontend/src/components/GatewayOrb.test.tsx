@@ -209,7 +209,9 @@ describe("GatewayOrb (WebGL2 point sphere)", () => {
     vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
 
     const onTap = vi.fn();
-    const { rerender, unmount } = render(<GatewayOrb hitSignal={0} onTap={onTap} requestRate={4} size={200} />);
+    const { rerender, unmount } = render(
+      <GatewayOrb hitSignal={0} onTap={onTap} requestRate={4} size={200} />,
+    );
 
     const interactive = screen.getByTestId("gateway-orb-interactive");
     fireEvent.keyDown(interactive, { key: "ArrowRight" });
@@ -237,7 +239,12 @@ describe("GatewayOrb (WebGL2 point sphere)", () => {
 
     for (let i = 0; i < 50; i += 1) {
       const { unmount } = render(
-        <GatewayOrb hitRate={0.75} preset={{ tierOverride: "medium" }} requestRate={2 + (i % 5)} size={200} />,
+        <GatewayOrb
+          hitRate={0.75}
+          preset={{ tierOverride: "medium" }}
+          requestRate={2 + (i % 5)}
+          size={200}
+        />,
       );
       unmount();
     }

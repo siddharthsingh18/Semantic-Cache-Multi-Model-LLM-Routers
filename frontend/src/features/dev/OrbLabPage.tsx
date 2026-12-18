@@ -39,7 +39,13 @@ const SLIDERS: readonly SliderSpec[] = [
 ];
 
 const TIER_CHOICES: readonly ("auto" | OrbQualityTier)[] = ["auto", "high", "medium", "low"];
-const PALETTE_KEYS: readonly (keyof OrbPreset["palette"])[] = ["violet", "magenta", "teal", "indigo", "amber"];
+const PALETTE_KEYS: readonly (keyof OrbPreset["palette"])[] = [
+  "violet",
+  "magenta",
+  "teal",
+  "indigo",
+  "amber",
+];
 const EVENT_ACTIONS: readonly { type: OrbEventType; label: string }[] = [
   { type: "cache_hit", label: "Cache hit" },
   { type: "guard_block", label: "Guard block" },
@@ -112,7 +118,9 @@ export function OrbLabPage() {
             <Badge tone="cache">
               {`${frameStats.tier} (${ORB_TIER_POINT_COUNTS[frameStats.tier].toLocaleString()} pts)`}
             </Badge>
-            <Badge tone="neutral">{frameStats.workerBacked ? "OffscreenCanvas" : "WebGL2 main"}</Badge>
+            <Badge tone="neutral">
+              {frameStats.workerBacked ? "OffscreenCanvas" : "WebGL2 main"}
+            </Badge>
           </div>
           <div className={styles.eventRow}>
             {EVENT_ACTIONS.map((ev) => (
@@ -153,7 +161,14 @@ export function OrbLabPage() {
             </label>
             <label>
               <span>Cache hit rate: {Math.round(hitRate * 100)}%</span>
-              <Slider label="Cache hit rate" max={1} min={0} onChange={setHitRate} step={0.01} value={hitRate} />
+              <Slider
+                label="Cache hit rate"
+                max={1}
+                min={0}
+                onChange={setHitRate}
+                step={0.01}
+                value={hitRate}
+              />
             </label>
             {SLIDERS.map((s) => (
               <label key={s.key}>
@@ -196,14 +211,15 @@ export function OrbLabPage() {
             <Button onClick={downloadPreset} variant="ghost">
               Download orbPreset.json
             </Button>
-            <Button
-              onClick={() => setPreset(defaultPresetJson as OrbPreset)}
-              variant="ghost"
-            >
+            <Button onClick={() => setPreset(defaultPresetJson as OrbPreset)} variant="ghost">
               Reset defaults
             </Button>
           </div>
-          <pre className={styles.jsonPre} data-testid="orb-preset-json" style={{ marginTop: "var(--space-3)" }}>
+          <pre
+            className={styles.jsonPre}
+            data-testid="orb-preset-json"
+            style={{ marginTop: "var(--space-3)" }}
+          >
             {presetJsonString}
           </pre>
         </GlassCard>

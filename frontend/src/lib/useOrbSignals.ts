@@ -56,7 +56,9 @@ export function useOrbSignals(
         rateSpringRef.current = next;
         const moved = Math.abs(next.value - cur.value) > 0.002 || Math.abs(next.velocity) > 0.005;
         if (moved) {
-          setSmoothedRate(next.value < 0.01 && targetRateRef.current < 0.01 ? 0 : Math.max(0, next.value));
+          setSmoothedRate(
+            next.value < 0.01 && targetRateRef.current < 0.01 ? 0 : Math.max(0, next.value),
+          );
         }
         const keep = moved || targetRateRef.current > 0.01;
         if (!keep) {
@@ -139,9 +141,12 @@ export function useOrbSignals(
   }, [stats]);
 
   const hitRate = isPopulatedStats(stats) ? Math.max(0, Math.min(1, stats.hit_rate)) : 0;
-  const triggerEvent = useCallback((type: OrbEventType) => {
-    pushEventTypes([type]);
-  }, [pushEventTypes]);
+  const triggerEvent = useCallback(
+    (type: OrbEventType) => {
+      pushEventTypes([type]);
+    },
+    [pushEventTypes],
+  );
 
   return {
     requestRate: smoothedRate,

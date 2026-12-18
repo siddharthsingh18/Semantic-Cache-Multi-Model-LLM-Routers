@@ -1,5 +1,9 @@
 import { selectOrbQualityTier, type OrbQualityTier } from "../lib/orbMath";
-import { createOrbWebGl2Pipeline, type OrbFrameUniforms, type OrbWebGl2Pipeline } from "./orbRenderer";
+import {
+  createOrbWebGl2Pipeline,
+  type OrbFrameUniforms,
+  type OrbWebGl2Pipeline,
+} from "./orbRenderer";
 
 export type OrbWorkerInMsg =
   | {
@@ -39,7 +43,10 @@ function readGpuHint(gl: WebGL2RenderingContext): string {
   }
 }
 
-function bootGl(tierOverride: "auto" | OrbQualityTier, saveData: boolean): { gpuRenderer: string } | null {
+function bootGl(
+  tierOverride: "auto" | OrbQualityTier,
+  saveData: boolean,
+): { gpuRenderer: string } | null {
   if (!canvas) return null;
   const gl = canvas.getContext("webgl2", {
     alpha: true,
@@ -52,7 +59,8 @@ function bootGl(tierOverride: "auto" | OrbQualityTier, saveData: boolean): { gpu
   });
   if (!gl) return null;
   const gpuRenderer = readGpuHint(gl);
-  lastTier = tierOverride === "auto" ? selectOrbQualityTier({ gpuRenderer, saveData }) : tierOverride;
+  lastTier =
+    tierOverride === "auto" ? selectOrbQualityTier({ gpuRenderer, saveData }) : tierOverride;
   pipeline = createOrbWebGl2Pipeline(gl, lastW, lastH, lastTier);
   return pipeline ? { gpuRenderer } : null;
 }
@@ -87,7 +95,12 @@ self.onmessage = (ev: MessageEvent<OrbWorkerInMsg>) => {
       return;
     }
     const drawMs = pipeline.draw(msg.uniforms);
-    self.postMessage({ type: "ready", gpuRenderer: booted.gpuRenderer, tier: lastTier, drawMs } satisfies OrbWorkerOutMsg);
+    self.postMessage({
+      type: "ready",
+      gpuRenderer: booted.gpuRenderer,
+      tier: lastTier,
+      drawMs,
+    } satisfies OrbWorkerOutMsg);
     return;
   }
 

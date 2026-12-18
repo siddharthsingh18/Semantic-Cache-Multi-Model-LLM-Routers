@@ -62,7 +62,9 @@ describe("orbMath", () => {
   });
 
   it("picks quality tier from cores, memory, saveData, GPU string, and frame time", () => {
-    expect(selectOrbQualityTier({ hardwareConcurrency: 8, deviceMemory: 8, gpuRenderer: "Apple M3" })).toBe("high");
+    expect(
+      selectOrbQualityTier({ hardwareConcurrency: 8, deviceMemory: 8, gpuRenderer: "Apple M3" }),
+    ).toBe("high");
     expect(selectOrbQualityTier({ hardwareConcurrency: 4, deviceMemory: 4 })).toBe("medium");
     expect(selectOrbQualityTier({ saveData: true, hardwareConcurrency: 8 })).toBe("low");
     expect(selectOrbQualityTier({ gpuRenderer: "Google SwiftShader" })).toBe("low");

@@ -75,7 +75,10 @@ export function filterAndMergeBurstEvents(
       overflowCount += 1;
     }
   }
-  const mergedShimmer = Math.min(1, overflowCount > 0 || activeWindow.length > 12 ? (activeWindow.length - 10) / 14 : 0);
+  const mergedShimmer = Math.min(
+    1,
+    overflowCount > 0 || activeWindow.length > 12 ? (activeWindow.length - 10) / 14 : 0,
+  );
   return { emitted, mergedShimmer, recentTimestamps: activeWindow };
 }
 
