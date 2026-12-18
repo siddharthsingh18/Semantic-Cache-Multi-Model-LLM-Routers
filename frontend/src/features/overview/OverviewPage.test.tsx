@@ -126,6 +126,14 @@ describe("OverviewPage", () => {
           ),
         );
       }
+      if (url === "/api/log") {
+        return Promise.resolve(
+          new Response("[]", {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
       if (url === "/api/reset") {
         resetBody = typeof init?.body === "string" ? init.body : null;
         return Promise.resolve(
@@ -166,8 +174,8 @@ describe("OverviewPage", () => {
       "p50 4 ms · p95 280 ms (2 samples)",
     );
 
-    expect(await screen.findByTestId("gateway-prism")).toBeInTheDocument();
-    expect(screen.queryByTestId("gateway-orb")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("gateway-orb")).toBeInTheDocument();
+    expect(screen.queryByTestId("gateway-prism")).not.toBeInTheDocument();
     expect(screen.queryByTestId("request-flow-diagram")).not.toBeInTheDocument();
     expect(screen.queryByTestId("overview-insights")).not.toBeInTheDocument();
     expect(screen.queryByTestId("cache-heat-strip")).not.toBeInTheDocument();
