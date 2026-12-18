@@ -4,8 +4,51 @@ interface ViewTransitionDoc {
   startViewTransition?: (update: () => void) => { finished?: Promise<void> };
 }
 
+export type TransitionDirection = "forward" | "back";
+
 export interface TransitionRunResult {
   mode: "view-transition" | "transform" | "instant";
+}
+
+const ROUTE_RANK: Record<string, number> = {
+  "/": 0,
+  "/ask": 1,
+  "/log": 2,
+  "/settings": 3,
+};
+
+let currentDirection: TransitionDirection = "forward";
+let listenersAttached = false;
+
+export function getNavigationDirection(): TransitionDirection {
+  return currentDirection;
+}
+
+export function setNavigationDirection(dir: TransitionDirection): void {
+  currentDirection = dir;
+  if (typeof document !== "undefined") {
+    document.documentElement.dataset.navDirection = dir;
+  }
+}
+
+export function inferRouteDirection(fromPath: string, toPath: string): TransitionDirection {
+  const fromRank = ROUTE_RANK[fromPath] ?? 0;
+  const toRank = ROUTE_RANK[toPath] ?? 0;
+  const dir: TransitionDirection = toRank < fromRank ? "back" : "forward";
+  setNavigationDirection(dir);
+  return dir;
+}
+
+function ensurePopstateListener(): void {
+  if (listenersAttached || typeof window === "undefined") return;
+  window.addEventListener(
+    "popstate",
+    () => {
+      setNavigationDirection("back");
+    },
+    { passive: true },
+  );
+  listenersAttached = true;
 }
 
 export function supportsViewTransition(): boolean {
@@ -18,6 +61,8 @@ export function runViewTransition(
   applyUpdate: () => void,
   reducedMotion = false,
 ): TransitionRunResult {
+  ensurePopstateListener();
+
   if (reducedMotion) {
     applyUpdate();
     return { mode: "instant" };

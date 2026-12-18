@@ -150,6 +150,14 @@ a {
   animation: vtRouteIn var(--duration-change) var(--ease-out-expo) both;
 }
 
+:root[data-nav-direction="back"]::view-transition-old(main-route) {
+  animation: vtRouteBackOut var(--duration-exit-change) var(--ease-out-expo) both;
+}
+
+:root[data-nav-direction="back"]::view-transition-new(main-route) {
+  animation: vtRouteBackIn var(--duration-change) var(--ease-out-expo) both;
+}
+
 ::view-transition-group(nav-active-pill),
 ::view-transition-group(detail-expand-card),
 ::view-transition-group(detail-expand-title) {
@@ -168,6 +176,20 @@ a {
   from {
     opacity: 0;
     transform: translate3d(0, 12px, 0);
+  }
+}
+
+@keyframes vtRouteBackOut {
+  to {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+}
+
+@keyframes vtRouteBackIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -12px, 0);
   }
 }
 
