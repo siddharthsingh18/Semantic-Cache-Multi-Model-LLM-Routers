@@ -1,0 +1,189 @@
+{
+  "machine_specs": {
+    "os": "macOS-27.0-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M5",
+    "cpu_cores": 10,
+    "ram_gb": 16.0,
+    "python": "3.14.6"
+  },
+  "modes": {
+    "sync": {
+      "1": {
+        "endpoint": "ask",
+        "requests": 200,
+        "concurrency": 1,
+        "ok": 200,
+        "errors": 0,
+        "elapsed_s": 1.7,
+        "throughput_rps": 117.6,
+        "cache_hit_rate": 0.77,
+        "p50_ms": 4.68,
+        "p95_ms": 7.85,
+        "p99_ms": 30.39,
+        "mean_ms": 8.49,
+        "cache_hit_p50_ms": 4.7,
+        "cache_hit_p95_ms": 8.04,
+        "cache_miss_p50_ms": 4.56,
+        "cache_miss_p95_ms": 6.53
+      },
+      "8": {
+        "endpoint": "ask",
+        "requests": 400,
+        "concurrency": 8,
+        "ok": 400,
+        "errors": 0,
+        "elapsed_s": 1.602,
+        "throughput_rps": 249.7,
+        "cache_hit_rate": 0.8025,
+        "p50_ms": 31.4,
+        "p95_ms": 36.93,
+        "p99_ms": 45.37,
+        "mean_ms": 31.84,
+        "cache_hit_p50_ms": 31.41,
+        "cache_hit_p95_ms": 36.89,
+        "cache_miss_p50_ms": 31.36,
+        "cache_miss_p95_ms": 38.03
+      },
+      "64": {
+        "endpoint": "ask",
+        "requests": 400,
+        "concurrency": 64,
+        "ok": 400,
+        "errors": 0,
+        "elapsed_s": 1.621,
+        "throughput_rps": 246.8,
+        "cache_hit_rate": 0.8025,
+        "p50_ms": 255.89,
+        "p95_ms": 316.99,
+        "p99_ms": 321.96,
+        "mean_ms": 246.81,
+        "cache_hit_p50_ms": 255.44,
+        "cache_hit_p95_ms": 317.77,
+        "cache_miss_p50_ms": 257.86,
+        "cache_miss_p95_ms": 301.21
+      }
+    },
+    "pool": {
+      "1": {
+        "endpoint": "ask",
+        "requests": 200,
+        "concurrency": 1,
+        "ok": 200,
+        "errors": 0,
+        "elapsed_s": 0.951,
+        "throughput_rps": 210.3,
+        "cache_hit_rate": 0.77,
+        "p50_ms": 4.64,
+        "p95_ms": 5.25,
+        "p99_ms": 5.85,
+        "mean_ms": 4.75,
+        "cache_hit_p50_ms": 4.64,
+        "cache_hit_p95_ms": 5.28,
+        "cache_miss_p50_ms": 4.67,
+        "cache_miss_p95_ms": 5.01
+      },
+      "8": {
+        "endpoint": "ask",
+        "requests": 400,
+        "concurrency": 8,
+        "ok": 400,
+        "errors": 0,
+        "elapsed_s": 1.734,
+        "throughput_rps": 230.6,
+        "cache_hit_rate": 0.7975,
+        "p50_ms": 15.13,
+        "p95_ms": 107.67,
+        "p99_ms": 279.76,
+        "mean_ms": 33.99,
+        "cache_hit_p50_ms": 15.02,
+        "cache_hit_p95_ms": 107.67,
+        "cache_miss_p50_ms": 15.62,
+        "cache_miss_p95_ms": 93.17
+      },
+      "64": {
+        "endpoint": "ask",
+        "requests": 400,
+        "concurrency": 64,
+        "ok": 400,
+        "errors": 0,
+        "elapsed_s": 2.182,
+        "throughput_rps": 183.3,
+        "cache_hit_rate": 0.7975,
+        "p50_ms": 211.57,
+        "p95_ms": 928.79,
+        "p99_ms": 1270.17,
+        "mean_ms": 326.35,
+        "cache_hit_p50_ms": 217.9,
+        "cache_hit_p95_ms": 961.36,
+        "cache_miss_p50_ms": 206.3,
+        "cache_miss_p95_ms": 662.81
+      }
+    }
+  },
+  "asgi": {
+    "sync": {
+      "1": {
+        "requests": 200,
+        "concurrency": 1,
+        "ok": 200,
+        "errors": 0,
+        "elapsed_s": 0.968,
+        "throughput_rps": 206.6,
+        "p50_ms": 4.1,
+        "p95_ms": 7.81
+      },
+      "8": {
+        "requests": 400,
+        "concurrency": 8,
+        "ok": 400,
+        "errors": 0,
+        "elapsed_s": 1.507,
+        "throughput_rps": 265.4,
+        "p50_ms": 29.77,
+        "p95_ms": 30.79
+      },
+      "64": {
+        "requests": 400,
+        "concurrency": 64,
+        "ok": 400,
+        "errors": 0,
+        "elapsed_s": 1.487,
+        "throughput_rps": 269.0,
+        "p50_ms": 232.51,
+        "p95_ms": 244.09
+      }
+    },
+    "pool": {
+      "1": {
+        "requests": 200,
+        "concurrency": 1,
+        "ok": 200,
+        "errors": 0,
+        "elapsed_s": 0.837,
+        "throughput_rps": 238.9,
+        "p50_ms": 4.11,
+        "p95_ms": 4.71
+      },
+      "8": {
+        "requests": 400,
+        "concurrency": 8,
+        "ok": 400,
+        "errors": 0,
+        "elapsed_s": 0.668,
+        "throughput_rps": 599.2,
+        "p50_ms": 13.04,
+        "p95_ms": 14.63
+      },
+      "64": {
+        "requests": 400,
+        "concurrency": 64,
+        "ok": 400,
+        "errors": 0,
+        "elapsed_s": 0.506,
+        "throughput_rps": 790.7,
+        "p50_ms": 67.51,
+        "p95_ms": 156.43
+      }
+    }
+  }
+}

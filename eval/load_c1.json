@@ -1,0 +1,27 @@
+{
+  "machine_specs": {
+    "os": "macOS-27.0-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M5",
+    "cpu_cores": 10,
+    "ram_gb": 16.0,
+    "python": "3.14.6"
+  },
+  "results": {
+    "endpoint": "ask",
+    "requests": 500,
+    "concurrency": 1,
+    "ok": 500,
+    "errors": 0,
+    "elapsed_s": 0.625,
+    "throughput_rps": 800.3,
+    "cache_hit_rate": 0.774,
+    "p50_ms": 1.19,
+    "p95_ms": 1.62,
+    "p99_ms": 1.78,
+    "mean_ms": 1.24,
+    "cache_hit_p50_ms": 1.2,
+    "cache_hit_p95_ms": 1.63,
+    "cache_miss_p50_ms": 1.13,
+    "cache_miss_p95_ms": 1.31
+  }
+}

@@ -61,11 +61,12 @@ class OverloadedError(RuntimeError):
     """Raised when the bounded CPU queue rejects work because the worker pool is saturated."""
 
 
-def _shutdown_cpu_executor(pool: concurrent.futures.ThreadPoolExecutor) -> None:
-    try:
-        pool.shutdown(wait=False, cancel_futures=True)
-    except Exception:
-        pass
+def _shutdown_executors(*pools: concurrent.futures.ThreadPoolExecutor) -> None:
+    for pool in pools:
+        try:
+            pool.shutdown(wait=False, cancel_futures=True)
+        except Exception:
+            pass
 
 
 class Gateway:
@@ -213,7 +214,11 @@ class Gateway:
             max_workers=self.cpu_workers,
             thread_name_prefix="gw-cpu",
         )
-        self._cpu_finalizer = weakref.finalize(self, _shutdown_cpu_executor, self._cpu_executor)
+        self._embed_executor = concurrent.futures.ThreadPoolExecutor(
+            max_workers=1,
+            thread_name_prefix="gw-embed",
+        )
+        self._cpu_finalizer = weakref.finalize(self, _shutdown_executors, self._cpu_executor, self._embed_executor)
         self._cpu_pending_lock = threading.Lock()
         self._cpu_pending: int = 0
         self._embed_batches: dict[int, tuple[list[tuple[str, asyncio.Future[np.ndarray]]], list[bool]]] = {}
@@ -475,23 +480,20 @@ class Gateway:
                 waiters, _ = bucket
                 batch = waiters[: self.embed_batch_max]
                 del waiters[: self.embed_batch_max]
-                more = bool(waiters)
-                if not more:
-                    bucket[1][0] = False
 
             texts = [t for t, _ in batch]
             try:
                 batch_fn = getattr(self.embedder, "embed_batch", None)
                 if callable(batch_fn) and len(texts) > 1:
-                    vecs = await loop.run_in_executor(self._cpu_executor, batch_fn, texts)
+                    vecs = await loop.run_in_executor(self._embed_executor, batch_fn, texts)
                 elif len(texts) > 1:
                     vecs = await loop.run_in_executor(
-                        self._cpu_executor,
+                        self._embed_executor,
                         lambda ts: [self.embedder.embed(x) for x in ts],
                         texts,
                     )
                 else:
-                    vecs = [await loop.run_in_executor(self._cpu_executor, self.embedder.embed, texts[0])]
+                    vecs = [await loop.run_in_executor(self._embed_executor, self.embedder.embed, texts[0])]
             except BaseException as exc:
                 for _, fut in batch:
                     if not fut.done():
@@ -500,8 +502,13 @@ class Gateway:
                 for (_, fut), vec in zip(batch, vecs):
                     if not fut.done():
                         fut.set_result(vec)
-            if not more:
-                return
+
+            with self._cpu_pending_lock:
+                bucket = self._embed_batches.get(loop_key)
+                if bucket is None or not bucket[0]:
+                    if bucket is not None:
+                        bucket[1][0] = False
+                    return
 
     def _locked_cache_lookup(
         self,
@@ -789,7 +796,7 @@ class Gateway:
                     t.cancel()
             self._shadow_tasks.clear()
         self._cpu_finalizer.detach()
-        _shutdown_cpu_executor(self._cpu_executor)
+        _shutdown_executors(self._cpu_executor, self._embed_executor)
         if self.log_store is not None:
             self.log_store.close()
         if self.cache is not None:
