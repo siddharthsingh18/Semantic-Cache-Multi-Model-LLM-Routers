@@ -1,0 +1,20 @@
+{
+  "tierOverride": "auto",
+  "pointSize": 2.45,
+  "noiseScale": 1.85,
+  "noiseSpeed": 0.08,
+  "wobble": 0.075,
+  "breathRate": 0.35,
+  "bloom": 0.6,
+  "rippleSpeed": 2.1,
+  "rippleWidth": 0.24,
+  "rippleLife": 1.6,
+  "rimStrength": 1.35,
+  "palette": {
+    "violet": "#7c5cff",
+    "magenta": "#c15cff",
+    "teal": "#2dd4bf",
+    "indigo": "#5b6cff",
+    "amber": "#fbbf24"
+  }
+}
