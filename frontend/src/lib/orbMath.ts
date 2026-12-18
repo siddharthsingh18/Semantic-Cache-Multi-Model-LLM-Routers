@@ -156,3 +156,50 @@ export function stepQuatCriticallyDamped(
   const delta: Quat = [nx, ny, nz, Math.sqrt(Math.max(0.0001, 1 - sq))];
   return quatNormalize(quatMultiply(aligned, delta));
 }
+
+export function rotateVecByQuatConjugate(v: Vec3, q: Quat): Vec3 {
+  const [vx, vy, vz] = v;
+  const [qx, qy, qz, qw] = q;
+  // q^-1 * (v, 0) * q for unit q; negate imaginary part for conjugate
+  const ix = -qx;
+  const iy = -qy;
+  const iz = -qz;
+  const tx = iy * vz - iz * vy + qw * vx;
+  const ty = iz * vx - ix * vz + qw * vy;
+  const tz = ix * vy - iy * vx + qw * vz;
+  const tw = -ix * vx - iy * vy - iz * vz;
+  return [
+    tw * -qx + ty * -qz - tz * -qy + tx * qw,
+    tw * -qy + tz * -qx - tx * -qz + ty * qw,
+    tw * -qz + tx * -qy - ty * -qx + tz * qw,
+  ];
+}
+
+/** Ray-sphere intersection from normalized device coords (`[-1, 1]`, y up) into orb-local unit coords. */
+export function intersectRaySphere(
+  ndcX: number,
+  ndcY: number,
+  cameraZ = 2.85,
+  tanHalfFov = 0.45,
+  sphereRadius = 1.0,
+  orbQuat: Quat = QUAT_IDENTITY,
+): Vec3 | null {
+  const dx = ndcX * tanHalfFov;
+  const dy = ndcY * tanHalfFov;
+  const dz = -1;
+  const invLen = 1 / Math.hypot(dx, dy, dz);
+  const rx = dx * invLen;
+  const ry = dy * invLen;
+  const rz = dz * invLen;
+  // Ray origin (0, 0, cameraZ) against sphere centered at origin: |o + t*r|^2 = R^2
+  const b = 2 * cameraZ * rz;
+  const c = cameraZ * cameraZ - sphereRadius * sphereRadius;
+  const disc = b * b - 4 * c;
+  if (disc < 0) return null;
+  const t = (-b - Math.sqrt(disc)) * 0.5;
+  if (t <= 0) return null;
+  const hx = (t * rx) / sphereRadius;
+  const hy = (t * ry) / sphereRadius;
+  const hz = (cameraZ + t * rz) / sphereRadius;
+  return rotateVecByQuatConjugate([hx, hy, hz], orbQuat);
+}
