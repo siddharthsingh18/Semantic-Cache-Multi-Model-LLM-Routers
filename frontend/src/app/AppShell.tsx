@@ -17,7 +17,9 @@ import { setMoodPreferences, useActiveMoodTheme } from "../lib/moodStore";
 import { setMotionOverride } from "../lib/motionStore";
 import { useHealth } from "../lib/queries";
 import { useGlidingIndicator } from "../lib/useGlidingIndicator";
+import { useStartupSequence } from "../lib/startupSequence";
 import { useTransition } from "../lib/useTransition";
+import { getNavigationDirection, inferRouteDirection } from "../lib/viewTransitions";
 import styles from "./AppShell.module.css";
 
 const CommandPalette = lazy(() =>
@@ -48,13 +50,15 @@ export function AppShell() {
   const creds = useAuthCredentials();
   const location = useLocation();
   const navigate = useNavigate();
-  const { startTransition, reducedMotion } = useTransition();
+  const { startTransition, reducedMotion, isViewTransitionSupported } = useTransition();
+  const mainRef = useRef<HTMLElement | null>(null);
   const navListRef = useRef<HTMLElement | null>(null);
   const navItemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const hasCreds = Boolean(creds.apiKey.trim() || creds.adminToken.trim());
   const densityMode = useDensityMode();
   const railCollapsed = useRailCollapsed();
   const activeMood = useActiveMoodTheme();
+  const startup = useStartupSequence();
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -76,6 +80,7 @@ export function AppShell() {
 
   useEffect(() => {
     const goTo = (path: string) => {
+      inferRouteDirection(window.location.pathname, path);
       startTransition(() => {
         navigate(path);
       });
@@ -517,6 +522,7 @@ export function AppShell() {
       const target = NAV_ITEMS[nextIndex];
       if (target) {
         triggerHaptic(10);
+        inferRouteDirection(location.pathname, target.to);
         startTransition(() => {
           navigate(target.to);
         });
@@ -544,10 +550,29 @@ export function AppShell() {
       return;
     }
     event.preventDefault();
+    inferRouteDirection(location.pathname, to);
     startTransition(() => {
       navigate(to);
     });
   };
+
+  useEffect(() => {
+    if (reducedMotion || isViewTransitionSupported) return;
+    const el = mainRef.current;
+    if (!el || typeof el.animate !== "function") return;
+    const dir = getNavigationDirection();
+    const y0 = dir === "back" ? -12 : 12;
+    const anim = el.animate(
+      [
+        { opacity: 0.72, transform: `translate3d(0, ${String(y0)}px, 0)` },
+        { opacity: 1, transform: "translate3d(0, 0, 0)" },
+      ],
+      { duration: 300, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" },
+    );
+    return () => {
+      anim.cancel();
+    };
+  }, [location.pathname, reducedMotion, isViewTransitionSupported]);
 
   const healthStatus =
     conn.status === "live" && !health.isError && health.data?.status === "ok"
@@ -589,10 +614,10 @@ export function AppShell() {
         <div className={styles.brandBlock}>
           {railCollapsed ? (
             <div className={styles.brandCollapsed}>
-              <BrandMark animate={false} label="Oriel" size={26} />
+              <BrandMark animate={startup.phase === "logo"} label="Oriel" size={26} />
             </div>
           ) : (
-            <BrandLockup animate={false} size="sm" tagline="Cache · Guard · Router" />
+            <BrandLockup animate={startup.phase === "logo"} size="sm" tagline="Cache · Guard · Router" />
           )}
         </div>
 
@@ -601,6 +626,7 @@ export function AppShell() {
             aria-hidden="true"
             className={styles.navIndicator}
             data-active-index={String(activeNavIndex)}
+            data-stretching={navIndicator.stretching}
             data-testid="nav-gliding-indicator"
             style={
               reducedMotion
@@ -625,10 +651,14 @@ export function AppShell() {
               title={item.label}
               to={item.to}
             >
-              <span aria-hidden="true" className={styles.navIcon}>
-                <PrismIcon interactive name={item.icon} size={16} />
-              </span>
-              <span className={styles.navLabel}>{item.label}</span>
+              {({ isActive }) => (
+                <>
+                  <span aria-hidden="true" className={styles.navIcon}>
+                    <PrismIcon interactive name={item.icon} selected={isActive} size={16} />
+                  </span>
+                  <span className={styles.navLabel}>{item.label}</span>
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -706,7 +736,7 @@ export function AppShell() {
         <header className={styles.topBar}>
           <div className={styles.greetingBlock}>
             <span className={styles.brandMobile}>
-              <BrandMark animate={false} size={16} />
+              <BrandMark animate={startup.phase === "logo"} size={16} />
               <span>Oriel · LLM Gateway</span>
             </span>
             <p className={isOverview ? styles.greeting : styles.breadcrumb}>{routeContextLabel}</p>
@@ -762,6 +792,7 @@ export function AppShell() {
         <main
           className={styles.content}
           id="main-content"
+          ref={mainRef}
           style={reducedMotion ? undefined : { viewTransitionName: "main-route" }}
           tabIndex={-1}
         >

@@ -30,6 +30,7 @@ export interface PrismIconProps {
   size?: number;
   label?: string;
   interactive?: boolean;
+  selected?: boolean;
   className?: string;
 }
 
@@ -177,9 +178,15 @@ export function PrismIcon({
   size = 18,
   label,
   interactive = false,
+  selected = false,
   className,
 }: PrismIconProps) {
-  const classes = [styles.icon, interactive ? styles.interactive : "", className ?? ""]
+  const classes = [
+    styles.icon,
+    interactive ? styles.interactive : "",
+    selected ? styles.selected : "",
+    className ?? "",
+  ]
     .filter(Boolean)
     .join(" ");
 
@@ -188,6 +195,7 @@ export function PrismIcon({
       aria-hidden={label ? undefined : "true"}
       aria-label={label}
       className={classes}
+      data-selected={selected ? "true" : undefined}
       fill="none"
       height={size}
       role={label ? "img" : undefined}

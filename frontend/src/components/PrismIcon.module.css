@@ -19,15 +19,22 @@
   transform: scale(0.92);
 }
 
+.selected {
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 6px var(--color-accent-violet-soft));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .icon {
     transition: none;
   }
 
+  .selected,
   :global(button:hover:not(:disabled)) .interactive,
   :global(a:hover) .interactive,
   :global(button:active:not(:disabled)) .interactive,
   :global(a:active) .interactive {
     transform: none;
+    filter: none;
   }
 }
