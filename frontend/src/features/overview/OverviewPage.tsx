@@ -15,6 +15,7 @@ import type { ToastAction, ToastTone } from "../../components/Toast";
 import { Tooltip } from "../../components/Tooltip";
 import { useConnectionStatus } from "../../lib/connectionStore";
 import { formatDurationMs, formatPercent, formatUsd } from "../../lib/format";
+import { setPrismLightCast } from "../../lib/lightModel";
 import { useGatewayConfig, useReplay, useReset, useStats } from "../../lib/queries";
 import { useStartupSequence } from "../../lib/startupSequence";
 import { isPopulatedStats } from "../../lib/types";
@@ -40,6 +41,9 @@ const ErrorState = lazy(() =>
 
 const GatewayPrism = lazy(() =>
   import("../../components/GatewayPrism").then((m) => ({ default: m.GatewayPrism })),
+);
+const HeroRefractionLayer = lazy(() =>
+  import("./HeroRefractionLayer").then((m) => ({ default: m.HeroRefractionLayer })),
 );
 const CostChart = lazy(() =>
   import("../../components/CostChart").then((m) => ({ default: m.CostChart })),
@@ -223,6 +227,23 @@ export function OverviewPage() {
   const prismCacheShare = populated ? (populated.split.cache ?? 0) / prismTotal : 0.5;
   const prismSmallShare = populated ? (populated.split.small ?? 0) / prismTotal : 0.3;
   const prismLargeShare = populated ? (populated.split.large ?? 0) / prismTotal : 0.2;
+  const prismBlockedShare = populated ? (populated.blocked ?? 0) / prismTotal : 0;
+
+  useEffect(() => {
+    if (!populated) {
+      setPrismLightCast(null);
+      return;
+    }
+    setPrismLightCast({
+      cache: prismCacheShare,
+      small: prismSmallShare,
+      large: prismLargeShare,
+      blocked: prismBlockedShare,
+    });
+    return () => {
+      setPrismLightCast(null);
+    };
+  }, [populated, prismCacheShare, prismSmallShare, prismLargeShare, prismBlockedShare]);
 
   const guardEnabled = populated?.guard ?? true;
 
@@ -435,6 +456,9 @@ export function OverviewPage() {
       {populated && trends && (
         <>
           <GlassCard blur className={styles.heroCard} tint="violet">
+            <Suspense fallback={null}>
+              <HeroRefractionLayer />
+            </Suspense>
             <div className={styles.heroPrismGrid}>
               <div className={styles.heroPrimary}>
                 <div className={styles.heroTop}>

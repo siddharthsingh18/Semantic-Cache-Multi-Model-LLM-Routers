@@ -49,16 +49,28 @@
 }
 
 .heroPrimary {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
+  transform: translate3d(
+    calc(var(--hero-px, 0px) * 0.25),
+    calc(var(--hero-py, 0px) * 0.25),
+    0
+  );
+  transition: transform var(--duration-tap) var(--ease-out-expo);
 }
 
 .heroPrismSlot {
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: center;
   min-width: 0;
+  transform: translate3d(var(--hero-px, 0px), var(--hero-py, 0px), 0);
+  transition: transform var(--duration-tap) var(--ease-out-expo);
 }
 
 @media (min-width: 780px) {
@@ -78,6 +90,34 @@
   display: inline-flex;
   align-items: center;
   margin-left: auto;
+  transform: translate3d(
+    calc(var(--hero-px, 0px) * 0.5),
+    calc(var(--hero-py, 0px) * 0.5),
+    0
+  );
+  transition: transform var(--duration-tap) var(--ease-out-expo);
+}
+
+:global(:root[data-parallax="off"]) .heroPrimary,
+:global(:root[data-parallax="off"]) .heroPrismSlot,
+:global(:root[data-parallax="off"]) .heroSpark,
+:global(:root[data-motion="reduced"]) .heroPrimary,
+:global(:root[data-motion="reduced"]) .heroPrismSlot,
+:global(:root[data-motion="reduced"]) .heroSpark,
+:global(:root[data-motion="off"]) .heroPrimary,
+:global(:root[data-motion="off"]) .heroPrismSlot,
+:global(:root[data-motion="off"]) .heroSpark {
+  transform: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroPrimary,
+  .heroPrismSlot,
+  .heroSpark {
+    transform: none;
+    transition: none;
+  }
 }
 
 .heroInfoBtn {

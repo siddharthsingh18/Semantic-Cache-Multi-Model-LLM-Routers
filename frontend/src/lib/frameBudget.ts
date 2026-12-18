@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { motionClock } from "./motionClock";
 
-export type FrameQualityTier = 0 | 1 | 2 | 3 | 4;
+export type FrameQualityTier = 0 | 1 | 2 | 3 | 4 | 5;
 
 export interface FrameBudgetSnapshot {
   fps: number;
@@ -12,6 +12,7 @@ export interface FrameBudgetSnapshot {
   adaptiveDprScale: number;
   blurPx: number;
   glowBlurPx: number;
+  refraction: boolean;
   parallax: boolean;
   orbTierCap: "high" | "medium" | "low";
   saveData: boolean;
@@ -28,7 +29,7 @@ interface ActiveEntry {
 const MAX_SAMPLES = 120;
 const STEP_DOWN_P95_MS = 20;
 const STEP_DOWN_HOLD_MS = 2000;
-const STEP_UP_P95_MS = 18;
+const STEP_UP_P95_MS = 16.5;
 const STEP_UP_HOLD_MS = 10_000;
 
 const TIER_PRESETS: Record<
@@ -39,6 +40,7 @@ const TIER_PRESETS: Record<
     adaptiveDprScale: number;
     blurPx: number;
     glowBlurPx: number;
+    refraction: boolean;
     parallax: boolean;
     orbTierCap: "high" | "medium" | "low";
   }
@@ -49,42 +51,57 @@ const TIER_PRESETS: Record<
     adaptiveDprScale: 1.0,
     blurPx: 24,
     glowBlurPx: 36,
+    refraction: true,
     parallax: true,
     orbTierCap: "high",
   },
   1: {
     particleScale: 0.5,
-    shaderScale: 0.5,
-    adaptiveDprScale: 0.85,
+    shaderScale: 0.38,
+    adaptiveDprScale: 0.72,
     blurPx: 24,
     glowBlurPx: 36,
+    refraction: true,
     parallax: true,
     orbTierCap: "medium",
   },
   2: {
-    particleScale: 0.5,
-    shaderScale: 0.32,
-    adaptiveDprScale: 0.7,
-    blurPx: 20,
-    glowBlurPx: 28,
+    particleScale: 0.35,
+    shaderScale: 0.34,
+    adaptiveDprScale: 0.65,
+    blurPx: 22,
+    glowBlurPx: 32,
+    refraction: true,
     parallax: true,
     orbTierCap: "medium",
   },
   3: {
-    particleScale: 0.35,
+    particleScale: 0.3,
     shaderScale: 0.32,
-    adaptiveDprScale: 0.55,
-    blurPx: 14,
-    glowBlurPx: 14,
+    adaptiveDprScale: 0.6,
+    blurPx: 20,
+    glowBlurPx: 28,
+    refraction: false,
     parallax: true,
     orbTierCap: "low",
   },
   4: {
     particleScale: 0.25,
     shaderScale: 0.32,
+    adaptiveDprScale: 0.55,
+    blurPx: 16,
+    glowBlurPx: 20,
+    refraction: false,
+    parallax: false,
+    orbTierCap: "low",
+  },
+  5: {
+    particleScale: 0.25,
+    shaderScale: 0.32,
     adaptiveDprScale: 0.5,
     blurPx: 12,
-    glowBlurPx: 10,
+    glowBlurPx: 8,
+    refraction: false,
     parallax: false,
     orbTierCap: "low",
   },
@@ -141,6 +158,10 @@ class FrameBudgetService {
         : 16.67;
     const fps = avg > 0 ? Math.min(120, Math.round(1000 / avg)) : 60;
     const constrained = saveData || reducedData;
+    const lowEndDevice =
+      typeof navigator !== "undefined" &&
+      ((navigator.hardwareConcurrency || 8) <= 4 ||
+        ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4);
 
     return {
       fps,
@@ -151,7 +172,8 @@ class FrameBudgetService {
       adaptiveDprScale: constrained ? 0.5 : preset.adaptiveDprScale,
       blurPx: preset.blurPx,
       glowBlurPx: preset.glowBlurPx,
-      parallax: constrained ? false : preset.parallax,
+      refraction: !constrained && !lowEndDevice && preset.refraction,
+      parallax: !constrained && preset.parallax,
       orbTierCap: constrained ? "low" : preset.orbTierCap,
       saveData: constrained,
       reducedData,
@@ -164,6 +186,7 @@ class FrameBudgetService {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
     root.dataset.qualityTier = String(snap.qualityTier);
+    root.dataset.refraction = snap.refraction ? "on" : "off";
     root.dataset.parallax = snap.parallax ? "on" : "off";
     root.style.setProperty("--blur-glow", `${String(snap.glowBlurPx)}px`);
   }
@@ -210,7 +233,7 @@ class FrameBudgetService {
     if (this.samples.length >= 16 && p95 > STEP_DOWN_P95_MS && deltaMs > 18) {
       this.overBudgetMs += deltaMs;
       this.calmMs = 0;
-      if (this.overBudgetMs >= STEP_DOWN_HOLD_MS && this.qualityTier < 4) {
+      if (this.overBudgetMs >= STEP_DOWN_HOLD_MS && this.qualityTier < 5) {
         this.qualityTier = (this.qualityTier + 1) as FrameQualityTier;
         this.overBudgetMs = 0;
         this.samples = [];
