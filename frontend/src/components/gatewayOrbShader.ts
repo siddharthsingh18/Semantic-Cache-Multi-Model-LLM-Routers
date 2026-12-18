@@ -1,3 +1,4 @@
+import { motionClock } from "../lib/motionClock";
 import { parseCssColor } from "./auroraShader";
 
 export type OrbQualityTier = "high" | "medium" | "low";
@@ -392,8 +393,7 @@ export function createOrbWebGlShader(
   let calmFrames = 0;
   let paused = false;
   let destroyed = false;
-  let rafId = 0;
-  let lastTime = performance.now();
+  let unsubClock: (() => void) | null = null;
   let accumTime = 0;
 
   const drawFrame = (dt: number) => {
@@ -497,10 +497,10 @@ export function createOrbWebGlShader(
     gl.drawArrays(gl.POINTS, 0, TIER_COUNTS[tier]);
   };
 
-  const loop = (now: number) => {
+  const stepClock = (dt: number): boolean => {
     if (destroyed || paused) {
-      rafId = 0;
-      return;
+      unsubClock = null;
+      return false;
     }
     const sim = options.simRef.current;
     const isActiveMotion =
@@ -514,16 +514,11 @@ export function createOrbWebGlShader(
       Math.abs(spring.velY) > 0.01;
 
     if (!isActiveMotion) {
-      // Settle cleanly at rest (0 idle WebGL rAF loops) until telemetry or pointer wakes it
-      rafId = 0;
-      return;
+      unsubClock = null;
+      return false;
     }
 
-    const rawDeltaMs = now - lastTime;
-    const dt = Math.min(0.05, Math.max(0.001, rawDeltaMs / 1000));
-    lastTime = now;
-
-    // Auto-adapt quality tier only under active 60 fps load
+    const rawDeltaMs = dt * 1000;
     if (rawDeltaMs > 24) {
       slowFrames += 1;
       calmFrames = 0;
@@ -543,16 +538,14 @@ export function createOrbWebGlShader(
     }
 
     drawFrame(dt);
-    rafId = window.requestAnimationFrame(loop);
+    return true;
   };
 
   const handleContextLost = (ev: Event) => {
     ev.preventDefault();
     paused = true;
-    if (rafId) {
-      window.cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
+    unsubClock?.();
+    unsubClock = null;
     options.onContextLost();
   };
   canvas.addEventListener("webglcontextlost", handleContextLost);
@@ -562,17 +555,19 @@ export function createOrbWebGlShader(
   return {
     pause: () => {
       paused = true;
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      unsubClock?.();
+      unsubClock = null;
     },
     resume: () => {
       if (destroyed) return;
       paused = false;
-      lastTime = performance.now();
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(loop);
+      if (!unsubClock) {
+        unsubClock = motionClock.subscribe({
+          id: "gateway-orb-webgl",
+          phase: "render",
+          priority: 90,
+          tick: stepClock,
+        });
       }
     },
     resize: updateViewport,
@@ -581,10 +576,8 @@ export function createOrbWebGlShader(
     destroy: () => {
       if (destroyed) return;
       destroyed = true;
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      unsubClock?.();
+      unsubClock = null;
       canvas.removeEventListener("webglcontextlost", handleContextLost);
       themeObserver?.disconnect();
       themeObserver = null;

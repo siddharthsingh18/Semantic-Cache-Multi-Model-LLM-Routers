@@ -323,10 +323,8 @@ export function LogPage() {
     : filteredRows.length;
 
   const renderedRows = filteredRows.slice(startIdx, endIdx);
-  const topSpacerHeight = isVirtualized ? startIdx * rowHeight : 0;
-  const bottomSpacerHeight = isVirtualized
-    ? Math.max(0, (filteredRows.length - endIdx) * rowHeight)
-    : 0;
+  const totalTrackHeight = filteredRows.length * rowHeight;
+  const topTransformPx = isVirtualized ? startIdx * rowHeight : 0;
 
   const selectedRecord = selectedId ? (orderedState.byId[selectedId] ?? null) : null;
 
@@ -567,7 +565,10 @@ export function LogPage() {
           >
             {isDesktop ? (
               <GlassCard className={styles.listCard} tint="indigo">
-                <div className={styles.tableWrap}>
+                <div
+                  className={styles.tableWrap}
+                  style={isVirtualized ? { minHeight: totalTrackHeight + 48 } : undefined}
+                >
                   <table
                     aria-label="Gateway request log"
                     className={styles.table}
@@ -626,17 +627,13 @@ export function LogPage() {
                         <th scope="col">Result</th>
                       </tr>
                     </thead>
-                    <tbody>
-                      {topSpacerHeight > 0 && (
-                        <tr aria-hidden="true">
-                          <td
-                            className={styles.spacerCell}
-                            colSpan={7}
-                            style={{ height: topSpacerHeight }}
-                          />
-                        </tr>
-                      )}
-
+                    <tbody
+                      style={
+                        isVirtualized
+                          ? { transform: `translate3d(0, ${String(topTransformPx)}px, 0)` }
+                          : undefined
+                      }
+                    >
                       {renderedRows.map((row) => {
                         const isNew = Boolean(orderedState.newIds[row.response_id]);
                         const isSelected = selectedId === row.response_id;
@@ -714,36 +711,39 @@ export function LogPage() {
                           </tr>
                         );
                       })}
-
-                    {bottomSpacerHeight > 0 && (
-                      <tr aria-hidden="true">
-                        <td
-                          className={styles.spacerCell}
-                          colSpan={7}
-                          style={{ height: bottomSpacerHeight }}
-                        />
-                      </tr>
-                    )}
                   </tbody>
                 </table>
               </div>
             </GlassCard>
           ) : (
-            <ul aria-label="Gateway request log" className={styles.mobileList}>
-              {topSpacerHeight > 0 && <li aria-hidden="true" style={{ height: topSpacerHeight }} />}
-
-              {renderedRows.map((row) => {
+            <ul
+              aria-label="Gateway request log"
+              className={styles.mobileList}
+              style={isVirtualized ? { height: totalTrackHeight, position: "relative" } : undefined}
+            >
+              {renderedRows.map((row, sliceIdx) => {
                 const isNew = Boolean(orderedState.newIds[row.response_id]);
                 const isSharedMobile =
                   !reducedMotion && sharedRowId === row.response_id && selectedId === null;
+                const absOffsetPx = (startIdx + sliceIdx) * rowHeight;
+                const liStyle = isVirtualized
+                  ? {
+                      position: "absolute" as const,
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      transform: `translate3d(0, ${String(absOffsetPx)}px, 0)`,
+                      ...(isSharedMobile ? { viewTransitionName: "detail-expand-card" } : {}),
+                    }
+                  : isSharedMobile
+                    ? { viewTransitionName: "detail-expand-card" }
+                    : undefined;
                 return (
                   <li
                     className={isNew ? styles.newRow : undefined}
                     data-testid={`log-row-${row.response_id}`}
                     key={row.response_id}
-                    style={
-                      isSharedMobile ? { viewTransitionName: "detail-expand-card" } : undefined
-                    }
+                    style={liStyle}
                   >
                     <GlassCard className={styles.mobileCard} tint={tierTint(row.model)}>
                       <button
@@ -788,10 +788,6 @@ export function LogPage() {
                   </li>
                 );
               })}
-
-              {bottomSpacerHeight > 0 && (
-                <li aria-hidden="true" style={{ height: bottomSpacerHeight }} />
-              )}
             </ul>
           )}
           </div>

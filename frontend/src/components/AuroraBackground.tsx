@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useFrameBudget, useRegisterAnimation } from "../lib/frameBudget";
+import { motionClock } from "../lib/motionClock";
 import { useActiveMoodTheme } from "../lib/moodStore";
 import { useDocumentVisible } from "../lib/useDocumentVisible";
 import { useReducedMotion } from "../lib/useMediaQuery";
@@ -109,16 +110,20 @@ export function AuroraBackground() {
     if (!shader) return;
     shader.refreshColors();
     if (reducedMotion) return;
-    const interval = window.setInterval(() => {
-      shaderRef.current?.refreshColors();
-    }, 45);
-    const stop = window.setTimeout(() => {
-      window.clearInterval(interval);
-      shaderRef.current?.refreshColors();
-    }, 760);
+    let elapsedMs = 0;
+    const unsub = motionClock.subscribe({
+      id: "aurora-theme-fade",
+      phase: "update",
+      priority: 30,
+      intervalMs: 45,
+      tick: (dtSec) => {
+        elapsedMs += dtSec * 1000;
+        shaderRef.current?.refreshColors();
+        return elapsedMs < 760;
+      },
+    });
     return () => {
-      window.clearInterval(interval);
-      window.clearTimeout(stop);
+      unsub();
     };
   }, [activeTheme, shaderActive, reducedMotion]);
 

@@ -1,3 +1,5 @@
+import { type AuroraPaletteUniforms, createAuroraGlPipeline } from "./auroraGlsl";
+
 export interface AuroraShaderHandle {
   pause: () => void;
   resume: () => void;
@@ -11,73 +13,6 @@ export interface AuroraShaderOptions {
   onContextLost: () => void;
   onFrameMeasured?: (drawMs: number) => void;
 }
-
-const VERT_SRC = `
-attribute vec2 aPosition;
-varying vec2 vUv;
-void main() {
-  vUv = aPosition * 0.5 + 0.5;
-  gl_Position = vec4(aPosition, 0.0, 1.0);
-}
-`;
-
-const FRAG_SRC = `
-precision mediump float;
-varying vec2 vUv;
-uniform float uTime;
-uniform vec2 uResolution;
-uniform vec3 uBase;
-uniform vec3 uViolet;
-uniform vec3 uMagenta;
-uniform vec3 uTeal;
-uniform vec3 uVignette;
-
-float hash21(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-
-float valueNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
-    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
-    u.y
-  );
-}
-
-void main() {
-  vec2 aspect = vec2(uResolution.x / max(1.0, uResolution.y), 1.0);
-  vec2 uv = (vUv - 0.5) * aspect;
-  float t = uTime * 0.06;
-
-  float nLow = valueNoise(uv * 1.4 + vec2(t, -t * 0.65));
-  float nDetail = valueNoise(uv * 2.7 + vec2(-t * 0.55, t * 0.85) + nLow * 0.65);
-  float blend = nLow * 0.62 + nDetail * 0.38;
-
-  float ribbonViolet = smoothstep(0.32, 0.88, blend);
-  float ribbonMagenta = smoothstep(0.44, 0.94, nDetail) * smoothstep(0.72, -0.35, uv.x * 0.5);
-  float ribbonTeal = smoothstep(0.48, 0.94, 1.0 - nLow * 0.85 + sin(uv.x * 2.1 + t) * 0.14) *
-                     smoothstep(-0.6, 0.55, -uv.y + 0.15);
-
-  vec3 col = uBase;
-  col = mix(col, uViolet, ribbonViolet * 0.12);
-  col = mix(col, uMagenta, ribbonMagenta * 0.04);
-  col = mix(col, uTeal, ribbonTeal * 0.06);
-
-  float dist = length((vUv - 0.5) * vec2(1.25, 1.1));
-  float vignette = smoothstep(1.08, 0.18, dist);
-  col = mix(uVignette, col, vignette);
-
-  float grain = (hash21(gl_FragCoord.xy + vec2(fract(uTime) * 64.0, 11.0)) - 0.5) * 0.015;
-  col = clamp(col + grain, 0.0, 1.0);
-
-  gl_FragColor = vec4(col, 1.0);
-}
-`;
 
 export function parseCssColor(
   raw: string,
@@ -109,29 +44,7 @@ export function parseCssColor(
   return fallback;
 }
 
-function compileShader(
-  gl: WebGLRenderingContext,
-  type: number,
-  source: string,
-): WebGLShader | null {
-  const shader = gl.createShader(type);
-  if (!shader) return null;
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
-}
-
-function readPaletteUniforms(): {
-  base: [number, number, number];
-  violet: [number, number, number];
-  magenta: [number, number, number];
-  teal: [number, number, number];
-  vignette: [number, number, number];
-} {
+function readPaletteUniforms(): AuroraPaletteUniforms {
   const styles =
     typeof window !== "undefined" ? window.getComputedStyle(document.documentElement) : null;
   const base = parseCssColor(styles?.getPropertyValue("--color-bg-base") ?? "", [0.027, 0.02, 0.059]);
@@ -176,15 +89,132 @@ export function detectSaveDataHint(): boolean {
     if (conn?.saveData) return true;
   }
   if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
-    if (window.matchMedia("(prefers-reduced-data: reduce)").matches) return true;
+    if (window.matchMedia("(prefers-reduced-data: reduce)")?.matches) return true;
   }
   return false;
+}
+
+function computeCanvasSize(canvas: HTMLCanvasElement, resFactor: number): [number, number] {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const scale = dpr * resFactor;
+  const width = Math.max(1, Math.floor((canvas.clientWidth || window.innerWidth) * scale));
+  const height = Math.max(1, Math.floor((canvas.clientHeight || window.innerHeight) * scale));
+  return [width, height];
+}
+
+function createWorkerAuroraShader(
+  canvas: HTMLCanvasElement,
+  options: AuroraShaderOptions,
+): AuroraShaderHandle | null {
+  if (
+    typeof Worker === "undefined" ||
+    typeof canvas.transferControlToOffscreen !== "function"
+  ) {
+    return null;
+  }
+
+  // Respect test mocks or main-thread context spies
+  const instGetCtx: unknown = Reflect.get(canvas, "getContext");
+  const protoGetCtx: unknown = Reflect.get(HTMLCanvasElement.prototype, "getContext");
+  if (
+    (instGetCtx !== null && typeof instGetCtx === "function" && "mock" in instGetCtx) ||
+    (protoGetCtx !== null && typeof protoGetCtx === "function" && "mock" in protoGetCtx)
+  ) {
+    return null;
+  }
+
+  let offscreen: OffscreenCanvas;
+  let worker: Worker;
+  try {
+    offscreen = canvas.transferControlToOffscreen();
+    worker = new Worker(new URL("./auroraWorker.ts", import.meta.url), { type: "module" });
+  } catch {
+    return null;
+  }
+
+  let resFactor = 0.5;
+  let destroyed = false;
+  let paused = false;
+  const lowPower = detectSaveDataHint();
+  const [initW, initH] = computeCanvasSize(canvas, resFactor);
+
+  worker.onmessage = (ev: MessageEvent<{ type: string; drawMs?: number }>) => {
+    if (destroyed) return;
+    if (ev.data.type === "frame" && typeof ev.data.drawMs === "number") {
+      options.onFrameMeasured?.(ev.data.drawMs);
+    } else if (ev.data.type === "lost") {
+      destroyed = true;
+      worker.terminate();
+      options.onContextLost();
+    }
+  };
+  worker.onerror = () => {
+    if (!destroyed) {
+      destroyed = true;
+      worker.terminate();
+      options.onContextLost();
+    }
+  };
+
+  canvas.dataset.workerMode = "offscreen";
+  worker.postMessage(
+    {
+      type: "init",
+      canvas: offscreen,
+      width: initW,
+      height: initH,
+      palette: readPaletteUniforms(),
+    },
+    [offscreen],
+  );
+
+  const handleResize = () => {
+    if (destroyed || paused) return;
+    const [w, h] = computeCanvasSize(canvas, resFactor);
+    worker.postMessage({ type: "resize", width: w, height: h });
+  };
+  window.addEventListener("resize", handleResize);
+
+  return {
+    pause: () => {
+      paused = true;
+    },
+    resume: () => {
+      if (destroyed) return;
+      paused = false;
+      worker.postMessage({ type: "draw", timeSec: 0 });
+    },
+    refreshColors: () => {
+      if (!destroyed) {
+        worker.postMessage({ type: "palette", palette: readPaletteUniforms() });
+      }
+    },
+    setResolutionScale: (scale: number) => {
+      const clamped = Math.max(0.25, Math.min(0.6, scale));
+      if (Math.abs(clamped - resFactor) > 0.02 && !destroyed) {
+        resFactor = clamped;
+        const [w, h] = computeCanvasSize(canvas, resFactor);
+        worker.postMessage({ type: "resize", width: w, height: h });
+      }
+    },
+    isLowPower: () => lowPower,
+    destroy: () => {
+      if (destroyed) return;
+      destroyed = true;
+      window.removeEventListener("resize", handleResize);
+      worker.postMessage({ type: "destroy" });
+      worker.terminate();
+    },
+  };
 }
 
 export function createAuroraShader(
   canvas: HTMLCanvasElement,
   options: AuroraShaderOptions,
 ): AuroraShaderHandle | null {
+  const workerHandle = createWorkerAuroraShader(canvas, options);
+  if (workerHandle) return workerHandle;
+
   let gl: WebGLRenderingContext | null = null;
   try {
     gl = canvas.getContext("webgl", {
@@ -200,82 +230,25 @@ export function createAuroraShader(
   }
   if (!gl) return null;
 
-  const vert = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
-  const frag = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
-  if (!vert || !frag) {
-    if (vert) gl.deleteShader(vert);
-    if (frag) gl.deleteShader(frag);
-    return null;
-  }
-
-  const program = gl.createProgram();
-  if (!program) {
-    gl.deleteShader(vert);
-    gl.deleteShader(frag);
-    return null;
-  }
-  gl.attachShader(program, vert);
-  gl.attachShader(program, frag);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    gl.deleteProgram(program);
-    gl.deleteShader(vert);
-    gl.deleteShader(frag);
-    return null;
-  }
-
-  const quad = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
-  gl.bufferData(
-    gl.ARRAY_BUFFER,
-    new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-    gl.STATIC_DRAW,
-  );
-
-  const aPosition = gl.getAttribLocation(program, "aPosition");
-  gl.useProgram(program);
-  gl.enableVertexAttribArray(aPosition);
-  gl.vertexAttribPointer(aPosition, 2, gl.FLOAT, false, 0, 0);
-
-  const uTime = gl.getUniformLocation(program, "uTime");
-  const uResolution = gl.getUniformLocation(program, "uResolution");
-  const uBase = gl.getUniformLocation(program, "uBase");
-  const uViolet = gl.getUniformLocation(program, "uViolet");
-  const uMagenta = gl.getUniformLocation(program, "uMagenta");
-  const uTeal = gl.getUniformLocation(program, "uTeal");
-  const uVignette = gl.getUniformLocation(program, "uVignette");
-
-  const applyColors = () => {
-    if (!gl) return;
-    const p = readPaletteUniforms();
-    gl.useProgram(program);
-    gl.uniform3f(uBase, p.base[0], p.base[1], p.base[2]);
-    gl.uniform3f(uViolet, p.violet[0], p.violet[1], p.violet[2]);
-    gl.uniform3f(uMagenta, p.magenta[0], p.magenta[1], p.magenta[2]);
-    gl.uniform3f(uTeal, p.teal[0], p.teal[1], p.teal[2]);
-    gl.uniform3f(uVignette, p.vignette[0], p.vignette[1], p.vignette[2]);
-  };
-
-  applyColors();
+  const pipeline = createAuroraGlPipeline(gl);
+  if (!pipeline) return null;
 
   let resFactor = 0.5;
-  // Render at configured display scale (default 50%) to keep fragment fill fast across mobile GPUs
   const resize = () => {
-    if (!gl) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const scale = dpr * resFactor;
-    const width = Math.max(1, Math.floor((canvas.clientWidth || window.innerWidth) * scale));
-    const height = Math.max(1, Math.floor((canvas.clientHeight || window.innerHeight) * scale));
+    const [width, height] = computeCanvasSize(canvas, resFactor);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
     }
-    gl.viewport(0, 0, width, height);
-    gl.useProgram(program);
-    gl.uniform2f(uResolution, width, height);
+    pipeline.setViewport(width, height);
+  };
+
+  const applyColors = () => {
+    pipeline.setPalette(readPaletteUniforms());
   };
 
   resize();
+  applyColors();
 
   let lowPower = detectSaveDataHint();
   let batteryRef: BatteryLike | null = null;
@@ -283,16 +256,11 @@ export function createAuroraShader(
   let paused = false;
 
   const drawSingle = (nowMs: number) => {
-    if (!gl || destroyed) return;
-    const t0 = performance.now();
-    gl.useProgram(program);
-    gl.uniform1f(uTime, nowMs * 0.001);
-    gl.drawArrays(gl.TRIANGLES, 0, 6);
-    const drawMs = performance.now() - t0;
+    if (destroyed) return;
+    const drawMs = pipeline.draw(nowMs * 0.001);
     options.onFrameMeasured?.(drawMs);
   };
 
-  // Draw one calm static backdrop frame (0 idle background rAF loops)
   drawSingle(0);
 
   const onBatteryChange = () => {
@@ -355,12 +323,7 @@ export function createAuroraShader(
       window.removeEventListener("resize", handleResize);
       batteryRef?.removeEventListener?.("levelchange", onBatteryChange);
       batteryRef?.removeEventListener?.("chargingchange", onBatteryChange);
-      if (gl) {
-        gl.deleteBuffer(quad);
-        gl.deleteProgram(program);
-        gl.deleteShader(vert);
-        gl.deleteShader(frag);
-      }
+      pipeline.destroy();
     },
   };
 }

@@ -23,7 +23,20 @@ export default defineConfig({
       enforce: "post",
       transformIndexHtml(html, ctx) {
         if (!ctx.bundle) return html;
-        return html.replace(
+        const preloads: string[] = [];
+        for (const [key] of Object.entries(ctx.bundle)) {
+          if (
+            (key.includes("inter-latin-400-normal-") && key.endsWith(".woff2")) ||
+            (key.includes("fraunces-latin-full-normal-") && key.endsWith(".woff2"))
+          ) {
+            preloads.push(`<link rel="preload" as="font" type="font/woff2" crossorigin href="/${key}">`);
+          }
+        }
+        let nextHtml = html;
+        if (preloads.length > 0) {
+          nextHtml = nextHtml.replace("</head>", `    ${preloads.join("\n    ")}\n  </head>`);
+        }
+        return nextHtml.replace(
           /<link rel="stylesheet" crossorigin href="\/assets\/([^"]+\.css)">\s*/g,
           (full, fileName: string) => {
             const asset = ctx.bundle?.[path.posix.join("assets", fileName)];
@@ -36,6 +49,9 @@ export default defineConfig({
       },
     },
   ],
+  worker: {
+    format: "es",
+  },
   build: {
     rollupOptions: {
       input: {

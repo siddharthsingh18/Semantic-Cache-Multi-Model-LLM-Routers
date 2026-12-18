@@ -224,13 +224,14 @@ export function DesignPage() {
         <div
           style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-4)" }}
         >
-          <img alt="SVG favicon" height={32} src="/favicon.svg" width={32} />
-          <img alt="PNG 32x32 favicon" height={32} src="/favicon-32x32.png" width={32} />
-          <img alt="Apple touch icon 180px" height={45} src="/apple-touch-icon.png" width={45} />
-          <img alt="Manifest icon 512px" height={64} src="/icon-512.png" width={64} />
+          <img alt="SVG favicon" decoding="async" height={32} src="/favicon.svg" width={32} />
+          <img alt="PNG 32x32 favicon" decoding="async" height={32} src="/favicon-32x32.png" width={32} />
+          <img alt="Apple touch icon 180px" decoding="async" height={45} src="/apple-touch-icon.png" width={45} />
+          <img alt="Manifest icon 512px" decoding="async" height={64} src="/icon-512.png" width={64} />
           <img
             alt="Oriel 1200x630 Open Graph card"
             className={styles.ogPreview}
+            decoding="async"
             height={315}
             src="/og-card.png"
             width={600}

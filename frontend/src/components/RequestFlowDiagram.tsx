@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatPercent } from "../lib/format";
 import { useFrameBudget, useRegisterAnimation } from "../lib/frameBudget";
+import { motionClock } from "../lib/motionClock";
 import { useActiveMoodTheme } from "../lib/moodStore";
 import { resolveOrderedTiers } from "../lib/tiers";
 import type { GatewayTierConfig } from "../lib/types";
@@ -279,106 +280,102 @@ export function RequestFlowDiagram({
       return;
     }
 
-    let rafId = 0;
-    let prevTs = performance.now();
-
-    const frame = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.004, (now - prevTs) / 1000));
-      prevTs = now;
-
-      const rect = stage.getBoundingClientRect();
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const pw = Math.max(1, Math.round(rect.width * dpr));
-      const ph = Math.max(1, Math.round(rect.height * dpr));
-      if (canvas.width !== pw || canvas.height !== ph) {
-        canvas.width = pw;
-        canvas.height = ph;
-      }
-
-      const sx = rect.width / VB_W;
-      const sy = rect.height / VB_H;
-
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, rect.width, rect.height);
-
-      while (pendingBurstsRef.current.length > 0 && particles.length < MAX_FLOW_PARTICLES) {
-        const next = pendingBurstsRef.current.shift();
-        if (!next) break;
-        const matchedIdx = Math.max(
-          0,
-          lanes.findIndex((l) => l.key === next.laneKey),
-        );
-        particles.push(spawnFromSpec(matchedIdx, next.isBlock, false));
-      }
-
-      const wantContinuous = requestRate > 0.08 || focusedLane !== null;
-      for (let i = particles.length - 1; i >= 0; i -= 1) {
-        const p = particles[i];
-        p.t += dt * p.speed;
-        if (p.t < 0) continue;
-        if (p.t >= 1) {
-          if (wantContinuous && particles.length <= steadyTarget) {
-            const laneIdx = pickLane();
-            const isBlocked = lanes[laneIdx]?.key !== "cache" && Math.random() < blockShare;
-            particles[i] = spawnFromSpec(laneIdx, isBlocked, false);
-          } else {
-            particles.splice(i, 1);
-          }
-          continue;
+    const unsub = motionClock.subscribe({
+      id: "request-flow-diagram",
+      phase: "render",
+      priority: 75,
+      tick: (dt) => {
+        const rect = stage.getBoundingClientRect();
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const pw = Math.max(1, Math.round(rect.width * dpr));
+        const ph = Math.max(1, Math.round(rect.height * dpr));
+        if (canvas.width !== pw || canvas.height !== ph) {
+          canvas.width = pw;
+          canvas.height = ph;
         }
 
-        let x = INTAKE_X;
-        let y = LENS_Y;
-        const lane = lanes[p.laneIdx];
-        if (p.t < 0.34) {
-          const u = p.t / 0.34;
-          x = INTAKE_X + (LENS_X - INTAKE_X) * u;
-          y = LENS_Y + (p.kind === "block" && u > 0.72 ? Math.sin(u * Math.PI * 3) * 8 : 0);
-        } else if (lane) {
-          const u = (p.t - 0.34) / 0.66;
-          const ctrlX = (LENS_X + OUT_X) / 2;
-          [x, y] = quadBezier(u, LENS_X, LENS_Y, ctrlX, lane.endY, OUT_X, lane.endY);
-        }
+        const sx = rect.width / VB_W;
+        const sy = rect.height / VB_H;
 
-        const cx = x * sx;
-        const cy = y * sy;
-        const fadeEdge = Math.min(1, p.t * 5, (1 - p.t) * 5);
-        const isDimmed = focusedLane !== null && focusedLane !== lane?.key;
-
-        ctx.globalAlpha = fadeEdge * (isDimmed ? 0.22 : 0.92);
-        ctx.fillStyle = p.t < 0.34 ? whiteGlow : p.color;
-        ctx.beginPath();
-        ctx.arc(cx, cy, p.size, 0, Math.PI * 2);
-        ctx.fill();
-
-        if (p.kind === "block" && p.t >= 0.3 && p.t <= 0.44) {
-          ctx.globalAlpha = 0.55;
-          ctx.strokeStyle = amber;
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.arc(LENS_X * sx, LENS_Y * sy, 12 + (p.t - 0.3) * 70, 0, Math.PI * 2);
-          ctx.stroke();
-        } else if (p.kind === "cache" && p.t >= 0.32 && p.t <= 0.44) {
-          ctx.globalAlpha = 0.42;
-          ctx.strokeStyle = palette[p.laneIdx];
-          ctx.lineWidth = 1.25;
-          ctx.beginPath();
-          ctx.arc(LENS_X * sx, LENS_Y * sy, 10 + (p.t - 0.32) * 55, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-      }
-
-      if (particles.length > 0 || pendingBurstsRef.current.length > 0 || wantContinuous) {
-        rafId = window.requestAnimationFrame(frame);
-      } else {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, rect.width, rect.height);
-        rafId = 0;
-      }
-    };
 
-    rafId = window.requestAnimationFrame(frame);
+        while (pendingBurstsRef.current.length > 0 && particles.length < MAX_FLOW_PARTICLES) {
+          const next = pendingBurstsRef.current.shift();
+          if (!next) break;
+          const matchedIdx = Math.max(
+            0,
+            lanes.findIndex((l) => l.key === next.laneKey),
+          );
+          particles.push(spawnFromSpec(matchedIdx, next.isBlock, false));
+        }
+
+        const wantContinuous = requestRate > 0.08 || focusedLane !== null;
+        for (let i = particles.length - 1; i >= 0; i -= 1) {
+          const p = particles[i];
+          p.t += dt * p.speed;
+          if (p.t < 0) continue;
+          if (p.t >= 1) {
+            if (wantContinuous && particles.length <= steadyTarget) {
+              const laneIdx = pickLane();
+              const isBlocked = lanes[laneIdx]?.key !== "cache" && Math.random() < blockShare;
+              particles[i] = spawnFromSpec(laneIdx, isBlocked, false);
+            } else {
+              particles.splice(i, 1);
+            }
+            continue;
+          }
+
+          let x = INTAKE_X;
+          let y = LENS_Y;
+          const lane = lanes[p.laneIdx];
+          if (p.t < 0.34) {
+            const u = p.t / 0.34;
+            x = INTAKE_X + (LENS_X - INTAKE_X) * u;
+            y = LENS_Y + (p.kind === "block" && u > 0.72 ? Math.sin(u * Math.PI * 3) * 8 : 0);
+          } else if (lane) {
+            const u = (p.t - 0.34) / 0.66;
+            const ctrlX = (LENS_X + OUT_X) / 2;
+            [x, y] = quadBezier(u, LENS_X, LENS_Y, ctrlX, lane.endY, OUT_X, lane.endY);
+          }
+
+          const cx = x * sx;
+          const cy = y * sy;
+          const fadeEdge = Math.min(1, p.t * 5, (1 - p.t) * 5);
+          const isDimmed = focusedLane !== null && focusedLane !== lane?.key;
+
+          ctx.globalAlpha = fadeEdge * (isDimmed ? 0.22 : 0.92);
+          ctx.fillStyle = p.t < 0.34 ? whiteGlow : p.color;
+          ctx.beginPath();
+          ctx.arc(cx, cy, p.size, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (p.kind === "block" && p.t >= 0.3 && p.t <= 0.44) {
+            ctx.globalAlpha = 0.55;
+            ctx.strokeStyle = amber;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(LENS_X * sx, LENS_Y * sy, 12 + (p.t - 0.3) * 70, 0, Math.PI * 2);
+            ctx.stroke();
+          } else if (p.kind === "cache" && p.t >= 0.32 && p.t <= 0.44) {
+            ctx.globalAlpha = 0.42;
+            ctx.strokeStyle = palette[p.laneIdx];
+            ctx.lineWidth = 1.25;
+            ctx.beginPath();
+            ctx.arc(LENS_X * sx, LENS_Y * sy, 10 + (p.t - 0.32) * 55, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+
+        if (particles.length > 0 || pendingBurstsRef.current.length > 0 || wantContinuous) {
+          return true;
+        }
+        ctx.clearRect(0, 0, rect.width, rect.height);
+        return false;
+      },
+    });
     return () => {
-      window.cancelAnimationFrame(rafId);
+      unsub();
     };
   }, [
     reducedMotion,

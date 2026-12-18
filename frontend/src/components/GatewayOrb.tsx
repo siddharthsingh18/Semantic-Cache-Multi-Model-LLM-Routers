@@ -1,5 +1,6 @@
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useFrameBudget, useRegisterAnimation } from "../lib/frameBudget";
+import { motionClock } from "../lib/motionClock";
 import { useDocumentVisible } from "../lib/useDocumentVisible";
 import { useReducedMotion } from "../lib/useMediaQuery";
 import type { OrbQualityTier, OrbWebGlHandle } from "./gatewayOrbShader";
@@ -356,34 +357,34 @@ export function GatewayOrb({
       return;
     }
 
-    let rafId = 0;
-    let lastTime = performance.now();
-
-    const loop = (now: number) => {
-      const sim = simRef.current;
-      const active =
-        sim.requestRate > 0.05 ||
-        sim.hitPulse > 0.02 ||
-        sim.blockPulse > 0.02 ||
-        sim.largePulse > 0.02 ||
-        Math.abs(sim.targetX - sim.tiltX) > 0.004 ||
-        Math.abs(sim.targetY - sim.tiltY) > 0.004;
-      if (!active) {
-        rafId = 0;
-        return;
-      }
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-      lastTime = now;
-      renderFrame(dt);
-      rafId = window.requestAnimationFrame(loop);
-    };
-
     renderFrame(0);
-    if (requestRate > 0.05 || hitSignal > 0 || blockSignal > 0 || largeSignal > 0) {
-      rafId = window.requestAnimationFrame(loop);
+    const shouldAnimate = requestRate > 0.05 || hitSignal > 0 || blockSignal > 0 || largeSignal > 0;
+    if (!shouldAnimate) {
+      return;
     }
+
+    const unsub = motionClock.subscribe({
+      id: "gateway-orb-canvas2d",
+      phase: "render",
+      priority: 90,
+      tick: (dt) => {
+        const sim = simRef.current;
+        const active =
+          sim.requestRate > 0.05 ||
+          sim.hitPulse > 0.02 ||
+          sim.blockPulse > 0.02 ||
+          sim.largePulse > 0.02 ||
+          Math.abs(sim.targetX - sim.tiltX) > 0.004 ||
+          Math.abs(sim.targetY - sim.tiltY) > 0.004;
+        if (!active) {
+          return false;
+        }
+        renderFrame(dt);
+        return true;
+      },
+    });
     return () => {
-      window.cancelAnimationFrame(rafId);
+      unsub();
     };
   }, [canUseWebGl, inView, points, reducedMotion, size, visible, requestRate, hitSignal, blockSignal, largeSignal]);
 

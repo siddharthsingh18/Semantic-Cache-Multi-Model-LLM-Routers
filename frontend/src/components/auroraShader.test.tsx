@@ -115,4 +115,49 @@ describe("auroraShader", () => {
     expect(container).toHaveAttribute("data-aurora-mode", "css-fallback");
     expect(screen.queryByTestId("aurora-shader-canvas")).not.toBeInTheDocument();
   });
+
+  it("transfers rendering to an OffscreenCanvas Worker when supported", () => {
+    const postSpy = vi.fn();
+    const terminateSpy = vi.fn();
+    window.matchMedia = vi.fn().mockImplementation(() => ({
+      matches: false,
+      media: "",
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    class FakeWorker {
+      onmessage: ((ev: MessageEvent) => void) | null = null;
+      onerror: (() => void) | null = null;
+      postMessage(msg: unknown, transfer?: Transferable[]) {
+        postSpy(msg, transfer);
+      }
+      terminate() {
+        terminateSpy();
+      }
+    }
+    vi.stubGlobal("Worker", FakeWorker);
+
+    const canvas = document.createElement("canvas");
+    const fakeOffscreen = { width: 100, height: 100 } as unknown as OffscreenCanvas;
+    (canvas as HTMLCanvasElement & { transferControlToOffscreen?: () => OffscreenCanvas }).transferControlToOffscreen =
+      () => fakeOffscreen;
+
+    const handle = createAuroraShader(canvas, { onContextLost: vi.fn() });
+    expect(handle).not.toBeNull();
+    expect(canvas.dataset.workerMode).toBe("offscreen");
+    expect(postSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "init", canvas: fakeOffscreen }),
+      [fakeOffscreen],
+    );
+
+    handle?.setResolutionScale(0.4);
+    expect(postSpy).toHaveBeenCalledWith(expect.objectContaining({ type: "resize" }), undefined);
+
+    handle?.destroy();
+    expect(terminateSpy).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
 });

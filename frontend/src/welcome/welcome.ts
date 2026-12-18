@@ -2,6 +2,7 @@ import "../styles/tokens.css";
 import "../styles/global.css";
 import "../styles/fonts";
 import "./welcome.css";
+import { motionClock } from "../lib/motionClock";
 
 interface Point3 {
   x: number;
@@ -45,7 +46,6 @@ function initWelcomeOrb(): void {
   const points = createLensSphere(640);
   const pointer = { tx: 0, ty: 0, cx: 0, cy: 0 };
   let isVisible = true;
-  let rafId = 0;
 
   const sizeCanvas = () => {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -100,17 +100,18 @@ function initWelcomeOrb(): void {
   if (reduced) return;
 
   const hoverCapable = window.matchMedia("(hover: hover)").matches;
-  const loop = (now: number) => {
+  let unsubClock: (() => void) | null = null;
+  const loop = (_dt: number, now: number) => {
     const moving =
       Math.abs(pointer.tx - pointer.cx) > 0.005 || Math.abs(pointer.ty - pointer.cy) > 0.005;
     if (!isVisible || document.hidden || !moving) {
-      rafId = 0;
-      return;
+      unsubClock = null;
+      return false;
     }
     pointer.cx += (pointer.tx - pointer.cx) * 0.14;
     pointer.cy += (pointer.ty - pointer.cy) * 0.14;
     renderFrame(now);
-    rafId = window.requestAnimationFrame(loop);
+    return true;
   };
 
   if (hoverCapable) {
@@ -121,8 +122,13 @@ function initWelcomeOrb(): void {
         if (rect.width === 0 || rect.height === 0) return;
         pointer.tx = Math.max(-1, Math.min(1, ((ev.clientX - rect.left) / rect.width) * 2 - 1));
         pointer.ty = Math.max(-1, Math.min(1, ((ev.clientY - rect.top) / rect.height) * 2 - 1));
-        if (isVisible && !document.hidden && !rafId) {
-          rafId = window.requestAnimationFrame(loop);
+        if (isVisible && !document.hidden && !unsubClock) {
+          unsubClock = motionClock.subscribe({
+            id: "welcome-orb",
+            phase: "render",
+            priority: 70,
+            tick: loop,
+          });
         }
       },
       { passive: true },
