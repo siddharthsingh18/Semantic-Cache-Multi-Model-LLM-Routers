@@ -173,13 +173,13 @@ export function StackedDistribution({
               y1="0"
               x2="0"
               y2="6"
-              stroke="var(--color-bg)"
+              stroke="var(--color-bg-base)"
               strokeOpacity="0.35"
               strokeWidth="1.6"
             />
           </pattern>
           <pattern id={`${baseId}-dot`} width="6" height="6" patternUnits="userSpaceOnUse">
-            <circle cx="3" cy="3" r="1.1" fill="var(--color-bg)" fillOpacity="0.4" />
+            <circle cx="3" cy="3" r="1.1" fill="var(--color-bg-base)" fillOpacity="0.4" />
           </pattern>
           <pattern
             id={`${baseId}-cross`}
@@ -193,7 +193,7 @@ export function StackedDistribution({
               y1="0"
               x2="0"
               y2="6"
-              stroke="var(--color-bg)"
+              stroke="var(--color-bg-base)"
               strokeOpacity="0.38"
               strokeWidth="1.8"
             />
@@ -239,7 +239,7 @@ export function StackedDistribution({
                       rx={2}
                       fill={r.color}
                       fillOpacity={isActive ? 0.96 : 0.82}
-                      stroke={isActive ? "var(--color-text)" : "var(--color-bg)"}
+                      stroke={isActive ? "var(--color-text-primary)" : "var(--color-bg-base)"}
                       strokeWidth={isActive ? 1.2 : 0.6}
                     />
                     {pat && (

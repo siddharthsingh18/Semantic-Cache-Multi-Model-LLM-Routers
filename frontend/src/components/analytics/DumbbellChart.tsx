@@ -157,7 +157,7 @@ export function DumbbellChart({
                   width={plotW + 8}
                   height={rowStep - 4}
                   rx={6}
-                  fill="var(--color-surface)"
+                  fill="var(--color-bg-surface)"
                   fillOpacity={0.65}
                 />
               )}
@@ -209,7 +209,7 @@ export function DumbbellChart({
               )}
 
               <line
-                stroke="var(--color-border)"
+                stroke="var(--color-border-glass)"
                 strokeOpacity="0.65"
                 strokeWidth={1}
                 x1={padLeft}
@@ -231,7 +231,7 @@ export function DumbbellChart({
               <circle
                 cx={r.xBefore}
                 cy={r.trackY}
-                fill="var(--color-bg)"
+                fill="var(--color-bg-base)"
                 r={isActive ? 5.5 : 4.5}
                 stroke="var(--color-text-muted)"
                 strokeWidth={2}
@@ -256,7 +256,7 @@ export function DumbbellChart({
               cx="6"
               cy="6"
               r="4"
-              fill="var(--color-bg)"
+              fill="var(--color-bg-base)"
               stroke="var(--color-text-muted)"
               strokeWidth="2"
             />

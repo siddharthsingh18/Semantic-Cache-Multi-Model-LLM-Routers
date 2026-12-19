@@ -115,7 +115,7 @@ export async function exportSvgElementToPng(
 ): Promise<boolean> {
   if (typeof window === "undefined" || typeof document === "undefined") return false;
   const rect = svg.getBoundingClientRect();
-  const vb = svg.viewBox.baseVal;
+  const vb = svg.viewBox?.baseVal;
   const w = Math.max(320, Math.round(vb?.width || rect.width || 640));
   const h = Math.max(200, Math.round(vb?.height || rect.height || 320));
   const clone = svg.cloneNode(true) as SVGSVGElement;
@@ -131,6 +131,7 @@ export async function exportSvgElementToPng(
     return val || "#c4bddb";
   });
 
+  if (typeof URL.createObjectURL !== "function") return false;
   const svgBlob = new Blob([serialized], { type: "image/svg+xml;charset=utf-8" });
   const svgUrl = URL.createObjectURL(svgBlob);
   try {

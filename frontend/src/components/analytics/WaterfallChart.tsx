@@ -147,7 +147,7 @@ export function WaterfallChart({
               y1="0"
               x2="0"
               y2="6"
-              stroke="var(--color-bg)"
+              stroke="var(--color-bg-base)"
               strokeOpacity="0.4"
               strokeWidth="2"
             />
@@ -201,7 +201,7 @@ export function WaterfallChart({
                 rx={4}
                 fill={b.color}
                 fillOpacity={isActive ? 0.96 : 0.8}
-                stroke={isActive ? "var(--color-text)" : b.color}
+                stroke={isActive ? "var(--color-text-primary)" : b.color}
                 strokeWidth={isActive ? 1.5 : 1}
               />
               {isNegDelta && (

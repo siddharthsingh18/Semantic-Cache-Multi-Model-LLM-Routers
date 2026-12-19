@@ -271,6 +271,21 @@ export function WhiskerBarChart({
                         {formatV(item.value)}
                       </text>
                     )}
+
+                    {!compact && barW >= 64 && item.statusText && (
+                      <text
+                        className={styles.statusTag}
+                        fill={col}
+                        textAnchor="middle"
+                        x={cx}
+                        y={Math.max(
+                          pad.top + 8,
+                          (item.ciHigh !== undefined ? toY(item.ciHigh) : rectY) - 18,
+                        )}
+                      >
+                        {item.statusText}
+                      </text>
+                    )}
                   </g>
                 );
               })}

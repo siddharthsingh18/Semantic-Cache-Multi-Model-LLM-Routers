@@ -48,7 +48,7 @@ export function renderMarkerGlyph(opts: {
     cy,
     r,
     fill,
-    stroke = "var(--color-bg)",
+    stroke = "var(--color-bg-base)",
     strokeWidth = 1.5,
     fillOpacity = 1,
   } = opts;
