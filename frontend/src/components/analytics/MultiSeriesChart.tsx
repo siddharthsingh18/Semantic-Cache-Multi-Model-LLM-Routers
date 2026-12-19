@@ -1,4 +1,9 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import {
+  matchesAnalyticsHighlight,
+  setAnalyticsHighlight,
+  useAnalyticsUi,
+} from "../../features/analytics/analyticsStore";
 import type { LineSeries } from "../../features/analytics/selectors";
 import { useContainerWidth } from "../../lib/useContainerWidth";
 import { useReducedMotion } from "../../lib/useMediaQuery";
@@ -60,6 +65,7 @@ export function MultiSeriesChart({
   const wrapRef = useRef<HTMLDivElement>(null);
   const width = useContainerWidth(wrapRef, 560);
   const reducedMotion = useReducedMotion();
+  const ui = useAnalyticsUi();
   const baseId = useId().replace(/:/g, "");
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
 
@@ -370,100 +376,114 @@ export function MultiSeriesChart({
           </text>
         )}
 
-        {thresholds.map((t, idx) => {
-          const color = toneColorVar(t.tone ?? "amber");
-          if (t.x !== undefined) {
-            const px = geom.xToPx(t.x);
-            return (
-              <g key={`tx-${idx}`}>
-                <line
-                  className={styles.baselineLine}
-                  stroke={color}
-                  x1={px}
-                  x2={px}
-                  y1={padTop}
-                  y2={padTop + plotH}
-                />
-                <text
-                  className={styles.statusTag}
-                  fill={color}
-                  x={Math.min(padLeft + plotW - 4, px + 4)}
-                  y={padTop + 11}
-                >
-                  {t.label}
-                </text>
-              </g>
-            );
-          }
-          if (t.y !== undefined) {
-            const py = geom.y1ToPx(t.y);
-            return (
-              <g key={`ty-${idx}`}>
-                <line
-                  className={styles.baselineLine}
-                  stroke={color}
-                  x1={padLeft}
-                  x2={padLeft + plotW}
-                  y1={py}
-                  y2={py}
-                />
-                <text
-                  className={styles.statusTag}
-                  fill={color}
-                  x={padLeft + plotW - 4}
-                  y={py - 4}
-                  textAnchor="end"
-                >
-                  {t.label}
-                </text>
-              </g>
-            );
-          }
-          return null;
-        })}
-
-        {geom.prepared.map((p) => (
-          <g key={p.series.id}>
-            {p.ciBandPoints && (
-              <polygon fill={p.color} fillOpacity="0.14" points={p.ciBandPoints} />
-            )}
-            {p.areaPath && <path d={p.areaPath} fill={`url(#${baseId}-area-${p.idx})`} />}
-            <path
-              d={p.linePath}
-              fill="none"
-              stroke={p.color}
-              strokeDasharray={p.dash}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2.1}
-            />
-            {p.coords.map((c, ptIdx) => {
-              const isActive = activeX !== null && Math.abs(c.point.x - activeX) < 1e-9;
-              if (p.coords.length > 26 && !isActive && ptIdx !== p.coords.length - 1) return null;
+        {ui.showAnnotations &&
+          thresholds.map((t, idx) => {
+            const color = toneColorVar(t.tone ?? "amber");
+            if (t.x !== undefined) {
+              const px = geom.xToPx(t.x);
               return (
-                <g key={`${p.series.id}-${ptIdx}`}>
-                  {renderMarkerGlyph({
-                    shape: p.shape,
-                    cx: c.x,
-                    cy: c.y,
-                    r: isActive ? 4.6 : 2.9,
-                    fill: p.color,
-                  })}
+                <g key={`tx-${idx}`}>
+                  <line
+                    className={styles.baselineLine}
+                    stroke={color}
+                    x1={px}
+                    x2={px}
+                    y1={padTop}
+                    y2={padTop + plotH}
+                  />
+                  <text
+                    className={styles.statusTag}
+                    fill={color}
+                    x={Math.min(padLeft + plotW - 4, px + 4)}
+                    y={padTop + 11}
+                  >
+                    {t.label}
+                  </text>
                 </g>
               );
-            })}
-            {useDirectLabels && p.coords.length > 0 && (
-              <text
-                className={styles.directLabel}
-                fill={p.color}
-                x={Math.min(width - 6, p.coords[p.coords.length - 1].x + 8)}
-                y={(geom.endLabels.get(p.series.id) ?? p.endY) + 3}
-              >
-                {p.series.label}
-              </text>
-            )}
-          </g>
-        ))}
+            }
+            if (t.y !== undefined) {
+              const py = geom.y1ToPx(t.y);
+              return (
+                <g key={`ty-${idx}`}>
+                  <line
+                    className={styles.baselineLine}
+                    stroke={color}
+                    x1={padLeft}
+                    x2={padLeft + plotW}
+                    y1={py}
+                    y2={py}
+                  />
+                  <text
+                    className={styles.statusTag}
+                    fill={color}
+                    x={padLeft + plotW - 4}
+                    y={py - 4}
+                    textAnchor="end"
+                  >
+                    {t.label}
+                  </text>
+                </g>
+              );
+            }
+            return null;
+          })}
+
+        {geom.prepared.map((p) => {
+          const isLit = matchesAnalyticsHighlight(ui.highlightedKey, [p.series.id, p.series.label]);
+          return (
+            <g
+              key={p.series.id}
+              opacity={isLit ? 1 : 0.25}
+              style={{
+                transition: reducedMotion
+                  ? "none"
+                  : "opacity var(--duration-tap) var(--ease-out-expo)",
+              }}
+              onMouseEnter={() => setAnalyticsHighlight(p.series.label)}
+              onMouseLeave={() => setAnalyticsHighlight(null)}
+            >
+              {ui.showCi && p.ciBandPoints && (
+                <polygon fill={p.color} fillOpacity="0.14" points={p.ciBandPoints} />
+              )}
+              {p.areaPath && <path d={p.areaPath} fill={`url(#${baseId}-area-${p.idx})`} />}
+              <path
+                d={p.linePath}
+                fill="none"
+                stroke={p.color}
+                strokeDasharray={p.dash}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2.1}
+              />
+              {p.coords.map((c, ptIdx) => {
+                const isActive = activeX !== null && Math.abs(c.point.x - activeX) < 1e-9;
+                if (p.coords.length > 26 && !isActive && ptIdx !== p.coords.length - 1) return null;
+                return (
+                  <g key={`${p.series.id}-${ptIdx}`}>
+                    {renderMarkerGlyph({
+                      shape: p.shape,
+                      cx: c.x,
+                      cy: c.y,
+                      r: isActive ? 4.6 : 2.9,
+                      fill: p.color,
+                    })}
+                  </g>
+                );
+              })}
+              {useDirectLabels && p.coords.length > 0 && (
+                <text
+                  className={styles.directLabel}
+                  fill={p.color}
+                  x={Math.min(width - 6, p.coords[p.coords.length - 1].x + 8)}
+                  y={(geom.endLabels.get(p.series.id) ?? p.endY) + 3}
+                >
+                  {p.series.label}
+                </text>
+              )}
+            </g>
+          );
+        })}
 
         {activePx !== null && (
           <line
@@ -494,14 +514,27 @@ export function MultiSeriesChart({
 
       {!useDirectLabels && (
         <div className={styles.legendRow} role="list">
-          {geom.prepared.map((p) => (
-            <span key={p.series.id} className={styles.legendItem} role="listitem">
-              <span style={{ color: p.color }}>
-                <SemanticShape kind={toneSemanticKind(p.series.tone)} size={12} />
+          {geom.prepared.map((p) => {
+            const isLit = matchesAnalyticsHighlight(ui.highlightedKey, [
+              p.series.id,
+              p.series.label,
+            ]);
+            return (
+              <span
+                key={p.series.id}
+                className={styles.legendItem}
+                onMouseEnter={() => setAnalyticsHighlight(p.series.label)}
+                onMouseLeave={() => setAnalyticsHighlight(null)}
+                role="listitem"
+                style={{ opacity: isLit ? 1 : 0.35 }}
+              >
+                <span style={{ color: p.color }}>
+                  <SemanticShape kind={toneSemanticKind(p.series.tone)} size={12} />
+                </span>
+                <span>{p.series.label}</span>
               </span>
-              <span>{p.series.label}</span>
-            </span>
-          ))}
+            );
+          })}
         </div>
       )}
 

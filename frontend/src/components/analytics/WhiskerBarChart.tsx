@@ -1,4 +1,9 @@
 import { type KeyboardEvent, useId, useMemo, useRef, useState } from "react";
+import {
+  matchesAnalyticsHighlight,
+  setAnalyticsHighlight,
+  useAnalyticsUi,
+} from "../../features/analytics/analyticsStore";
 import type { WhiskerGroup } from "../../features/analytics/selectors";
 import { useContainerWidth } from "../../lib/useContainerWidth";
 import { useReducedMotion } from "../../lib/useMediaQuery";
@@ -28,6 +33,7 @@ export function WhiskerBarChart({
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const width = useContainerWidth(wrapRef, compact ? 280 : 540);
   const reducedMotion = useReducedMotion();
+  const ui = useAnalyticsUi();
   const uid = useId();
   const [activeFlatIdx, setActiveFlatIdx] = useState<number | null>(null);
 
@@ -113,6 +119,7 @@ export function WhiskerBarChart({
       onKeyDown={handleKeyDown}
       onMouseLeave={() => {
         setActiveFlatIdx(null);
+        setAnalyticsHighlight(null);
       }}
       ref={wrapRef}
       role="group"
@@ -171,7 +178,7 @@ export function WhiskerBarChart({
           );
         })}
 
-        {baseline && (
+        {ui.showAnnotations && baseline && (
           <g>
             <line
               className={styles.baselineLine}
@@ -213,7 +220,11 @@ export function WhiskerBarChart({
                 const cx = bx + barW / 2;
                 const isSelected = activeFlatIdx === flatIndex;
                 const col = toneColorVar(item.tone);
-                const dimmed = activeFlatIdx !== null && !isSelected;
+                const extMatch = matchesAnalyticsHighlight(ui.highlightedKey, [
+                  grp.group,
+                  `${grp.group} (${item.label})`,
+                ]);
+                const dimmed = (activeFlatIdx !== null && !isSelected) || !extMatch;
 
                 return (
                   <g
@@ -221,6 +232,7 @@ export function WhiskerBarChart({
                     key={`${grp.group}-${item.label}`}
                     onMouseEnter={() => {
                       setActiveFlatIdx(flatIndex);
+                      setAnalyticsHighlight(grp.group);
                     }}
                     opacity={dimmed ? 0.4 : 1}
                     style={{
@@ -250,7 +262,7 @@ export function WhiskerBarChart({
                       y={rectY}
                     />
 
-                    {item.ciLow !== undefined && item.ciHigh !== undefined && (
+                    {ui.showCi && item.ciLow !== undefined && item.ciHigh !== undefined && (
                       <g stroke="var(--color-text-primary)" strokeWidth="1.4">
                         <line x1={cx} x2={cx} y1={toY(item.ciHigh)} y2={toY(item.ciLow)} />
                         <line x1={cx - 4} x2={cx + 4} y1={toY(item.ciHigh)} y2={toY(item.ciHigh)} />
@@ -272,7 +284,7 @@ export function WhiskerBarChart({
                       </text>
                     )}
 
-                    {!compact && barW >= 64 && item.statusText && (
+                    {ui.showAnnotations && !compact && barW >= 64 && item.statusText && (
                       <text
                         className={styles.statusTag}
                         fill={col}

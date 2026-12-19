@@ -1,4 +1,9 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  matchesAnalyticsHighlight,
+  setAnalyticsHighlight,
+  useAnalyticsUi,
+} from "../../features/analytics/analyticsStore";
 import type { DumbbellItem } from "../../features/analytics/selectors";
 import { useContainerWidth } from "../../lib/useContainerWidth";
 import { useReducedMotion } from "../../lib/useMediaQuery";
@@ -26,6 +31,7 @@ export function DumbbellChart({
   const wrapRef = useRef<HTMLDivElement>(null);
   const width = useContainerWidth(wrapRef, 560);
   const reducedMotion = useReducedMotion();
+  const ui = useAnalyticsUi();
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
 
   const stackedRows = width < 520;
@@ -141,14 +147,27 @@ export function DumbbellChart({
 
         {geom.rows.map((r) => {
           const isActive = activeIdx === r.idx;
+          const isLit = matchesAnalyticsHighlight(ui.highlightedKey, [r.item.label]);
           const statusColor = r.item.neutral
             ? "var(--color-text-muted)"
             : "var(--color-tier-cache)";
           return (
             <g
               key={`${r.item.label}-${r.idx}`}
-              onMouseEnter={() => setActiveIdx(r.idx)}
-              onMouseLeave={() => setActiveIdx((prev) => (prev === r.idx ? null : prev))}
+              opacity={isLit ? 1 : 0.28}
+              style={{
+                transition: reducedMotion
+                  ? "none"
+                  : "opacity var(--duration-tap) var(--ease-out-expo)",
+              }}
+              onMouseEnter={() => {
+                setActiveIdx(r.idx);
+                setAnalyticsHighlight(r.item.label);
+              }}
+              onMouseLeave={() => {
+                setActiveIdx((prev) => (prev === r.idx ? null : prev));
+                setAnalyticsHighlight(null);
+              }}
             >
               {isActive && (
                 <rect
