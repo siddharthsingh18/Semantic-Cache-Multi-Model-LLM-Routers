@@ -108,6 +108,7 @@ export function AnalyticsPage() {
     <div className={styles.page}>
       <div
         aria-live="polite"
+        data-testid="analytics-tab-live-region"
         role="status"
         style={{
           position: "absolute",
