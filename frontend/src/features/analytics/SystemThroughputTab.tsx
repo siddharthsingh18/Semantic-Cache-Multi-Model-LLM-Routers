@@ -9,7 +9,7 @@ import {
 } from "../../components/analytics";
 import { useBenchmarks } from "../../lib/routeQueries";
 import styles from "./AnalyticsPage.module.css";
-import { AnalyticsHeroCard, FilterChipsRow } from "./AnalyticsShared";
+import { AnalyticsHeroCard, DeferredBelowFold, FilterChipsRow } from "./AnalyticsShared";
 import { markAnalyticsTabSeen } from "./analyticsStore";
 import { selectSystemTabData, type SystemTransportFilter } from "./systemSelectors";
 
@@ -193,192 +193,196 @@ export function SystemThroughputTab() {
         </div>
       </div>
 
-      <section aria-labelledby="sim-section-heading" className={styles.tabPanel}>
-        <div className={styles.sectionDivider}>
-          <div>
-            <h2 className={styles.sectionHeading} id="sim-section-heading">
-              Simulated Evaluation Suite
-            </h2>
-            <p className={styles.pageSubtitle}>
-              Synthetic 3,000-request Zipf SaaS replay and synthetic router training runs — never
-              mixed with live or public-data measurements.
-            </p>
-          </div>
-          <Badge tone="warning">Simulated</Badge>
-        </div>
-
-        <div className={styles.bentoGrid}>
-          <div className={styles.span6}>
-            <ChartCard
-              badge="Simulated"
-              csv={{
-                filename: "sim-warmup.csv",
-                headers: ["Requests n", "Hit rate %"],
-                rows: view.warmupSeries.flatMap((s) => s.points.map((p) => [p.x, p.y.toFixed(2)])),
-              }}
-              empty={view.warmupSeries.length === 0}
-              error={simError}
-              footnote={view.simMeta.footnote}
-              howToRead="Cumulative semantic cache hit rate across simulated request counts on a log X axis, annotated at 100, 1k, and 3k requests."
-              loading={isLoading}
-              n={view.simMeta.n}
-              onRetry={() => void benchmarks.refetch()}
-              tabId="system"
-              takeaway={view.simMeta.takeaway}
-              title="Cache warm-up curve (simulated)"
-              updatedAt={view.simMeta.updatedAt}
-            >
-              <MultiSeriesChart
-                ariaLabel="Simulated cache warmup hit rate curve"
-                series={view.warmupSeries}
-                thresholds={view.warmupMarkers}
-                xFormat={(v) => `${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)}`}
-                xLabel="Requests processed (log scale)"
-                xScale="log"
-                yFormat={(v) => `${v.toFixed(0)}%`}
-                yLabel="Hit rate (%)"
-              />
-            </ChartCard>
+      <DeferredBelowFold>
+        <section aria-labelledby="sim-section-heading" className={styles.tabPanel}>
+          <div className={styles.sectionDivider}>
+            <div>
+              <h2 className={styles.sectionHeading} id="sim-section-heading">
+                Simulated Evaluation Suite
+              </h2>
+              <p className={styles.pageSubtitle}>
+                Synthetic 3,000-request Zipf SaaS replay and synthetic router training runs — never
+                mixed with live or public-data measurements.
+              </p>
+            </div>
+            <Badge tone="warning">Simulated</Badge>
           </div>
 
-          <div className={styles.span6}>
-            <ChartCard
-              badge="Simulated"
-              empty={view.cacheSweepHitSeries.length === 0}
-              error={simError}
-              footnote={view.simMeta.footnote}
-              howToRead="Linked simulated threshold sweep showing hit rate (left) vs wrong cache hits (right) with slot guard enabled vs disabled."
-              loading={isLoading}
-              n={view.simMeta.n}
-              onRetry={() => void benchmarks.refetch()}
-              tabId="system"
-              title="Simulated threshold sweep (hit % vs wrong hits)"
-              updatedAt={view.simMeta.updatedAt}
-            >
-              <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-                <MultiSeriesChart
-                  ariaLabel="Simulated threshold sweep hit rate"
-                  height={210}
-                  series={view.cacheSweepHitSeries}
-                  xFormat={(v) => v.toFixed(2)}
-                  xLabel="Similarity threshold"
-                  yFormat={(v) => `${v.toFixed(0)}%`}
-                  yLabel="Hit rate %"
-                />
-                <MultiSeriesChart
-                  ariaLabel="Simulated threshold sweep wrong hits"
-                  height={210}
-                  series={view.cacheSweepWrongSeries}
-                  xFormat={(v) => v.toFixed(2)}
-                  xLabel="Similarity threshold"
-                  yFormat={(v) => `${v.toFixed(0)}`}
-                  yLabel="Wrong hits"
-                />
-              </div>
-            </ChartCard>
-          </div>
-
-          <div className={styles.span6}>
-            <ChartCard
-              badge="Simulated"
-              empty={view.strategyCostGroups.length === 0}
-              error={simError}
-              footnote={view.simMeta.footnote}
-              howToRead="10-seed mean and [min, max] range bands of simulated cost per 1k requests across all 6 strategies."
-              loading={isLoading}
-              n={view.simMeta.n}
-              onRetry={() => void benchmarks.refetch()}
-              tabId="system"
-              title="6 Strategies — Cost $/1k (10-seed range)"
-              updatedAt={view.simMeta.updatedAt}
-            >
-              <WhiskerBarChart
-                ariaLabel="6-strategy simulated cost with 10-seed min-max whiskers"
-                groups={view.strategyCostGroups}
-                yUnit="$/1k"
-              />
-            </ChartCard>
-          </div>
-
-          <div className={styles.span6}>
-            <ChartCard
-              badge="Simulated"
-              empty={view.strategyAccGroups.length === 0}
-              error={simError}
-              footnote={view.simMeta.footnote}
-              howToRead="10-seed mean and [min, max] range bands of simulated answer accuracy across the 6 routing/caching strategies."
-              loading={isLoading}
-              n={view.simMeta.n}
-              onRetry={() => void benchmarks.refetch()}
-              tabId="system"
-              title="6 Strategies — Accuracy % (10-seed range)"
-              updatedAt={view.simMeta.updatedAt}
-            >
-              <WhiskerBarChart
-                ariaLabel="6-strategy simulated accuracy with 10-seed min-max whiskers"
-                groups={view.strategyAccGroups}
-                yDomain={[0, 100]}
-                yUnit="%"
-              />
-            </ChartCard>
-          </div>
-
-          <div className={styles.span12}>
-            <ChartCard
-              badge="Simulated"
-              empty={view.trainingValAccSeries.length === 0}
-              error={simError}
-              footnote={
-                view.trainingChosen
-                  ? `models/training.json · chosen model: ${view.trainingChosen}`
-                  : "models/training.json"
-              }
-              howToRead="Epoch-by-epoch validation accuracy, training cross-entropy loss, and held-out val-vs-test split check on synthetic SaaS difficulty prompts."
-              loading={isLoading}
-              n={benchmarks.data?.sources.router_training.n ?? null}
-              onRetry={() => void benchmarks.refetch()}
-              tabId="system"
-              title="Router training history (synthetic SaaS prompts)"
-              updatedAt={view.simMeta.updatedAt}
-            >
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(17rem, 1fr))",
-                  gap: "var(--space-4)",
+          <div className={styles.bentoGrid}>
+            <div className={styles.span6}>
+              <ChartCard
+                badge="Simulated"
+                csv={{
+                  filename: "sim-warmup.csv",
+                  headers: ["Requests n", "Hit rate %"],
+                  rows: view.warmupSeries.flatMap((s) =>
+                    s.points.map((p) => [p.x, p.y.toFixed(2)]),
+                  ),
                 }}
+                empty={view.warmupSeries.length === 0}
+                error={simError}
+                footnote={view.simMeta.footnote}
+                howToRead="Cumulative semantic cache hit rate across simulated request counts on a log X axis, annotated at 100, 1k, and 3k requests."
+                loading={isLoading}
+                n={view.simMeta.n}
+                onRetry={() => void benchmarks.refetch()}
+                tabId="system"
+                takeaway={view.simMeta.takeaway}
+                title="Cache warm-up curve (simulated)"
+                updatedAt={view.simMeta.updatedAt}
               >
                 <MultiSeriesChart
-                  ariaLabel="Router validation accuracy over training epochs"
-                  height={240}
-                  series={view.trainingValAccSeries}
-                  xFormat={(v) => `ep ${v.toFixed(0)}`}
-                  xLabel="Epoch"
+                  ariaLabel="Simulated cache warmup hit rate curve"
+                  series={view.warmupSeries}
+                  thresholds={view.warmupMarkers}
+                  xFormat={(v) => `${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)}`}
+                  xLabel="Requests processed (log scale)"
+                  xScale="log"
                   yFormat={(v) => `${v.toFixed(0)}%`}
-                  yLabel="Val accuracy %"
+                  yLabel="Hit rate (%)"
                 />
-                <MultiSeriesChart
-                  ariaLabel="Router training loss over epochs"
-                  height={240}
-                  series={view.trainingLossSeries}
-                  xFormat={(v) => `ep ${v.toFixed(0)}`}
-                  xLabel="Epoch"
-                  yFormat={(v) => v.toFixed(2)}
-                  yLabel="Loss"
+              </ChartCard>
+            </div>
+
+            <div className={styles.span6}>
+              <ChartCard
+                badge="Simulated"
+                empty={view.cacheSweepHitSeries.length === 0}
+                error={simError}
+                footnote={view.simMeta.footnote}
+                howToRead="Linked simulated threshold sweep showing hit rate (left) vs wrong cache hits (right) with slot guard enabled vs disabled."
+                loading={isLoading}
+                n={view.simMeta.n}
+                onRetry={() => void benchmarks.refetch()}
+                tabId="system"
+                title="Simulated threshold sweep (hit % vs wrong hits)"
+                updatedAt={view.simMeta.updatedAt}
+              >
+                <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+                  <MultiSeriesChart
+                    ariaLabel="Simulated threshold sweep hit rate"
+                    height={210}
+                    series={view.cacheSweepHitSeries}
+                    xFormat={(v) => v.toFixed(2)}
+                    xLabel="Similarity threshold"
+                    yFormat={(v) => `${v.toFixed(0)}%`}
+                    yLabel="Hit rate %"
+                  />
+                  <MultiSeriesChart
+                    ariaLabel="Simulated threshold sweep wrong hits"
+                    height={210}
+                    series={view.cacheSweepWrongSeries}
+                    xFormat={(v) => v.toFixed(2)}
+                    xLabel="Similarity threshold"
+                    yFormat={(v) => `${v.toFixed(0)}`}
+                    yLabel="Wrong hits"
+                  />
+                </div>
+              </ChartCard>
+            </div>
+
+            <div className={styles.span6}>
+              <ChartCard
+                badge="Simulated"
+                empty={view.strategyCostGroups.length === 0}
+                error={simError}
+                footnote={view.simMeta.footnote}
+                howToRead="10-seed mean and [min, max] range bands of simulated cost per 1k requests across all 6 strategies."
+                loading={isLoading}
+                n={view.simMeta.n}
+                onRetry={() => void benchmarks.refetch()}
+                tabId="system"
+                title="6 Strategies — Cost $/1k (10-seed range)"
+                updatedAt={view.simMeta.updatedAt}
+              >
+                <WhiskerBarChart
+                  ariaLabel="6-strategy simulated cost with 10-seed min-max whiskers"
+                  groups={view.strategyCostGroups}
+                  yUnit="$/1k"
                 />
-              </div>
-              {view.trainingValTestDumbbells.length > 0 && (
-                <DumbbellChart
-                  ariaLabel="Validation vs held-out synthetic test accuracy"
-                  items={view.trainingValTestDumbbells}
-                  valueFormat={(v) => `${v.toFixed(1)}%`}
-                  xLabel="Accuracy (%)"
+              </ChartCard>
+            </div>
+
+            <div className={styles.span6}>
+              <ChartCard
+                badge="Simulated"
+                empty={view.strategyAccGroups.length === 0}
+                error={simError}
+                footnote={view.simMeta.footnote}
+                howToRead="10-seed mean and [min, max] range bands of simulated answer accuracy across the 6 routing/caching strategies."
+                loading={isLoading}
+                n={view.simMeta.n}
+                onRetry={() => void benchmarks.refetch()}
+                tabId="system"
+                title="6 Strategies — Accuracy % (10-seed range)"
+                updatedAt={view.simMeta.updatedAt}
+              >
+                <WhiskerBarChart
+                  ariaLabel="6-strategy simulated accuracy with 10-seed min-max whiskers"
+                  groups={view.strategyAccGroups}
+                  yDomain={[0, 100]}
+                  yUnit="%"
                 />
-              )}
-            </ChartCard>
+              </ChartCard>
+            </div>
+
+            <div className={styles.span12}>
+              <ChartCard
+                badge="Simulated"
+                empty={view.trainingValAccSeries.length === 0}
+                error={simError}
+                footnote={
+                  view.trainingChosen
+                    ? `models/training.json · chosen model: ${view.trainingChosen}`
+                    : "models/training.json"
+                }
+                howToRead="Epoch-by-epoch validation accuracy, training cross-entropy loss, and held-out val-vs-test split check on synthetic SaaS difficulty prompts."
+                loading={isLoading}
+                n={benchmarks.data?.sources.router_training.n ?? null}
+                onRetry={() => void benchmarks.refetch()}
+                tabId="system"
+                title="Router training history (synthetic SaaS prompts)"
+                updatedAt={view.simMeta.updatedAt}
+              >
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(17rem, 1fr))",
+                    gap: "var(--space-4)",
+                  }}
+                >
+                  <MultiSeriesChart
+                    ariaLabel="Router validation accuracy over training epochs"
+                    height={240}
+                    series={view.trainingValAccSeries}
+                    xFormat={(v) => `ep ${v.toFixed(0)}`}
+                    xLabel="Epoch"
+                    yFormat={(v) => `${v.toFixed(0)}%`}
+                    yLabel="Val accuracy %"
+                  />
+                  <MultiSeriesChart
+                    ariaLabel="Router training loss over epochs"
+                    height={240}
+                    series={view.trainingLossSeries}
+                    xFormat={(v) => `ep ${v.toFixed(0)}`}
+                    xLabel="Epoch"
+                    yFormat={(v) => v.toFixed(2)}
+                    yLabel="Loss"
+                  />
+                </div>
+                {view.trainingValTestDumbbells.length > 0 && (
+                  <DumbbellChart
+                    ariaLabel="Validation vs held-out synthetic test accuracy"
+                    items={view.trainingValTestDumbbells}
+                    valueFormat={(v) => `${v.toFixed(1)}%`}
+                    xLabel="Accuracy (%)"
+                  />
+                )}
+              </ChartCard>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </DeferredBelowFold>
     </div>
   );
 }

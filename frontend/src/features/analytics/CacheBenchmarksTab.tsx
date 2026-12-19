@@ -10,7 +10,12 @@ import {
 } from "../../components/analytics";
 import { useBenchmarks } from "../../lib/routeQueries";
 import styles from "./AnalyticsPage.module.css";
-import { AnalyticsHeroCard, ComparePanel, FilterChipsRow } from "./AnalyticsShared";
+import {
+  AnalyticsHeroCard,
+  ComparePanel,
+  DeferredBelowFold,
+  FilterChipsRow,
+} from "./AnalyticsShared";
 import { markAnalyticsTabSeen } from "./analyticsStore";
 import { selectCacheTabData } from "./cacheSelectors";
 
@@ -106,7 +111,7 @@ export function CacheBenchmarksTab() {
   const sourceWarning = benchmarks.data?.sources.embedder_pairs.error;
   const srcError = benchmarks.error ?? (sourceWarning ? new Error(sourceWarning) : null);
   const isLoading = benchmarks.isLoading && !benchmarks.data;
-  const bestHero = view.bestAtTarget ?? view.allOptions[0] ?? null;
+  const bestHero = view.bestAtTarget ?? view.bestOverall ?? null;
 
   return (
     <div className={styles.tabPanel}>
@@ -246,117 +251,121 @@ export function CacheBenchmarksTab() {
             />
           </ChartCard>
         </div>
-
-        <div className={styles.span6}>
-          <ChartCard
-            badge={view.meta.badge}
-            csv={{
-              filename: "guard-waterfall.csv",
-              headers: ["Stage", "Kind", "Delta / Count"],
-              rows: view.guardWaterfall.map((s) => [s.label, s.kind, s.delta]),
-            }}
-            empty={view.guardWaterfall.length === 0}
-            emptyDescription="Waterfall requires no_guard and stage1+stage2 runs."
-            error={srcError}
-            howToRead="Follows wrong cache hits from unguarded semantic match through deterministic Stage 1 slot rules and Stage 2 verification."
-            loading={isLoading}
-            n={view.meta.n}
-            onRetry={() => void benchmarks.refetch()}
-            tabId="cache"
-            takeaway={
-              view.guardWaterfall.length >= 4
-                ? `On ${view.waterfallEmbedder ?? "best embedder"}, wrong hits drop from ${String(view.guardWaterfall[0].delta)} to ${String(view.guardWaterfall[3].delta)} across guard stages.`
-                : null
-            }
-            title={`Wrong-hit reduction (${view.waterfallEmbedder ?? "best"})`}
-            updatedAt={view.meta.updatedAt}
-          >
-            <WaterfallChart
-              ariaLabel="Wrong cache hits eliminated per guard stage"
-              steps={view.guardWaterfall}
-              valueFormat={(v) => String(Math.round(v))}
-              yLabel="Wrong hits"
-            />
-          </ChartCard>
-        </div>
-
-        <div className={styles.span6}>
-          <ChartCard
-            badge={view.meta.badge}
-            csv={{
-              filename: "cache-frontier.csv",
-              headers: ["Configuration", "p50 ms", "F1 %", "Note"],
-              rows: view.frontierPoints.map((p) => [p.label, p.x, p.y.toFixed(2), p.note ?? ""]),
-            }}
-            empty={view.frontierPoints.length === 0}
-            emptyDescription="Latency measurements unavailable."
-            error={srcError}
-            howToRead="Log median query latency (x) vs F1 score (y); bubble size scales with paraphrase recall and dashed line joins the Pareto frontier."
-            loading={isLoading}
-            n={view.meta.n}
-            onRetry={() => void benchmarks.refetch()}
-            tabId="cache"
-            takeaway={`${String(view.paretoFrontier.length)} configuration(s) sit on the latency–F1 Pareto frontier.`}
-            title="Latency vs F1 frontier (size = recall)"
-            updatedAt={view.meta.updatedAt}
-          >
-            <ScatterFrontier
-              ariaLabel="Cache embedder latency vs F1 Pareto frontier"
-              frontier={view.paretoFrontier}
-              points={view.frontierPoints}
-              xFormat={(v) => `${v.toFixed(1)} ms`}
-              xLabel="p50 latency (ms, log scale)"
-              xScale="log"
-              yFormat={(v) => `${v.toFixed(1)}%`}
-              yLabel="F1 score (%)"
-            />
-          </ChartCard>
-        </div>
-
-        <div className={styles.span6}>
-          <ChartCard
-            badge={view.meta.badge}
-            empty={view.p95Dumbbells.length === 0}
-            error={srcError}
-            howToRead="Shows p95 tail latency change between unguarded cosine lookup and full two-stage guard verification."
-            loading={isLoading}
-            n={view.meta.n}
-            onRetry={() => void benchmarks.refetch()}
-            tabId="cache"
-            title="Guard tail latency impact (p95 ms)"
-            updatedAt={view.meta.updatedAt}
-          >
-            <DumbbellChart
-              ariaLabel="p95 latency impact from two-stage guard"
-              items={view.p95Dumbbells}
-              valueFormat={(v) => `${v.toFixed(1)}`}
-              xLabel="p95 latency (ms)"
-            />
-          </ChartCard>
-        </div>
-
-        <div className={styles.span6}>
-          <ChartCard
-            badge={view.meta.badge}
-            empty={view.greyZoneBars.length === 0}
-            error={srcError}
-            footnote={view.meta.footnote}
-            howToRead="Share of held-out queries falling in the grey zone [threshold, threshold + 0.25] requiring Stage 2 verification."
-            loading={isLoading}
-            n={view.meta.n}
-            onRetry={() => void benchmarks.refetch()}
-            tabId="cache"
-            title="Grey-zone trigger rate (%)"
-            updatedAt={view.meta.updatedAt}
-          >
-            <WhiskerBarChart
-              ariaLabel="Grey-zone verification rate per embedder"
-              groups={view.greyZoneBars}
-              yUnit="%"
-            />
-          </ChartCard>
-        </div>
       </div>
+
+      <DeferredBelowFold>
+        <div className={styles.bentoGrid}>
+          <div className={styles.span6}>
+            <ChartCard
+              badge={view.meta.badge}
+              csv={{
+                filename: "guard-waterfall.csv",
+                headers: ["Stage", "Kind", "Delta / Count"],
+                rows: view.guardWaterfall.map((s) => [s.label, s.kind, s.delta]),
+              }}
+              empty={view.guardWaterfall.length === 0}
+              emptyDescription="Waterfall requires no_guard and stage1+stage2 runs."
+              error={srcError}
+              howToRead="Follows wrong cache hits from unguarded semantic match through deterministic Stage 1 slot rules and Stage 2 verification."
+              loading={isLoading}
+              n={view.meta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="cache"
+              takeaway={
+                view.guardWaterfall.length >= 4
+                  ? `On ${view.waterfallEmbedder ?? "best embedder"}, wrong hits drop from ${String(view.guardWaterfall[0].delta)} to ${String(view.guardWaterfall[3].delta)} across guard stages.`
+                  : null
+              }
+              title={`Wrong-hit reduction (${view.waterfallEmbedder ?? "best"})`}
+              updatedAt={view.meta.updatedAt}
+            >
+              <WaterfallChart
+                ariaLabel="Wrong cache hits eliminated per guard stage"
+                steps={view.guardWaterfall}
+                valueFormat={(v) => String(Math.round(v))}
+                yLabel="Wrong hits"
+              />
+            </ChartCard>
+          </div>
+
+          <div className={styles.span6}>
+            <ChartCard
+              badge={view.meta.badge}
+              csv={{
+                filename: "cache-frontier.csv",
+                headers: ["Configuration", "p50 ms", "F1 %", "Note"],
+                rows: view.frontierPoints.map((p) => [p.label, p.x, p.y.toFixed(2), p.note ?? ""]),
+              }}
+              empty={view.frontierPoints.length === 0}
+              emptyDescription="Latency measurements unavailable."
+              error={srcError}
+              howToRead="Log median query latency (x) vs F1 score (y); bubble size scales with paraphrase recall and dashed line joins the Pareto frontier."
+              loading={isLoading}
+              n={view.meta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="cache"
+              takeaway={`${String(view.paretoFrontier.length)} configuration(s) sit on the latency–F1 Pareto frontier.`}
+              title="Latency vs F1 frontier (size = recall)"
+              updatedAt={view.meta.updatedAt}
+            >
+              <ScatterFrontier
+                ariaLabel="Cache embedder latency vs F1 Pareto frontier"
+                frontier={view.paretoFrontier}
+                points={view.frontierPoints}
+                xFormat={(v) => `${v.toFixed(1)} ms`}
+                xLabel="p50 latency (ms, log scale)"
+                xScale="log"
+                yFormat={(v) => `${v.toFixed(1)}%`}
+                yLabel="F1 score (%)"
+              />
+            </ChartCard>
+          </div>
+
+          <div className={styles.span6}>
+            <ChartCard
+              badge={view.meta.badge}
+              empty={view.p95Dumbbells.length === 0}
+              error={srcError}
+              howToRead="Shows p95 tail latency change between unguarded cosine lookup and full two-stage guard verification."
+              loading={isLoading}
+              n={view.meta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="cache"
+              title="Guard tail latency impact (p95 ms)"
+              updatedAt={view.meta.updatedAt}
+            >
+              <DumbbellChart
+                ariaLabel="p95 latency impact from two-stage guard"
+                items={view.p95Dumbbells}
+                valueFormat={(v) => `${v.toFixed(1)}`}
+                xLabel="p95 latency (ms)"
+              />
+            </ChartCard>
+          </div>
+
+          <div className={styles.span6}>
+            <ChartCard
+              badge={view.meta.badge}
+              empty={view.greyZoneBars.length === 0}
+              error={srcError}
+              footnote={view.meta.footnote}
+              howToRead="Share of held-out queries falling in the grey zone [threshold, threshold + 0.25] requiring Stage 2 verification."
+              loading={isLoading}
+              n={view.meta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="cache"
+              title="Grey-zone trigger rate (%)"
+              updatedAt={view.meta.updatedAt}
+            >
+              <WhiskerBarChart
+                ariaLabel="Grey-zone verification rate per embedder"
+                groups={view.greyZoneBars}
+                yUnit="%"
+              />
+            </ChartCard>
+          </div>
+        </div>
+      </DeferredBelowFold>
     </div>
   );
 }

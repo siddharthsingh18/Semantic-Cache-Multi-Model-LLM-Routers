@@ -12,7 +12,12 @@ import {
 } from "../../components/analytics";
 import { useBenchmarks } from "../../lib/routeQueries";
 import styles from "./AnalyticsPage.module.css";
-import { AnalyticsHeroCard, ComparePanel, FilterChipsRow } from "./AnalyticsShared";
+import {
+  AnalyticsHeroCard,
+  ComparePanel,
+  DeferredBelowFold,
+  FilterChipsRow,
+} from "./AnalyticsShared";
 import { markAnalyticsTabSeen } from "./analyticsStore";
 import { selectRouterTabData } from "./routerSelectors";
 
@@ -130,7 +135,7 @@ export function RouterBenchmarksTab() {
         badge={view.meta.badge}
         headline={view.meta.takeaway}
         label="Public QA router benchmark (GSM8K · MMLU · CSQA · ARC)"
-        metric={anyBeats ? "Beats random" : "Parity / Noise"}
+        metric={anyBeats ? "Beats random" : "No CI win"}
         n={view.meta.n}
         sparkTone="neutral"
         tint="neutral"
@@ -206,7 +211,11 @@ export function RouterBenchmarksTab() {
             n={view.meta.n}
             onRetry={() => void benchmarks.refetch()}
             tabId="router"
-            takeaway={view.meta.takeaway}
+            takeaway={
+              view.paretoQuadrant
+                ? `Upper-left shaded quadrant marks outcomes strictly cheaper & more accurate than matched random ($${view.paretoQuadrant.x.toFixed(2)}/1k, ${view.paretoQuadrant.y.toFixed(1)}%).`
+                : null
+            }
             title="Cost vs accuracy Pareto frontier (with random baselines)"
             updatedAt={view.meta.updatedAt}
           >
@@ -267,186 +276,190 @@ export function RouterBenchmarksTab() {
             />
           </ChartCard>
         </div>
-
-        <div className={styles.span6}>
-          <ChartCard
-            badge={view.meta.badge}
-            csv={{
-              filename: "router-cascade-comparison.csv",
-              headers: ["Router", "Single acc %", "Cascade acc %", "Single $/1k", "Cascade $/1k"],
-              rows: view.cascadeAccDumbbells.map((acc, idx) => [
-                acc.label,
-                acc.before.toFixed(2),
-                acc.after.toFixed(2),
-                view.cascadeCostDumbbells[idx]?.before.toFixed(3) ?? "",
-                view.cascadeCostDumbbells[idx]?.after.toFixed(3) ?? "",
-              ]),
-            }}
-            empty={view.cascadeAccDumbbells.length === 0}
-            error={srcError}
-            howToRead="Compares single-shot routing against speculative escalation cascades tuned on validation data."
-            loading={isLoading}
-            n={view.meta.n}
-            onRetry={() => void benchmarks.refetch()}
-            tabId="router"
-            takeaway={
-              view.cascadeAccDumbbells.some((d) => !d.neutral)
-                ? "Cascade improves held-out accuracy for at least one model."
-                : "Cascade drops accuracy relative to single-shot (disabled by default in config)."
-            }
-            title="Single-shot vs cascade escalation"
-            updatedAt={view.meta.updatedAt}
-          >
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-              <DumbbellChart
-                ariaLabel="Single-shot vs cascade accuracy"
-                items={view.cascadeAccDumbbells}
-                valueFormat={(v) => `${v.toFixed(1)}%`}
-                xLabel="Accuracy (%)"
-              />
-              {view.cascadeCostDumbbells.length > 0 && (
-                <DumbbellChart
-                  ariaLabel="Single-shot vs cascade cost per 1k requests"
-                  items={view.cascadeCostDumbbells}
-                  valueFormat={(v) => `$${v.toFixed(2)}`}
-                  xLabel="Cost per 1k ($)"
-                />
-              )}
-            </div>
-          </ChartCard>
-        </div>
-
-        <div className={styles.span6}>
-          <ChartCard
-            badge={view.meta.badge}
-            csv={{
-              filename: "router-threshold-accuracy.csv",
-              headers: ["Router", "Threshold", "Accuracy %"],
-              rows: view.sweepAccuracySeries.flatMap((s) =>
-                s.points.map((p) => [s.label, p.x, p.y.toFixed(2)]),
-              ),
-            }}
-            empty={view.sweepAccuracySeries.length === 0}
-            error={srcError}
-            howToRead="Accuracy across probability thresholds τ with validation-chosen thresholds vertical and matched random dashed."
-            loading={isLoading}
-            n={view.meta.n}
-            onRetry={() => void benchmarks.refetch()}
-            tabId="router"
-            title="Threshold sweep — accuracy (%)"
-            updatedAt={view.meta.updatedAt}
-          >
-            <MultiSeriesChart
-              ariaLabel="Router accuracy across probability thresholds"
-              series={view.sweepAccuracySeries}
-              thresholds={view.sweepThresholds}
-              xFormat={(v) => v.toFixed(2)}
-              xLabel="P(hard) threshold τ"
-              yFormat={(v) => `${v.toFixed(1)}%`}
-              yLabel="Accuracy (%)"
-            />
-          </ChartCard>
-        </div>
-
-        <div className={styles.span6}>
-          <ChartCard
-            badge={view.meta.badge}
-            csv={{
-              filename: "router-threshold-cost.csv",
-              headers: ["Router", "Threshold", "Cost $/1k"],
-              rows: view.sweepCostSeries.flatMap((s) =>
-                s.points.map((p) => [s.label, p.x, p.y.toFixed(4)]),
-              ),
-            }}
-            empty={view.sweepCostSeries.length === 0}
-            error={srcError}
-            howToRead="Cost per 1k requests across routing thresholds τ."
-            loading={isLoading}
-            n={view.meta.n}
-            onRetry={() => void benchmarks.refetch()}
-            tabId="router"
-            title="Threshold sweep — cost ($/1k)"
-            updatedAt={view.meta.updatedAt}
-          >
-            <MultiSeriesChart
-              ariaLabel="Router cost per 1k requests across probability thresholds"
-              series={view.sweepCostSeries}
-              thresholds={view.sweepThresholds.filter((t) => t.x !== undefined)}
-              xFormat={(v) => v.toFixed(2)}
-              xLabel="P(hard) threshold τ"
-              yFormat={(v) => `$${v.toFixed(2)}`}
-              yLabel="Cost per 1k ($)"
-            />
-          </ChartCard>
-        </div>
-
-        <div className={styles.span12}>
-          <ChartCard
-            badge={view.meta.badge}
-            empty={view.perSourceSmallMultiples.length === 0}
-            error={srcError}
-            footnote={view.meta.footnote}
-            howToRead="Held-out accuracy broken out by source benchmark (n=100 per source in default eval) on shared Y axes."
-            loading={isLoading}
-            n={view.meta.n}
-            onRetry={() => void benchmarks.refetch()}
-            tabId="router"
-            title="Per-benchmark accuracy (shared Y scale)"
-            updatedAt={view.meta.updatedAt}
-          >
-            <SmallMultiples
-              ariaLabel="Accuracy across public QA sources"
-              panels={view.perSourceSmallMultiples}
-              yDomain={[0, 100]}
-              yUnit="%"
-            />
-          </ChartCard>
-        </div>
-
-        <div className={styles.span6}>
-          <ChartCard
-            badge={view.meta.badge}
-            empty={view.calibrationBrierGroups.length === 0}
-            error={srcError}
-            howToRead="Out-of-fold 5-fold CV Brier score across none, Platt sigmoid, and isotonic calibration (lower is better calibrated)."
-            loading={isLoading}
-            n={benchmarks.data?.sources.public_router.data?.splits?.val ?? view.meta.n}
-            onRetry={() => void benchmarks.refetch()}
-            tabId="router"
-            takeaway={view.overfitNotes[0] ?? null}
-            title="Calibration CV — Brier score (lower better)"
-            updatedAt={view.meta.updatedAt}
-          >
-            <WhiskerBarChart
-              ariaLabel="Calibration cross-validation Brier scores"
-              groups={view.calibrationBrierGroups}
-              yUnit="Brier"
-            />
-          </ChartCard>
-        </div>
-
-        <div className={styles.span6}>
-          <ChartCard
-            badge={view.meta.badge}
-            empty={view.calibrationLogLossGroups.length === 0}
-            error={srcError}
-            howToRead="Out-of-fold CV log loss across calibrators. Isotonic calibrators whose in-fold vs out-of-fold gap diverges are rejected automatically."
-            loading={isLoading}
-            n={benchmarks.data?.sources.public_router.data?.splits?.val ?? view.meta.n}
-            onRetry={() => void benchmarks.refetch()}
-            tabId="router"
-            takeaway={view.overfitNotes[1] ?? view.overfitNotes[0] ?? null}
-            title="Calibration CV — log loss & overfit guard"
-            updatedAt={view.meta.updatedAt}
-          >
-            <WhiskerBarChart
-              ariaLabel="Calibration cross-validation log loss"
-              groups={view.calibrationLogLossGroups}
-              yUnit="Log loss"
-            />
-          </ChartCard>
-        </div>
       </div>
+
+      <DeferredBelowFold>
+        <div className={styles.bentoGrid}>
+          <div className={styles.span6}>
+            <ChartCard
+              badge={view.meta.badge}
+              csv={{
+                filename: "router-cascade-comparison.csv",
+                headers: ["Router", "Single acc %", "Cascade acc %", "Single $/1k", "Cascade $/1k"],
+                rows: view.cascadeAccDumbbells.map((acc, idx) => [
+                  acc.label,
+                  acc.before.toFixed(2),
+                  acc.after.toFixed(2),
+                  view.cascadeCostDumbbells[idx]?.before.toFixed(3) ?? "",
+                  view.cascadeCostDumbbells[idx]?.after.toFixed(3) ?? "",
+                ]),
+              }}
+              empty={view.cascadeAccDumbbells.length === 0}
+              error={srcError}
+              howToRead="Compares single-shot routing against speculative escalation cascades tuned on validation data."
+              loading={isLoading}
+              n={view.meta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="router"
+              takeaway={
+                view.cascadeAccDumbbells.some((d) => !d.neutral)
+                  ? "Cascade improves held-out accuracy for at least one model."
+                  : "Cascade drops accuracy relative to single-shot (disabled by default in config)."
+              }
+              title="Single-shot vs cascade escalation"
+              updatedAt={view.meta.updatedAt}
+            >
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+                <DumbbellChart
+                  ariaLabel="Single-shot vs cascade accuracy"
+                  items={view.cascadeAccDumbbells}
+                  valueFormat={(v) => `${v.toFixed(1)}%`}
+                  xLabel="Accuracy (%)"
+                />
+                {view.cascadeCostDumbbells.length > 0 && (
+                  <DumbbellChart
+                    ariaLabel="Single-shot vs cascade cost per 1k requests"
+                    items={view.cascadeCostDumbbells}
+                    valueFormat={(v) => `$${v.toFixed(2)}`}
+                    xLabel="Cost per 1k ($)"
+                  />
+                )}
+              </div>
+            </ChartCard>
+          </div>
+
+          <div className={styles.span6}>
+            <ChartCard
+              badge={view.meta.badge}
+              csv={{
+                filename: "router-threshold-accuracy.csv",
+                headers: ["Router", "Threshold", "Accuracy %"],
+                rows: view.sweepAccuracySeries.flatMap((s) =>
+                  s.points.map((p) => [s.label, p.x, p.y.toFixed(2)]),
+                ),
+              }}
+              empty={view.sweepAccuracySeries.length === 0}
+              error={srcError}
+              howToRead="Accuracy across probability thresholds τ with validation-chosen thresholds vertical and matched random dashed."
+              loading={isLoading}
+              n={view.meta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="router"
+              title="Threshold sweep — accuracy (%)"
+              updatedAt={view.meta.updatedAt}
+            >
+              <MultiSeriesChart
+                ariaLabel="Router accuracy across probability thresholds"
+                series={view.sweepAccuracySeries}
+                thresholds={view.sweepThresholds}
+                xFormat={(v) => v.toFixed(2)}
+                xLabel="P(hard) threshold τ"
+                yFormat={(v) => `${v.toFixed(1)}%`}
+                yLabel="Accuracy (%)"
+              />
+            </ChartCard>
+          </div>
+
+          <div className={styles.span6}>
+            <ChartCard
+              badge={view.meta.badge}
+              csv={{
+                filename: "router-threshold-cost.csv",
+                headers: ["Router", "Threshold", "Cost $/1k"],
+                rows: view.sweepCostSeries.flatMap((s) =>
+                  s.points.map((p) => [s.label, p.x, p.y.toFixed(4)]),
+                ),
+              }}
+              empty={view.sweepCostSeries.length === 0}
+              error={srcError}
+              howToRead="Cost per 1k requests across routing thresholds τ."
+              loading={isLoading}
+              n={view.meta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="router"
+              title="Threshold sweep — cost ($/1k)"
+              updatedAt={view.meta.updatedAt}
+            >
+              <MultiSeriesChart
+                ariaLabel="Router cost per 1k requests across probability thresholds"
+                series={view.sweepCostSeries}
+                thresholds={view.sweepThresholds.filter((t) => t.x !== undefined)}
+                xFormat={(v) => v.toFixed(2)}
+                xLabel="P(hard) threshold τ"
+                yFormat={(v) => `$${v.toFixed(2)}`}
+                yLabel="Cost per 1k ($)"
+              />
+            </ChartCard>
+          </div>
+
+          <div className={styles.span12}>
+            <ChartCard
+              badge={view.meta.badge}
+              empty={view.perSourceSmallMultiples.length === 0}
+              error={srcError}
+              footnote={view.meta.footnote}
+              howToRead="Held-out accuracy broken out by source benchmark (n=100 per source in default eval) on shared Y axes."
+              loading={isLoading}
+              n={view.meta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="router"
+              title="Per-benchmark accuracy (shared Y scale)"
+              updatedAt={view.meta.updatedAt}
+            >
+              <SmallMultiples
+                ariaLabel="Accuracy across public QA sources"
+                panels={view.perSourceSmallMultiples}
+                yDomain={[0, 100]}
+                yUnit="%"
+              />
+            </ChartCard>
+          </div>
+
+          <div className={styles.span6}>
+            <ChartCard
+              badge={view.meta.badge}
+              empty={view.calibrationBrierGroups.length === 0}
+              error={srcError}
+              howToRead="Out-of-fold 5-fold CV Brier score across none, Platt sigmoid, and isotonic calibration (lower is better calibrated)."
+              loading={isLoading}
+              n={benchmarks.data?.sources.public_router.data?.splits?.val ?? view.meta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="router"
+              takeaway={view.overfitNotes[0] ?? null}
+              title="Calibration CV — Brier score (lower better)"
+              updatedAt={view.meta.updatedAt}
+            >
+              <WhiskerBarChart
+                ariaLabel="Calibration cross-validation Brier scores"
+                groups={view.calibrationBrierGroups}
+                yUnit="Brier"
+              />
+            </ChartCard>
+          </div>
+
+          <div className={styles.span6}>
+            <ChartCard
+              badge={view.meta.badge}
+              empty={view.calibrationLogLossGroups.length === 0}
+              error={srcError}
+              howToRead="Out-of-fold CV log loss across calibrators. Isotonic calibrators whose in-fold vs out-of-fold gap diverges are rejected automatically."
+              loading={isLoading}
+              n={benchmarks.data?.sources.public_router.data?.splits?.val ?? view.meta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="router"
+              takeaway={view.overfitNotes[1] ?? view.overfitNotes[0] ?? null}
+              title="Calibration CV — log loss & overfit guard"
+              updatedAt={view.meta.updatedAt}
+            >
+              <WhiskerBarChart
+                ariaLabel="Calibration cross-validation log loss"
+                groups={view.calibrationLogLossGroups}
+                yUnit="Log loss"
+              />
+            </ChartCard>
+          </div>
+        </div>
+      </DeferredBelowFold>
     </div>
   );
 }
