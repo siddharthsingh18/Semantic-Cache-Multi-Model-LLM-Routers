@@ -49,7 +49,7 @@ docker compose up --build
 
 The multi-stage [Dockerfile](Dockerfile) compiles the React + Vite frontend (`frontend/dist`) in a Node 20 stage and copies only the static bundle into a slim, non-root Python 3.12 runtime image.
 
-- **Gateway & Dashboard (`0.0.0.0:8000` inside container, `127.0.0.1:8000` on host):** [http://127.0.0.1:8000](http://127.0.0.1:8000) — serves the SPA (`/`, `/ask`, `/log`, `/settings`), `/api/*`, `/v1/chat/completions`, `/metrics`, and `/healthz` (`Cache-Control: public, max-age=31536000, immutable` on `/assets/*`, `no-cache, must-revalidate` on `index.html`, gzip compression enabled while excluding `text/event-stream`)
+- **Gateway & Dashboard (`0.0.0.0:8000` inside container, `127.0.0.1:8000` on host):** [http://127.0.0.1:8000](http://127.0.0.1:8000) — serves the SPA (`/`, `/ask`, `/log`, `/analytics`, `/settings`), `/api/*`, `/v1/chat/completions`, `/metrics`, and `/healthz` (`Cache-Control: public, max-age=31536000, immutable` on `/assets/*`, `no-cache, must-revalidate` on `index.html`, gzip compression enabled while excluding `text/event-stream`)
 - **Admin controls (optional):** export `GATEWAY_ADMIN_TOKEN` before `docker compose up` (or configure it in `/settings` after startup) to enable Replay, Reset, Slot Guard toggle, and Cache Purge actions behind confirmation dialogs
 - **Prometheus:** [http://127.0.0.1:9090](http://127.0.0.1:9090) (scrapes `gateway:8000/metrics` every 5s via [deploy/prometheus/prometheus.yml](deploy/prometheus/prometheus.yml))
 - **Grafana:** [http://127.0.0.1:3000](http://127.0.0.1:3000) (anonymous Viewer enabled, auto-provisioned `"LLM Gateway Observability"` dashboard in [deploy/grafana/dashboards/llm-gateway.json](deploy/grafana/dashboards/llm-gateway.json))
@@ -86,6 +86,18 @@ Set `"mode": "live"` in [config.json](config.json) (and `OLLAMA_BASE_URL` / `OPE
 | Request Log (`/log` — Virtualized Log & Drawer) | Settings (`/settings` — Mode, Guard & Admin Controls) |
 |---|---|
 | ![Request log](screenshots/dashboard_log.png) | ![Settings screen](screenshots/dashboard_settings.png) |
+
+### Gateway Analytics (`/analytics`, `1440×900` across All 4 Provenance-Separated Tabs)
+
+See [docs/analytics/README.md](docs/analytics/README.md) for the complete chart-to-source inventory, strict honesty badges (`Measured (live)`, `Measured (public data)`, `Simulated`, `Experimental`), regeneration commands, and `before`/`after` 10-point design audit (`docs/analytics/screenshots/{before,after}/`).
+
+| Live Telemetry (`?tab=live`) | Cache Benchmarks (`?tab=cache`) |
+|---|---|
+| ![Analytics Live Telemetry](docs/analytics/screenshots/after/live-desktop.png) | ![Analytics Cache Benchmarks](docs/analytics/screenshots/after/cache-desktop.png) |
+
+| Router Benchmarks (`?tab=router`) | System & Throughput (`?tab=system`) |
+|---|---|
+| ![Analytics Router Benchmarks](docs/analytics/screenshots/after/router-desktop.png) | ![Analytics System and Throughput](docs/analytics/screenshots/after/system-desktop.png) |
 
 ---
 
@@ -268,7 +280,7 @@ Simulated evaluations, held-out multi-domain cache pair ablations, public-datase
 
 - Core package: [gateway/](gateway) (`gateway.py`, `cache.py`, `slots.py`, `router.py`, `verifier.py`, `resilience.py`, `privacy.py`, `auth.py`, `log_store.py`, `state_store.py`, `telemetry.py`, `providers.py`, `text.py`, `evaluator.py`, `traffic.py`)
 - Domain configs & benchmarks: [domains/](domains), [eval/](eval), [train_router.py](train_router.py)
-- Accuracy & reproducibility docs: [docs/accuracy/baseline.md](docs/accuracy/baseline.md), [docs/accuracy/commands.md](docs/accuracy/commands.md)
+- Accuracy, analytics & reproducibility docs: [docs/accuracy/baseline.md](docs/accuracy/baseline.md), [docs/accuracy/commands.md](docs/accuracy/commands.md), [docs/analytics/README.md](docs/analytics/README.md), [docs/analytics/data-map.md](docs/analytics/data-map.md)
 - Web UI & E2E suite: [frontend/](frontend) (React + Vite dashboard served from `frontend/dist` by [server.py](server.py))
 - Deployment & CI: [Dockerfile](Dockerfile), [docker-compose.yml](docker-compose.yml), [deploy/](deploy), [.github/workflows/ci.yml](.github/workflows/ci.yml)
 - Showcase & Engineering Docs: [docs/demo-recording-script.md](docs/demo-recording-script.md), [docs/case-study-outline.md](docs/case-study-outline.md), [docs/interview.md](docs/interview.md)
