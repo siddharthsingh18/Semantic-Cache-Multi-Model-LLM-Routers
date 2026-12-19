@@ -73,6 +73,27 @@ export function useAnalyticsUi(): AnalyticsUiState {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
+/** Token-boundary highlight matcher so hovering e.g. an embedder highlights its points/bars without false prefix matches. */
+export function matchesAnalyticsHighlight(
+  highlightedKey: string | null,
+  candidates: ReadonlyArray<string | undefined | null>,
+): boolean {
+  if (!highlightedKey) return true;
+  for (const raw of candidates) {
+    if (!raw) continue;
+    if (raw === highlightedKey) return true;
+    if (
+      raw.startsWith(`${highlightedKey}::`) ||
+      raw.startsWith(`${highlightedKey} (`) ||
+      highlightedKey.startsWith(`${raw}::`) ||
+      highlightedKey.startsWith(`${raw} (`)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Min-max bucket downsampling for large time/metric series (>2,000 points),
  * preserving boundary points and per-bucket extrema in original X order.

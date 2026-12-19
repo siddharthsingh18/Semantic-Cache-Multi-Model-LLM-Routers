@@ -1,10 +1,15 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  matchesAnalyticsHighlight,
+  setAnalyticsHighlight,
+  useAnalyticsUi,
+} from "../../features/analytics/analyticsStore";
 import type { ScatterPoint } from "../../features/analytics/selectors";
 import { useContainerWidth } from "../../lib/useContainerWidth";
 import { useReducedMotion } from "../../lib/useMediaQuery";
 import { SemanticShape } from "../SemanticShape";
 import styles from "./AnalyticsCharts.module.css";
-import { renderMarkerGlyph, type MarkerShape } from "./chartGeometry";
+import { computeLogTicks, renderMarkerGlyph, type MarkerShape } from "./chartGeometry";
 import { computeNiceTicks, toneColorVar, toneSemanticKind, type ChartTone } from "./chartUtils";
 
 export interface ScatterQuadrant {
@@ -18,6 +23,7 @@ export interface ScatterFrontierProps {
   points: ScatterPoint[];
   frontier?: ScatterPoint[];
   quadrant?: ScatterQuadrant;
+  xScale?: "linear" | "log";
   xLabel?: string;
   yLabel?: string;
   xFormat?: (v: number) => string;
@@ -109,6 +115,7 @@ export function ScatterFrontier({
   points,
   frontier = [],
   quadrant,
+  xScale = "linear",
   xLabel,
   yLabel,
   xFormat = defaultFmt,
@@ -119,6 +126,7 @@ export function ScatterFrontier({
   const wrapRef = useRef<HTMLDivElement>(null);
   const width = useContainerWidth(wrapRef, 560);
   const reducedMotion = useReducedMotion();
+  const ui = useAnalyticsUi();
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
 
   const padLeft = width < 420 ? 44 : 56;
@@ -137,14 +145,26 @@ export function ScatterFrontier({
       xVals.push(quadrant.x);
       yVals.push(quadrant.y);
     }
-    const xTicks = computeNiceTicks(Math.min(...xVals), Math.max(...xVals), width < 420 ? 4 : 5);
+    const xTicks =
+      xScale === "log"
+        ? computeLogTicks(Math.min(...xVals), Math.max(...xVals))
+        : computeNiceTicks(Math.min(...xVals), Math.max(...xVals), width < 420 ? 4 : 5);
     const yTicks = computeNiceTicks(Math.min(...yVals), Math.max(...yVals), 5);
     const xMin = xTicks[0];
     const xMax = xTicks[xTicks.length - 1];
     const yMin = yTicks[0];
     const yMax = yTicks[yTicks.length - 1];
 
-    const xToPx = (v: number) => padLeft + ((v - xMin) / Math.max(1e-9, xMax - xMin)) * plotW;
+    const xToPx = (v: number) => {
+      if (xScale === "log") {
+        const lMin = Math.log10(Math.max(1e-6, xMin));
+        const lMax = Math.log10(Math.max(1e-6, xMax));
+        return (
+          padLeft + ((Math.log10(Math.max(1e-6, v)) - lMin) / Math.max(1e-9, lMax - lMin)) * plotW
+        );
+      }
+      return padLeft + ((v - xMin) / Math.max(1e-9, xMax - xMin)) * plotW;
+    };
     const yToPx = (v: number) =>
       padTop + plotH - ((v - yMin) / Math.max(1e-9, yMax - yMin)) * plotH;
 
@@ -173,7 +193,7 @@ export function ScatterFrontier({
       .join(" ");
 
     return { sorted, placed, labelPositions, frontierPts, xTicks, yTicks, xToPx, yToPx };
-  }, [points, frontier, quadrant, width, plotW, plotH, padLeft, padTop]);
+  }, [points, frontier, quadrant, xScale, width, plotW, plotH, padLeft, padTop]);
 
   if (!geom) return null;
 
@@ -234,7 +254,7 @@ export function ScatterFrontier({
           </text>
         )}
 
-        {quadrant && quadRect && (
+        {ui.showAnnotations && quadrant && quadRect && (
           <g>
             <rect
               x={quadRect.x}
@@ -358,14 +378,30 @@ export function ScatterFrontier({
 
         {geom.placed.map((item, idx) => {
           const isActive = activeIdx === idx;
+          const isHighlighted = matchesAnalyticsHighlight(ui.highlightedKey, [
+            item.point.id,
+            item.point.label,
+          ]);
           const labelPos = geom.labelPositions.get(item.point.id);
           return (
             <g
               key={item.point.id}
-              onMouseEnter={() => setActiveIdx(idx)}
-              onMouseLeave={() => setActiveIdx((prev) => (prev === idx ? null : prev))}
+              opacity={isHighlighted ? 1 : 0.26}
+              style={{
+                transition: reducedMotion
+                  ? "none"
+                  : "opacity var(--duration-tap) var(--ease-out-expo)",
+              }}
+              onMouseEnter={() => {
+                setActiveIdx(idx);
+                setAnalyticsHighlight(item.point.label);
+              }}
+              onMouseLeave={() => {
+                setActiveIdx((prev) => (prev === idx ? null : prev));
+                setAnalyticsHighlight(null);
+              }}
             >
-              {item.point.xCi && (
+              {ui.showCi && item.point.xCi && (
                 <g stroke={item.color} strokeOpacity="0.65" strokeWidth={1.4}>
                   <line
                     x1={geom.xToPx(item.point.xCi[0])}
@@ -387,7 +423,7 @@ export function ScatterFrontier({
                   />
                 </g>
               )}
-              {item.point.yCi && (
+              {ui.showCi && item.point.yCi && (
                 <g stroke={item.color} strokeOpacity="0.65" strokeWidth={1.4}>
                   <line
                     x1={item.px}
@@ -409,14 +445,25 @@ export function ScatterFrontier({
                   />
                 </g>
               )}
-              {renderMarkerGlyph({
-                shape: item.shape,
-                cx: item.px,
-                cy: item.py,
-                r: isActive ? item.r + 2 : item.r,
-                fill: item.color,
-                fillOpacity: 0.9,
-              })}
+              {item.point.hollow ? (
+                <circle
+                  cx={item.px}
+                  cy={item.py}
+                  fill="var(--color-bg-base)"
+                  r={isActive ? item.r + 1.5 : item.r}
+                  stroke={item.color}
+                  strokeWidth={2}
+                />
+              ) : (
+                renderMarkerGlyph({
+                  shape: item.shape,
+                  cx: item.px,
+                  cy: item.py,
+                  r: isActive ? item.r + 2 : item.r,
+                  fill: item.color,
+                  fillOpacity: 0.9,
+                })
+              )}
               {labelPos && (
                 <text
                   className={styles.directLabel}
