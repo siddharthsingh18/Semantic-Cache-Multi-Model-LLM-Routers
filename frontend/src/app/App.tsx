@@ -14,6 +14,9 @@ import { AppShell } from "./AppShell";
 
 const AskPage = lazy(() => import("../features/ask/AskPage").then((m) => ({ default: m.AskPage })));
 const LogPage = lazy(() => import("../features/log/LogPage").then((m) => ({ default: m.LogPage })));
+const AnalyticsPage = lazy(() =>
+  import("../features/analytics/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })),
+);
 const SettingsPage = lazy(() =>
   import("../features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })),
 );
@@ -81,6 +84,7 @@ export function AppRoutes() {
           <Route element={<OverviewPage />} index />
           <Route element={<AskPage />} path="ask" />
           <Route element={<LogPage />} path="log" />
+          <Route element={<AnalyticsPage />} path="analytics" />
           <Route element={<SettingsPage />} path="settings" />
           <Route element={<NotFoundPage />} path="*" />
         </Route>

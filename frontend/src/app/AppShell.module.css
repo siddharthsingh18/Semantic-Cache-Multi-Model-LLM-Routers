@@ -56,7 +56,7 @@
 .navList {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-1);
   width: 100%;
 }
@@ -80,14 +80,15 @@
   position: relative;
   z-index: 1;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
+  gap: 2px;
   min-height: var(--touch-min);
-  padding: 0 var(--space-2);
+  padding: var(--space-1) 2px;
   border-radius: var(--radius-lg);
   color: var(--color-text-muted);
-  font-size: var(--type-caption);
+  font-size: 0.6875rem;
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
   overflow: hidden;
@@ -412,6 +413,8 @@
   }
 
   .navItem {
+    flex-direction: row;
+    padding: 0 var(--space-2);
     font-size: var(--type-label);
     gap: var(--space-2);
   }
@@ -481,9 +484,11 @@
   }
 
   .navItem {
+    flex-direction: row;
     justify-content: flex-start;
     padding: 0 var(--space-4);
     font-size: var(--type-label);
+    gap: var(--space-2);
   }
 
   .railFooter {

@@ -45,12 +45,14 @@ const NAV_ITEMS: NavSpec[] = [
   { to: "/", label: "Overview", icon: "overview", end: true },
   { to: "/ask", label: "Ask", icon: "ask" },
   { to: "/log", label: "Log", icon: "log" },
+  { to: "/analytics", label: "Analytics", icon: "tiers" },
   { to: "/settings", label: "Settings", icon: "settings" },
 ];
 
 function labelForPath(pathname: string): string {
   if (pathname === "/ask") return "Ask";
   if (pathname === "/log") return "Log";
+  if (pathname === "/analytics") return "Analytics";
   if (pathname === "/settings") return "Settings";
   return "Overview";
 }
@@ -164,6 +166,9 @@ export function AppShell() {
         } else if (lower === "l") {
           event.preventDefault();
           goTo("/log");
+        } else if (lower === "n") {
+          event.preventDefault();
+          goTo("/analytics");
         } else if (lower === "s") {
           event.preventDefault();
           goTo("/settings");
