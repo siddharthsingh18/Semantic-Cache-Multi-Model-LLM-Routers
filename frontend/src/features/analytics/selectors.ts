@@ -59,6 +59,16 @@ export interface ScatterPoint {
   note?: string;
 }
 
+export interface ForestItem {
+  id: string;
+  label: string;
+  mean: number;
+  ciLow: number;
+  ciHigh: number;
+  beatsRandom: boolean;
+  statusText: string;
+}
+
 export interface WaterfallStep {
   label: string;
   delta: number;

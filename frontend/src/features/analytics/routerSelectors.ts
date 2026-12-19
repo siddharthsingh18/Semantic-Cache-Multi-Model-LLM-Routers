@@ -3,6 +3,7 @@ import {
   type ChartMeta,
   computeParetoFrontier,
   type DumbbellItem,
+  type ForestItem,
   formatMachineFootnote,
   formatShortDate,
   type LineSeries,
@@ -10,19 +11,11 @@ import {
   type WhiskerGroup,
 } from "./selectors";
 
+export type { ForestItem };
+
 export interface RouterFilter {
   router: string;
   source: string;
-}
-
-export interface ForestItem {
-  id: string;
-  label: string;
-  mean: number;
-  ciLow: number;
-  ciHigh: number;
-  beatsRandom: boolean;
-  statusText: string;
 }
 
 export interface RouterCompareOption {

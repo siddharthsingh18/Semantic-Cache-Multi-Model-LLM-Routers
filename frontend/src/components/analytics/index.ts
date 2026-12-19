@@ -1,5 +1,6 @@
 export { ChartCard, type ChartCardProps } from "./ChartCard";
 export { DumbbellChart, type DumbbellChartProps } from "./DumbbellChart";
+export { ForestPlot, type ForestPlotProps } from "./ForestPlot";
 export {
   MultiSeriesChart,
   type ChartThreshold,
