@@ -165,97 +165,99 @@ export function CacheBenchmarksTab() {
 
       <div className={styles.bentoGrid}>
         <div className={styles.span6}>
-          <ChartCard
-            badge={view.meta.badge}
-            csv={{
-              filename: "cache-precision-ci.csv",
-              headers: ["Embedder", "Guard", "Precision %", "CI Low", "CI High"],
-              rows: view.precisionGroups.flatMap((g) =>
-                g.items.map((it) => [
-                  g.group,
-                  it.label,
-                  it.value.toFixed(2),
-                  it.ciLow ?? "",
-                  it.ciHigh ?? "",
-                ]),
-              ),
-            }}
-            empty={view.precisionGroups.length === 0}
-            emptyDescription="No held-out precision ablations available in eval/embedder_results.json."
-            error={srcError}
-            footnote={view.meta.footnote}
-            howToRead="Cache hit precision with 95% Wilson confidence whiskers. Dashed target marks the 99% precision gate."
-            loading={isLoading}
-            n={view.meta.n}
-            onRetry={() => void benchmarks.refetch()}
-            tabId="cache"
-            takeaway={
-              view.bestAtTarget
-                ? `${view.bestAtTarget.label} clears the ${view.precisionTargetPct.toFixed(0)}% precision target at ${view.bestAtTarget.precisionPct.toFixed(1)}% precision and ${view.bestAtTarget.recallPct.toFixed(1)}% recall.`
-                : "No configuration met the 99% held-out precision target cleanly."
-            }
-            title="Cache hit precision by guard stage"
-            updatedAt={view.meta.updatedAt}
-          >
-            <WhiskerBarChart
-              ariaLabel="Cache hit precision with 95% CIs"
-              baseline={{
-                label: `${view.precisionTargetPct.toFixed(0)}% target`,
-                value: view.precisionTargetPct,
+          <DeferredBelowFold frames={1}>
+            <ChartCard
+              badge={view.meta.badge}
+              csv={{
+                filename: "cache-precision-ci.csv",
+                headers: ["Embedder", "Guard", "Precision %", "CI Low", "CI High"],
+                rows: view.precisionGroups.flatMap((g) =>
+                  g.items.map((it) => [
+                    g.group,
+                    it.label,
+                    it.value.toFixed(2),
+                    it.ciLow ?? "",
+                    it.ciHigh ?? "",
+                  ]),
+                ),
               }}
-              groups={view.precisionGroups}
-              yDomain={[0, 100]}
-              yUnit="%"
-            />
-          </ChartCard>
+              empty={view.precisionGroups.length === 0}
+              emptyDescription="No held-out precision ablations available in eval/embedder_results.json."
+              error={srcError}
+              footnote={view.meta.footnote}
+              howToRead="Cache hit precision with 95% Wilson confidence whiskers. Dashed target marks the 99% precision gate."
+              loading={isLoading}
+              n={view.meta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="cache"
+              takeaway={
+                view.bestAtTarget
+                  ? `${view.bestAtTarget.label} clears the ${view.precisionTargetPct.toFixed(0)}% precision target at ${view.bestAtTarget.precisionPct.toFixed(1)}% precision and ${view.bestAtTarget.recallPct.toFixed(1)}% recall.`
+                  : "No configuration met the 99% held-out precision target cleanly."
+              }
+              title="Cache hit precision by guard stage"
+              updatedAt={view.meta.updatedAt}
+            >
+              <WhiskerBarChart
+                ariaLabel="Cache hit precision with 95% CIs"
+                baseline={{
+                  label: `${view.precisionTargetPct.toFixed(0)}% target`,
+                  value: view.precisionTargetPct,
+                }}
+                groups={view.precisionGroups}
+                yDomain={[0, 100]}
+                yUnit="%"
+              />
+            </ChartCard>
+          </DeferredBelowFold>
         </div>
 
         <div className={styles.span6}>
-          <ChartCard
-            badge={view.meta.badge}
-            csv={{
-              filename: "cache-recall-ci.csv",
-              headers: ["Embedder", "Guard", "Recall %", "CI Low", "CI High"],
-              rows: view.recallGroups.flatMap((g) =>
-                g.items.map((it) => [
-                  g.group,
-                  it.label,
-                  it.value.toFixed(2),
-                  it.ciLow ?? "",
-                  it.ciHigh ?? "",
-                ]),
-              ),
-            }}
-            empty={view.recallGroups.length === 0}
-            emptyDescription="No recall ablations found."
-            error={srcError}
-            footnote={view.meta.footnote}
-            howToRead="Share of true paraphrase pairs correctly served by the semantic cache, with 95% confidence intervals."
-            loading={isLoading}
-            n={view.meta.n}
-            onRetry={() => void benchmarks.refetch()}
-            tabId="cache"
-            takeaway={
-              view.fastestConfig?.p50Ms !== null && view.fastestConfig
-                ? `Fastest median configuration: ${view.fastestConfig.label} at ${view.fastestConfig.p50Ms.toFixed(2)} ms p50.`
-                : null
-            }
-            title="Paraphrase recall by guard stage"
-            updatedAt={view.meta.updatedAt}
-          >
-            <WhiskerBarChart
-              ariaLabel="Paraphrase recall with 95% CIs"
-              groups={view.recallGroups}
-              yDomain={[0, 100]}
-              yUnit="%"
-            />
-          </ChartCard>
+          <DeferredBelowFold frames={3}>
+            <ChartCard
+              badge={view.meta.badge}
+              csv={{
+                filename: "cache-recall-ci.csv",
+                headers: ["Embedder", "Guard", "Recall %", "CI Low", "CI High"],
+                rows: view.recallGroups.flatMap((g) =>
+                  g.items.map((it) => [
+                    g.group,
+                    it.label,
+                    it.value.toFixed(2),
+                    it.ciLow ?? "",
+                    it.ciHigh ?? "",
+                  ]),
+                ),
+              }}
+              empty={view.recallGroups.length === 0}
+              emptyDescription="No recall ablations found."
+              error={srcError}
+              footnote={view.meta.footnote}
+              howToRead="Share of true paraphrase pairs correctly served by the semantic cache, with 95% confidence intervals."
+              loading={isLoading}
+              n={view.meta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="cache"
+              takeaway={
+                view.fastestConfig?.p50Ms !== null && view.fastestConfig
+                  ? `Fastest median configuration: ${view.fastestConfig.label} at ${view.fastestConfig.p50Ms.toFixed(2)} ms p50.`
+                  : null
+              }
+              title="Paraphrase recall by guard stage"
+              updatedAt={view.meta.updatedAt}
+            >
+              <WhiskerBarChart
+                ariaLabel="Paraphrase recall with 95% CIs"
+                groups={view.recallGroups}
+                yDomain={[0, 100]}
+                yUnit="%"
+              />
+            </ChartCard>
+          </DeferredBelowFold>
         </div>
-      </div>
 
-      <DeferredBelowFold frames={2}>
-        <div className={styles.bentoGrid}>
-          <div className={styles.span6}>
+        <div className={styles.span6}>
+          <DeferredBelowFold frames={5}>
             <ChartCard
               badge={view.meta.badge}
               csv={{
@@ -286,9 +288,11 @@ export function CacheBenchmarksTab() {
                 yLabel="Wrong hits"
               />
             </ChartCard>
-          </div>
+          </DeferredBelowFold>
+        </div>
 
-          <div className={styles.span6}>
+        <div className={styles.span6}>
+          <DeferredBelowFold frames={7}>
             <ChartCard
               badge={view.meta.badge}
               csv={{
@@ -319,13 +323,11 @@ export function CacheBenchmarksTab() {
                 yLabel="F1 score (%)"
               />
             </ChartCard>
-          </div>
+          </DeferredBelowFold>
         </div>
-      </DeferredBelowFold>
 
-      <DeferredBelowFold frames={4}>
-        <div className={styles.bentoGrid}>
-          <div className={styles.span6}>
+        <div className={styles.span6}>
+          <DeferredBelowFold frames={9}>
             <ChartCard
               badge={view.meta.badge}
               empty={view.p95Dumbbells.length === 0}
@@ -345,9 +347,11 @@ export function CacheBenchmarksTab() {
                 xLabel="p95 latency (ms)"
               />
             </ChartCard>
-          </div>
+          </DeferredBelowFold>
+        </div>
 
-          <div className={styles.span6}>
+        <div className={styles.span6}>
+          <DeferredBelowFold frames={11}>
             <ChartCard
               badge={view.meta.badge}
               empty={view.greyZoneBars.length === 0}
@@ -367,9 +371,9 @@ export function CacheBenchmarksTab() {
                 yUnit="%"
               />
             </ChartCard>
-          </div>
+          </DeferredBelowFold>
         </div>
-      </DeferredBelowFold>
+      </div>
     </div>
   );
 }

@@ -189,62 +189,62 @@ export function RouterBenchmarksTab() {
 
       <div className={styles.bentoGrid}>
         <div className={styles.span12}>
-          <ChartCard
-            badge={view.meta.badge}
-            csv={{
-              filename: "router-pareto.csv",
-              headers: ["Strategy", "Cost $/1k", "Accuracy %", "Hollow Random?", "Note"],
-              rows: view.paretoPoints.map((p) => [
-                p.label,
-                p.x.toFixed(4),
-                p.y.toFixed(2),
-                Boolean(p.hollow),
-                p.note ?? "",
-              ]),
-            }}
-            empty={view.paretoPoints.length === 0}
-            emptyDescription="No held-out router evaluation results in eval/public_router_results.json."
-            error={srcError}
-            footnote={view.meta.footnote}
-            howToRead="Cost per 1k requests vs accuracy with 95% CIs. Hollow circles mark equal-large-share random baselines; the shaded upper-left quadrant represents outcomes strictly cheaper and more accurate than random."
-            loading={isLoading}
-            n={view.meta.n}
-            onRetry={() => void benchmarks.refetch()}
-            tabId="router"
-            takeaway={
-              view.paretoQuadrant
-                ? `Upper-left shaded quadrant marks outcomes strictly cheaper & more accurate than matched random ($${view.paretoQuadrant.x.toFixed(2)}/1k, ${view.paretoQuadrant.y.toFixed(1)}%).`
-                : null
-            }
-            title="Cost vs accuracy Pareto frontier (with random baselines)"
-            updatedAt={view.meta.updatedAt}
-          >
-            <ScatterFrontier
-              ariaLabel="Cost vs accuracy Pareto plot with hollow random baselines"
-              frontier={view.paretoFrontier}
-              points={view.paretoPoints}
-              quadrant={
+          <DeferredBelowFold frames={1}>
+            <ChartCard
+              badge={view.meta.badge}
+              csv={{
+                filename: "router-pareto.csv",
+                headers: ["Strategy", "Cost $/1k", "Accuracy %", "Hollow Random?", "Note"],
+                rows: view.paretoPoints.map((p) => [
+                  p.label,
+                  p.x.toFixed(4),
+                  p.y.toFixed(2),
+                  Boolean(p.hollow),
+                  p.note ?? "",
+                ]),
+              }}
+              empty={view.paretoPoints.length === 0}
+              emptyDescription="No held-out router evaluation results in eval/public_router_results.json."
+              error={srcError}
+              footnote={view.meta.footnote}
+              howToRead="Cost per 1k requests vs accuracy with 95% CIs. Hollow circles mark equal-large-share random baselines; the shaded upper-left quadrant represents outcomes strictly cheaper and more accurate than random."
+              loading={isLoading}
+              n={view.meta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="router"
+              takeaway={
                 view.paretoQuadrant
-                  ? {
-                      x: view.paretoQuadrant.x,
-                      y: view.paretoQuadrant.y,
-                      bestCorner: "top-left",
-                      bestLabel: view.paretoQuadrant.bestLabel,
-                    }
-                  : undefined
+                  ? `Upper-left shaded quadrant marks outcomes strictly cheaper & more accurate than matched random ($${view.paretoQuadrant.x.toFixed(2)}/1k, ${view.paretoQuadrant.y.toFixed(1)}%).`
+                  : null
               }
-              xFormat={(v) => `$${v.toFixed(2)}`}
-              xLabel="Cost per 1k requests (USD)"
-              yFormat={(v) => `${v.toFixed(1)}%`}
-              yLabel="Held-out accuracy (%)"
-            />
-          </ChartCard>
+              title="Cost vs accuracy Pareto frontier (with random baselines)"
+              updatedAt={view.meta.updatedAt}
+            >
+              <ScatterFrontier
+                ariaLabel="Cost vs accuracy Pareto plot with hollow random baselines"
+                frontier={view.paretoFrontier}
+                points={view.paretoPoints}
+                quadrant={
+                  view.paretoQuadrant
+                    ? {
+                        x: view.paretoQuadrant.x,
+                        y: view.paretoQuadrant.y,
+                        bestCorner: "top-left",
+                        bestLabel: view.paretoQuadrant.bestLabel,
+                      }
+                    : undefined
+                }
+                xFormat={(v) => `$${v.toFixed(2)}`}
+                xLabel="Cost per 1k requests (USD)"
+                yFormat={(v) => `${v.toFixed(1)}%`}
+                yLabel="Held-out accuracy (%)"
+              />
+            </ChartCard>
+          </DeferredBelowFold>
         </div>
-      </div>
 
-      <DeferredBelowFold frames={2}>
-        <div className={styles.bentoGrid}>
-          <div className={styles.span6}>
+        <div className={styles.span6}>
+          <DeferredBelowFold frames={3}>
             <ChartCard
               badge={view.meta.badge}
               csv={{
@@ -278,9 +278,11 @@ export function RouterBenchmarksTab() {
                 items={view.forestItems}
               />
             </ChartCard>
-          </div>
+          </DeferredBelowFold>
+        </div>
 
-          <div className={styles.span6}>
+        <div className={styles.span6}>
+          <DeferredBelowFold frames={5}>
             <ChartCard
               badge={view.meta.badge}
               csv={{
@@ -326,13 +328,11 @@ export function RouterBenchmarksTab() {
                 )}
               </div>
             </ChartCard>
-          </div>
+          </DeferredBelowFold>
         </div>
-      </DeferredBelowFold>
 
-      <DeferredBelowFold frames={4}>
-        <div className={styles.bentoGrid}>
-          <div className={styles.span6}>
+        <div className={styles.span6}>
+          <DeferredBelowFold frames={7}>
             <ChartCard
               badge={view.meta.badge}
               csv={{
@@ -362,9 +362,11 @@ export function RouterBenchmarksTab() {
                 yLabel="Accuracy (%)"
               />
             </ChartCard>
-          </div>
+          </DeferredBelowFold>
+        </div>
 
-          <div className={styles.span6}>
+        <div className={styles.span6}>
+          <DeferredBelowFold frames={9}>
             <ChartCard
               badge={view.meta.badge}
               csv={{
@@ -394,13 +396,11 @@ export function RouterBenchmarksTab() {
                 yLabel="Cost per 1k ($)"
               />
             </ChartCard>
-          </div>
+          </DeferredBelowFold>
         </div>
-      </DeferredBelowFold>
 
-      <DeferredBelowFold frames={6}>
-        <div className={styles.bentoGrid}>
-          <div className={styles.span12}>
+        <div className={styles.span12}>
+          <DeferredBelowFold frames={11}>
             <ChartCard
               badge={view.meta.badge}
               empty={view.perSourceSmallMultiples.length === 0}
@@ -421,13 +421,11 @@ export function RouterBenchmarksTab() {
                 yUnit="%"
               />
             </ChartCard>
-          </div>
+          </DeferredBelowFold>
         </div>
-      </DeferredBelowFold>
 
-      <DeferredBelowFold frames={8}>
-        <div className={styles.bentoGrid}>
-          <div className={styles.span6}>
+        <div className={styles.span6}>
+          <DeferredBelowFold frames={13}>
             <ChartCard
               badge={view.meta.badge}
               empty={view.calibrationBrierGroups.length === 0}
@@ -447,9 +445,11 @@ export function RouterBenchmarksTab() {
                 yUnit="Brier"
               />
             </ChartCard>
-          </div>
+          </DeferredBelowFold>
+        </div>
 
-          <div className={styles.span6}>
+        <div className={styles.span6}>
+          <DeferredBelowFold frames={15}>
             <ChartCard
               badge={view.meta.badge}
               empty={view.calibrationLogLossGroups.length === 0}
@@ -469,9 +469,9 @@ export function RouterBenchmarksTab() {
                 yUnit="Log loss"
               />
             </ChartCard>
-          </div>
+          </DeferredBelowFold>
         </div>
-      </DeferredBelowFold>
+      </div>
     </div>
   );
 }

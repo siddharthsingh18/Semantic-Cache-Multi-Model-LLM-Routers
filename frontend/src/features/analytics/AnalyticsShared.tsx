@@ -9,6 +9,8 @@ import { useMotionMode } from "../../lib/motionStore";
 import styles from "./AnalyticsPage.module.css";
 import type { HonestyBadge } from "./selectors";
 
+const DEFAULT_DEFERRED_FALLBACK = <div aria-hidden="true" style={{ minHeight: "18rem" }} />;
+
 /**
  * Defers heavy secondary grid charts by `frames` animation frames under full motion so
  * clicking a tab keeps each commit strictly within the 16.7ms / 24ms frame budget.
@@ -16,9 +18,11 @@ import type { HonestyBadge } from "./selectors";
 export function DeferredBelowFold({
   children,
   frames = 2,
+  fallback = DEFAULT_DEFERRED_FALLBACK,
 }: {
   children: ReactNode;
   frames?: number;
+  fallback?: ReactNode;
 }) {
   const motionMode = useMotionMode();
   const [ready, setReady] = useState(
@@ -43,7 +47,7 @@ export function DeferredBelowFold({
     };
   }, [ready, frames]);
 
-  return ready ? <>{children}</> : null;
+  return ready ? <>{children}</> : <>{fallback}</>;
 }
 
 export interface AnalyticsHeroCardProps {
