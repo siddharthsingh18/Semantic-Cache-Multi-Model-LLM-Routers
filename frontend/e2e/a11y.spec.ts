@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-const ROUTES = ["/", "/ask", "/log", "/settings"] as const;
+const ROUTES = ["/", "/ask", "/log", "/analytics", "/settings"] as const;
 const VIEWPORTS = [320, 360, 390, 768, 1024, 1440] as const;
 
 test.describe("Accessibility & responsive matrix", () => {

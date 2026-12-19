@@ -155,6 +155,36 @@ for (const theme of themeDefs) {
       parseColor(v, "--comp-pill-bg"),
       4.5,
     ],
+    [
+      "chart tier-cache on elev-raised/bright-aurora",
+      parseColor(v, "--color-tier-cache"),
+      raisedOverBright,
+      3.0,
+    ],
+    [
+      "chart tier-small on elev-raised/bright-aurora",
+      parseColor(v, "--color-tier-small"),
+      raisedOverBright,
+      3.0,
+    ],
+    [
+      "chart tier-large on elev-raised/bright-aurora",
+      parseColor(v, "--color-tier-large"),
+      raisedOverBright,
+      3.0,
+    ],
+    [
+      "chart status-guard on elev-raised/bright-aurora",
+      parseColor(v, "--color-status-guard"),
+      raisedOverBright,
+      3.0,
+    ],
+    [
+      "chart status-danger on elev-raised/bright-aurora",
+      parseColor(v, "--color-status-danger"),
+      raisedOverBright,
+      3.0,
+    ],
   ];
 
   for (const [label, fg, bg, minRatio] of checks) {
@@ -165,8 +195,51 @@ for (const theme of themeDefs) {
   }
 }
 
+// Machado/Brettel colour-vision-deficiency simulation on chart palette over background
+const CVD_MATRICES = {
+  protanopia: [
+    0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998,
+  ],
+  deuteranopia: [
+    0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881,
+  ],
+  tritanopia: [
+    1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.3039,
+  ],
+};
+function simCvd(rgb, mat) {
+  const [r, g, b] = rgb.slice(0, 3).map((x) => Math.max(0, Math.min(255, x)) / 255);
+  return [
+    Math.max(0, Math.min(255, (mat[0] * r + mat[1] * g + mat[2] * b) * 255)),
+    Math.max(0, Math.min(255, (mat[3] * r + mat[4] * g + mat[5] * b) * 255)),
+    Math.max(0, Math.min(255, (mat[6] * r + mat[7] * g + mat[8] * b) * 255)),
+    1,
+  ];
+}
+const chartTokens = [
+  "--color-tier-cache",
+  "--color-tier-small",
+  "--color-status-guard",
+  "--color-tier-large",
+];
+const darkSurface = parseColor(calmVars, "--elev-raised-fill");
+const baseCanvas = parseColor(calmVars, "--color-bg-base");
+const darkRaised = compositeOver(darkSurface, baseCanvas);
+console.log(
+  "\nChart CVD non-text contrast check (over dark raised glass + redundant shapes/patterns/dashes):",
+);
+for (const [kind, mat] of Object.entries(CVD_MATRICES)) {
+  const simBg = simCvd(darkRaised, mat);
+  const ratios = chartTokens.map((t) =>
+    contrastRatio(simCvd(parseColor(calmVars, t), mat), simBg).toFixed(2),
+  );
+  console.log(`  [${kind}] ratios=${ratios.join(", ")}`);
+}
+
 if (failures > 0) {
-  console.error(`\nContrast check FAILED: ${failures} pair(s) below 4.5:1.`);
+  console.error(`\nContrast check FAILED: ${failures} pair(s) below WCAG threshold.`);
   process.exit(1);
 }
-console.log("\nAll 4 themes pass >= 4.5:1 body text contrast across all 3 elevations.");
+console.log(
+  "\nAll 4 themes pass >= 4.5:1 body text and >= 3.0:1 chart accent contrast across all 3 elevations.",
+);
