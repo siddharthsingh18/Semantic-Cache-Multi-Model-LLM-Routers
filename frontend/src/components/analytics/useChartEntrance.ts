@@ -109,12 +109,10 @@ export function useChartEntrance(
       priority: 40,
       tick: (dtSec) => {
         elapsedMs += dtSec * 1000;
-        const linear = Math.min(1, elapsedMs / ENTRANCE_DURATION_MS);
-        const eased = 1 - Math.pow(1 - linear, 3);
-        setProgress(eased);
-        if (linear >= 1) {
+        if (elapsedMs >= ENTRANCE_DURATION_MS) {
           completedEntrances.add(keyId);
           activeEntrances.delete(slotId);
+          setProgress(1);
           setAnimating(false);
           notifyQueue();
           return false;
