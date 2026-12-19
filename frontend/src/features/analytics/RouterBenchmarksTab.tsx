@@ -240,46 +240,46 @@ export function RouterBenchmarksTab() {
             />
           </ChartCard>
         </div>
-
-        <div className={styles.span6}>
-          <ChartCard
-            badge={view.meta.badge}
-            csv={{
-              filename: "router-vs-random-forest.csv",
-              headers: ["Router", "Mean diff pp", "CI Low pp", "CI High pp", "Status"],
-              rows: view.forestItems.map((f) => [
-                f.label,
-                f.mean.toFixed(2),
-                f.ciLow.toFixed(2),
-                f.ciHigh.toFixed(2),
-                f.statusText,
-              ]),
-            }}
-            empty={view.forestItems.length === 0}
-            error={srcError}
-            howToRead="95% bootstrap confidence interval of accuracy difference relative to a coin flip sending the exact same fraction of traffic to the large tier. Intervals spanning 0 are neutral."
-            loading={isLoading}
-            n={view.meta.n}
-            onRetry={() => void benchmarks.refetch()}
-            tabId="router"
-            takeaway={
-              view.forestItems.every((i) => !i.beatsRandom) && view.forestItems.length > 0
-                ? "Every tested router's 95% CI crosses 0.0 pp vs matched random."
-                : undefined
-            }
-            title="Accuracy difference vs matched random (95% CI)"
-            updatedAt={view.meta.updatedAt}
-          >
-            <ForestPlot
-              ariaLabel="Router accuracy delta vs matched random baseline"
-              items={view.forestItems}
-            />
-          </ChartCard>
-        </div>
       </div>
 
-      <DeferredBelowFold>
+      <DeferredBelowFold frames={2}>
         <div className={styles.bentoGrid}>
+          <div className={styles.span6}>
+            <ChartCard
+              badge={view.meta.badge}
+              csv={{
+                filename: "router-vs-random-forest.csv",
+                headers: ["Router", "Mean diff pp", "CI Low pp", "CI High pp", "Status"],
+                rows: view.forestItems.map((f) => [
+                  f.label,
+                  f.mean.toFixed(2),
+                  f.ciLow.toFixed(2),
+                  f.ciHigh.toFixed(2),
+                  f.statusText,
+                ]),
+              }}
+              empty={view.forestItems.length === 0}
+              error={srcError}
+              howToRead="95% bootstrap confidence interval of accuracy difference relative to a coin flip sending the exact same fraction of traffic to the large tier. Intervals spanning 0 are neutral."
+              loading={isLoading}
+              n={view.meta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="router"
+              takeaway={
+                view.forestItems.every((i) => !i.beatsRandom) && view.forestItems.length > 0
+                  ? "Every tested router's 95% CI crosses 0.0 pp vs matched random."
+                  : undefined
+              }
+              title="Accuracy difference vs matched random (95% CI)"
+              updatedAt={view.meta.updatedAt}
+            >
+              <ForestPlot
+                ariaLabel="Router accuracy delta vs matched random baseline"
+                items={view.forestItems}
+              />
+            </ChartCard>
+          </div>
+
           <div className={styles.span6}>
             <ChartCard
               badge={view.meta.badge}
@@ -327,7 +327,11 @@ export function RouterBenchmarksTab() {
               </div>
             </ChartCard>
           </div>
+        </div>
+      </DeferredBelowFold>
 
+      <DeferredBelowFold frames={4}>
+        <div className={styles.bentoGrid}>
           <div className={styles.span6}>
             <ChartCard
               badge={view.meta.badge}
@@ -391,7 +395,11 @@ export function RouterBenchmarksTab() {
               />
             </ChartCard>
           </div>
+        </div>
+      </DeferredBelowFold>
 
+      <DeferredBelowFold frames={6}>
+        <div className={styles.bentoGrid}>
           <div className={styles.span12}>
             <ChartCard
               badge={view.meta.badge}
@@ -414,7 +422,11 @@ export function RouterBenchmarksTab() {
               />
             </ChartCard>
           </div>
+        </div>
+      </DeferredBelowFold>
 
+      <DeferredBelowFold frames={8}>
+        <div className={styles.bentoGrid}>
           <div className={styles.span6}>
             <ChartCard
               badge={view.meta.badge}

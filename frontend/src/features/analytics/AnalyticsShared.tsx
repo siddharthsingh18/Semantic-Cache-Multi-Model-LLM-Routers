@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, startTransition, useEffect, useState } from "react";
 import { Badge } from "../../components/Badge";
 import { Chip } from "../../components/Chip";
 import { GlassCard } from "../../components/GlassCard";
@@ -10,10 +10,16 @@ import styles from "./AnalyticsPage.module.css";
 import type { HonestyBadge } from "./selectors";
 
 /**
- * Defers heavy secondary grid charts by 2 animation frames under full motion so
- * clicking a tab keeps initial commit strictly under the 16.7ms / 24ms frame budget.
+ * Defers heavy secondary grid charts by `frames` animation frames under full motion so
+ * clicking a tab keeps each commit strictly within the 16.7ms / 24ms frame budget.
  */
-export function DeferredBelowFold({ children }: { children: ReactNode }) {
+export function DeferredBelowFold({
+  children,
+  frames = 2,
+}: {
+  children: ReactNode;
+  frames?: number;
+}) {
   const motionMode = useMotionMode();
   const [ready, setReady] = useState(
     () => motionMode !== "full" || typeof requestAnimationFrame === "undefined",
@@ -21,15 +27,21 @@ export function DeferredBelowFold({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (ready) return undefined;
-    let raf2 = 0;
-    const raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(() => setReady(true));
-    });
-    return () => {
-      cancelAnimationFrame(raf1);
-      if (raf2) cancelAnimationFrame(raf2);
+    let rafId = 0;
+    let remaining = Math.max(1, frames);
+    const tick = () => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        startTransition(() => setReady(true));
+        return;
+      }
+      rafId = requestAnimationFrame(tick);
     };
-  }, [ready]);
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [ready, frames]);
 
   return ready ? <>{children}</> : null;
 }

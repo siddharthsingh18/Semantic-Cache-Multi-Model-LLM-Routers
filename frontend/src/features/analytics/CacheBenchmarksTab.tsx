@@ -253,7 +253,7 @@ export function CacheBenchmarksTab() {
         </div>
       </div>
 
-      <DeferredBelowFold>
+      <DeferredBelowFold frames={2}>
         <div className={styles.bentoGrid}>
           <div className={styles.span6}>
             <ChartCard
@@ -320,7 +320,11 @@ export function CacheBenchmarksTab() {
               />
             </ChartCard>
           </div>
+        </div>
+      </DeferredBelowFold>
 
+      <DeferredBelowFold frames={4}>
+        <div className={styles.bentoGrid}>
           <div className={styles.span6}>
             <ChartCard
               badge={view.meta.badge}

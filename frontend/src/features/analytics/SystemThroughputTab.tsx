@@ -193,7 +193,7 @@ export function SystemThroughputTab() {
         </div>
       </div>
 
-      <DeferredBelowFold>
+      <DeferredBelowFold frames={2}>
         <section aria-labelledby="sim-section-heading" className={styles.tabPanel}>
           <div className={styles.sectionDivider}>
             <div>
@@ -280,108 +280,112 @@ export function SystemThroughputTab() {
                 </div>
               </ChartCard>
             </div>
-
-            <div className={styles.span6}>
-              <ChartCard
-                badge="Simulated"
-                empty={view.strategyCostGroups.length === 0}
-                error={simError}
-                footnote={view.simMeta.footnote}
-                howToRead="10-seed mean and [min, max] range bands of simulated cost per 1k requests across all 6 strategies."
-                loading={isLoading}
-                n={view.simMeta.n}
-                onRetry={() => void benchmarks.refetch()}
-                tabId="system"
-                title="6 Strategies — Cost $/1k (10-seed range)"
-                updatedAt={view.simMeta.updatedAt}
-              >
-                <WhiskerBarChart
-                  ariaLabel="6-strategy simulated cost with 10-seed min-max whiskers"
-                  groups={view.strategyCostGroups}
-                  yUnit="$/1k"
-                />
-              </ChartCard>
-            </div>
-
-            <div className={styles.span6}>
-              <ChartCard
-                badge="Simulated"
-                empty={view.strategyAccGroups.length === 0}
-                error={simError}
-                footnote={view.simMeta.footnote}
-                howToRead="10-seed mean and [min, max] range bands of simulated answer accuracy across the 6 routing/caching strategies."
-                loading={isLoading}
-                n={view.simMeta.n}
-                onRetry={() => void benchmarks.refetch()}
-                tabId="system"
-                title="6 Strategies — Accuracy % (10-seed range)"
-                updatedAt={view.simMeta.updatedAt}
-              >
-                <WhiskerBarChart
-                  ariaLabel="6-strategy simulated accuracy with 10-seed min-max whiskers"
-                  groups={view.strategyAccGroups}
-                  yDomain={[0, 100]}
-                  yUnit="%"
-                />
-              </ChartCard>
-            </div>
-
-            <div className={styles.span12}>
-              <ChartCard
-                badge="Simulated"
-                empty={view.trainingValAccSeries.length === 0}
-                error={simError}
-                footnote={
-                  view.trainingChosen
-                    ? `models/training.json · chosen model: ${view.trainingChosen}`
-                    : "models/training.json"
-                }
-                howToRead="Epoch-by-epoch validation accuracy, training cross-entropy loss, and held-out val-vs-test split check on synthetic SaaS difficulty prompts."
-                loading={isLoading}
-                n={benchmarks.data?.sources.router_training.n ?? null}
-                onRetry={() => void benchmarks.refetch()}
-                tabId="system"
-                title="Router training history (synthetic SaaS prompts)"
-                updatedAt={view.simMeta.updatedAt}
-              >
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(17rem, 1fr))",
-                    gap: "var(--space-4)",
-                  }}
-                >
-                  <MultiSeriesChart
-                    ariaLabel="Router validation accuracy over training epochs"
-                    height={240}
-                    series={view.trainingValAccSeries}
-                    xFormat={(v) => `ep ${v.toFixed(0)}`}
-                    xLabel="Epoch"
-                    yFormat={(v) => `${v.toFixed(0)}%`}
-                    yLabel="Val accuracy %"
-                  />
-                  <MultiSeriesChart
-                    ariaLabel="Router training loss over epochs"
-                    height={240}
-                    series={view.trainingLossSeries}
-                    xFormat={(v) => `ep ${v.toFixed(0)}`}
-                    xLabel="Epoch"
-                    yFormat={(v) => v.toFixed(2)}
-                    yLabel="Loss"
-                  />
-                </div>
-                {view.trainingValTestDumbbells.length > 0 && (
-                  <DumbbellChart
-                    ariaLabel="Validation vs held-out synthetic test accuracy"
-                    items={view.trainingValTestDumbbells}
-                    valueFormat={(v) => `${v.toFixed(1)}%`}
-                    xLabel="Accuracy (%)"
-                  />
-                )}
-              </ChartCard>
-            </div>
           </div>
         </section>
+      </DeferredBelowFold>
+
+      <DeferredBelowFold frames={4}>
+        <div className={styles.bentoGrid}>
+          <div className={styles.span6}>
+            <ChartCard
+              badge="Simulated"
+              empty={view.strategyCostGroups.length === 0}
+              error={simError}
+              footnote={view.simMeta.footnote}
+              howToRead="10-seed mean and [min, max] range bands of simulated cost per 1k requests across all 6 strategies."
+              loading={isLoading}
+              n={view.simMeta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="system"
+              title="6 Strategies — Cost $/1k (10-seed range)"
+              updatedAt={view.simMeta.updatedAt}
+            >
+              <WhiskerBarChart
+                ariaLabel="6-strategy simulated cost with 10-seed min-max whiskers"
+                groups={view.strategyCostGroups}
+                yUnit="$/1k"
+              />
+            </ChartCard>
+          </div>
+
+          <div className={styles.span6}>
+            <ChartCard
+              badge="Simulated"
+              empty={view.strategyAccGroups.length === 0}
+              error={simError}
+              footnote={view.simMeta.footnote}
+              howToRead="10-seed mean and [min, max] range bands of simulated answer accuracy across the 6 routing/caching strategies."
+              loading={isLoading}
+              n={view.simMeta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="system"
+              title="6 Strategies — Accuracy % (10-seed range)"
+              updatedAt={view.simMeta.updatedAt}
+            >
+              <WhiskerBarChart
+                ariaLabel="6-strategy simulated accuracy with 10-seed min-max whiskers"
+                groups={view.strategyAccGroups}
+                yDomain={[0, 100]}
+                yUnit="%"
+              />
+            </ChartCard>
+          </div>
+
+          <div className={styles.span12}>
+            <ChartCard
+              badge="Simulated"
+              empty={view.trainingValAccSeries.length === 0}
+              error={simError}
+              footnote={
+                view.trainingChosen
+                  ? `models/training.json · chosen model: ${view.trainingChosen}`
+                  : "models/training.json"
+              }
+              howToRead="Epoch-by-epoch validation accuracy, training cross-entropy loss, and held-out val-vs-test split check on synthetic SaaS difficulty prompts."
+              loading={isLoading}
+              n={benchmarks.data?.sources.router_training.n ?? null}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="system"
+              title="Router training history (synthetic SaaS prompts)"
+              updatedAt={view.simMeta.updatedAt}
+            >
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(17rem, 1fr))",
+                  gap: "var(--space-4)",
+                }}
+              >
+                <MultiSeriesChart
+                  ariaLabel="Router validation accuracy over training epochs"
+                  height={240}
+                  series={view.trainingValAccSeries}
+                  xFormat={(v) => `ep ${v.toFixed(0)}`}
+                  xLabel="Epoch"
+                  yFormat={(v) => `${v.toFixed(0)}%`}
+                  yLabel="Val accuracy %"
+                />
+                <MultiSeriesChart
+                  ariaLabel="Router training loss over epochs"
+                  height={240}
+                  series={view.trainingLossSeries}
+                  xFormat={(v) => `ep ${v.toFixed(0)}`}
+                  xLabel="Epoch"
+                  yFormat={(v) => v.toFixed(2)}
+                  yLabel="Loss"
+                />
+              </div>
+              {view.trainingValTestDumbbells.length > 0 && (
+                <DumbbellChart
+                  ariaLabel="Validation vs held-out synthetic test accuracy"
+                  items={view.trainingValTestDumbbells}
+                  valueFormat={(v) => `${v.toFixed(1)}%`}
+                  xLabel="Accuracy (%)"
+                />
+              )}
+            </ChartCard>
+          </div>
+        </div>
       </DeferredBelowFold>
     </div>
   );
