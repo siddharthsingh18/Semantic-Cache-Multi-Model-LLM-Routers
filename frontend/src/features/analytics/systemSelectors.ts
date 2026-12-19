@@ -178,15 +178,23 @@ export function selectSystemTabData(
       ],
     }));
 
-  // Compute measured headline
-  const sync64 = (transport === "asgi" ? hbData?.asgi : hbData?.modes)?.sync?.["64"]
-    ?.throughput_rps;
-  const pool64 = (transport === "asgi" ? hbData?.asgi : hbData?.modes)?.pool?.["64"]
-    ?.throughput_rps;
-  const measuredTakeaway =
-    sync64 && pool64
-      ? `At concurrency 64, CPU pool + micro-batching improves ${transport === "asgi" ? "ASGI" : "HTTP 1-worker"} throughput from ${sync64.toFixed(1)} to ${pool64.toFixed(1)} req/s (${(pool64 / sync64).toFixed(2)}x).`
-      : null;
+  // Compute measured headline matching active transport without claiming "improves" on <1x ratios
+  const primaryGroup = transport === "http" ? hbData?.modes : (hbData?.asgi ?? hbData?.modes);
+  const primaryLabel = transport === "http" || !hbData?.asgi ? "HTTP 1-worker" : "ASGI";
+  const sync64 = primaryGroup?.sync?.["64"]?.throughput_rps;
+  const pool64 = primaryGroup?.pool?.["64"]?.throughput_rps;
+  const httpSync64 = hbData?.modes?.sync?.["64"]?.throughput_rps;
+  const httpPool64 = hbData?.modes?.pool?.["64"]?.throughput_rps;
+  let measuredTakeaway: string | null = null;
+  if (sync64 && pool64) {
+    const ratio = pool64 / sync64;
+    const verb = ratio >= 1 ? "raises" : "changes";
+    const httpNote =
+      transport === "all" && hbData?.asgi && httpSync64 && httpPool64
+        ? ` (HTTP 1-worker loopback: ${httpSync64.toFixed(1)} -> ${httpPool64.toFixed(1)} req/s)`
+        : "";
+    measuredTakeaway = `At concurrency 64, CPU pool + micro-batching ${verb} ${primaryLabel} throughput from ${sync64.toFixed(1)} to ${pool64.toFixed(1)} req/s (${ratio.toFixed(2)}x)${httpNote}.`;
+  }
 
   // Simulated section
   const warmupSeries: LineSeries[] = sim?.warmup

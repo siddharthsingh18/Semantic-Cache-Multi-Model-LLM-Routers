@@ -43,6 +43,7 @@ export interface CacheTabData {
   p95Dumbbells: DumbbellItem[];
   allOptions: CacheConfigOption[];
   bestAtTarget: CacheConfigOption | null;
+  bestOverall: CacheConfigOption | null;
   fastestConfig: CacheConfigOption | null;
 }
 
@@ -54,9 +55,9 @@ const STAGE_LABELS: Record<string, string> = {
   "stage1+stage2": "Stage 1+2",
 };
 const STAGE_TONES = {
-  no_guard: "rose",
+  no_guard: "neutral",
   stage1_only: "violet",
-  stage2_only: "amber",
+  stage2_only: "indigo",
   "stage1+stage2": "teal",
 } as const;
 
@@ -93,6 +94,7 @@ export function selectCacheTabData(
       p95Dumbbells: [],
       allOptions: [],
       bestAtTarget: null,
+      bestOverall: null,
       fastestConfig: null,
     };
   }
@@ -223,9 +225,9 @@ export function selectCacheTabData(
     const s1 = ab.stage1_only?.wrong_hits ?? noG;
     const s12 = ab["stage1+stage2"].wrong_hits;
     guardWaterfall.push(
-      { label: "No guard", delta: noG, kind: "start", tone: "rose" },
+      { label: "No guard", delta: noG, kind: "start", tone: "neutral" },
       { label: "Stage 1 rules", delta: s1 - noG, kind: "delta", tone: "violet" },
-      { label: "Stage 2 check", delta: s12 - s1, kind: "delta", tone: "amber" },
+      { label: "Stage 2 check", delta: s12 - s1, kind: "delta", tone: "indigo" },
       { label: "Remaining wrong", delta: s12, kind: "total", tone: "teal" },
     );
   }
@@ -234,6 +236,7 @@ export function selectCacheTabData(
     allOptions
       .filter((o) => o.precisionPct >= precisionTargetPct)
       .sort((a, b) => b.f1Pct - a.f1Pct)[0] ?? null;
+  const bestOverall = [...allOptions].sort((a, b) => b.f1Pct - a.f1Pct)[0] ?? null;
   const fastestConfig =
     allOptions
       .filter((o): o is CacheConfigOption & { p50Ms: number } => o.p50Ms !== null)
@@ -243,6 +246,10 @@ export function selectCacheTabData(
   if (bestAtTarget) {
     summaryParts.push(
       `Best meeting >=${precisionTargetPct.toFixed(0)}% precision target: ${bestAtTarget.label} (${bestAtTarget.precisionPct.toFixed(1)}% P, ${bestAtTarget.recallPct.toFixed(1)}% R)`,
+    );
+  } else if (bestOverall) {
+    summaryParts.push(
+      `Highest F1 (${bestOverall.f1Pct.toFixed(1)}%): ${bestOverall.label} at ${bestOverall.precisionPct.toFixed(1)}% P (below ${precisionTargetPct.toFixed(0)}% target)`,
     );
   }
   if (fastestConfig?.p50Ms !== null && fastestConfig) {
@@ -268,6 +275,7 @@ export function selectCacheTabData(
     p95Dumbbells,
     allOptions,
     bestAtTarget,
+    bestOverall,
     fastestConfig,
   };
 }
