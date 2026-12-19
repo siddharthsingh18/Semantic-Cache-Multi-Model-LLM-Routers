@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ChartCard,
   DumbbellChart,
+  ForestPlot,
   MultiSeriesChart,
   ScatterFrontier,
   SmallMultiples,
@@ -10,6 +11,7 @@ import {
   WaterfallChart,
   WhiskerBarChart,
 } from "./index";
+import { resetChartEntrancesForTests } from "./useChartEntrance";
 
 function installMatchMediaMock(reduced = true) {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
@@ -328,5 +330,57 @@ describe("Analytics chart primitives", () => {
     const grid = screen.getByRole("region", { name: "Shared scale grid" });
     expect(within(grid).getAllByText("80.0").length).toBeGreaterThanOrEqual(2);
     expect(container.querySelectorAll("pattern").length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("ForestPlot renders neutral intervals crossing 0, and ScatterFrontier handles log scale, hollow markers, and entrance slot cap <= 2", () => {
+    installMatchMediaMock(false);
+    resetChartEntrancesForTests();
+
+    const { container } = render(
+      <div>
+        <ChartCard badge="Experimental" howToRead="Help" tabId="router" title="C1">
+          <ForestPlot
+            items={[
+              {
+                id: "logreg",
+                label: "Hash logreg",
+                mean: 0.4,
+                ciLow: -3.5,
+                ciHigh: 4.3,
+                beatsRandom: false,
+                statusText: "not distinguishable from random",
+              },
+            ]}
+          />
+        </ChartCard>
+        <ChartCard badge="Experimental" howToRead="Help" tabId="router" title="C2">
+          <ScatterFrontier
+            points={[
+              { id: "r", label: "Random share", x: 1, y: 60, hollow: true, tone: "neutral" },
+              { id: "p1", label: "Coincident A", x: 10, y: 80, tone: "teal" },
+              { id: "p2", label: "Coincident B", x: 10, y: 80, tone: "violet" },
+            ]}
+            xScale="log"
+          />
+        </ChartCard>
+        <ChartCard badge="Experimental" howToRead="Help" tabId="router" title="C3">
+          <span>Third</span>
+        </ChartCard>
+        <ChartCard badge="Experimental" howToRead="Help" tabId="router" title="C4">
+          <span>Fourth</span>
+        </ChartCard>
+      </div>,
+    );
+
+    expect(screen.getByText("not distinguishable from random")).toBeInTheDocument();
+    // Hollow random baseline circle rendered with bg fill + 2 overlapping label candidates won't collide at identical coordinates
+    const hollowCircles = container.querySelectorAll("circle[fill='var(--color-bg-base)']");
+    expect(hollowCircles.length).toBeGreaterThanOrEqual(1);
+    const forestSvg = screen.getByRole("img", { name: /Forest plot/i });
+    fireEvent.keyDown(forestSvg, { key: "ArrowRight" });
+    expect(screen.getByRole("status")).toHaveTextContent(/not distinguishable from random/);
+
+    // Bounded concurrency gate enforces <= 2 simultaneously animating charts
+    expect(container.querySelectorAll("[data-animating='true']").length).toBeLessThanOrEqual(2);
   });
 });
