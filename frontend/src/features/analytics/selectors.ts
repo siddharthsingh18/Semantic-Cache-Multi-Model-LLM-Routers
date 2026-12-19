@@ -54,6 +54,7 @@ export interface ScatterPoint {
   xCi?: [number, number];
   yCi?: [number, number];
   radius?: number;
+  hollow?: boolean;
   tone: "teal" | "violet" | "indigo" | "amber" | "rose" | "neutral";
   note?: string;
 }
