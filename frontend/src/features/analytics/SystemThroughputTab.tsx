@@ -1,0 +1,384 @@
+import { useEffect, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Badge } from "../../components/Badge";
+import {
+  ChartCard,
+  DumbbellChart,
+  MultiSeriesChart,
+  WhiskerBarChart,
+} from "../../components/analytics";
+import { useBenchmarks } from "../../lib/routeQueries";
+import styles from "./AnalyticsPage.module.css";
+import { AnalyticsHeroCard, FilterChipsRow } from "./AnalyticsShared";
+import { markAnalyticsTabSeen } from "./analyticsStore";
+import { selectSystemTabData, type SystemTransportFilter } from "./systemSelectors";
+
+const TRANSPORT_OPTIONS = [
+  { value: "all", label: "HTTP + ASGI" },
+  { value: "http", label: "HTTP loopback" },
+  { value: "asgi", label: "Direct ASGI" },
+];
+
+/** Tab 4: Measured concurrency & HTTP batching separated cleanly from synthetic simulation benchmarks. */
+export function SystemThroughputTab() {
+  const benchmarks = useBenchmarks();
+  const [params, setParams] = useSearchParams();
+
+  useEffect(() => () => markAnalyticsTabSeen("system"), []);
+
+  const rawT = params.get("transport");
+  const transport: SystemTransportFilter = rawT === "http" || rawT === "asgi" ? rawT : "all";
+
+  const view = useMemo(
+    () => selectSystemTabData(benchmarks.data, transport),
+    [benchmarks.data, transport],
+  );
+
+  const setTransport = (val: string) => {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (val === "all") next.delete("transport");
+        else next.set("transport", val);
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  const hbWarning = benchmarks.data?.sources.http_batching.error;
+  const simWarning = benchmarks.data?.sources.simulated_eval.error;
+  const measuredError = benchmarks.error ?? (hbWarning ? new Error(hbWarning) : null);
+  const simError = benchmarks.error ?? (simWarning ? new Error(simWarning) : null);
+  const isLoading = benchmarks.isLoading && !benchmarks.data;
+
+  const pool64Series = view.rpsSeries.find((s) => s.id.endsWith("-pool"));
+  const heroRps = pool64Series?.points[pool64Series.points.length - 1]?.y ?? null;
+
+  return (
+    <div className={styles.tabPanel}>
+      <AnalyticsHeroCard
+        badge={view.measuredMeta.badge}
+        headline={view.measuredMeta.takeaway}
+        label="Measured system concurrency & CPU pool throughput"
+        metric={heroRps !== null ? heroRps.toFixed(1) : "—"}
+        n={view.measuredMeta.n}
+        tint="teal"
+        unit={heroRps !== null ? "req/s at c=64 (batched CPU pool)" : "no load measurement"}
+        updatedAt={view.measuredMeta.updatedAt}
+      />
+
+      <div className={styles.filterBar}>
+        <FilterChipsRow
+          label="Transport"
+          onChange={setTransport}
+          options={TRANSPORT_OPTIONS}
+          value={transport}
+        />
+        {view.measuredMeta.footnote && (
+          <span className={styles.monoMeta}>{view.measuredMeta.footnote}</span>
+        )}
+      </div>
+
+      <div className={styles.bentoGrid}>
+        <div className={styles.span6}>
+          <ChartCard
+            badge={view.measuredMeta.badge}
+            csv={{
+              filename: "concurrency-rps.csv",
+              headers: ["Runner", "Concurrency", "Throughput req/s"],
+              rows: view.rpsSeries.flatMap((s) =>
+                s.points.map((p) => [s.label, p.x, p.y.toFixed(2)]),
+              ),
+            }}
+            empty={view.rpsSeries.length === 0}
+            error={measuredError}
+            footnote={view.measuredMeta.footnote}
+            howToRead="Requests per second across concurrency c=1, 8, and 64 comparing synchronous event-loop embedding against bounded CPU-pool micro-batching."
+            loading={isLoading}
+            n={view.measuredMeta.n}
+            onRetry={() => void benchmarks.refetch()}
+            tabId="system"
+            takeaway={view.efficiencySummary[0] ?? view.measuredMeta.takeaway}
+            title="Concurrency scaling — throughput (req/s)"
+            updatedAt={view.measuredMeta.updatedAt}
+          >
+            <MultiSeriesChart
+              ariaLabel="Requests per second across concurrency 1, 8, 64"
+              series={view.rpsSeries}
+              xFormat={(v) => `c=${v.toFixed(0)}`}
+              xLabel="Concurrency (log scale)"
+              xScale="log"
+              yFormat={(v) => `${v.toFixed(0)}`}
+              yLabel="req/s"
+            />
+          </ChartCard>
+        </div>
+
+        <div className={styles.span6}>
+          <ChartCard
+            badge={view.measuredMeta.badge}
+            csv={{
+              filename: "concurrency-p95.csv",
+              headers: ["Runner", "Concurrency", "p95 ms"],
+              rows: view.p95Series.flatMap((s) =>
+                s.points.map((p) => [s.label, p.x, p.y.toFixed(2)]),
+              ),
+            }}
+            empty={view.p95Series.length === 0}
+            error={measuredError}
+            footnote={view.measuredMeta.footnote}
+            howToRead="Tail p95 latency in milliseconds under increasing client concurrency (lower is faster)."
+            loading={isLoading}
+            n={view.measuredMeta.n}
+            onRetry={() => void benchmarks.refetch()}
+            tabId="system"
+            takeaway={view.efficiencySummary[1] ?? view.efficiencySummary[0] ?? null}
+            title="Concurrency scaling — tail latency (p95 ms)"
+            updatedAt={view.measuredMeta.updatedAt}
+          >
+            <MultiSeriesChart
+              ariaLabel="Tail p95 latency across concurrency 1, 8, 64"
+              series={view.p95Series}
+              xFormat={(v) => `c=${v.toFixed(0)}`}
+              xLabel="Concurrency (log scale)"
+              xScale="log"
+              yFormat={(v) => `${v.toFixed(0)}`}
+              yLabel="p95 ms"
+            />
+          </ChartCard>
+        </div>
+
+        <div className={styles.span6}>
+          <ChartCard
+            badge={view.measuredMeta.badge}
+            empty={view.httpBatchingGroups.length === 0}
+            error={measuredError}
+            howToRead="Direct comparison between synchronous loop execution and CPU pool micro-batching at each concurrency tier."
+            loading={isLoading}
+            n={view.measuredMeta.n}
+            onRetry={() => void benchmarks.refetch()}
+            tabId="system"
+            takeaway={view.measuredMeta.takeaway}
+            title="Sync vs CPU pool batching (req/s)"
+            updatedAt={view.measuredMeta.updatedAt}
+          >
+            <WhiskerBarChart
+              ariaLabel="Sync vs CPU pool throughput grouped bar chart"
+              groups={view.httpBatchingGroups}
+              yUnit="req/s"
+            />
+          </ChartCard>
+        </div>
+
+        <div className={styles.span6}>
+          <ChartCard
+            badge={view.measuredMeta.badge}
+            empty={view.loadLoopbackBars.length === 0}
+            error={measuredError}
+            footnote="Single-worker uvicorn loopback driving synthetic Zipf traffic over HTTP (load_c1, load_c8, load_c64)."
+            howToRead="Observed loopback server throughput and p95 latency from load_c*.json."
+            loading={isLoading}
+            onRetry={() => void benchmarks.refetch()}
+            tabId="system"
+            title="HTTP 1-worker loopback suite"
+            updatedAt={view.measuredMeta.updatedAt}
+          >
+            <WhiskerBarChart
+              ariaLabel="HTTP loopback throughput and p95 at c=1, 8, 64"
+              groups={view.loadLoopbackBars}
+              yUnit="value"
+            />
+          </ChartCard>
+        </div>
+      </div>
+
+      <section aria-labelledby="sim-section-heading" className={styles.tabPanel}>
+        <div className={styles.sectionDivider}>
+          <div>
+            <h2 className={styles.sectionHeading} id="sim-section-heading">
+              Simulated Evaluation Suite
+            </h2>
+            <p className={styles.pageSubtitle}>
+              Synthetic 3,000-request Zipf SaaS replay and synthetic router training runs — never
+              mixed with live or public-data measurements.
+            </p>
+          </div>
+          <Badge tone="warning">Simulated</Badge>
+        </div>
+
+        <div className={styles.bentoGrid}>
+          <div className={styles.span6}>
+            <ChartCard
+              badge="Simulated"
+              csv={{
+                filename: "sim-warmup.csv",
+                headers: ["Requests n", "Hit rate %"],
+                rows: view.warmupSeries.flatMap((s) => s.points.map((p) => [p.x, p.y.toFixed(2)])),
+              }}
+              empty={view.warmupSeries.length === 0}
+              error={simError}
+              footnote={view.simMeta.footnote}
+              howToRead="Cumulative semantic cache hit rate across simulated request counts on a log X axis, annotated at 100, 1k, and 3k requests."
+              loading={isLoading}
+              n={view.simMeta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="system"
+              takeaway={view.simMeta.takeaway}
+              title="Cache warm-up curve (simulated)"
+              updatedAt={view.simMeta.updatedAt}
+            >
+              <MultiSeriesChart
+                ariaLabel="Simulated cache warmup hit rate curve"
+                series={view.warmupSeries}
+                thresholds={view.warmupMarkers}
+                xFormat={(v) => `${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)}`}
+                xLabel="Requests processed (log scale)"
+                xScale="log"
+                yFormat={(v) => `${v.toFixed(0)}%`}
+                yLabel="Hit rate (%)"
+              />
+            </ChartCard>
+          </div>
+
+          <div className={styles.span6}>
+            <ChartCard
+              badge="Simulated"
+              empty={view.cacheSweepHitSeries.length === 0}
+              error={simError}
+              footnote={view.simMeta.footnote}
+              howToRead="Linked simulated threshold sweep showing hit rate (left) vs wrong cache hits (right) with slot guard enabled vs disabled."
+              loading={isLoading}
+              n={view.simMeta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="system"
+              title="Simulated threshold sweep (hit % vs wrong hits)"
+              updatedAt={view.simMeta.updatedAt}
+            >
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+                <MultiSeriesChart
+                  ariaLabel="Simulated threshold sweep hit rate"
+                  height={210}
+                  series={view.cacheSweepHitSeries}
+                  xFormat={(v) => v.toFixed(2)}
+                  xLabel="Similarity threshold"
+                  yFormat={(v) => `${v.toFixed(0)}%`}
+                  yLabel="Hit rate %"
+                />
+                <MultiSeriesChart
+                  ariaLabel="Simulated threshold sweep wrong hits"
+                  height={210}
+                  series={view.cacheSweepWrongSeries}
+                  xFormat={(v) => v.toFixed(2)}
+                  xLabel="Similarity threshold"
+                  yFormat={(v) => `${v.toFixed(0)}`}
+                  yLabel="Wrong hits"
+                />
+              </div>
+            </ChartCard>
+          </div>
+
+          <div className={styles.span6}>
+            <ChartCard
+              badge="Simulated"
+              empty={view.strategyCostGroups.length === 0}
+              error={simError}
+              footnote={view.simMeta.footnote}
+              howToRead="10-seed mean and [min, max] range bands of simulated cost per 1k requests across all 6 strategies."
+              loading={isLoading}
+              n={view.simMeta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="system"
+              title="6 Strategies — Cost $/1k (10-seed range)"
+              updatedAt={view.simMeta.updatedAt}
+            >
+              <WhiskerBarChart
+                ariaLabel="6-strategy simulated cost with 10-seed min-max whiskers"
+                groups={view.strategyCostGroups}
+                yUnit="$/1k"
+              />
+            </ChartCard>
+          </div>
+
+          <div className={styles.span6}>
+            <ChartCard
+              badge="Simulated"
+              empty={view.strategyAccGroups.length === 0}
+              error={simError}
+              footnote={view.simMeta.footnote}
+              howToRead="10-seed mean and [min, max] range bands of simulated answer accuracy across the 6 routing/caching strategies."
+              loading={isLoading}
+              n={view.simMeta.n}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="system"
+              title="6 Strategies — Accuracy % (10-seed range)"
+              updatedAt={view.simMeta.updatedAt}
+            >
+              <WhiskerBarChart
+                ariaLabel="6-strategy simulated accuracy with 10-seed min-max whiskers"
+                groups={view.strategyAccGroups}
+                yDomain={[0, 100]}
+                yUnit="%"
+              />
+            </ChartCard>
+          </div>
+
+          <div className={styles.span12}>
+            <ChartCard
+              badge="Simulated"
+              empty={view.trainingValAccSeries.length === 0}
+              error={simError}
+              footnote={
+                view.trainingChosen
+                  ? `models/training.json · chosen model: ${view.trainingChosen}`
+                  : "models/training.json"
+              }
+              howToRead="Epoch-by-epoch validation accuracy, training cross-entropy loss, and held-out val-vs-test split check on synthetic SaaS difficulty prompts."
+              loading={isLoading}
+              n={benchmarks.data?.sources.router_training.n ?? null}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="system"
+              title="Router training history (synthetic SaaS prompts)"
+              updatedAt={view.simMeta.updatedAt}
+            >
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(17rem, 1fr))",
+                  gap: "var(--space-4)",
+                }}
+              >
+                <MultiSeriesChart
+                  ariaLabel="Router validation accuracy over training epochs"
+                  height={240}
+                  series={view.trainingValAccSeries}
+                  xFormat={(v) => `ep ${v.toFixed(0)}`}
+                  xLabel="Epoch"
+                  yFormat={(v) => `${v.toFixed(0)}%`}
+                  yLabel="Val accuracy %"
+                />
+                <MultiSeriesChart
+                  ariaLabel="Router training loss over epochs"
+                  height={240}
+                  series={view.trainingLossSeries}
+                  xFormat={(v) => `ep ${v.toFixed(0)}`}
+                  xLabel="Epoch"
+                  yFormat={(v) => v.toFixed(2)}
+                  yLabel="Loss"
+                />
+              </div>
+              {view.trainingValTestDumbbells.length > 0 && (
+                <DumbbellChart
+                  ariaLabel="Validation vs held-out synthetic test accuracy"
+                  items={view.trainingValTestDumbbells}
+                  valueFormat={(v) => `${v.toFixed(1)}%`}
+                  xLabel="Accuracy (%)"
+                />
+              )}
+            </ChartCard>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
