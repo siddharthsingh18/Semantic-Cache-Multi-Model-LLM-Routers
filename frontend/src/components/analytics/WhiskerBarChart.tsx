@@ -278,19 +278,25 @@ export function WhiskerBarChart({
                       </g>
                     )}
 
-                    {!compact && barW >= 34 && (
-                      <text
-                        className={styles.directLabel}
-                        textAnchor="middle"
-                        x={cx}
-                        y={Math.max(
-                          pad.top + 8,
-                          (item.ciHigh !== undefined ? toY(item.ciHigh) : rectY) - 6,
-                        )}
-                      >
-                        {formatV(item.value)}
-                      </text>
-                    )}
+                    {!compact &&
+                      barW >= 34 &&
+                      !(
+                        ui.showCi &&
+                        item.ciHigh !== undefined &&
+                        toY(item.ciHigh) <= pad.top + 16
+                      ) && (
+                        <text
+                          className={styles.directLabel}
+                          textAnchor="middle"
+                          x={cx}
+                          y={Math.max(
+                            pad.top + 8,
+                            (ui.showCi && item.ciHigh !== undefined ? toY(item.ciHigh) : rectY) - 6,
+                          )}
+                        >
+                          {formatV(item.value)}
+                        </text>
+                      )}
 
                     {ui.showAnnotations && !compact && barW >= 64 && item.statusText && (
                       <text

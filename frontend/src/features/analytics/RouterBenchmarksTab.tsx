@@ -127,6 +127,8 @@ export function RouterBenchmarksTab() {
   const anyBeats = Boolean(
     benchmarks.data?.sources.public_router.data?.any_router_beats_random_with_ci,
   );
+  const beatingCount = view.forestItems.filter((i) => i.beatsRandom).length;
+  const testedCount = view.forestItems.length;
   const topNonBase = view.compareOptions.find((o) => view.availableRouters.includes(o.key));
 
   return (
@@ -135,13 +137,15 @@ export function RouterBenchmarksTab() {
         badge={view.meta.badge}
         headline={view.meta.takeaway}
         label="Public QA router benchmark (GSM8K · MMLU · CSQA · ARC)"
-        metric={anyBeats ? "Beats random" : "No CI win"}
+        metric={
+          testedCount > 0 ? `${String(beatingCount)}/${String(testedCount)}` : anyBeats ? "1+" : "0"
+        }
         n={view.meta.n}
         sparkTone="neutral"
         tint="neutral"
         unit={
           topNonBase
-            ? `best candidate ${topNonBase.label} (${topNonBase.accuracyPct.toFixed(1)}%)${view.modelsInfo ? ` · ${view.modelsInfo.small} vs ${view.modelsInfo.large}` : ""}`
+            ? `routers beat random (95% CI) · top candidate ${topNonBase.label} (${topNonBase.accuracyPct.toFixed(1)}%)${view.modelsInfo ? ` · ${view.modelsInfo.small} vs ${view.modelsInfo.large}` : ""}`
             : undefined
         }
         updatedAt={view.meta.updatedAt}
