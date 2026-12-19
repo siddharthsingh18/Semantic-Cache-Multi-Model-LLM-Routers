@@ -132,7 +132,7 @@ export function LiveTelemetryTab() {
   useEffect(() => () => markAnalyticsTabSeen("live"), []);
 
   const pop = isPopulatedStats(stats.data) ? stats.data : null;
-  const logRows = logs.data ?? [];
+  const logRows = useMemo(() => logs.data ?? [], [logs.data]);
   const view = useMemo(
     () => selectLiveTabData(stats.data, logRows, config.data),
     [stats.data, logRows, config.data],
