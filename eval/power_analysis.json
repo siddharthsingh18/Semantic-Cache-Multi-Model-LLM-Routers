@@ -1,0 +1,954 @@
+{
+  "delta_target": 0.03,
+  "power_target": 0.8,
+  "routers": {
+    "current_logreg": {
+      "val_tuned": {
+        "threshold": 0.05,
+        "pooled": {
+          "sigma": 0.0,
+          "mean_obs": 0.0,
+          "normal_approx_n": null,
+          "bootstrap_n_80": null,
+          "power_at_100": null,
+          "power_at_400": null,
+          "note": "degenerate_share (0% or 100% large routing gives zero paired variance)",
+          "large_share": 1.0
+        },
+        "per_source": {
+          "ai2_arc": {
+            "sigma": 0.0,
+            "mean_obs": 0.0,
+            "normal_approx_n": null,
+            "bootstrap_n_80": null,
+            "power_at_100": null,
+            "power_at_400": null,
+            "note": "degenerate_share (0% or 100% large routing gives zero paired variance)",
+            "large_share": 1.0
+          },
+          "commonsense_qa": {
+            "sigma": 0.0,
+            "mean_obs": 0.0,
+            "normal_approx_n": null,
+            "bootstrap_n_80": null,
+            "power_at_100": null,
+            "power_at_400": null,
+            "note": "degenerate_share (0% or 100% large routing gives zero paired variance)",
+            "large_share": 1.0
+          },
+          "gsm8k": {
+            "sigma": 0.0,
+            "mean_obs": 0.0,
+            "normal_approx_n": null,
+            "bootstrap_n_80": null,
+            "power_at_100": null,
+            "power_at_400": null,
+            "note": "degenerate_share (0% or 100% large routing gives zero paired variance)",
+            "large_share": 1.0
+          },
+          "mmlu": {
+            "sigma": 0.0,
+            "mean_obs": 0.0,
+            "normal_approx_n": null,
+            "bootstrap_n_80": null,
+            "power_at_100": null,
+            "power_at_400": null,
+            "note": "degenerate_share (0% or 100% large routing gives zero paired variance)",
+            "large_share": 1.0
+          }
+        }
+      },
+      "balanced_median_50pct": {
+        "threshold": 0.3079,
+        "pooled": {
+          "sigma": 0.3297,
+          "mean_obs": 0.0025,
+          "normal_approx_n": 949,
+          "bootstrap_n_80": 800,
+          "power_at_100": 0.157,
+          "power_at_400": 0.507,
+          "power_curve": {
+            "100": 0.157,
+            "150": 0.223,
+            "200": 0.237,
+            "250": 0.337,
+            "300": 0.363,
+            "400": 0.507,
+            "500": 0.52,
+            "600": 0.593,
+            "800": 0.8
+          },
+          "large_share": 0.47
+        },
+        "per_source": {
+          "ai2_arc": {
+            "sigma": 0.2993,
+            "mean_obs": 0.0276,
+            "normal_approx_n": 782,
+            "bootstrap_n_80": 800,
+            "power_at_100": 0.207,
+            "power_at_400": 0.563,
+            "power_curve": {
+              "100": 0.207,
+              "150": 0.253,
+              "200": 0.313,
+              "250": 0.367,
+              "300": 0.407,
+              "400": 0.563,
+              "500": 0.64,
+              "600": 0.67,
+              "800": 0.833
+            },
+            "large_share": 0.51
+          },
+          "commonsense_qa": {
+            "sigma": 0.2116,
+            "mean_obs": -0.0338,
+            "normal_approx_n": 391,
+            "bootstrap_n_80": 500,
+            "power_at_100": 0.327,
+            "power_at_400": 0.787,
+            "power_curve": {
+              "100": 0.327,
+              "150": 0.453,
+              "200": 0.577,
+              "250": 0.613,
+              "300": 0.697,
+              "400": 0.787,
+              "500": 0.88,
+              "600": 0.92
+            },
+            "large_share": 0.07
+          },
+          "gsm8k": {
+            "sigma": 0.0995,
+            "mean_obs": 0.002,
+            "normal_approx_n": 87,
+            "bootstrap_n_80": 200,
+            "power_at_100": 0.713,
+            "power_at_400": 0.993,
+            "power_curve": {
+              "100": 0.713,
+              "150": 0.79,
+              "200": 0.9,
+              "250": 0.96,
+              "300": 0.973,
+              "400": 0.993
+            },
+            "large_share": 0.97
+          },
+          "mmlu": {
+            "sigma": 0.3234,
+            "mean_obs": -0.0327,
+            "normal_approx_n": 913,
+            "bootstrap_n_80": 1000,
+            "power_at_100": 0.133,
+            "power_at_400": 0.457,
+            "power_curve": {
+              "100": 0.133,
+              "150": 0.25,
+              "200": 0.27,
+              "250": 0.317,
+              "300": 0.423,
+              "400": 0.457,
+              "500": 0.56,
+              "600": 0.623,
+              "800": 0.76,
+              "1000": 0.857,
+              "1200": 0.883
+            },
+            "large_share": 0.33
+          }
+        }
+      }
+    },
+    "embedding_logreg": {
+      "val_tuned": {
+        "threshold": 0.2,
+        "pooled": {
+          "sigma": 0.1537,
+          "mean_obs": -0.001,
+          "normal_approx_n": 207,
+          "bootstrap_n_80": 250,
+          "power_at_100": 0.483,
+          "power_at_400": 0.933,
+          "power_curve": {
+            "100": 0.483,
+            "150": 0.647,
+            "200": 0.71,
+            "250": 0.813,
+            "300": 0.863,
+            "400": 0.933
+          },
+          "large_share": 0.935
+        },
+        "per_source": {
+          "ai2_arc": {
+            "sigma": 0.0976,
+            "mean_obs": 0.0172,
+            "normal_approx_n": 84,
+            "bootstrap_n_80": 100,
+            "power_at_100": 1.0,
+            "power_at_400": 1.0,
+            "power_curve": {
+              "100": 1.0,
+              "150": 1.0,
+              "200": 1.0,
+              "250": 1.0,
+              "300": 1.0,
+              "400": 1.0
+            },
+            "large_share": 0.97
+          },
+          "commonsense_qa": {
+            "sigma": 0.2609,
+            "mean_obs": -0.0154,
+            "normal_approx_n": 594,
+            "bootstrap_n_80": 800,
+            "power_at_100": 0.207,
+            "power_at_400": 0.643,
+            "power_curve": {
+              "100": 0.207,
+              "150": 0.29,
+              "200": 0.363,
+              "250": 0.43,
+              "300": 0.477,
+              "400": 0.643,
+              "500": 0.623,
+              "600": 0.733,
+              "800": 0.91
+            },
+            "large_share": 0.81
+          },
+          "gsm8k": {
+            "sigma": 0.0,
+            "mean_obs": 0.0,
+            "normal_approx_n": null,
+            "bootstrap_n_80": null,
+            "power_at_100": null,
+            "power_at_400": null,
+            "note": "degenerate_share (0% or 100% large routing gives zero paired variance)",
+            "large_share": 1.0
+          },
+          "mmlu": {
+            "sigma": 0.0999,
+            "mean_obs": -0.0024,
+            "normal_approx_n": 88,
+            "bootstrap_n_80": 150,
+            "power_at_100": 0.75,
+            "power_at_400": 0.997,
+            "power_curve": {
+              "100": 0.75,
+              "150": 0.817,
+              "200": 0.903,
+              "250": 0.96,
+              "300": 0.97,
+              "400": 0.997
+            },
+            "large_share": 0.96
+          }
+        }
+      },
+      "balanced_median_50pct": {
+        "threshold": 0.309,
+        "pooled": {
+          "sigma": 0.3292,
+          "mean_obs": 0.0063,
+          "normal_approx_n": 945,
+          "bootstrap_n_80": 1000,
+          "power_at_100": 0.15,
+          "power_at_400": 0.47,
+          "power_curve": {
+            "100": 0.15,
+            "150": 0.243,
+            "200": 0.27,
+            "250": 0.323,
+            "300": 0.423,
+            "400": 0.47,
+            "500": 0.567,
+            "600": 0.577,
+            "800": 0.76,
+            "1000": 0.82,
+            "1200": 0.9
+          },
+          "large_share": 0.5
+        },
+        "per_source": {
+          "ai2_arc": {
+            "sigma": 0.2882,
+            "mean_obs": 0.0556,
+            "normal_approx_n": 725,
+            "bootstrap_n_80": 800,
+            "power_at_100": 0.2,
+            "power_at_400": 0.593,
+            "power_curve": {
+              "100": 0.2,
+              "150": 0.337,
+              "200": 0.3,
+              "250": 0.413,
+              "300": 0.45,
+              "400": 0.593,
+              "500": 0.63,
+              "600": 0.703,
+              "800": 0.847
+            },
+            "large_share": 0.56
+          },
+          "commonsense_qa": {
+            "sigma": 0.2979,
+            "mean_obs": -0.0582,
+            "normal_approx_n": 774,
+            "bootstrap_n_80": 800,
+            "power_at_100": 0.193,
+            "power_at_400": 0.553,
+            "power_curve": {
+              "100": 0.193,
+              "150": 0.277,
+              "200": 0.323,
+              "250": 0.387,
+              "300": 0.42,
+              "400": 0.553,
+              "500": 0.66,
+              "600": 0.687,
+              "800": 0.863
+            },
+            "large_share": 0.23
+          },
+          "gsm8k": {
+            "sigma": 0.1686,
+            "mean_obs": 0.006,
+            "normal_approx_n": 248,
+            "bootstrap_n_80": 400,
+            "power_at_100": 0.433,
+            "power_at_400": 0.89,
+            "power_curve": {
+              "100": 0.433,
+              "150": 0.58,
+              "200": 0.603,
+              "250": 0.753,
+              "300": 0.777,
+              "400": 0.89
+            },
+            "large_share": 0.91
+          },
+          "mmlu": {
+            "sigma": 0.3146,
+            "mean_obs": -0.027,
+            "normal_approx_n": 864,
+            "bootstrap_n_80": 800,
+            "power_at_100": 0.157,
+            "power_at_400": 0.553,
+            "power_curve": {
+              "100": 0.157,
+              "150": 0.22,
+              "200": 0.287,
+              "250": 0.32,
+              "300": 0.403,
+              "400": 0.553,
+              "500": 0.577,
+              "600": 0.637,
+              "800": 0.827
+            },
+            "large_share": 0.3
+          }
+        }
+      }
+    },
+    "embedding_mlp": {
+      "val_tuned": {
+        "threshold": 0.25,
+        "pooled": {
+          "sigma": 0.0859,
+          "mean_obs": -0.0038,
+          "normal_approx_n": 65,
+          "bootstrap_n_80": 150,
+          "power_at_100": 0.793,
+          "power_at_400": 0.99,
+          "power_curve": {
+            "100": 0.793,
+            "150": 0.893,
+            "200": 0.943,
+            "250": 0.973,
+            "300": 0.997,
+            "400": 0.99
+          },
+          "large_share": 0.9875
+        },
+        "per_source": {
+          "ai2_arc": {
+            "sigma": 0.0055,
+            "mean_obs": 0.0024,
+            "normal_approx_n": 1,
+            "bootstrap_n_80": 100,
+            "power_at_100": 1.0,
+            "power_at_400": 1.0,
+            "power_curve": {
+              "100": 1.0,
+              "150": 1.0,
+              "200": 1.0,
+              "250": 1.0,
+              "300": 1.0,
+              "400": 1.0
+            },
+            "large_share": 0.99
+          },
+          "commonsense_qa": {
+            "sigma": 0.1391,
+            "mean_obs": -0.0098,
+            "normal_approx_n": 169,
+            "bootstrap_n_80": 250,
+            "power_at_100": 0.457,
+            "power_at_400": 0.96,
+            "power_curve": {
+              "100": 0.457,
+              "150": 0.593,
+              "200": 0.72,
+              "250": 0.85,
+              "300": 0.883,
+              "400": 0.96
+            },
+            "large_share": 0.97
+          },
+          "gsm8k": {
+            "sigma": 0.0,
+            "mean_obs": 0.0,
+            "normal_approx_n": null,
+            "bootstrap_n_80": null,
+            "power_at_100": null,
+            "power_at_400": null,
+            "note": "degenerate_share (0% or 100% large routing gives zero paired variance)",
+            "large_share": 1.0
+          },
+          "mmlu": {
+            "sigma": 0.0994,
+            "mean_obs": -0.0081,
+            "normal_approx_n": 87,
+            "bootstrap_n_80": 150,
+            "power_at_100": 0.75,
+            "power_at_400": 0.997,
+            "power_curve": {
+              "100": 0.75,
+              "150": 0.82,
+              "200": 0.897,
+              "250": 0.967,
+              "300": 0.973,
+              "400": 0.997
+            },
+            "large_share": 0.99
+          }
+        }
+      },
+      "balanced_median_50pct": {
+        "threshold": 0.3131,
+        "pooled": {
+          "sigma": 0.3295,
+          "mean_obs": 0.0206,
+          "normal_approx_n": 947,
+          "bootstrap_n_80": 1000,
+          "power_at_100": 0.11,
+          "power_at_400": 0.457,
+          "power_curve": {
+            "100": 0.11,
+            "150": 0.257,
+            "200": 0.293,
+            "250": 0.307,
+            "300": 0.363,
+            "400": 0.457,
+            "500": 0.58,
+            "600": 0.553,
+            "800": 0.743,
+            "1000": 0.82,
+            "1200": 0.883
+          },
+          "large_share": 0.485
+        },
+        "per_source": {
+          "ai2_arc": {
+            "sigma": 0.297,
+            "mean_obs": 0.0696,
+            "normal_approx_n": 770,
+            "bootstrap_n_80": 800,
+            "power_at_100": 0.217,
+            "power_at_400": 0.56,
+            "power_curve": {
+              "100": 0.217,
+              "150": 0.267,
+              "200": 0.297,
+              "250": 0.367,
+              "300": 0.443,
+              "400": 0.56,
+              "500": 0.637,
+              "600": 0.71,
+              "800": 0.823
+            },
+            "large_share": 0.46
+          },
+          "commonsense_qa": {
+            "sigma": 0.3398,
+            "mean_obs": -0.0592,
+            "normal_approx_n": 1007,
+            "bootstrap_n_80": 1000,
+            "power_at_100": 0.13,
+            "power_at_400": 0.48,
+            "power_curve": {
+              "100": 0.13,
+              "150": 0.2,
+              "200": 0.28,
+              "250": 0.32,
+              "300": 0.333,
+              "400": 0.48,
+              "500": 0.52,
+              "600": 0.563,
+              "800": 0.717,
+              "1000": 0.8,
+              "1200": 0.893
+            },
+            "large_share": 0.38
+          },
+          "gsm8k": {
+            "sigma": 0.2758,
+            "mean_obs": 0.034,
+            "normal_approx_n": 664,
+            "bootstrap_n_80": 800,
+            "power_at_100": 0.23,
+            "power_at_400": 0.633,
+            "power_curve": {
+              "100": 0.23,
+              "150": 0.35,
+              "200": 0.353,
+              "250": 0.437,
+              "300": 0.437,
+              "400": 0.633,
+              "500": 0.707,
+              "600": 0.773,
+              "800": 0.88
+            },
+            "large_share": 0.69
+          },
+          "mmlu": {
+            "sigma": 0.3277,
+            "mean_obs": 0.0121,
+            "normal_approx_n": 937,
+            "bootstrap_n_80": 1000,
+            "power_at_100": 0.163,
+            "power_at_400": 0.53,
+            "power_curve": {
+              "100": 0.163,
+              "150": 0.233,
+              "200": 0.283,
+              "250": 0.297,
+              "300": 0.397,
+              "400": 0.53,
+              "500": 0.56,
+              "600": 0.627,
+              "800": 0.77,
+              "1000": 0.823,
+              "1200": 0.87
+            },
+            "large_share": 0.41
+          }
+        }
+      }
+    },
+    "pairwise_preference": {
+      "val_tuned": {
+        "threshold": 0.2899,
+        "pooled": {
+          "sigma": 0.2193,
+          "mean_obs": 0.0073,
+          "normal_approx_n": 420,
+          "bootstrap_n_80": 500,
+          "power_at_100": 0.347,
+          "power_at_400": 0.74,
+          "power_curve": {
+            "100": 0.347,
+            "150": 0.423,
+            "200": 0.503,
+            "250": 0.593,
+            "300": 0.63,
+            "400": 0.74,
+            "500": 0.883,
+            "600": 0.91
+          },
+          "large_share": 0.8725
+        },
+        "per_source": {
+          "ai2_arc": {
+            "sigma": 0.1685,
+            "mean_obs": 0.0236,
+            "normal_approx_n": 248,
+            "bootstrap_n_80": 250,
+            "power_at_100": 0.44,
+            "power_at_400": 0.933,
+            "power_curve": {
+              "100": 0.44,
+              "150": 0.633,
+              "200": 0.67,
+              "250": 0.84,
+              "300": 0.847,
+              "400": 0.933
+            },
+            "large_share": 0.86
+          },
+          "commonsense_qa": {
+            "sigma": 0.2839,
+            "mean_obs": -0.0154,
+            "normal_approx_n": 704,
+            "bootstrap_n_80": 800,
+            "power_at_100": 0.173,
+            "power_at_400": 0.543,
+            "power_curve": {
+              "100": 0.173,
+              "150": 0.287,
+              "200": 0.393,
+              "250": 0.383,
+              "300": 0.437,
+              "400": 0.543,
+              "500": 0.673,
+              "600": 0.71,
+              "800": 0.83
+            },
+            "large_share": 0.81
+          },
+          "gsm8k": {
+            "sigma": 0.0,
+            "mean_obs": 0.0,
+            "normal_approx_n": null,
+            "bootstrap_n_80": null,
+            "power_at_100": null,
+            "power_at_400": null,
+            "note": "degenerate_share (0% or 100% large routing gives zero paired variance)",
+            "large_share": 1.0
+          },
+          "mmlu": {
+            "sigma": 0.2688,
+            "mean_obs": 0.0042,
+            "normal_approx_n": 630,
+            "bootstrap_n_80": 800,
+            "power_at_100": 0.24,
+            "power_at_400": 0.633,
+            "power_curve": {
+              "100": 0.24,
+              "150": 0.32,
+              "200": 0.35,
+              "250": 0.453,
+              "300": 0.477,
+              "400": 0.633,
+              "500": 0.737,
+              "600": 0.79,
+              "800": 0.92
+            },
+            "large_share": 0.82
+          }
+        }
+      },
+      "balanced_median_50pct": {
+        "threshold": 0.3144,
+        "pooled": {
+          "sigma": 0.3292,
+          "mean_obs": 0.0063,
+          "normal_approx_n": 945,
+          "bootstrap_n_80": 1000,
+          "power_at_100": 0.15,
+          "power_at_400": 0.443,
+          "power_curve": {
+            "100": 0.15,
+            "150": 0.19,
+            "200": 0.25,
+            "250": 0.317,
+            "300": 0.357,
+            "400": 0.443,
+            "500": 0.607,
+            "600": 0.597,
+            "800": 0.747,
+            "1000": 0.813,
+            "1200": 0.873
+          },
+          "large_share": 0.5
+        },
+        "per_source": {
+          "ai2_arc": {
+            "sigma": 0.2973,
+            "mean_obs": 0.05,
+            "normal_approx_n": 771,
+            "bootstrap_n_80": 800,
+            "power_at_100": 0.18,
+            "power_at_400": 0.55,
+            "power_curve": {
+              "100": 0.18,
+              "150": 0.277,
+              "200": 0.253,
+              "250": 0.397,
+              "300": 0.427,
+              "400": 0.55,
+              "500": 0.653,
+              "600": 0.7,
+              "800": 0.86
+            },
+            "large_share": 0.5
+          },
+          "commonsense_qa": {
+            "sigma": 0.3398,
+            "mean_obs": -0.0656,
+            "normal_approx_n": 1007,
+            "bootstrap_n_80": 1000,
+            "power_at_100": 0.147,
+            "power_at_400": 0.48,
+            "power_curve": {
+              "100": 0.147,
+              "150": 0.217,
+              "200": 0.25,
+              "250": 0.287,
+              "300": 0.38,
+              "400": 0.48,
+              "500": 0.527,
+              "600": 0.577,
+              "800": 0.693,
+              "1000": 0.807,
+              "1200": 0.877
+            },
+            "large_share": 0.34
+          },
+          "gsm8k": {
+            "sigma": 0.2439,
+            "mean_obs": -0.002,
+            "normal_approx_n": 519,
+            "bootstrap_n_80": 600,
+            "power_at_100": 0.26,
+            "power_at_400": 0.713,
+            "power_curve": {
+              "100": 0.26,
+              "150": 0.41,
+              "200": 0.41,
+              "250": 0.5,
+              "300": 0.6,
+              "400": 0.713,
+              "500": 0.777,
+              "600": 0.827
+            },
+            "large_share": 0.83
+          },
+          "mmlu": {
+            "sigma": 0.3198,
+            "mean_obs": -0.0027,
+            "normal_approx_n": 892,
+            "bootstrap_n_80": 800,
+            "power_at_100": 0.143,
+            "power_at_400": 0.497,
+            "power_curve": {
+              "100": 0.143,
+              "150": 0.21,
+              "200": 0.28,
+              "250": 0.343,
+              "300": 0.387,
+              "400": 0.497,
+              "500": 0.607,
+              "600": 0.687,
+              "800": 0.8
+            },
+            "large_share": 0.33
+          }
+        }
+      }
+    },
+    "small_confidence": {
+      "val_tuned": {
+        "threshold": 0.15,
+        "pooled": {
+          "sigma": 0.0705,
+          "mean_obs": 0.0001,
+          "normal_approx_n": 44,
+          "bootstrap_n_80": 100,
+          "power_at_100": 0.88,
+          "power_at_400": 1.0,
+          "power_curve": {
+            "100": 0.88,
+            "150": 0.923,
+            "200": 0.957,
+            "250": 0.993,
+            "300": 0.997,
+            "400": 1.0
+          },
+          "large_share": 0.9825
+        },
+        "per_source": {
+          "ai2_arc": {
+            "sigma": 0.0994,
+            "mean_obs": -0.0076,
+            "normal_approx_n": 87,
+            "bootstrap_n_80": 200,
+            "power_at_100": 0.757,
+            "power_at_400": 0.993,
+            "power_curve": {
+              "100": 0.757,
+              "150": 0.777,
+              "200": 0.893,
+              "250": 0.963,
+              "300": 0.977,
+              "400": 0.993
+            },
+            "large_share": 0.99
+          },
+          "commonsense_qa": {
+            "sigma": 0.0994,
+            "mean_obs": -0.0032,
+            "normal_approx_n": 87,
+            "bootstrap_n_80": 200,
+            "power_at_100": 0.72,
+            "power_at_400": 0.987,
+            "power_curve": {
+              "100": 0.72,
+              "150": 0.773,
+              "200": 0.873,
+              "250": 0.913,
+              "300": 0.98,
+              "400": 0.987
+            },
+            "large_share": 0.98
+          },
+          "gsm8k": {
+            "sigma": 0.0,
+            "mean_obs": 0.0,
+            "normal_approx_n": null,
+            "bootstrap_n_80": null,
+            "power_at_100": null,
+            "power_at_400": null,
+            "note": "degenerate_share (0% or 100% large routing gives zero paired variance)",
+            "large_share": 1.0
+          },
+          "mmlu": {
+            "sigma": 0.0252,
+            "mean_obs": 0.0076,
+            "normal_approx_n": 6,
+            "bootstrap_n_80": 100,
+            "power_at_100": 1.0,
+            "power_at_400": 1.0,
+            "power_curve": {
+              "100": 1.0,
+              "150": 1.0,
+              "200": 1.0,
+              "250": 1.0,
+              "300": 1.0,
+              "400": 1.0
+            },
+            "large_share": 0.96
+          }
+        }
+      },
+      "balanced_median_50pct": {
+        "threshold": 0.3103,
+        "pooled": {
+          "sigma": 0.331,
+          "mean_obs": 0.0028,
+          "normal_approx_n": 956,
+          "bootstrap_n_80": 1000,
+          "power_at_100": 0.15,
+          "power_at_400": 0.507,
+          "power_curve": {
+            "100": 0.15,
+            "150": 0.22,
+            "200": 0.257,
+            "250": 0.347,
+            "300": 0.353,
+            "400": 0.507,
+            "500": 0.543,
+            "600": 0.643,
+            "800": 0.703,
+            "1000": 0.82,
+            "1200": 0.91
+          },
+          "large_share": 0.4775
+        },
+        "per_source": {
+          "ai2_arc": {
+            "sigma": 0.2994,
+            "mean_obs": -0.012,
+            "normal_approx_n": 782,
+            "bootstrap_n_80": 800,
+            "power_at_100": 0.19,
+            "power_at_400": 0.553,
+            "power_curve": {
+              "100": 0.19,
+              "150": 0.197,
+              "200": 0.313,
+              "250": 0.367,
+              "300": 0.47,
+              "400": 0.553,
+              "500": 0.64,
+              "600": 0.713,
+              "800": 0.843
+            },
+            "large_share": 0.55
+          },
+          "commonsense_qa": {
+            "sigma": 0.3424,
+            "mean_obs": 0.0194,
+            "normal_approx_n": 1023,
+            "bootstrap_n_80": 1200,
+            "power_at_100": 0.197,
+            "power_at_400": 0.42,
+            "power_curve": {
+              "100": 0.197,
+              "150": 0.203,
+              "200": 0.24,
+              "250": 0.313,
+              "300": 0.357,
+              "400": 0.42,
+              "500": 0.513,
+              "600": 0.637,
+              "800": 0.713,
+              "1000": 0.753,
+              "1200": 0.87
+            },
+            "large_share": 0.59
+          },
+          "gsm8k": {
+            "sigma": 0.2841,
+            "mean_obs": 0.0,
+            "normal_approx_n": 704,
+            "bootstrap_n_80": 800,
+            "power_at_100": 0.213,
+            "power_at_400": 0.65,
+            "power_curve": {
+              "100": 0.213,
+              "150": 0.273,
+              "200": 0.327,
+              "250": 0.42,
+              "300": 0.457,
+              "400": 0.65,
+              "500": 0.747,
+              "600": 0.777,
+              "800": 0.883
+            },
+            "large_share": 0.15
+          },
+          "mmlu": {
+            "sigma": 0.2902,
+            "mean_obs": 0.0522,
+            "normal_approx_n": 735,
+            "bootstrap_n_80": 800,
+            "power_at_100": 0.183,
+            "power_at_400": 0.567,
+            "power_curve": {
+              "100": 0.183,
+              "150": 0.277,
+              "200": 0.353,
+              "250": 0.437,
+              "300": 0.467,
+              "400": 0.567,
+              "500": 0.62,
+              "600": 0.76,
+              "800": 0.81
+            },
+            "large_share": 0.62
+          }
+        }
+      }
+    }
+  },
+  "observed_ollama_latency_ms": {
+    "small_mean_ms": 742.8,
+    "large_mean_ms": 1393.1,
+    "combined_mean_ms": 2135.9
+  }
+}
