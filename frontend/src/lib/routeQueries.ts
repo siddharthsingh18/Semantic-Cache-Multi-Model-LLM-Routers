@@ -12,12 +12,14 @@ import {
 import type { AdminPurgeRequest, AskRequest, FeedbackRequest } from "./types";
 import { useDocumentVisible } from "./useDocumentVisible";
 
-export function useLog() {
+export function useLog(limit?: number) {
   const visible = useDocumentVisible();
   const conn = useConnectionStatus();
+  const resolvedLimit = limit && limit > 0 ? Math.min(200, Math.round(limit)) : undefined;
   return useQuery({
-    queryKey: queryKeys.log,
-    queryFn: ({ signal }) => fetchLog(signal),
+    queryKey:
+      resolvedLimit && resolvedLimit !== 25 ? [...queryKeys.log, resolvedLimit] : queryKeys.log,
+    queryFn: ({ signal }) => fetchLog(signal, resolvedLimit),
     staleTime: 3_500,
     retry: false,
     placeholderData: keepPreviousData,

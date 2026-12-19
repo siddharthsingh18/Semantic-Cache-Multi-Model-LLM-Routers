@@ -77,6 +77,7 @@ const embedderStageMetricsSchema = z.object({
   total: z.number().optional(),
   grey_zone_candidates: z.number().optional(),
   grey_zone_rate: z.number().optional(),
+  grey_zone_candidate_share: z.number().optional(),
   latency: z
     .object({
       mean_ms: z.number(),
@@ -144,6 +145,8 @@ const calibrationCvEntrySchema = z.object({
   rejected_isotonic_overfit: z.boolean().optional(),
   test_brier_raw: z.number().optional(),
   test_brier_calibrated: z.number().optional(),
+  test_logloss_raw: z.number().optional(),
+  test_logloss_calibrated: z.number().optional(),
 });
 
 const cascadeArmSchema = z.object({
