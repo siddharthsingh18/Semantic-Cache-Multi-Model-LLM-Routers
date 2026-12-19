@@ -178,7 +178,9 @@ export function ScatterFrontier({
     }));
 
     const labelPositions = placeScatterLabels(
-      placed.map((p) => ({ id: p.point.id, label: p.point.label, px: p.px, py: p.py, r: p.r })),
+      placed
+        .filter((p) => !p.point.hollow)
+        .map((p) => ({ id: p.point.id, label: p.point.label, px: p.px, py: p.py, r: p.r })),
       {
         left: padLeft + 2,
         top: padTop + 2,
@@ -364,11 +366,13 @@ export function ScatterFrontier({
 
         <rect
           aria-label={`${ariaLabel}: use Left and Right arrow keys to step through points`}
+          aria-roledescription="interactive chart"
           className={styles.focusTarget}
           fill="transparent"
           height={plotH}
           onBlur={() => setActiveIdx(null)}
           onKeyDown={handleKeyDown}
+          role="application"
           rx={4}
           tabIndex={0}
           width={plotW}

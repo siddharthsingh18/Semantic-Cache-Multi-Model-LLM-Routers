@@ -114,7 +114,7 @@ export function StackedDistribution({
   if (!geom) return null;
 
   const active = activeIdx !== null ? geom.placed[activeIdx] : null;
-  const tickStep = !rotateTicks && bins.length > 8 && width < 520 ? 2 : 1;
+  const tickStep = bins.length > 6 && width < 480 ? 2 : 1;
 
   const handleKeyDown = (e: KeyboardEvent<SVGSVGElement>) => {
     const n = geom.placed.length;

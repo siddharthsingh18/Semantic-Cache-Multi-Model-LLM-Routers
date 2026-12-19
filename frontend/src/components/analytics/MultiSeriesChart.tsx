@@ -74,7 +74,7 @@ export function MultiSeriesChart({
 
   const padLeft = width < 420 ? 44 : 54;
   const padRight = hasSecondary ? (width < 440 ? 46 : 56) : useDirectLabels ? 116 : 16;
-  const padTop = 24;
+  const padTop = thresholds.some((t) => t.x !== undefined) ? 38 : 24;
   const padBottom = xLabel ? 44 : 30;
   const plotW = Math.max(120, width - padLeft - padRight);
   const plotH = Math.max(120, height - padTop - padBottom);
@@ -395,7 +395,7 @@ export function MultiSeriesChart({
                     className={styles.statusTag}
                     fill={color}
                     x={Math.min(padLeft + plotW - 4, px + 4)}
-                    y={padTop + 11}
+                    y={23 + (idx % 2) * 11}
                   >
                     {t.label}
                   </text>
@@ -497,6 +497,7 @@ export function MultiSeriesChart({
 
         <rect
           aria-label={`${ariaLabel}: use Left and Right arrow keys to inspect values`}
+          aria-roledescription="interactive chart"
           className={styles.focusTarget}
           fill="transparent"
           height={plotH}
@@ -504,6 +505,7 @@ export function MultiSeriesChart({
           onKeyDown={handleKeyDown}
           onMouseLeave={() => setActiveIdx(null)}
           onMouseMove={handleMouseMove}
+          role="application"
           rx={4}
           tabIndex={0}
           width={plotW}

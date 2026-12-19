@@ -71,16 +71,19 @@ export function WhiskerBarChart({
   const maxVal = ticks[ticks.length - 1];
   const span = Math.max(1e-6, maxVal - minVal);
 
+  const estLeft = compact ? 38 : 48;
+  const estRight = compact ? 12 : 20;
+  const plotW = Math.max(120, width - estLeft - estRight);
+  const groupW = plotW / groups.length;
+  const rotateGroupLabels = width < 400 || groupW < 115;
+
   const pad = compact
-    ? { top: 22, right: 12, bottom: 42, left: 38 }
-    : { top: 26, right: 20, bottom: 52, left: 48 };
+    ? { top: 22, right: estRight, bottom: 42, left: estLeft }
+    : { top: 26, right: estRight, bottom: rotateGroupLabels ? 64 : 52, left: estLeft };
   const h = compact ? 180 : HEIGHT;
-  const plotW = Math.max(120, width - pad.left - pad.right);
   const plotH = h - pad.top - pad.bottom;
 
   const toY = (v: number) => pad.top + ((maxVal - v) / span) * plotH;
-  const groupW = plotW / groups.length;
-  const narrow = width < 400;
 
   const activeBar = activeFlatIdx !== null ? flatBars[activeFlatIdx] : null;
   const formatV = (v: number) => (Math.abs(v) < 1 ? v.toFixed(3) : v.toFixed(1));
@@ -138,7 +141,12 @@ export function WhiskerBarChart({
         </div>
       )}
 
-      <svg className={styles.svg} role="img" viewBox={`0 0 ${String(width)} ${String(h)}`}>
+      <svg
+        aria-label={ariaLabel}
+        className={styles.svg}
+        role="img"
+        viewBox={`0 0 ${String(width)} ${String(h)}`}
+      >
         <defs>
           {(["teal", "violet", "indigo", "amber", "rose", "neutral"] as const).map((tone, idx) => (
             <pattern
@@ -270,7 +278,7 @@ export function WhiskerBarChart({
                       </g>
                     )}
 
-                    {!compact && barW >= 18 && (
+                    {!compact && barW >= 34 && (
                       <text
                         className={styles.directLabel}
                         textAnchor="middle"
@@ -304,16 +312,16 @@ export function WhiskerBarChart({
 
               <text
                 className={styles.axisTick}
-                textAnchor={narrow ? "end" : "middle"}
+                textAnchor={rotateGroupLabels ? "end" : "middle"}
                 transform={
-                  narrow
-                    ? `rotate(-28 ${String(gxCenter)} ${String(pad.top + plotH + 14)})`
+                  rotateGroupLabels
+                    ? `rotate(-24 ${String(gxCenter)} ${String(pad.top + plotH + 14)})`
                     : undefined
                 }
                 x={gxCenter}
                 y={pad.top + plotH + 16}
               >
-                {grp.group.length > 16 ? `${grp.group.slice(0, 14)}…` : grp.group}
+                {grp.group.length > 20 ? `${grp.group.slice(0, 18)}…` : grp.group}
               </text>
             </g>
           );

@@ -14,8 +14,7 @@
   flex-direction: column;
   gap: var(--space-3);
   position: relative;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 22rem;
+  contain: layout style;
 }
 
 .card[data-animating="true"] {

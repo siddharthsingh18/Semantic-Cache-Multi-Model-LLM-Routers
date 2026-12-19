@@ -15,6 +15,7 @@ export interface TabsProps<T extends string = string> {
   value: T;
   onChange: (nextValue: T) => void;
   className?: string;
+  externalPanelId?: string;
 }
 
 export function Tabs<T extends string = string>({
@@ -23,6 +24,7 @@ export function Tabs<T extends string = string>({
   value,
   onChange,
   className,
+  externalPanelId,
 }: TabsProps<T>) {
   const baseId = useId();
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -89,9 +91,15 @@ export function Tabs<T extends string = string>({
           const isSelected = item.id === activeItem?.id;
           const tabId = `${baseId}-tab-${item.id}`;
           const panelId = `${baseId}-panel-${item.id}`;
+          const controlsId =
+            item.panel !== undefined
+              ? panelId
+              : externalPanelId && isSelected
+                ? externalPanelId
+                : undefined;
           return (
             <button
-              aria-controls={panelId}
+              aria-controls={controlsId}
               aria-selected={isSelected}
               className={[styles.tab, isSelected ? styles.tabActive : ""].filter(Boolean).join(" ")}
               disabled={item.disabled}

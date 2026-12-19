@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, startTransition, Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Chip } from "../../components/Chip";
 import { GlassCard } from "../../components/GlassCard";
@@ -99,7 +99,9 @@ export function AnalyticsPage() {
 
   const handleTabChange = (nextTab: AnalyticsTabId) => {
     if (nextTab === activeTab) return;
-    setParams(nextTab === "live" ? {} : { tab: nextTab }, { replace: false });
+    startTransition(() => {
+      setParams(nextTab === "live" ? {} : { tab: nextTab }, { replace: false });
+    });
     const label = TAB_ITEMS.find((t) => t.id === nextTab)?.label ?? nextTab;
     setAnnouncement(`Showing ${label} tab`);
   };
@@ -122,7 +124,7 @@ export function AnalyticsPage() {
         {announcement}
       </div>
 
-      <header className={styles.pageHeader}>
+      <div className={styles.pageHeader}>
         <div>
           <h1 className={styles.pageTitle}>Gateway Analytics</h1>
           <p className={styles.pageSubtitle}>
@@ -145,23 +147,42 @@ export function AnalyticsPage() {
             onCheckedChange={() => toggleAnalyticsAnnotations()}
           />
         </div>
-      </header>
+      </div>
 
       <div className={styles.stickyTabBar}>
         <Tabs
           ariaLabel="Analytics sections"
+          externalPanelId="analytics-tabpanel"
           items={TAB_ITEMS}
           onChange={handleTabChange}
           value={activeTab}
         />
       </div>
 
-      <Suspense fallback={<TabFallback />}>
-        {activeTab === "live" && <LiveTelemetryTab />}
-        {activeTab === "cache" && <CacheBenchmarksTab />}
-        {activeTab === "router" && <RouterBenchmarksTab />}
-        {activeTab === "system" && <SystemThroughputTab />}
-      </Suspense>
+      <div
+        aria-label={TAB_ITEMS.find((t) => t.id === activeTab)?.label ?? "Analytics content"}
+        id="analytics-tabpanel"
+        role="tabpanel"
+      >
+        <h2
+          style={{
+            position: "absolute",
+            width: "1px",
+            height: "1px",
+            overflow: "hidden",
+            clipPath: "inset(50%)",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {TAB_ITEMS.find((t) => t.id === activeTab)?.label ?? "Analytics"}
+        </h2>
+        <Suspense fallback={<TabFallback />}>
+          {activeTab === "live" && <LiveTelemetryTab />}
+          {activeTab === "cache" && <CacheBenchmarksTab />}
+          {activeTab === "router" && <RouterBenchmarksTab />}
+          {activeTab === "system" && <SystemThroughputTab />}
+        </Suspense>
+      </div>
     </div>
   );
 }
