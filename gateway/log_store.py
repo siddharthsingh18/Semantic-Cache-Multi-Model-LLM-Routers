@@ -796,6 +796,8 @@ class AsyncLogStore:
                     (entry_id,),
                 )
                 rv = cur.fetchone()
+                if rv is not None and (q_ts or 0.0) <= (rv[2] or 0.0):
+                    continue
 
                 resp_id = (fb[0] if fb else None) or (lg[0] if lg else None)
                 question = (fb[1] if fb else None) or (lg[1] if lg else None)

@@ -33,6 +33,7 @@ from gateway.gateway import OverloadedError
 from gateway.privacy import PiiBlockedError, warm_presidio
 from gateway.providers import build_providers_from_config
 from gateway.state_store import resolve_redis_client
+from gateway.stream_hub import StreamCapacityError, TelemetryStreamHub, format_sse
 from gateway.text import build_embedder_from_config, verify_embedder_startup
 from gateway.traffic import make_traffic
 
@@ -110,6 +111,15 @@ def validate_multiworker_config(
     return eff_workers
 
 
+def _attach_stream_sink(gw: Gateway, hub: TelemetryStreamHub) -> None:
+    def _sink(event_type: str, payload: dict[str, Any], tenant_id: str | None) -> None:
+        hub.publish(event_type, payload, tenant_id=tenant_id)
+        if event_type == "log":
+            hub.publish("stats", {"stats": stats(gw), "entry": payload}, tenant_id=tenant_id)
+
+    gw.set_event_sink(_sink)
+
+
 def _build_initial_state() -> dict[str, Any]:
     cfg_file = Path(os.environ.get("GATEWAY_CONFIG_PATH") or (ROOT / "config.json"))
     cfg = json.loads(cfg_file.read_text())
@@ -118,6 +128,14 @@ def _build_initial_state() -> dict[str, Any]:
     redis_cli = resolve_redis_client(cfg) if auth_url else None
     key_store = ApiKeyStore(db_url=auth_url, redis_client=redis_cli) if auth_url else None
     max_request_bytes = int(cfg.get("server", {}).get("max_request_bytes", 65536))
+    srv_cfg = cfg.get("server", {}) if isinstance(cfg, dict) else {}
+    hub_redis = resolve_redis_client(cfg)
+    stream_hub = TelemetryStreamHub(
+        max_connections=int(srv_cfg.get("sse_max_connections", 64)),
+        subscriber_queue_size=int(srv_cfg.get("sse_queue_size", 64)),
+        heartbeat_s=float(srv_cfg.get("sse_heartbeat_s", 15.0)),
+        redis_client=hub_redis,
+    )
     persist_logs = bool((cfg.get("logging") or {}).get("enabled", True))
     mode = cfg.get("mode", "simulated")
     if mode == "live":
@@ -125,17 +143,20 @@ def _build_initial_state() -> dict[str, Any]:
         verify_embedder_startup(emb)
         r_cfg = cfg.get("router", {})
         live_policy = str(r_cfg.get("default_live_policy") or r_cfg.get("default_policy") or "large")
+        gw_live = Gateway(
+            providers=build_providers_from_config(cfg),
+            embedder=emb,
+            config=cfg,
+            policy=live_policy,
+            persist_logs=persist_logs,
+        )
+        _attach_stream_sink(gw_live, stream_hub)
         return {
             "mode": "live",
             "ev": None,
-            "gw": Gateway(
-                providers=build_providers_from_config(cfg),
-                embedder=emb,
-                config=cfg,
-                policy=live_policy,
-                persist_logs=persist_logs,
-            ),
+            "gw": gw_live,
             "key_store": key_store,
+            "stream_hub": stream_hub,
             "max_request_bytes": max_request_bytes,
             "seed": 1,
         }
@@ -148,11 +169,13 @@ def _build_initial_state() -> dict[str, Any]:
     if not persist_logs and gw_sim.log_store is not None:
         gw_sim.log_store.close()
         gw_sim.log_store = None
+    _attach_stream_sink(gw_sim, stream_hub)
     return {
         "mode": "simulated",
         "ev": ev,
         "gw": gw_sim,
         "key_store": key_store,
+        "stream_hub": stream_hub,
         "max_request_bytes": max_request_bytes,
         "seed": 1,
     }
@@ -166,6 +189,9 @@ STATE: dict[str, Any] = _build_initial_state()
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     with STATE_LOCK:
         gw_start = STATE.get("gw")
+        hub_start = STATE.get("stream_hub")
+    if hub_start is not None:
+        hub_start.start_redis_listener()
     if (
         gw_start is not None
         and gw_start.privacy_policy.detector_enabled
@@ -178,6 +204,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         with STATE_LOCK:
             gw = STATE.get("gw")
             ks = STATE.get("key_store")
+            hub = STATE.get("stream_hub")
+        if hub is not None:
+            hub.stop()
         if gw is not None and hasattr(gw, "close"):
             gw.close()
         if ks is not None and hasattr(ks, "close"):
@@ -242,6 +271,16 @@ class FeedbackRequest(BaseModel):
 class AdminPurgeRequest(BaseModel):
     entry_id: str | None = None
     namespace: str | None = None
+
+
+class ReviewRequest(BaseModel):
+    response_id: str | None = None
+    cache_entry_id: str | None = None
+    verdict: Literal["valid_hit", "wrong_hit", "small_ok", "needs_large", "dismiss"]
+    unquarantine: bool = False
+    purge: bool = False
+    notes: str = ""
+    reviewer: str = "operator"
 
 
 def _admin_token_status(request: Request) -> Literal["ok", "missing", "invalid"]:
@@ -391,6 +430,99 @@ def get_stats() -> dict[str, Any]:
     with STATE_LOCK:
         gw = STATE["gw"]
     return stats(gw)
+
+
+@app.get("/api/stream")
+async def stream_telemetry(request: Request, last_event_id: str | None = None) -> Any:
+    with STATE_LOCK:
+        ks: ApiKeyStore | None = STATE.get("key_store")
+        hub: TelemetryStreamHub | None = STATE.get("stream_hub")
+    if hub is None:
+        return JSONResponse({"error": "Stream hub unavailable"}, status_code=503)
+
+    admin_status = _admin_token_status(request)
+    if admin_status == "invalid":
+        return JSONResponse({"error": "Invalid admin credentials"}, status_code=403)
+    is_admin = admin_status == "ok"
+
+    tenant_id: str | None = None
+    if not is_admin:
+        tid, _, err_resp = _authorize_request(request, ks, enforce_rate_limit=False)
+        if err_resp is not None:
+            return err_resp
+        tenant_id = tid
+    elif request.query_params.get("tenant_id"):
+        tenant_id = request.query_params.get("tenant_id")
+
+    raw_last = request.headers.get("Last-Event-ID") or last_event_id
+    parsed_last: int | None = None
+    if raw_last is not None and str(raw_last).strip():
+        try:
+            parsed_last = int(str(raw_last).strip())
+        except ValueError:
+            parsed_last = None
+
+    try:
+        sub, replay = hub.subscribe(
+            last_event_id=parsed_last,
+            tenant_id=tenant_id,
+            is_admin=is_admin,
+        )
+    except StreamCapacityError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=503, headers={"Retry-After": "5"})
+
+    async def event_generator() -> AsyncIterator[str]:
+        try:
+            if sub.missed_history or not replay:
+                with STATE_LOCK:
+                    cur_gw = STATE["gw"]
+                yield format_sse(
+                    hub.next_event_id(),
+                    "snapshot",
+                    {"stats": stats(cur_gw), "ts": time.time()},
+                )
+            if not sub.missed_history and replay:
+                for eid, ev_type, payload in replay:
+                    yield format_sse(eid, ev_type, payload)
+
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    item = await asyncio.wait_for(sub.queue.get(), timeout=hub.heartbeat_s)
+                except asyncio.TimeoutError:
+                    yield ": heartbeat\n\n"
+                    continue
+                if item is None:
+                    break
+                if sub.overflow:
+                    while not sub.queue.empty():
+                        try:
+                            sub.queue.get_nowait()
+                        except asyncio.QueueEmpty:
+                            break
+                    sub.overflow = False
+                    with STATE_LOCK:
+                        cur_gw = STATE["gw"]
+                    yield format_sse(
+                        hub.next_event_id(),
+                        "snapshot",
+                        {"stats": stats(cur_gw), "ts": time.time(), "backpressure_snapshot": True},
+                    )
+                    continue
+                eid, ev_type, payload = item
+                yield format_sse(eid, ev_type, payload)
+        finally:
+            hub.unsubscribe(sub.sub_id)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @app.get("/api/benchmarks")
@@ -609,6 +741,16 @@ def get_config() -> dict[str, Any]:
             "mask_before_provider": gw.privacy_policy.mask_before_provider,
             "redact_logs": gw.privacy_policy.redact_logs,
         },
+        "shadow_eval": {
+            "enabled": gw.shadow_eval_enabled,
+            "sample_rate": gw.shadow_sample_rate,
+            "daily_spend_cap_usd": gw.shadow_daily_spend_cap_usd,
+            "judge_tier": gw.shadow_judge_tier,
+            "estimated_call_cost_usd": round(
+                gw.estimate_request_cost("Representative prompt for shadow estimation", requested_model="large"),
+                6,
+            ),
+        },
         "tiers": tiers,
     }
 
@@ -719,6 +861,82 @@ def post_feedback(req: FeedbackRequest, request: Request) -> Any:
     }
 
 
+@app.get("/api/review")
+def get_review_queue(request: Request, limit: int = 50) -> Any:
+    with STATE_LOCK:
+        gw: Gateway = STATE["gw"]
+        ks: ApiKeyStore | None = STATE.get("key_store")
+
+    admin_status = _admin_token_status(request)
+    if admin_status == "invalid":
+        return JSONResponse({"error": "Invalid admin credentials"}, status_code=403)
+
+    scope_tenant: str | None = None
+    if admin_status != "ok":
+        if _is_auth_required(ks):
+            caller_tenant, _, err_resp = _authorize_request(request, ks, enforce_rate_limit=False)
+            if err_resp is not None:
+                return err_resp
+            scope_tenant = caller_tenant
+        else:
+            scope_tenant = request.headers.get("X-Tenant-ID")
+
+    queue_items = gw.get_review_queue(limit=limit, tenant_id=scope_tenant)
+    history_items = gw.get_review_history(limit=limit, tenant_id=scope_tenant)
+    return {
+        "queue": queue_items,
+        "history": history_items,
+        "pending_count": len(queue_items),
+        "accuracy_estimate": gw.get_shadow_summary(),
+    }
+
+
+@app.post("/api/review")
+def post_review_decision(req: ReviewRequest, request: Request) -> Any:
+    if not req.cache_entry_id and not req.response_id:
+        return JSONResponse({"error": "Provide cache_entry_id or response_id"}, status_code=400)
+
+    with STATE_LOCK:
+        gw: Gateway = STATE["gw"]
+        ks: ApiKeyStore | None = STATE.get("key_store")
+        hub: TelemetryStreamHub | None = STATE.get("stream_hub")
+
+    admin_status = _admin_token_status(request)
+    caller_tenant = "default"
+    if admin_status == "invalid":
+        return JSONResponse({"error": "Invalid admin credentials"}, status_code=403)
+    if admin_status != "ok":
+        if _is_auth_required(ks):
+            tid, _, err_resp = _authorize_request(request, ks, enforce_rate_limit=False)
+            if err_resp is not None:
+                return err_resp
+            caller_tenant = tid
+        else:
+            hdr_t = request.headers.get("X-Tenant-ID")
+            if hdr_t:
+                caller_tenant = hdr_t
+
+    try:
+        saved = gw.submit_review(
+            verdict=req.verdict,
+            cache_entry_id=req.cache_entry_id,
+            response_id=req.response_id,
+            tenant_id=caller_tenant,
+            reviewer=req.reviewer,
+            notes=req.notes,
+            unquarantine=req.unquarantine,
+            purge=req.purge,
+        )
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+    acc_est = gw.get_shadow_summary()
+    if hub is not None:
+        hub.publish("review", {"review": saved, "accuracy_estimate": acc_est}, tenant_id=saved.get("tenant_id"))
+        hub.publish("stats", {"stats": stats(gw)}, tenant_id=saved.get("tenant_id"))
+    return {"ok": True, "review": saved, "accuracy_estimate": acc_est}
+
+
 @app.post("/api/admin/purge")
 def post_admin_purge(req: AdminPurgeRequest, request: Request) -> Any:
     admin_status = _admin_token_status(request)
@@ -776,10 +994,11 @@ def post_reset(req: ResetRequest, request: Request) -> Any:
     with STATE_LOCK:
         ev = STATE["ev"]
         old = STATE["gw"]
+        hub = STATE.get("stream_hub")
         if ev is not None:
-            STATE["gw"] = ev.build_gateway(guard=req.guard, policy=old.policy)
+            new_gw = ev.build_gateway(guard=req.guard, policy=old.policy)
         else:
-            STATE["gw"] = Gateway(
+            new_gw = Gateway(
                 providers=old.models,
                 embedder=old.embedder,
                 config=old.cfg,
@@ -788,6 +1007,9 @@ def post_reset(req: ResetRequest, request: Request) -> Any:
                 guard=req.guard,
                 policy=old.policy,
             )
+        if hub is not None:
+            _attach_stream_sink(new_gw, hub)
+        STATE["gw"] = new_gw
     if old is not None and getattr(old, "log_store", None) is not None:
         try:
             old.log_store.flush(timeout=0.5)
@@ -796,6 +1018,8 @@ def post_reset(req: ResetRequest, request: Request) -> Any:
             pass
     if old is not None and hasattr(old, "close"):
         old.close()
+    if hub is not None:
+        hub.publish("snapshot", {"stats": stats(new_gw), "ts": time.time()})
     return {"ok": True}
 
 

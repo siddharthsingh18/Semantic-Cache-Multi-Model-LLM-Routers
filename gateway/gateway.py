@@ -310,7 +310,9 @@ class Gateway:
         self._shadow_tasks: set[asyncio.Task[Any]] = set()
         self._shadow_lock = threading.Lock()
         self._shadow_outcomes: deque[dict[str, Any]] = deque(maxlen=max_log)
+        self._review_outcomes: deque[dict[str, Any]] = deque(maxlen=max_log)
         self._shadow_daily_spend: dict[str, float] = {}
+        self._event_sink: Callable[[str, dict[str, Any], str | None], None] | None = None
         self.metrics: GatewayMetrics = metrics or GatewayMetrics()
         self.tracer: GatewayTracer = tracer or GatewayTracer()
         self._clock = clock
@@ -494,6 +496,144 @@ class Gateway:
                 return self.cache.quarantine(entry_id, reason=reason, tenant_id=tenant_id)
         return self.quarantine_store.quarantine(entry_id, reason=reason, tenant_id=tenant_id)
 
+    def unquarantine_entry(self, entry_id: str) -> bool:
+        if not entry_id:
+            return False
+        if self.cache is not None:
+            with self._cache_lock:
+                return self.cache.unquarantine(entry_id)
+        return self.quarantine_store.unquarantine(entry_id)
+
+    def get_review_queue(self, *, limit: int = 50, tenant_id: str | None = None) -> list[dict[str, Any]]:
+        """List quarantined cache entries enriched with feedback, log context, and judge verdicts."""
+        if self.log_store is not None:
+            self.log_store.flush()
+            return self.log_store.list_review_queue(limit=limit, tenant_id=tenant_id)
+        q_ids = self.quarantine_store.list_quarantined()
+        with self._log_lock:
+            logs_list = list(self.log)
+        with self._shadow_lock:
+            reviews_by_entry = {r.get("cache_entry_id"): r for r in self._review_outcomes if r.get("cache_entry_id")}
+            shadows_by_req = {r.get("request_id"): r for r in self._shadow_outcomes if r.get("request_id")}
+        items: list[dict[str, Any]] = []
+        for eid in sorted(q_ids):
+            rec = next((r for r in reversed(logs_list) if r.get("cache_entry_id") == eid), None)
+            if tenant_id is not None and rec and rec.get("tenant_id") != tenant_id:
+                continue
+            resp_id = rec.get("response_id") if rec else None
+            sh = shadows_by_req.get(resp_id) if resp_id else None
+            rv = reviews_by_entry.get(eid)
+            if rv is not None and ((rec and (rec.get("ts") or 0.0) <= (rv.get("ts") or 0.0)) or not rec):
+                continue
+            items.append(
+                {
+                    "cache_entry_id": eid,
+                    "response_id": resp_id,
+                    "tenant_id": rec.get("tenant_id", "default") if rec else "default",
+                    "quarantined_at": rec.get("ts") if rec else None,
+                    "reason": "feedback",
+                    "question": rec.get("question") if rec else None,
+                    "cached_from": rec.get("cached_from") if rec else None,
+                    "answer": rec.get("answer") if rec else None,
+                    "model": rec.get("model") if rec else None,
+                    "cache_similarity": rec.get("cache_similarity") if rec else None,
+                    "cache_reason": rec.get("cache_reason") if rec else None,
+                    "judge_verdict": sh.get("judge_verdict") if sh else None,
+                    "shadow_served_ok": sh.get("served_ok") if sh else None,
+                    "latest_verdict": rv.get("verdict") if rv else None,
+                    "reviewed_at": rv.get("ts") if rv else None,
+                    "review_notes": rv.get("notes") if rv else None,
+                }
+            )
+            if len(items) >= limit:
+                break
+        return items
+
+    def get_review_history(self, *, limit: int = 50, tenant_id: str | None = None) -> list[dict[str, Any]]:
+        if self.log_store is not None:
+            self.log_store.flush()
+            return self.log_store.list_review_history(limit=limit, tenant_id=tenant_id)
+        with self._shadow_lock:
+            rows = list(reversed(self._review_outcomes))
+        if tenant_id is not None:
+            rows = [r for r in rows if r.get("tenant_id") == tenant_id]
+        return rows[:limit]
+
+    def submit_review(
+        self,
+        *,
+        verdict: str,
+        cache_entry_id: str | None = None,
+        response_id: str | None = None,
+        tenant_id: str = "default",
+        reviewer: str = "operator",
+        notes: str = "",
+        unquarantine: bool = False,
+        purge: bool = False,
+    ) -> dict[str, Any]:
+        """Record an operator review label, optionally unquarantining or purging the entry."""
+        verdict_map: dict[str, bool | None] = {
+            "valid_hit": True,
+            "small_ok": True,
+            "wrong_hit": False,
+            "needs_large": False,
+            "dismiss": None,
+        }
+        if verdict not in verdict_map:
+            raise ValueError(f"Unsupported review verdict: {verdict!r}")
+        served_ok = verdict_map[verdict]
+
+        meta = self.get_response_meta(response_id) if response_id else None
+        eff_entry = cache_entry_id or (meta.get("cache_entry_id") if meta else None)
+        eff_tenant = (meta.get("tenant_id") if meta else None) or tenant_id
+        question = meta.get("question") if meta else None
+        cached_from = meta.get("cached_from") if meta else None
+        if (question is None or cached_from is None) and eff_entry:
+            with self._log_lock:
+                rec = next((r for r in reversed(self.log) if r.get("cache_entry_id") == eff_entry), None)
+            if rec is not None:
+                question = question or rec.get("question")
+                cached_from = cached_from or rec.get("cached_from")
+                response_id = response_id or rec.get("response_id")
+
+        with self._shadow_lock:
+            sh = next(
+                (r for r in reversed(self._shadow_outcomes) if response_id and r.get("request_id") == response_id),
+                None,
+            )
+
+        unquarantined = False
+        purged = False
+        if eff_entry:
+            if unquarantine:
+                unquarantined = self.unquarantine_entry(eff_entry)
+            if purge:
+                purged = self.purge_entry(eff_entry)
+
+        event = {
+            "ts": time.time(),
+            "response_id": response_id,
+            "cache_entry_id": eff_entry,
+            "tenant_id": eff_tenant,
+            "verdict": verdict,
+            "served_ok": served_ok,
+            "judge_verdict": sh.get("judge_verdict") if sh else None,
+            "shadow_served_ok": sh.get("served_ok") if sh else None,
+            "reviewer": reviewer,
+            "notes": notes,
+            "question": question,
+            "cached_from": cached_from,
+        }
+        if self.log_store is not None:
+            saved = self.log_store.record_review(event)
+        else:
+            with self._shadow_lock:
+                self._review_outcomes.append(dict(event))
+            saved = dict(event)
+        saved["unquarantined"] = unquarantined
+        saved["purged"] = purged
+        return saved
+
     def record_feedback(
         self,
         response_id: str,
@@ -654,8 +794,41 @@ class Gateway:
                 pass
         with self._shadow_lock:
             rows = list(self._shadow_outcomes)
+            reviews = list(self._review_outcomes)
             today = time.strftime("%Y-%m-%d", time.gmtime())
             daily_spend = float(self._shadow_daily_spend.get(today, 0.0))
+
+        h_scored = [r for r in reviews if r.get("served_ok") is not None]
+        if h_scored:
+            h_ok = sum(1 for r in h_scored if r.get("served_ok"))
+            h_lo, h_hi = wilson_ci(h_ok, len(h_scored))
+            human_labelled: dict[str, Any] = {
+                "accuracy": round(h_ok / len(h_scored), 4),
+                "sample_size": len(h_scored),
+                "ci95": [round(h_lo, 4), round(h_hi, 4)],
+                "label": "Human-labelled",
+            }
+        else:
+            human_labelled = {"accuracy": None, "sample_size": 0, "ci95": None, "label": "Human-labelled"}
+
+        matched = [r for r in h_scored if r.get("shadow_served_ok") is not None]
+        if matched:
+            m_ok = sum(1 for r in matched if bool(r["served_ok"]) == bool(r["shadow_served_ok"]))
+            a_lo, a_hi = wilson_ci(m_ok, len(matched))
+            agreement: dict[str, Any] = {
+                "matched_samples": len(matched),
+                "agreement_rate": round(m_ok / len(matched), 4),
+                "ci95": [round(a_lo, 4), round(a_hi, 4)],
+                "label": "Judge vs human agreement",
+            }
+        else:
+            agreement = {
+                "matched_samples": 0,
+                "agreement_rate": None,
+                "ci95": None,
+                "label": "Judge vs human agreement",
+            }
+
         n = len(rows)
         if n == 0:
             return {
@@ -664,7 +837,10 @@ class Gateway:
                 "ci95": None,
                 "estimated": True,
                 "daily_spend_usd": round(daily_spend, 6),
-                "label": "Estimated from sampled shadow evaluation (no samples yet)",
+                "label": "Judge estimate from sampled shadow evaluation (no samples yet)",
+                "judge_label": "Judge estimate",
+                "human_labelled": human_labelled,
+                "agreement": agreement,
             }
         n_ok = sum(1 for r in rows if r.get("served_ok"))
         lo, hi = wilson_ci(n_ok, n)
@@ -674,7 +850,10 @@ class Gateway:
             "ci95": [round(lo, 4), round(hi, 4)],
             "estimated": True,
             "daily_spend_usd": round(daily_spend, 6),
-            "label": "Estimated from sampled shadow evaluation",
+            "label": "Judge estimate from sampled shadow evaluation",
+            "judge_label": "Judge estimate",
+            "human_labelled": human_labelled,
+            "agreement": agreement,
         }
 
     async def drain_shadow_tasks(self, timeout: float = 5.0) -> None:
@@ -889,6 +1068,19 @@ class Gateway:
         copy_rec.update(updates)
         return copy_rec
 
+    def set_event_sink(self, sink: Callable[[str, dict[str, Any], str | None], None] | None) -> None:
+        """Attach a non-blocking telemetry event listener (e.g. SSE stream hub)."""
+        self._event_sink = sink
+
+    def _emit_event(self, event_type: str, payload: dict[str, Any], tenant_id: str | None = None) -> None:
+        sink = self._event_sink
+        if sink is None:
+            return
+        try:
+            sink(event_type, payload, tenant_id)
+        except Exception:
+            pass
+
     def _append_log(
         self,
         rec: dict[str, Any],
@@ -908,6 +1100,17 @@ class Gateway:
             self.log.append(log_rec)
         if self.log_store is not None:
             self.log_store.enqueue(log_rec)
+        self._emit_event(
+            "log",
+            {
+                "response_id": log_rec.get("response_id"),
+                "model": log_rec.get("model"),
+                "cache_hit": bool(log_rec.get("cache_hit")),
+                "latency_ms": log_rec.get("latency_ms"),
+                "ts": log_rec.get("ts"),
+            },
+            str(log_rec.get("tenant_id") or tenant_id),
+        )
 
     def flush_logs(self, timeout: float = 2.0) -> bool:
         if self.log_store is not None:
