@@ -485,6 +485,228 @@ _ATTR_WORDS: list[tuple[str, str]] = [
     ("death", "attr:death"),
 ]
 
+_RATE_UNIT_CANON: dict[str, str] = {
+    "m": "m",
+    "meter": "m",
+    "meters": "m",
+    "metre": "m",
+    "metres": "m",
+    "km": "km",
+    "kilometer": "km",
+    "kilometers": "km",
+    "kilometre": "km",
+    "kilometres": "km",
+    "mi": "mi",
+    "mile": "mi",
+    "miles": "mi",
+    "ft": "ft",
+    "foot": "ft",
+    "feet": "ft",
+    "req": "req",
+    "request": "req",
+    "requests": "req",
+    "kb": "kb",
+    "mb": "mb",
+    "gb": "gb",
+    "tb": "tb",
+    "mg": "mg",
+    "mcg": "mcg",
+    "ug": "mcg",
+    "g": "g",
+    "gram": "g",
+    "grams": "g",
+    "kg": "kg",
+    "kilogram": "kg",
+    "kilograms": "kg",
+    "ml": "ml",
+    "l": "l",
+    "liter": "l",
+    "liters": "l",
+    "litre": "l",
+    "litres": "l",
+    "dl": "dl",
+    "mmol": "mmol",
+    "s": "s",
+    "sec": "s",
+    "secs": "s",
+    "second": "s",
+    "seconds": "s",
+    "min": "min",
+    "mins": "min",
+    "minute": "min",
+    "minutes": "min",
+    "h": "h",
+    "hr": "h",
+    "hrs": "h",
+    "hour": "h",
+    "hours": "h",
+    "d": "d",
+    "day": "d",
+    "days": "d",
+}
+_RATE_NUM_ALLOW = frozenset(
+    {"m", "km", "mi", "ft", "req", "kb", "mb", "gb", "tb", "mg", "mcg", "g", "kg", "ml", "l", "mmol"}
+)
+_RATE_DENOM_ALLOW = frozenset({"s", "min", "h", "d", "kg", "ml", "dl", "l"})
+
+_TARGET_UNIT_CANON: dict[str, str] = {
+    "celsius": "unit:celsius",
+    "fahrenheit": "unit:fahrenheit",
+    "kelvin": "unit:kelvin",
+    "mph": "rate:mi/h",
+    "kph": "rate:km/h",
+    "knot": "unit:knot",
+    "knots": "unit:knot",
+    "meter": "unit:m",
+    "meters": "unit:m",
+    "metre": "unit:m",
+    "metres": "unit:m",
+    "kilometer": "unit:km",
+    "kilometers": "unit:km",
+    "kilometre": "unit:km",
+    "kilometres": "unit:km",
+    "km": "unit:km",
+    "foot": "unit:ft",
+    "feet": "unit:ft",
+    "ft": "unit:ft",
+    "mile": "unit:mi",
+    "miles": "unit:mi",
+    "inch": "unit:inch",
+    "inches": "unit:inch",
+    "cm": "unit:cm",
+    "centimeter": "unit:cm",
+    "centimeters": "unit:cm",
+    "mm": "unit:mm",
+    "millimeter": "unit:mm",
+    "millimeters": "unit:mm",
+    "kg": "unit:kg",
+    "kilogram": "unit:kg",
+    "kilograms": "unit:kg",
+    "gram": "unit:g",
+    "grams": "unit:g",
+    "mg": "unit:mg",
+    "milligram": "unit:mg",
+    "milligrams": "unit:mg",
+    "mcg": "unit:mcg",
+    "ug": "unit:mcg",
+    "microgram": "unit:mcg",
+    "micrograms": "unit:mcg",
+    "pound": "unit:lb",
+    "pounds": "unit:lb",
+    "lb": "unit:lb",
+    "lbs": "unit:lb",
+    "oz": "unit:oz",
+    "ounce": "unit:oz",
+    "ounces": "unit:oz",
+    "liter": "unit:l",
+    "liters": "unit:l",
+    "litre": "unit:l",
+    "litres": "unit:l",
+    "ml": "unit:ml",
+    "milliliter": "unit:ml",
+    "milliliters": "unit:ml",
+    "ms": "unit:ms",
+    "msec": "unit:ms",
+    "millisecond": "unit:ms",
+    "milliseconds": "unit:ms",
+    "sec": "unit:s",
+    "secs": "unit:s",
+    "second": "unit:s",
+    "seconds": "unit:s",
+    "minute": "unit:min",
+    "minutes": "unit:min",
+    "min": "unit:min",
+    "mins": "unit:min",
+    "hour": "unit:h",
+    "hours": "unit:h",
+    "hr": "unit:h",
+    "hrs": "unit:h",
+    "usd": "unit:usd",
+    "eur": "unit:eur",
+    "gbp": "unit:gbp",
+    "jpy": "unit:jpy",
+    "cad": "unit:cad",
+    "aud": "unit:aud",
+    "inr": "unit:inr",
+    "byte": "unit:byte",
+    "bytes": "unit:byte",
+    "kb": "unit:kb",
+    "mb": "unit:mb",
+    "gb": "unit:gb",
+    "tb": "unit:tb",
+    "kbps": "rate:kb/s",
+    "mbps": "rate:mb/s",
+    "gbps": "rate:gb/s",
+    "hz": "unit:hz",
+    "khz": "unit:khz",
+    "mhz": "unit:mhz",
+    "ghz": "unit:ghz",
+}
+
+_SLASH_RATE_RE = re.compile(r"\b([a-z]{1,8})\s*/\s*([a-z]{1,8})\b")
+_PER_RATE_WORD_RE = re.compile(r"\b([a-z]{1,12})\s+per\s+([a-z]{1,10})\b")
+_TARGET_UNIT_PHRASE_RE = re.compile(r"\b(?:in|into|as|using|to)\s+(?:degrees?\s+)?([a-z]{2,14})\b")
+
+_SEMVER_RE = re.compile(r"\bv?(\d+(?:\.\d+){2,}(?:-[a-z0-9.]+)?)\b")
+_PREFIXED_VER_RE = re.compile(r"\bv(\d+(?:\.\d+)?[a-z]?)\b")
+_REF_CODE_RE = re.compile(
+    r"\b(section|sec|clause|article|subsection|para|paragraph|appendix|schedule|"
+    r"rule|regulation|cfr|usc|icd|cpt|loinc|tls|oauth|http|python|node|react|"
+    r"postgres|sqlite|rfc)\s*[-#.]?\s*(\d+(?:\.\d+)*(?:\([a-z0-9]+\))?)\b"
+)
+
+_EXACT_UNIT_SPELLING: dict[str, str] = {
+    "milligram": "mg",
+    "milligrams": "mg",
+    "mg": "mg",
+    "microgram": "mcg",
+    "micrograms": "mcg",
+    "mcg": "mcg",
+    "ug": "mcg",
+    "gram": "g",
+    "grams": "g",
+    "g": "g",
+    "kilogram": "kg",
+    "kilograms": "kg",
+    "kg": "kg",
+    "milliliter": "ml",
+    "milliliters": "ml",
+    "millilitre": "ml",
+    "millilitres": "ml",
+    "ml": "ml",
+    "liter": "l",
+    "liters": "l",
+    "litre": "l",
+    "litres": "l",
+    "l": "l",
+    "day": "day",
+    "days": "day",
+    "week": "week",
+    "weeks": "week",
+    "month": "month",
+    "months": "month",
+    "year": "year",
+    "years": "year",
+    "hour": "hour",
+    "hours": "hour",
+    "hr": "hour",
+    "hrs": "hour",
+    "minute": "min",
+    "minutes": "min",
+    "min": "min",
+    "mins": "min",
+    "second": "sec",
+    "seconds": "sec",
+    "sec": "sec",
+    "secs": "sec",
+    "byte": "b",
+    "bytes": "b",
+    "kb": "kb",
+    "mb": "mb",
+    "gb": "gb",
+    "tb": "tb",
+}
+
 Slots = tuple[
     frozenset[str],
     frozenset[tuple[str, str]],
@@ -625,10 +847,82 @@ def extract_math_ops(text: str) -> frozenset[str]:
         ops.add("op:pow")
     if re.search(r"\d\s*-\s*\d|\bx\^2\s*-\s*\d", low):
         ops.add("op:sub")
+    # Comparison operators in code/clinical/legal predicates
+    if "<=" in text or "≤" in text or "less than or equal" in low or "at most" in low:
+        ops.add("cmp:le")
+    elif "<" in text and not re.search(r"<[a-z/]", low):
+        ops.add("cmp:lt")
+    if ">=" in text or "≥" in text or "greater than or equal" in low or "at least" in low:
+        ops.add("cmp:ge")
+    elif ">" in text and not re.search(r"[a-z-]\s*>", low):
+        ops.add("cmp:gt")
+    if "!=" in text or "≠" in text or "!==" in text:
+        ops.add("cmp:ne")
+    elif "==" in text or "===" in text:
+        ops.add("cmp:eq")
     for phrase, tag in _MATH_OP_WORDS:
         if re.search(rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", low):
             ops.add(tag)
     return frozenset(ops)
+
+
+def extract_requested_units(text: str) -> frozenset[str]:
+    """Extract target measurement, rate, or reporting units requested even without numbers."""
+    low = strip_greetings_and_signoffs(text).lower()
+    found: set[str] = set()
+    rate_spans: list[tuple[int, int]] = []
+    for m in _SLASH_RATE_RE.finditer(low):
+        num = _RATE_UNIT_CANON.get(m.group(1))
+        den = _RATE_UNIT_CANON.get(m.group(2))
+        if num in _RATE_NUM_ALLOW and den in _RATE_DENOM_ALLOW:
+            found.add(f"rate:{num}/{den}")
+            rate_spans.append((m.start(), m.end()))
+    for m in _PER_RATE_WORD_RE.finditer(low):
+        num = _RATE_UNIT_CANON.get(m.group(1))
+        den = _RATE_UNIT_CANON.get(m.group(2))
+        if num in _RATE_NUM_ALLOW and den in _RATE_DENOM_ALLOW:
+            found.add(f"rate:{num}/{den}")
+            rate_spans.append((m.start(), m.end()))
+    for m in _TARGET_UNIT_PHRASE_RE.finditer(low):
+        # Skip standalone unit token inside a multi-word rate like "in meters per second"
+        if any(rs <= m.start(1) < re_pos for rs, re_pos in rate_spans):
+            continue
+        tag = _TARGET_UNIT_CANON.get(m.group(1))
+        if tag is not None:
+            found.add(tag)
+    return frozenset(found)
+
+
+def extract_version_or_section_refs(text: str) -> frozenset[str]:
+    """Extract software version numbers and statutory/contractual clause citations as exact tokens."""
+    low = strip_greetings_and_signoffs(text).lower()
+    refs: set[str] = set()
+    for m in _SEMVER_RE.finditer(low):
+        refs.add(f"semver:{m.group(1)}")
+    for m in _PREFIXED_VER_RE.finditer(low):
+        refs.add(f"v:{m.group(1)}")
+    for m in _REF_CODE_RE.finditer(low):
+        head = "section" if m.group(1) in ("sec", "section") else m.group(1)
+        refs.add(f"{head}:{m.group(2)}")
+    return frozenset(refs)
+
+
+def extract_exact_raw_num_units(text: str, currency_unit: str = "usd") -> frozenset[tuple[str, str]]:
+    """Extract unscaled number + spelling-normalized unit tuples for strict high-stakes equality."""
+    low = strip_greetings_and_signoffs(text).lower()
+    out: set[tuple[str, str]] = set()
+    for m in _NUM_UNIT_RE.finditer(low):
+        cur, num, pct, raw_unit = m.group(1), m.group(2), m.group(3), m.group(4) or ""
+        clean_num = num.replace(",", "")
+        formatted = _format_decimal(Decimal(clean_num))
+        if pct:
+            out.add((formatted, "pct"))
+        elif cur:
+            out.add((formatted, currency_unit))
+        else:
+            canon_u = _EXACT_UNIT_SPELLING.get(raw_unit, raw_unit)
+            out.add((formatted, canon_u))
+    return frozenset(out)
 
 
 def _compile_terms_regex(terms: list[str]) -> re.Pattern[str] | None:
@@ -697,6 +991,17 @@ class NegationsSpec(BaseModel):
     words: list[str] = Field(default_factory=list)
 
 
+class CachePolicySpec(BaseModel):
+    """Per-domain cache guardrails for high-stakes or unvalidated domains."""
+
+    model_config = ConfigDict(extra="forbid")
+    recommended_enabled: bool = True
+    min_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
+    require_exact_unit_match: bool = False
+    production_validated: bool = True
+    safety_warning: str = ""
+
+
 class SlotConfig(BaseModel):
     """Startup-validated per-domain slot guard schema loaded from slots.yaml."""
 
@@ -711,6 +1016,7 @@ class SlotConfig(BaseModel):
     synonyms: dict[str, str] = Field(default_factory=dict)
     negations: NegationsSpec
     units: UnitsSpec
+    cache_policy: CachePolicySpec = Field(default_factory=CachePolicySpec)
 
     @model_validator(mode="after")
     def _check_ordered_pair_refs(self) -> SlotConfig:
@@ -1022,6 +1328,7 @@ def _asymmetric_qualifiers(
                 "return",
                 "discount",
             }
+            | set(_RATE_UNIT_CANON)
         )
         other_canon = set(
             canonicalize_tokens(other_text, synonyms=extractor.synonyms, filler_words=extractor.filler_words)
@@ -1125,6 +1432,14 @@ def stage1_compatible(
                 return False
     if extract_math_ops(text_a) != extract_math_ops(text_b):
         return False
+    if extract_requested_units(text_a) != extract_requested_units(text_b):
+        return False
+    if extract_version_or_section_refs(text_a) != extract_version_or_section_refs(text_b):
+        return False
+    if extractor.config.cache_policy.require_exact_unit_match:
+        curr_u = extractor.config.units.currency_symbol
+        if extract_exact_raw_num_units(text_a, curr_u) != extract_exact_raw_num_units(text_b, curr_u):
+            return False
     if extract_attribute_tags(text_a) != extract_attribute_tags(text_b):
         return False
     pe_a = extract_proper_entities(text_a, ignore_terms=extractor._entity_alias_words)

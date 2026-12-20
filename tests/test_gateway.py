@@ -53,6 +53,37 @@ class TestSlotGuard(unittest.TestCase):
         self.assertEqual(slots("1 TB"), slots("1000 GB"))
         self.assertEqual(slots("1500 MB storage"), slots("1.5 GB storage"))
 
+    def test_target_unit_mismatch_blocked_without_number(self):
+        from gateway.slots import stage1_compatible
+
+        q1 = "What is the speed of sound in m/s?"
+        q2 = "What is the speed of sound in km/h?"
+        self.assertFalse(stage1_compatible(slots(q1), slots(q2), text_a=q1, text_b=q2))
+        self.assertFalse(
+            stage1_compatible(
+                slots("Show average latency in ms"),
+                slots("Show average latency in seconds"),
+                text_a="Show average latency in ms",
+                text_b="Show average latency in seconds",
+            )
+        )
+        self.assertTrue(
+            stage1_compatible(
+                slots("What is the speed in meters per second?"),
+                slots("What is the speed in m/s?"),
+                text_a="What is the speed in meters per second?",
+                text_b="What is the speed in m/s?",
+            )
+        )
+        self.assertTrue(
+            stage1_compatible(
+                slots("How much does Pro cost per month?"),
+                slots("What is the monthly price of Pro?"),
+                text_a="How much does Pro cost per month?",
+                text_b="What is the monthly price of Pro?",
+            )
+        )
+
 
 class TestGateway(unittest.IsolatedAsyncioTestCase):
     async def test_paraphrase_with_noise_hits_cache(self):

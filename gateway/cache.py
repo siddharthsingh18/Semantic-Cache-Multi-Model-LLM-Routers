@@ -31,6 +31,8 @@ from .slots import (
     extract_attribute_tags,
     extract_comparatives,
     extract_math_ops,
+    extract_requested_units,
+    extract_version_or_section_refs,
     resolve_slots_path,
     slots_from_json,
     slots_to_json,
@@ -164,6 +166,10 @@ class GreyZoneVerifier:
             return False, "comparative_contradiction"
         if extract_math_ops(query_text) != extract_math_ops(cand_text):
             return False, "operator_contradiction"
+        if extract_requested_units(query_text) != extract_requested_units(cand_text):
+            return False, "unit_contradiction"
+        if extract_version_or_section_refs(query_text) != extract_version_or_section_refs(cand_text):
+            return False, "version_ref_contradiction"
         if extract_attribute_tags(query_text) != extract_attribute_tags(cand_text):
             return False, "attribute_contradiction"
 
@@ -915,6 +921,7 @@ class SemanticCache:
         verifier_fn: Callable[[str, str], bool] | None = None,
         verifier: GreyZoneVerifier | None = None,
         quarantine_store: QuarantineStore | None = None,
+        strict_domain_policy: bool = True,
     ) -> None:
         self.threshold, self.guard = threshold, guard
         self.vocab: set[str] | None = set(vocab) if vocab is not None else None
@@ -933,6 +940,10 @@ class SemanticCache:
                 else _get_default_extractor()
             )
         )
+        dom_pol = self.slot_extractor.config.cache_policy
+        self.domain_warning: str | None = dom_pol.safety_warning or None if not dom_pol.production_validated else None
+        if strict_domain_policy and dom_pol.min_threshold is not None and self.threshold < dom_pol.min_threshold:
+            self.threshold = float(dom_pol.min_threshold)
         self.grey_zone_verifier: GreyZoneVerifier | None = (
             verifier
             if verifier is not None
