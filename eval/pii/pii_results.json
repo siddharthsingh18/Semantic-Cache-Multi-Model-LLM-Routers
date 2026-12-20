@@ -137,8 +137,8 @@
       0.9987
     ],
     "f1": 0.9889,
-    "latency_p50_ms": 1.451,
-    "latency_p95_ms": 1.684,
+    "latency_p50_ms": 1.428,
+    "latency_p95_ms": 1.654,
     "timed_out_count": 0,
     "per_entity_recall": {
       "EMAIL_ADDRESS": {

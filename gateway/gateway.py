@@ -21,7 +21,14 @@ import numpy as np
 
 from .cache import CacheStore, SemanticCache, build_cache_store_from_config, build_namespace
 from .log_store import AsyncLogStore, build_log_store_from_config, wilson_ci
-from .privacy import contains_pii, messages_contain_pii, redact_pii
+from .privacy import (
+    PiiBlockedError,
+    PrivacyPolicy,
+    inspect_pii,
+    messages_contain_pii,
+    redact_messages,
+    redact_pii,
+)
 from .providers import Completion, Provider, StreamEvent, token_cost
 from .resilience import (
     CircuitBreaker,
@@ -130,9 +137,17 @@ class Gateway:
         cpu_workers: int | None = None,
         cpu_queue_limit: int | None = None,
         embed_batch_max: int | None = None,
+        privacy_policy: PrivacyPolicy | dict[str, Any] | None = None,
     ) -> None:
         self.cfg: dict[str, Any] = config or json.loads((ROOT / "config.json").read_text())
         self.models: dict[str, Provider] = dict(providers)
+        self.privacy_policy: PrivacyPolicy = (
+            privacy_policy
+            if isinstance(privacy_policy, PrivacyPolicy)
+            else PrivacyPolicy.from_dict(
+                privacy_policy if isinstance(privacy_policy, dict) else self.cfg.get("privacy")
+            )
+        )
         eff_mode = str(self.cfg.get("mode", "simulated")).strip().lower()
         if embedder is not None:
             self.embedder: Embedder = embedder
@@ -783,9 +798,9 @@ class Gateway:
                 "judge_verdict": verdict,
                 "served_ok": bool(served_ok),
                 "cost_usd": round(shadow_cost, 8),
-                "question": redact_pii(question)[0],
-                "served_answer": redact_pii(served_answer)[0],
-                "shadow_answer": redact_pii(shadow_answer)[0],
+                "question": redact_pii(question, policy=self.privacy_policy)[0],
+                "served_answer": redact_pii(served_answer, policy=self.privacy_policy)[0],
+                "shadow_answer": redact_pii(shadow_answer, policy=self.privacy_policy)[0],
                 "p_hard": p_hard,
             }
             with self._shadow_lock:
@@ -811,14 +826,26 @@ class Gateway:
         with self._cache_lock:
             return self.cache.purge_namespace(namespace)
 
-    @staticmethod
-    def _redact_log_record(rec: dict[str, Any]) -> dict[str, Any]:
+    def _redact_log_record(
+        self,
+        rec: dict[str, Any],
+        *,
+        prechecked_question: tuple[str, bool] | None = None,
+        prechecked_answer: tuple[str, bool] | None = None,
+    ) -> dict[str, Any]:
+        if not self.privacy_policy.redact_logs:
+            return rec
         changed = False
         updates: dict[str, Any] = {}
+        prechecked = {"question": prechecked_question, "answer": prechecked_answer}
         for field in ("question", "answer", "cached_from", "error"):
             val = rec.get(field)
             if isinstance(val, str):
-                redacted, hit = redact_pii(val)
+                cached_res = prechecked.get(field)
+                if cached_res is not None:
+                    redacted, hit = cached_res
+                else:
+                    redacted, hit = redact_pii(val, policy=self.privacy_policy)
                 if hit:
                     changed = True
                     updates[field] = redacted
@@ -829,7 +856,7 @@ class Gateway:
             for att in attempts:
                 err = att.get("error")
                 if isinstance(err, str):
-                    red_err, hit = redact_pii(err)
+                    red_err, hit = redact_pii(err, policy=self.privacy_policy)
                     if hit:
                         att_changed = True
                         new_att = dict(att)
@@ -846,8 +873,19 @@ class Gateway:
         copy_rec.update(updates)
         return copy_rec
 
-    def _append_log(self, rec: dict[str, Any], tenant_id: str = "default") -> None:
-        log_rec = self._redact_log_record(rec)
+    def _append_log(
+        self,
+        rec: dict[str, Any],
+        tenant_id: str = "default",
+        *,
+        prechecked_question: tuple[str, bool] | None = None,
+        prechecked_answer: tuple[str, bool] | None = None,
+    ) -> None:
+        log_rec = self._redact_log_record(
+            rec,
+            prechecked_question=prechecked_question,
+            prechecked_answer=prechecked_answer,
+        )
         if "tenant_id" not in log_rec:
             log_rec["tenant_id"] = tenant_id
         with self._log_lock:
@@ -1258,16 +1296,73 @@ class Gateway:
         params: dict[str, Any] | None,
         *,
         require_explicit_temp: bool,
+        check_pii: bool = True,
     ) -> tuple[bool, str | None]:
         if self.cache is None:
             return False, None
-        if messages_contain_pii(messages):
+        if check_pii and messages_contain_pii(messages, policy=self.privacy_policy):
             return False, "pii detected"
         if not self._is_deterministic_params(params, require_explicit_temp=require_explicit_temp):
             return False, "non-deterministic"
         if require_explicit_temp and not self._is_single_turn_cacheable(messages, params):
             return False, "cache skipped"
         return True, None
+
+    async def prepare_input_privacy(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        tenant_id: str = "default",
+        t0: float | None = None,
+        response_id: str | None = None,
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], bool, list[str], bool]:
+        """Inspect messages for PII on the CPU pool; raise PiiBlockedError or mask if configured."""
+        t_start = time.perf_counter() if t0 is None else t0
+        resp_id = response_id or uuid.uuid4().hex
+        text = self._extract_user_text(messages)
+        masked_msgs, has_msg_pii, msg_entities, timed_out = await self._run_cpu(
+            redact_messages,
+            messages,
+            self.privacy_policy,
+        )
+        if has_msg_pii and self.privacy_policy.block_before_provider:
+            rec: dict[str, Any] = {
+                "question": text,
+                "qid": None,
+                "difficulty": None,
+                "ts": time.time(),
+                "response_id": resp_id,
+                "cache_entry_id": None,
+                "tenant_id": tenant_id,
+                "model": self.policy if self.policy in self.models else "blocked",
+                "provider_model": None,
+                "finish_reason": "content_filter",
+                "p_hard": None,
+                "answer": None,
+                "correct": None,
+                "cost_usd": 0.0,
+                "baseline_cost_usd": 0.0,
+                "baseline_cost_estimated": str(self.cfg.get("mode", "simulated")).lower() == "live",
+                "tokens_estimated": False,
+                "latency_ms": round((time.perf_counter() - t_start) * 1000.0, 2),
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "cache_hit": False,
+                "wrong_cache_hit": None,
+                "attempts": [],
+                "cache_similarity": None,
+                "cache_reason": "pii blocked",
+                "pii_entities": list(msg_entities),
+                "error": f"Request blocked by privacy policy ({', '.join(msg_entities)})",
+            }
+            self._append_log(
+                rec,
+                tenant_id=tenant_id,
+                prechecked_question=(self._extract_user_text(masked_msgs), True),
+            )
+            raise PiiBlockedError(msg_entities)
+        upstream_msgs = masked_msgs if (has_msg_pii and self.privacy_policy.mask_before_provider) else messages
+        return upstream_msgs, masked_msgs, has_msg_pii, msg_entities, timed_out
 
     async def ask(
         self,
@@ -1276,7 +1371,9 @@ class Gateway:
         tenant_id: str = "default",
     ) -> dict[str, Any]:
         messages = [{"role": "user", "content": text}]
-        cache_eligible, skip_reason = self._cache_eligibility(messages, params, require_explicit_temp=False)
+        cache_eligible, skip_reason = self._cache_eligibility(
+            messages, params, require_explicit_temp=False, check_pii=False
+        )
         namespace = self._namespace_for(messages, "auto", params, tenant_id)
         return await self._execute(
             messages=messages,
@@ -1295,7 +1392,9 @@ class Gateway:
         params: dict[str, Any] | None = None,
         tenant_id: str = "default",
     ) -> dict[str, Any]:
-        cache_eligible, skip_reason = self._cache_eligibility(messages, params, require_explicit_temp=True)
+        cache_eligible, skip_reason = self._cache_eligibility(
+            messages, params, require_explicit_temp=True, check_pii=False
+        )
         namespace = self._namespace_for(messages, model, params, tenant_id)
         return await self._execute(
             messages=messages,
@@ -1329,12 +1428,25 @@ class Gateway:
         model: str = "auto",
         params: dict[str, Any] | None = None,
         tenant_id: str = "default",
+        prepared_privacy: tuple[list[dict[str, Any]], list[dict[str, Any]], bool, list[str], bool] | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         t0 = time.perf_counter()
         response_id = uuid.uuid4().hex
         text = self._extract_user_text(messages)
-        vec = await self._embed_async(text)
-        has_msg_pii = messages_contain_pii(messages)
+        if prepared_privacy is None:
+            upstream_msgs, masked_msgs, has_msg_pii, msg_entities, _ = await self.prepare_input_privacy(
+                messages, tenant_id=tenant_id, t0=t0, response_id=response_id
+            )
+        else:
+            upstream_msgs, masked_msgs, has_msg_pii, msg_entities, _ = prepared_privacy
+        pre_q = (self._extract_user_text(masked_msgs), has_msg_pii)
+        cache_eligible, skip_reason = self._cache_eligibility(
+            messages, params, require_explicit_temp=True, check_pii=False
+        )
+        if has_msg_pii and self.cache is not None:
+            cache_eligible = False
+            skip_reason = "pii detected"
+        vec = await self._embed_async(text) if not has_msg_pii else np.zeros(0, dtype=np.float32)
         rec: dict[str, Any] = dict(
             question=text,
             qid=None,
@@ -1343,8 +1455,10 @@ class Gateway:
             response_id=response_id,
             cache_entry_id=None,
             tenant_id=tenant_id,
+            pii_entities=list(msg_entities),
         )
-        cache_eligible, skip_reason = self._cache_eligibility(messages, params, require_explicit_temp=True)
+        if has_msg_pii and self.privacy_policy.mask_before_provider:
+            rec["pii_masked"] = True
         namespace = self._namespace_for(messages, model, params, tenant_id)
 
         with self.tracer.span("gateway.request", {"gateway.stream": True}) as req_span:
@@ -1442,7 +1556,7 @@ class Gateway:
 
                         t_att = time.perf_counter()
                         completion: Completion | None = None
-                        ait = self._stream_model(tier, messages, params)
+                        ait = self._stream_model(tier, upstream_msgs, params)
                         try:
                             while True:
                                 rem = deadline - self._clock()
@@ -1485,7 +1599,7 @@ class Gateway:
                                 )
                                 self._record_upstream_metrics(resolved_model, tier, attempts, rec)
                                 self._register_response(response_id, None, tenant_id, namespace)
-                                self._append_log(rec, tenant_id=tenant_id)
+                                self._append_log(rec, tenant_id=tenant_id, prechecked_question=pre_q)
                                 raise
                             sleep_s = self._can_sleep_retry(exc, attempt_idx, deadline)
                             if sleep_s is not None:
@@ -1519,7 +1633,10 @@ class Gateway:
 
                         if sent_tokens or issue is None:
                             stored_entry_id: str | None = None
-                            has_resp_pii = contains_pii(completion.text)
+                            resp_ins = await self._run_cpu(inspect_pii, completion.text, self.privacy_policy)
+                            has_resp_pii = resp_ins.has_pii
+                            if resp_ins.entities:
+                                rec["pii_entities"] = sorted(set(msg_entities) | set(resp_ins.entities))
                             if has_resp_pii and self.cache is not None:
                                 rec["cache_reason"] = "pii detected"
                             elif (
@@ -1550,7 +1667,12 @@ class Gateway:
                             p_span.set_attribute("provider.final_tier", tier)
                             self._record_upstream_metrics(resolved_model, tier, attempts, rec)
                             self._register_response(response_id, stored_entry_id, tenant_id, namespace, rec=rec)
-                            self._append_log(rec, tenant_id=tenant_id)
+                            self._append_log(
+                                rec,
+                                tenant_id=tenant_id,
+                                prechecked_question=pre_q,
+                                prechecked_answer=(resp_ins.redacted_text, has_resp_pii),
+                            )
                             self._maybe_schedule_shadow_eval(
                                 messages=messages,
                                 rec=rec,
@@ -1571,7 +1693,10 @@ class Gateway:
                     if last_completion is not None:
                         if not sent_tokens and last_completion.text:
                             yield {"type": "delta", "delta": last_completion.text}
-                        if contains_pii(last_completion.text) and self.cache is not None:
+                        resp_ins = await self._run_cpu(inspect_pii, last_completion.text, self.privacy_policy)
+                        if resp_ins.entities:
+                            rec["pii_entities"] = sorted(set(msg_entities) | set(resp_ins.entities))
+                        if resp_ins.has_pii and self.cache is not None:
                             rec["cache_reason"] = "pii detected"
                         elif self.cache is not None:
                             rec["cache_reason"] = classify_completion(last_completion) or rec.get("cache_reason")
@@ -1588,7 +1713,12 @@ class Gateway:
                         p_span.set_attribute("provider.final_tier", last_tier)
                         self._record_upstream_metrics(resolved_model, last_tier, attempts, rec)
                         self._register_response(response_id, None, tenant_id, namespace)
-                        self._append_log(rec, tenant_id=tenant_id)
+                        self._append_log(
+                            rec,
+                            tenant_id=tenant_id,
+                            prechecked_question=pre_q,
+                            prechecked_answer=(resp_ins.redacted_text, resp_ins.has_pii),
+                        )
                         yield {"type": "done", "record": rec}
                         return
 
@@ -1596,7 +1726,7 @@ class Gateway:
                     self._record_failure(rec, tier, p_hard, attempts, total_cost, last_exc, t0, response_id=response_id)
                     self._record_upstream_metrics(resolved_model, tier, attempts, rec)
                     self._register_response(response_id, None, tenant_id, namespace)
-                    self._append_log(rec, tenant_id=tenant_id)
+                    self._append_log(rec, tenant_id=tenant_id, prechecked_question=pre_q)
                     raise last_exc
 
     async def _execute(
@@ -1612,8 +1742,14 @@ class Gateway:
         t0 = time.perf_counter()
         response_id = uuid.uuid4().hex
         text = self._extract_user_text(messages)
-        vec = await self._embed_async(text)
-        has_msg_pii = messages_contain_pii(messages)
+        upstream_msgs, masked_msgs, has_msg_pii, msg_entities, _ = await self.prepare_input_privacy(
+            messages, tenant_id=tenant_id, t0=t0, response_id=response_id
+        )
+        pre_q = (self._extract_user_text(masked_msgs), has_msg_pii)
+        if has_msg_pii and self.cache is not None:
+            cache_eligible = False
+            cache_skip_reason = "pii detected"
+        vec = await self._embed_async(text) if not has_msg_pii else np.zeros(0, dtype=np.float32)
         rec: dict[str, Any] = dict(
             question=text,
             qid=None,
@@ -1622,7 +1758,10 @@ class Gateway:
             response_id=response_id,
             cache_entry_id=None,
             tenant_id=tenant_id,
+            pii_entities=list(msg_entities),
         )
+        if has_msg_pii and self.privacy_policy.mask_before_provider:
+            rec["pii_masked"] = True
         with self.tracer.span("gateway.request", {"gateway.stream": False}) as req_span:
             with self.tracer.span("cache", {"cache.eligible": cache_eligible}) as c_span:
                 if cache_eligible and self.cache is not None:
@@ -1668,7 +1807,7 @@ class Gateway:
                     try:
                         final_tier, completion, attempts, total_cost = await self._call_with_resilience(
                             resolved_model,
-                            messages,
+                            upstream_msgs,
                             params,
                             p_hard=p_hard,
                             allow_cascade=allow_cascade,
@@ -1679,10 +1818,13 @@ class Gateway:
                         )
                         self._record_upstream_metrics(resolved_model, err.tier, err.attempts, rec)
                         self._register_response(response_id, None, tenant_id, namespace)
-                        self._append_log(rec, tenant_id=tenant_id)
+                        self._append_log(rec, tenant_id=tenant_id, prechecked_question=pre_q)
                         raise err.cause
                     p_span.set_attribute("provider.final_tier", final_tier)
-                has_resp_pii = contains_pii(completion.text)
+                resp_ins = await self._run_cpu(inspect_pii, completion.text, self.privacy_policy)
+                has_resp_pii = resp_ins.has_pii
+                if resp_ins.entities:
+                    rec["pii_entities"] = sorted(set(msg_entities) | set(resp_ins.entities))
                 if self.cache is not None and has_resp_pii:
                     rec["cache_reason"] = "pii detected"
                 self._record_miss(
@@ -1698,7 +1840,12 @@ class Gateway:
                 self._record_upstream_metrics(resolved_model, final_tier, attempts, rec)
                 req_span.set_attribute("gateway.tier", final_tier)
                 self._register_response(response_id, None, tenant_id, namespace, rec=rec)
-                self._append_log(rec, tenant_id=tenant_id)
+                self._append_log(
+                    rec,
+                    tenant_id=tenant_id,
+                    prechecked_question=pre_q,
+                    prechecked_answer=(resp_ins.redacted_text, has_resp_pii),
+                )
                 self._maybe_schedule_shadow_eval(
                     messages=messages,
                     rec=rec,
@@ -1725,7 +1872,10 @@ class Gateway:
 
             if not is_leader:
                 completion, final_tier, _, _, _, entry_id = await fut
-                has_resp_pii = contains_pii(completion.text)
+                resp_ins = await self._run_cpu(inspect_pii, completion.text, self.privacy_policy)
+                has_resp_pii = resp_ins.has_pii
+                if resp_ins.entities:
+                    rec["pii_entities"] = sorted(set(msg_entities) | set(resp_ins.entities))
                 reason = "pii detected" if has_resp_pii else "coalesced"
                 self._record_hit(
                     rec,
@@ -1738,7 +1888,12 @@ class Gateway:
                 self.metrics.inc_cache_hit()
                 self.metrics.add_cost(0.0, float(rec.get("baseline_cost_usd", 0.0)))
                 self._register_response(response_id, entry_id, tenant_id, namespace, rec=rec)
-                self._append_log(rec, tenant_id=tenant_id)
+                self._append_log(
+                    rec,
+                    tenant_id=tenant_id,
+                    prechecked_question=pre_q,
+                    prechecked_answer=(resp_ins.redacted_text, has_resp_pii),
+                )
                 self._maybe_schedule_shadow_eval(
                     messages=messages,
                     rec=rec,
@@ -1749,17 +1904,22 @@ class Gateway:
 
             stored_entry_id: str | None = None
             has_leader_resp_pii = False
+            resp_redacted_pair: tuple[str, bool] | None = None
             with self.tracer.span("provider", {"provider.initial_tier": resolved_model}) as p_span:
                 try:
                     final_tier, completion, attempts, total_cost = await self._call_with_resilience(
                         resolved_model,
-                        messages,
+                        upstream_msgs,
                         params,
                         p_hard=p_hard,
                         allow_cascade=allow_cascade,
                     )
                     issue = classify_completion(completion)
-                    has_leader_resp_pii = contains_pii(completion.text)
+                    resp_ins = await self._run_cpu(inspect_pii, completion.text, self.privacy_policy)
+                    has_leader_resp_pii = resp_ins.has_pii
+                    resp_redacted_pair = (resp_ins.redacted_text, has_leader_resp_pii)
+                    if resp_ins.entities:
+                        rec["pii_entities"] = sorted(set(msg_entities) | set(resp_ins.entities))
                     if has_leader_resp_pii:
                         rec["cache_reason"] = "pii detected"
                     elif issue is None and completion.finish_reason != "tool_calls":
@@ -1781,7 +1941,7 @@ class Gateway:
                     )
                     self._record_upstream_metrics(resolved_model, err.tier, err.attempts, rec)
                     self._register_response(response_id, None, tenant_id, namespace)
-                    self._append_log(rec, tenant_id=tenant_id)
+                    self._append_log(rec, tenant_id=tenant_id, prechecked_question=pre_q)
                     if not fut.done():
                         if has_waiters:
                             fut.set_exception(err.cause)
@@ -1818,7 +1978,12 @@ class Gateway:
             self._record_upstream_metrics(resolved_model, final_tier, attempts, rec)
             req_span.set_attribute("gateway.tier", final_tier)
             self._register_response(response_id, stored_entry_id, tenant_id, namespace, rec=rec)
-            self._append_log(rec, tenant_id=tenant_id)
+            self._append_log(
+                rec,
+                tenant_id=tenant_id,
+                prechecked_question=pre_q,
+                prechecked_answer=resp_redacted_pair,
+            )
             self._maybe_schedule_shadow_eval(
                 messages=messages,
                 rec=rec,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import hmac
 import io
@@ -29,6 +30,7 @@ from gateway.auth import ApiKeyStore, KeyRecord
 from gateway.benchmarks import load_benchmarks
 from gateway.evaluator import SimulatedEvaluator, load_questions
 from gateway.gateway import OverloadedError
+from gateway.privacy import PiiBlockedError, warm_presidio
 from gateway.providers import build_providers_from_config
 from gateway.state_store import resolve_redis_client
 from gateway.text import build_embedder_from_config, verify_embedder_startup
@@ -91,6 +93,14 @@ STATE: dict[str, Any] = _build_initial_state()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    with STATE_LOCK:
+        gw_start = STATE.get("gw")
+    if (
+        gw_start is not None
+        and gw_start.privacy_policy.detector_enabled
+        and gw_start.privacy_policy.detector_backend == "presidio"
+    ):
+        await asyncio.to_thread(warm_presidio)
     try:
         yield
     finally:
@@ -517,6 +527,14 @@ def get_config() -> dict[str, Any]:
         "router_threshold": float(router_cfg.get("threshold", 0.5)),
         "embedder_name": gw.embedder_name,
         "embedder_version": gw.embedder_version,
+        "privacy": {
+            "detector_enabled": gw.privacy_policy.detector_enabled,
+            "detector_backend": gw.privacy_policy.detector_backend,
+            "detector_budget_ms": gw.privacy_policy.detector_budget_ms,
+            "block_before_provider": gw.privacy_policy.block_before_provider,
+            "mask_before_provider": gw.privacy_policy.mask_before_provider,
+            "redact_logs": gw.privacy_policy.redact_logs,
+        },
         "tiers": tiers,
     }
 
@@ -550,6 +568,8 @@ async def post_ask(req: AskRequest, request: Request) -> Any:
             rec = await gw.ask(q, tenant_id=tenant_id)
         actual_cost = float(rec.get("cost_usd", 0.0))
         return rec
+    except PiiBlockedError as exc:
+        return JSONResponse({"error": str(exc), "entities": exc.entities}, status_code=422)
     except OverloadedError as exc:
         return JSONResponse({"error": str(exc)}, status_code=503, headers={"Retry-After": "1"})
     finally:
@@ -763,6 +783,8 @@ async def post_chat_completions(request: Request) -> Any:
         try:
             rec = await gw.chat_completions(messages, model=req.model, params=params or None, tenant_id=tenant_id)
             actual_cost = float(rec.get("cost_usd", 0.0))
+        except PiiBlockedError as exc:
+            return JSONResponse({"error": str(exc), "entities": exc.entities}, status_code=422)
         except DeadlineExceededError as exc:
             return JSONResponse({"error": str(exc)}, status_code=504)
         except TimeoutError as exc:
@@ -806,12 +828,27 @@ async def post_chat_completions(request: Request) -> Any:
             headers["X-Gateway-Cache-Entry-ID"] = str(rec["cache_entry_id"])
         return JSONResponse(body, headers=headers)
 
+    try:
+        prepared_privacy = await gw.prepare_input_privacy(messages, tenant_id=tenant_id)
+    except PiiBlockedError as exc:
+        if ks is not None and res_id is not None:
+            ks.settle_spend(res_id, 0.0)
+        return JSONResponse({"error": str(exc), "entities": exc.entities}, status_code=422)
+    except OverloadedError as exc:
+        if ks is not None and res_id is not None:
+            ks.settle_spend(res_id, 0.0)
+        return JSONResponse({"error": str(exc)}, status_code=503, headers={"Retry-After": "1"})
+
     async def sse_stream() -> AsyncIterator[str]:
         sent_role = False
         final_rec: dict[str, Any] | None = None
         try:
             async for ev in gw.stream_chat_completions(
-                messages, model=req.model, params=params or None, tenant_id=tenant_id
+                messages,
+                model=req.model,
+                params=params or None,
+                tenant_id=tenant_id,
+                prepared_privacy=prepared_privacy,
             ):
                 if ev["type"] == "delta":
                     delta: dict[str, str] = {"content": ev["delta"]}

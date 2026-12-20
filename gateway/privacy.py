@@ -117,7 +117,6 @@ _REDACTION_TAGS = {
 
 _PRESIDIO_ENTITY_MAP = {
     "PERSON": "PERSON",
-    "LOCATION": "LOCATION",
     "US_SSN": "GOV_ID",
     "US_PASSPORT": "GOV_ID",
     "US_ITIN": "GOV_ID",
@@ -279,6 +278,27 @@ def _get_presidio_analyzer() -> Any:
                 nlp_configuration={
                     "nlp_engine_name": "spacy",
                     "models": [{"lang_code": "en", "model_name": "en_core_web_sm"}],
+                    "ner_model_configuration": {
+                        "labels_to_ignore": [
+                            "CARDINAL",
+                            "DATE",
+                            "EVENT",
+                            "FAC",
+                            "GPE",
+                            "LANGUAGE",
+                            "LAW",
+                            "LOC",
+                            "MONEY",
+                            "NORP",
+                            "ORDINAL",
+                            "ORG",
+                            "PERCENT",
+                            "PRODUCT",
+                            "QUANTITY",
+                            "TIME",
+                            "WORK_OF_ART",
+                        ]
+                    },
                 }
             )
             nlp_engine = nlp_provider.create_engine()

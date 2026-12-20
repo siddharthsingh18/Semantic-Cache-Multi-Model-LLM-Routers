@@ -81,6 +81,18 @@
   "logging": {
     "db_url": "sqlite:///data/gateway_logs.db"
   },
+  "privacy": {
+    "detector_enabled": true,
+    "detector_backend": "presidio",
+    "detector_budget_ms": 20.0,
+    "presidio_score_threshold": 0.45,
+    "entropy_enabled": true,
+    "entropy_threshold": 3.7,
+    "entropy_min_length": 20,
+    "block_before_provider": false,
+    "mask_before_provider": false,
+    "redact_logs": true
+  },
   "shadow_eval": {
     "enabled": false,
     "sample_rate": 0.02,
