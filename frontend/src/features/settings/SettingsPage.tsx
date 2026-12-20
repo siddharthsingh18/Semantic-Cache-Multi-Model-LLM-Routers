@@ -85,6 +85,8 @@ export function SettingsPage() {
 
   const [purgeEntryId, setPurgeEntryId] = useState("");
   const [purgeNamespace, setPurgeNamespace] = useState("");
+  const [shadowPreviewReqPerDay, setShadowPreviewReqPerDay] = useState(5_000);
+  const shadowPreviewId = useId();
 
   const [pendingAction, setPendingAction] = useState<PendingAdminAction | null>(null);
   const [confirmTriggerEl, setConfirmTriggerEl] = useState<HTMLElement | null>(null);
@@ -740,6 +742,67 @@ export function SettingsPage() {
               />
               <span className={styles.hint}>
                 Soft Web Audio cues on confirmation and toggle actions; off by default.
+              </span>
+            </div>
+          </GlassCard>
+
+          <GlassCard className={styles.stack} data-testid="shadow-eval-card" tint="indigo">
+            <div className={styles.cardHead}>
+              <h2 className={styles.sectionTitle}>Shadow Evaluation</h2>
+              <Badge tone={config.data?.shadow_eval?.enabled ? "cache" : "neutral"}>
+                {config.data?.shadow_eval?.enabled ? "Shadow active" : "Disabled (default)"}
+              </Badge>
+            </div>
+
+            <span className={styles.hint}>
+              Samples {((config.data?.shadow_eval?.sample_rate ?? 0.02) * 100).toFixed(1)}% of
+              non-PII live requests in the background up to a $
+              {(config.data?.shadow_eval?.daily_spend_cap_usd ?? 1.0).toFixed(2)}/day spend cap.
+              Enable with one line in <code>config.json</code>:
+            </span>
+
+            <code className={styles.hint} data-testid="shadow-config-snippet">
+              {`"shadow_eval": { "enabled": true, "sample_rate": ${(config.data?.shadow_eval?.sample_rate ?? 0.02).toString()}, "daily_spend_cap_usd": ${(config.data?.shadow_eval?.daily_spend_cap_usd ?? 1.0).toString()} }`}
+            </code>
+
+            <div className={styles.divider} />
+
+            <div className={styles.field}>
+              <div className={styles.fieldHead}>
+                <label className={styles.label} htmlFor={shadowPreviewId}>
+                  Daily cost preview ({shadowPreviewReqPerDay.toLocaleString()} req/day)
+                </label>
+                <Badge tone="neutral">
+                  $
+                  {Math.min(
+                    config.data?.shadow_eval?.daily_spend_cap_usd ?? 1.0,
+                    shadowPreviewReqPerDay *
+                      (config.data?.shadow_eval?.sample_rate ?? 0.02) *
+                      (config.data?.shadow_eval?.estimated_call_cost_usd ?? 0.002),
+                  ).toFixed(3)}
+                  /day
+                </Badge>
+              </div>
+              <Slider
+                descriptionId={`${shadowPreviewId}-note`}
+                id={shadowPreviewId}
+                label="Expected daily request volume"
+                max={50_000}
+                min={500}
+                step={500}
+                value={shadowPreviewReqPerDay}
+                onChange={setShadowPreviewReqPerDay}
+              />
+              <span
+                className={styles.hint}
+                data-testid="shadow-cost-preview"
+                id={`${shadowPreviewId}-note`}
+              >
+                {Math.round(
+                  shadowPreviewReqPerDay * (config.data?.shadow_eval?.sample_rate ?? 0.02),
+                ).toLocaleString()}{" "}
+                shadow calls/day · capped at $
+                {(config.data?.shadow_eval?.daily_spend_cap_usd ?? 1.0).toFixed(2)}/day
               </span>
             </div>
           </GlassCard>

@@ -11,6 +11,8 @@ export function getRouteTitle(pathname: string): string {
   if (pathname === "/") return "Overview";
   if (pathname === "/ask") return "Ask";
   if (pathname === "/log") return "Log";
+  if (pathname === "/review") return "Review";
+  if (pathname === "/analytics") return "Analytics";
   if (pathname === "/settings") return "Settings";
   if (pathname === "/design") return "Design";
   return "Route not found";

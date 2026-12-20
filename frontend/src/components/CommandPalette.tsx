@@ -90,6 +90,16 @@ export function CommandPalette({
         run: () => go("/log"),
       },
       {
+        id: "nav-review",
+        group: "Navigate",
+        title: "Human Review",
+        description: "Review quarantined cache hits, judge vs human accuracy, and purge",
+        keywords: "review quarantine feedback human judge",
+        shortcut: "G V",
+        icon: "guard",
+        run: () => go("/review"),
+      },
+      {
         id: "nav-analytics",
         group: "Navigate",
         title: "Analytics",

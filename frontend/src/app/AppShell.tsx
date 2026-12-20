@@ -46,6 +46,7 @@ const NAV_ITEMS: NavSpec[] = [
   { to: "/", label: "Overview", icon: "overview", end: true },
   { to: "/ask", label: "Ask", icon: "ask" },
   { to: "/log", label: "Log", icon: "log" },
+  { to: "/review", label: "Review", icon: "guard" },
   { to: "/analytics", label: "Analytics", icon: "tiers" },
   { to: "/settings", label: "Settings", icon: "settings" },
 ];
@@ -53,6 +54,7 @@ const NAV_ITEMS: NavSpec[] = [
 function labelForPath(pathname: string): string {
   if (pathname === "/ask") return "Ask";
   if (pathname === "/log") return "Log";
+  if (pathname === "/review") return "Review";
   if (pathname === "/analytics") return "Analytics";
   if (pathname === "/settings") return "Settings";
   return "Overview";
@@ -168,6 +170,9 @@ export function AppShell() {
         } else if (lower === "l") {
           event.preventDefault();
           goTo("/log");
+        } else if (lower === "v") {
+          event.preventDefault();
+          goTo("/review");
         } else if (lower === "n") {
           event.preventDefault();
           goTo("/analytics");
@@ -394,11 +399,15 @@ export function AppShell() {
           ? "Ask"
           : p === "/log"
             ? "Log"
-            : p === "/settings"
-              ? "Settings"
-              : p === "/design"
-                ? "Design"
-                : "Route not found";
+            : p === "/review"
+              ? "Review"
+              : p === "/analytics"
+                ? "Analytics"
+                : p === "/settings"
+                  ? "Settings"
+                  : p === "/design"
+                    ? "Design"
+                    : "Route not found";
     const nextTitle =
       tabState === "offline"
         ? `[Offline] ${routeTitle} · Oriel`

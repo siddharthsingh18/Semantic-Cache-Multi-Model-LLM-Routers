@@ -30,6 +30,7 @@ const GROUPS: Array<{ title: string; items: ShortcutEntry[] }> = [
       { label: "Go to Overview", keys: ["G", "O"] },
       { label: "Go to Ask", keys: ["G", "A"] },
       { label: "Go to Request Log", keys: ["G", "L"] },
+      { label: "Go to Human Review", keys: ["G", "V"] },
       { label: "Go to Settings", keys: ["G", "S"] },
     ],
   },

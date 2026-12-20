@@ -16,12 +16,22 @@ function ShadowAccuracyGauge({
   ci95,
   sampleSize,
   dailySpendUsd,
+  judgeLabel,
+  humanAccuracy,
+  humanSampleSize,
+  agreementRate,
+  agreementMatched,
   collecting,
 }: {
   estimate: number | null;
   ci95: [number, number] | null;
   sampleSize: number;
   dailySpendUsd: number | null;
+  judgeLabel: string;
+  humanAccuracy: number | null;
+  humanSampleSize: number;
+  agreementRate: number | null;
+  agreementMatched: number;
   collecting: boolean;
 }) {
   const pct = estimate !== null ? Math.max(0, Math.min(100, estimate * 100)) : 0;
@@ -107,12 +117,24 @@ function ShadowAccuracyGauge({
           justifyContent: "center",
         }}
       >
+        <Badge tone="small">{judgeLabel}</Badge>
         <Badge tone={collecting ? "warning" : "cache"}>
           {collecting ? "Collecting samples" : "Estimate · 95% Wilson CI"}
         </Badge>
         {ciLo !== null && ciHi !== null && (
           <span className={styles.monoMeta}>
             CI [{ciLo.toFixed(1)}%, {ciHi.toFixed(1)}%]
+          </span>
+        )}
+        <Badge tone={humanSampleSize > 0 ? "cache" : "neutral"}>
+          Human-labelled:{" "}
+          {humanAccuracy !== null
+            ? `${(humanAccuracy * 100).toFixed(1)}% (n=${String(humanSampleSize)})`
+            : "n=0"}
+        </Badge>
+        {agreementMatched > 0 && agreementRate !== null && (
+          <span className={styles.monoMeta}>
+            Agreement {(agreementRate * 100).toFixed(1)}% (n={String(agreementMatched)})
           </span>
         )}
         {dailySpendUsd !== null && (
@@ -352,10 +374,15 @@ export function LiveTelemetryTab() {
             title="Shadow accuracy (estimate)"
           >
             <ShadowAccuracyGauge
-              collecting={view.shadow.collecting}
+              agreementMatched={view.shadow.agreementMatched}
+              agreementRate={view.shadow.agreementRate}
               ci95={view.shadow.ci95}
+              collecting={view.shadow.collecting}
               dailySpendUsd={view.shadow.dailySpendUsd}
               estimate={view.shadow.estimate}
+              humanAccuracy={view.shadow.humanAccuracy}
+              humanSampleSize={view.shadow.humanSampleSize}
+              judgeLabel={view.shadow.judgeLabel}
               sampleSize={view.shadow.sampleSize}
             />
           </ChartCard>

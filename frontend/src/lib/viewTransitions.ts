@@ -14,7 +14,9 @@ const ROUTE_RANK: Record<string, number> = {
   "/": 0,
   "/ask": 1,
   "/log": 2,
-  "/settings": 3,
+  "/review": 3,
+  "/analytics": 4,
+  "/settings": 5,
 };
 
 let currentDirection: TransitionDirection = "forward";

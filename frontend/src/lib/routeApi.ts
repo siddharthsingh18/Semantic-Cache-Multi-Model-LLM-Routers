@@ -8,13 +8,18 @@ import {
   gatewayRecordSchema,
   logResponseSchema,
 } from "./routeSchemas";
-import type {
-  AdminPurgeRequest,
-  AdminPurgeResponse,
-  AskRequest,
-  FeedbackRequest,
-  FeedbackResponse,
-  GatewayRecord,
+import {
+  reviewDecisionResponseSchema,
+  reviewListResponseSchema,
+  type AdminPurgeRequest,
+  type AdminPurgeResponse,
+  type AskRequest,
+  type FeedbackRequest,
+  type FeedbackResponse,
+  type GatewayRecord,
+  type ReviewDecisionRequest,
+  type ReviewDecisionResponse,
+  type ReviewListResponse,
 } from "./types";
 
 export function fetchLog(signal?: AbortSignal, limit?: number): Promise<GatewayRecord[]> {
@@ -56,5 +61,20 @@ export function purgeAdminCache(req: AdminPurgeRequest): Promise<AdminPurgeRespo
     method: "POST",
     body: req,
     includeAdminToken: true,
+  });
+}
+
+export function fetchReviewQueue(signal?: AbortSignal, limit = 50): Promise<ReviewListResponse> {
+  return requestJson(`/api/review?limit=${String(limit)}`, reviewListResponseSchema, {
+    signal,
+    includeAdminToken: Boolean(getAuthCredentials().adminToken.trim()),
+  });
+}
+
+export function submitReviewDecision(req: ReviewDecisionRequest): Promise<ReviewDecisionResponse> {
+  return requestJson("/api/review", reviewDecisionResponseSchema, {
+    method: "POST",
+    body: req,
+    includeAdminToken: Boolean(getAuthCredentials().adminToken.trim()),
   });
 }

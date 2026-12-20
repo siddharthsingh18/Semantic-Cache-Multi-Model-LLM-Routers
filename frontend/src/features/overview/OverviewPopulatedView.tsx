@@ -189,6 +189,19 @@ export function OverviewPopulatedView({
                       : formatPercent(populated.accuracy)}
                   </span>
                 </button>
+                {populated.accuracy === null && populated.accuracy_estimate && (
+                  <Link className={styles.heroDetail} to="/review">
+                    {populated.accuracy_estimate.judge_label ?? "Judge estimate"}:{" "}
+                    {populated.accuracy_estimate.estimate !== null
+                      ? formatPercent(populated.accuracy_estimate.estimate)
+                      : "collecting"}
+                    {" · "}Human-labelled:{" "}
+                    {populated.accuracy_estimate.human_labelled?.accuracy !== null &&
+                    populated.accuracy_estimate.human_labelled?.accuracy !== undefined
+                      ? `${formatPercent(populated.accuracy_estimate.human_labelled.accuracy)} (n=${String(populated.accuracy_estimate.human_labelled.sample_size)})`
+                      : "n=0"}
+                  </Link>
+                )}
               </div>
 
               <div className={styles.actionChips}>

@@ -27,6 +27,12 @@ export interface LiveTabData {
     sampleSize: number;
     dailySpendUsd: number | null;
     label: string | null;
+    judgeLabel: string;
+    humanAccuracy: number | null;
+    humanSampleSize: number;
+    humanCi95: [number, number] | null;
+    agreementRate: number | null;
+    agreementMatched: number;
     collecting: boolean;
   };
 }
@@ -205,6 +211,12 @@ export function selectLiveTabData(
       sampleSize,
       dailySpendUsd: sh?.daily_spend_usd ?? null,
       label: sh?.label ?? null,
+      judgeLabel: sh?.judge_label ?? "Judge estimate",
+      humanAccuracy: sh?.human_labelled?.accuracy ?? null,
+      humanSampleSize: sh?.human_labelled?.sample_size ?? 0,
+      humanCi95: sh?.human_labelled?.ci95 ?? null,
+      agreementRate: sh?.agreement?.agreement_rate ?? null,
+      agreementMatched: sh?.agreement?.matched_samples ?? 0,
       collecting: sh?.estimate === null || sh?.estimate === undefined || sampleSize < 20,
     },
   };
