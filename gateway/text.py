@@ -20,6 +20,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 DEFAULT_EMBEDDER_THRESHOLDS: dict[str, float] = {
     "sentence-transformer": 0.52,
+    "onnx": 0.52,
+    "http": 0.52,
     "tfidf": 0.80,
     "hashing": 0.45,
 }
@@ -271,10 +273,284 @@ class SentenceTransformerEmbedder:
         return [self.embed(t) for t in items]
 
 
+def _default_onnx_cache_path(model_name: str) -> Path:
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "_", model_name.strip())
+    return ROOT / "models" / "onnx" / f"{slug}.onnx"
+
+
+def export_minilm_to_onnx(
+    model_name: str = "all-MiniLM-L6-v2",
+    out_path: str | Path | None = None,
+    *,
+    max_length: int = 256,
+) -> Path:
+    """Export a sentence-transformers encoder cleanly to a local ONNX file once."""
+    import torch
+    from sentence_transformers import SentenceTransformer
+
+    target = Path(out_path) if out_path is not None else _default_onnx_cache_path(model_name)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.is_file() and target.stat().st_size > 0:
+        return target
+
+    try:
+        st_model = SentenceTransformer(model_name, device="cpu", local_files_only=True)
+    except Exception:
+        st_model = SentenceTransformer(model_name, device="cpu")
+    transformer_mod = st_model[0].auto_model
+    transformer_mod.eval()
+    tokenizer = st_model.tokenizer
+    sample = tokenizer(
+        ["semantic cache warmup probe"],
+        padding="max_length",
+        truncation=True,
+        max_length=min(32, max_length),
+        return_tensors="pt",
+    )
+
+    class _OnnxMeanPoolEncoder(torch.nn.Module):
+        def __init__(self, inner: Any) -> None:
+            super().__init__()
+            self.inner = inner
+
+        def forward(self, input_ids: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
+            out = self.inner(input_ids=input_ids, attention_mask=attention_mask)
+            token_emb = out[0]
+            mask = attention_mask.unsqueeze(-1).expand(token_emb.size()).float()
+            summed = torch.sum(token_emb * mask, dim=1)
+            counts = torch.clamp(mask.sum(dim=1), min=1e-9)
+            pooled = summed / counts
+            return torch.nn.functional.normalize(pooled, p=2, dim=1)
+
+    wrapper = _OnnxMeanPoolEncoder(transformer_mod)
+    wrapper.eval()
+    tmp_path = target.with_suffix(".onnx.tmp")
+    with torch.no_grad():
+        try:
+            torch.onnx.export(
+                wrapper,
+                (sample["input_ids"], sample["attention_mask"]),
+                str(tmp_path),
+                input_names=["input_ids", "attention_mask"],
+                output_names=["sentence_embedding"],
+                dynamic_axes={
+                    "input_ids": {0: "batch", 1: "seq"},
+                    "attention_mask": {0: "batch", 1: "seq"},
+                    "sentence_embedding": {0: "batch"},
+                },
+                opset_version=18,
+                dynamo=False,
+            )
+        except TypeError:
+            torch.onnx.export(
+                wrapper,
+                (sample["input_ids"], sample["attention_mask"]),
+                str(tmp_path),
+                input_names=["input_ids", "attention_mask"],
+                output_names=["sentence_embedding"],
+                dynamic_axes={
+                    "input_ids": {0: "batch", 1: "seq"},
+                    "attention_mask": {0: "batch", 1: "seq"},
+                    "sentence_embedding": {0: "batch"},
+                },
+                opset_version=17,
+            )
+    tmp_path.replace(target)
+    return target
+
+
+class ONNXEmbedder:
+    """Fast CPU dense embedder powered by onnxruntime (optional '[onnx]' extra)."""
+
+    kind: str = "onnx"
+
+    def __init__(
+        self,
+        model_name: str = "all-MiniLM-L6-v2",
+        *,
+        onnx_path: str | Path | None = None,
+        max_length: int | None = 256,
+        intra_op_threads: int | None = None,
+    ) -> None:
+        try:
+            import onnxruntime as ort
+        except ImportError as exc:
+            raise ImportError("ONNXEmbedder requires optional extra 'onnx': pip install -e '.[onnx]'") from exc
+
+        try:
+            from transformers import AutoTokenizer
+        except ImportError as exc:
+            raise ImportError("ONNXEmbedder requires 'transformers' (included in extra 'onnx').") from exc
+
+        self.model_name = model_name
+        self.max_length = int(max_length) if max_length is not None else 256
+        self.version_tag: str | None = None
+        hf_id = model_name if "/" in model_name else f"sentence-transformers/{model_name}"
+
+        resolved_onnx: Path | None = None
+        if onnx_path is not None and Path(onnx_path).is_file():
+            resolved_onnx = Path(onnx_path)
+        elif _default_onnx_cache_path(model_name).is_file():
+            resolved_onnx = _default_onnx_cache_path(model_name)
+        else:
+            try:
+                from huggingface_hub import hf_hub_download
+
+                try:
+                    resolved_onnx = Path(hf_hub_download(hf_id, "onnx/model.onnx", local_files_only=True))
+                except Exception:
+                    resolved_onnx = Path(hf_hub_download(hf_id, "onnx/model.onnx"))
+            except Exception:
+                resolved_onnx = export_minilm_to_onnx(
+                    model_name,
+                    Path(onnx_path) if onnx_path is not None else _default_onnx_cache_path(model_name),
+                    max_length=self.max_length,
+                )
+        self.onnx_path = resolved_onnx
+
+        try:
+            self._tokenizer = AutoTokenizer.from_pretrained(hf_id, local_files_only=True)
+        except Exception:
+            self._tokenizer = AutoTokenizer.from_pretrained(hf_id)
+
+        sess_opts = ort.SessionOptions()
+        sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        if intra_op_threads is not None:
+            sess_opts.intra_op_num_threads = max(1, int(intra_op_threads))
+        self._session = ort.InferenceSession(
+            str(self.onnx_path),
+            sess_options=sess_opts,
+            providers=["CPUExecutionProvider"],
+        )
+        self._input_names = {inp.name for inp in self._session.get_inputs()}
+        self._output_name = self._session.get_outputs()[0].name
+
+    @property
+    def name(self) -> str:
+        return f"onnx:{self.model_name}"
+
+    @property
+    def version(self) -> str:
+        if self.version_tag:
+            return self.version_tag
+        return f"onnx:{self.model_name}:len={self.max_length}"
+
+    def _encode_batch(self, texts: list[str]) -> np.ndarray:
+        enc = self._tokenizer(
+            texts,
+            padding=True,
+            truncation=True,
+            max_length=self.max_length,
+            return_tensors="np",
+        )
+        inputs: dict[str, np.ndarray] = {
+            "input_ids": enc["input_ids"].astype(np.int64, copy=False),
+            "attention_mask": enc["attention_mask"].astype(np.int64, copy=False),
+        }
+        if "token_type_ids" in self._input_names:
+            tok_types = enc.get("token_type_ids")
+            if tok_types is None:
+                tok_types = np.zeros_like(inputs["input_ids"], dtype=np.int64)
+            inputs["token_type_ids"] = tok_types.astype(np.int64, copy=False)
+        raw_out = np.asarray(self._session.run([self._output_name], inputs)[0], dtype=float)
+        if raw_out.ndim == 3:
+            mask = inputs["attention_mask"][:, :, None].astype(float)
+            summed = np.sum(raw_out * mask, axis=1)
+            counts = np.clip(np.sum(mask, axis=1), 1e-9, None)
+            mat = summed / counts
+        else:
+            mat = raw_out
+        norms = np.linalg.norm(mat, axis=1, keepdims=True)
+        norms = np.where(norms > 0, norms, 1.0)
+        return mat / norms
+
+    def embed(self, text: str) -> np.ndarray:
+        return self._encode_batch([text])[0]
+
+    def embed_batch(self, texts: Sequence[str]) -> list[np.ndarray]:
+        items = list(texts)
+        if not items:
+            return []
+        out: list[np.ndarray] = []
+        for start in range(0, len(items), 32):
+            mat = self._encode_batch(items[start : start + 32])
+            out.extend(mat[i] for i in range(mat.shape[0]))
+        return out
+
+
+class HTTPEmbedder:
+    """Pooled HTTP client for an external OpenAI/TEI-compatible /v1/embeddings service."""
+
+    kind: str = "http"
+
+    def __init__(
+        self,
+        endpoint_url: str = "http://127.0.0.1:8081/v1/embeddings",
+        *,
+        model_name: str = "all-MiniLM-L6-v2",
+        api_key: str | None = None,
+        timeout_s: float = 5.0,
+        max_length: int | None = 256,
+    ) -> None:
+        import httpx
+
+        self.endpoint_url = str(endpoint_url).rstrip("/")
+        self.model_name = model_name
+        self.timeout_s = max(0.1, float(timeout_s))
+        self.max_length = int(max_length) if max_length is not None else None
+        self.version_tag: str | None = None
+        headers = {"Content-Type": "application/json"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        self._client = httpx.Client(
+            timeout=self.timeout_s,
+            headers=headers,
+            limits=httpx.Limits(max_connections=64, max_keepalive_connections=32),
+        )
+
+    @property
+    def name(self) -> str:
+        return f"http:{self.model_name}"
+
+    @property
+    def version(self) -> str:
+        if self.version_tag:
+            return self.version_tag
+        return f"http:{self.model_name}:len={self.max_length or 'default'}"
+
+    def embed_batch(self, texts: Sequence[str]) -> list[np.ndarray]:
+        items = list(texts)
+        if not items:
+            return []
+        resp = self._client.post(
+            self.endpoint_url,
+            json={"model": self.model_name, "input": items},
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+        data = sorted(payload.get("data", []), key=lambda d: int(d.get("index", 0)))
+        out: list[np.ndarray] = []
+        for item in data:
+            vec = np.asarray(item["embedding"], dtype=float)
+            n = float(np.linalg.norm(vec))
+            out.append(vec / n if n else vec)
+        return out
+
+    def embed(self, text: str) -> np.ndarray:
+        return self.embed_batch([text])[0]
+
+    def close(self) -> None:
+        self._client.close()
+
+
 def _normalize_embedder_kind(raw: str | None) -> str:
     val = str(raw or "").strip().lower().replace("_", "-")
     if val in ("sentence-transformer", "sentence-transformers", "st", "dense"):
         return "sentence-transformer"
+    if val in ("onnx", "onnx-minilm", "onnxruntime"):
+        return "onnx"
+    if val in ("http", "remote", "http-embeddings"):
+        return "http"
     if val in ("tfidf", "tf-idf"):
         return "tfidf"
     if val in ("hashing", "hash"):
@@ -290,6 +566,10 @@ def embedder_kind(embedder: Any) -> str:
         return "tfidf"
     if isinstance(embedder, HashingEmbedder):
         return "hashing"
+    if isinstance(embedder, ONNXEmbedder):
+        return "onnx"
+    if isinstance(embedder, HTTPEmbedder):
+        return "http"
     if isinstance(embedder, SentenceTransformerEmbedder):
         return "sentence-transformer"
     return _normalize_embedder_kind(type(embedder).__name__)
@@ -385,6 +665,30 @@ def _instantiate_embedder(
         device = str(e_cfg["device"]) if e_cfg.get("device") is not None else None
         return SentenceTransformerEmbedder(model_name=model_name, device=device, max_length=max_length)
 
+    if kind == "onnx":
+        model_name = str(e_cfg.get("model_name") or "all-MiniLM-L6-v2")
+        onnx_path = e_cfg.get("onnx_path")
+        threads = e_cfg.get("intra_op_threads")
+        return ONNXEmbedder(
+            model_name=model_name,
+            onnx_path=onnx_path,
+            max_length=max_length or 256,
+            intra_op_threads=int(threads) if threads is not None else None,
+        )
+
+    if kind == "http":
+        endpoint_url = str(e_cfg.get("endpoint_url") or "http://127.0.0.1:8081/v1/embeddings")
+        model_name = str(e_cfg.get("model_name") or "all-MiniLM-L6-v2")
+        api_key = str(e_cfg["api_key"]) if e_cfg.get("api_key") is not None else None
+        timeout_s = float(e_cfg.get("timeout_s", 5.0))
+        return HTTPEmbedder(
+            endpoint_url=endpoint_url,
+            model_name=model_name,
+            api_key=api_key,
+            timeout_s=timeout_s,
+            max_length=max_length or 256,
+        )
+
     if kind == "hashing":
         dim = int(e_cfg.get("dim", 2048))
         return HashingEmbedder(dim=dim, max_length=max_length)
@@ -436,7 +740,7 @@ def build_embedder_from_config(
     except Exception as exc:
         fb_raw = e_cfg.get("fallback_kind")
         fb_kind = _normalize_embedder_kind(fb_raw) if fb_raw else ""
-        if kind == "sentence-transformer" and fb_kind and fb_kind != kind:
+        if kind in ("sentence-transformer", "onnx", "http") and fb_kind and fb_kind != kind:
             logger.warning("Falling back from %s embedder to %s: %s", kind, fb_kind, exc)
             return _instantiate_embedder(
                 fb_kind,

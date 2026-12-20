@@ -36,6 +36,18 @@ privacy = [
     "presidio-analyzer>=2.2",
     "spacy>=3.7",
 ]
+scale = [
+    "gunicorn>=23.0",
+    "uvloop>=0.20",
+    "httptools>=0.6",
+]
+onnx = [
+    "onnxruntime>=1.19",
+    "transformers>=4.40",
+]
+ann = [
+    "hnswlib>=0.8",
+]
 
 [tool.setuptools.packages.find]
 include = ["gateway*"]

@@ -14,3 +14,5 @@ node_modules/
 *.db
 *.db-wal
 *.db-shm
+models/onnx/
+*.onnx
