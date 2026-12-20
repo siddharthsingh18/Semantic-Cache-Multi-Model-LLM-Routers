@@ -4780,5 +4780,149 @@ class TestPrivacyPolicyAndSpies(unittest.IsolatedAsyncioTestCase):
             self.assertIn("PERSON", res_to.entities)
 
 
+class TestNewDomainGuardsAndActiveLearning(unittest.TestCase):
+    def test_code_clinical_legal_domain_guards_and_safety_defaults(self):
+        from gateway import HashingEmbedder
+        from gateway.providers import Completion
+        from gateway.slots import SlotExtractor, resolve_slots_path, stage1_compatible
+
+        class NoopProv:
+            async def complete(self, messages, params=None) -> Completion:
+                return Completion(text="ok", input_tokens=5, output_tokens=2, latency_ms=1.0, model="small")
+
+        code_ex = SlotExtractor.from_yaml(resolve_slots_path("code"))
+        clin_ex = SlotExtractor.from_yaml(resolve_slots_path("clinical"))
+        leg_ex = SlotExtractor.from_yaml(resolve_slots_path("legal"))
+
+        # Adversarial negatives must be blocked
+        neg_checks = [
+            (code_ex, "When should API return HTTP 401 unauthorized?", "When should API return HTTP 403 forbidden?"),
+            (code_ex, "Explain Postgres INNER JOIN behavior", "Explain Postgres LEFT JOIN behavior"),
+            (code_ex, "Changes in Python 3.11", "Changes in Python 3.12"),
+            (clin_ex, "Standard dose 50 mg daily", "Standard dose 50 mcg daily"),
+            # Exact unit equality in clinical blocks 5 mg vs 5000 mcg scale rewrite
+            (clin_ex, "Administer 5 mg morphine IV", "Administer 5000 mcg morphine IV"),
+            (clin_ex, "Switch from warfarin to apixaban", "Switch from apixaban to warfarin"),
+            (
+                leg_ex,
+                "Grant exclusive IP license under Delaware law",
+                "Grant non-exclusive IP license under Delaware law",
+            ),
+            (leg_ex, "Remedies under Section 12.1", "Remedies under Section 12.10"),
+        ]
+        for ex, a, b in neg_checks:
+            self.assertFalse(
+                stage1_compatible(ex.extract(a), ex.extract(b), text_a=a, text_b=b, extractor=ex),
+                msg=f"Expected block for ({ex.domain}): {a!r} vs {b!r}",
+            )
+
+        # Valid paraphrases must pass
+        pos_checks = [
+            (code_ex, "Limit memory to 500 ms in FastAPI", "Configure 500 milliseconds limit in FastAPI"),
+            (clin_ex, "Pediatric paracetamol dose 15 mg per kg", "Child acetaminophen dosage 15 milligrams/kg"),
+            (
+                leg_ex,
+                "Landlord termination for cause obligations in Delaware under Section 2.2",
+                "Lessor termination for cause duties in Delaware per Section 2.2",
+            ),
+        ]
+        for ex, a, b in pos_checks:
+            self.assertTrue(
+                stage1_compatible(ex.extract(a), ex.extract(b), text_a=a, text_b=b, extractor=ex),
+                msg=f"Expected hit for ({ex.domain}): {a!r} vs {b!r}",
+            )
+
+        # High-stakes clinical and legal default semantic caching to disabled with warning unless explicitly enabled
+        cfg_clinical_default = {
+            "mode": "simulated",
+            "models": {
+                "small": {"usd_per_m_input": 0.1, "usd_per_m_output": 0.1},
+                "large": {"usd_per_m_input": 1.0, "usd_per_m_output": 1.0},
+            },
+            "cache": {"domain": "clinical", "backend": "memory"},
+        }
+        gw_off = Gateway(
+            providers={"small": NoopProv(), "large": NoopProv()},
+            embedder=HashingEmbedder(),
+            config=cfg_clinical_default,
+            persist_logs=False,
+        )
+        try:
+            self.assertIsNone(gw_off.cache)
+            self.assertIsNotNone(gw_off.domain_cache_warning)
+            self.assertIn("not been validated", gw_off.domain_cache_warning.lower())
+        finally:
+            gw_off.close()
+
+        cfg_clinical_optin = {
+            "mode": "simulated",
+            "models": {
+                "small": {"usd_per_m_input": 0.1, "usd_per_m_output": 0.1},
+                "large": {"usd_per_m_input": 1.0, "usd_per_m_output": 1.0},
+            },
+            "cache": {"domain": "clinical", "backend": "memory", "enabled": True, "threshold": 0.55},
+        }
+        gw_on = Gateway(
+            providers={"small": NoopProv(), "large": NoopProv()},
+            embedder=HashingEmbedder(),
+            config=cfg_clinical_optin,
+            persist_logs=False,
+        )
+        try:
+            self.assertIsNotNone(gw_on.cache)
+            self.assertGreaterEqual(gw_on.cache.threshold, 0.92)
+            self.assertIsNotNone(gw_on.cache.domain_warning)
+        finally:
+            gw_on.close()
+
+    def test_export_live_labels_quarantine_pairs_and_proposals(self):
+        from eval.export_live_labels import export_live_labels
+        from gateway.log_store import AsyncLogStore
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db_url = f"sqlite:///{Path(tmp) / 'active.db'}"
+            ls = AsyncLogStore(db_url=db_url)
+            try:
+                ls.record_quarantine("entry-99", reason="thumbs_down", tenant_id="default")
+                ls.record_feedback(
+                    {
+                        "ts": time.time(),
+                        "response_id": "resp-99",
+                        "cache_entry_id": "entry-99",
+                        "tenant_id": "default",
+                        "thumbs_down": True,
+                        "question": "How much is Team for students?",
+                        "answer": "$15/user",
+                        "model": "cache",
+                        "cache_hit": True,
+                        "cached_from": "How much is Team?",
+                        "p_hard": None,
+                    }
+                )
+                ls.flush()
+            finally:
+                ls.close()
+
+            out_dir = Path(tmp) / "live_out"
+            manifest = export_live_labels(db_url=db_url, out_dir=out_dir, domain="saas")
+            self.assertEqual(manifest["quarantined_pair_examples"], 1)
+            self.assertTrue(manifest["never_targets_test"])
+            q_rows = [
+                json.loads(ln)
+                for ln in (out_dir / "quarantined_pairs.jsonl").read_text(encoding="utf-8").splitlines()
+                if ln.strip()
+            ]
+            self.assertEqual(len(q_rows), 1)
+            self.assertEqual(q_rows[0]["query"], "How much is Team for students?")
+            self.assertEqual(q_rows[0]["cached_query"], "How much is Team?")
+            self.assertIn(q_rows[0]["guard_verdict"], ("pass", "blocked"))
+            self.assertIn(q_rows[0]["target_split"], ("train", "val"))
+
+            prop = json.loads((out_dir / "guard_rule_proposals.json").read_text(encoding="utf-8"))
+            self.assertFalse(prop["auto_applied"])
+            self.assertEqual(prop["target_splits"], ["train", "val"])
+            self.assertTrue(prop["never_targets_test"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -557,8 +557,12 @@ _RATE_UNIT_CANON: dict[str, str] = {
     "gb": "gb",
     "tb": "tb",
     "mg": "mg",
+    "milligram": "mg",
+    "milligrams": "mg",
     "mcg": "mcg",
     "ug": "mcg",
+    "microgram": "mcg",
+    "micrograms": "mcg",
     "g": "g",
     "gram": "g",
     "grams": "g",
@@ -566,6 +570,10 @@ _RATE_UNIT_CANON: dict[str, str] = {
     "kilogram": "kg",
     "kilograms": "kg",
     "ml": "ml",
+    "milliliter": "ml",
+    "milliliters": "ml",
+    "millilitre": "ml",
+    "millilitres": "ml",
     "l": "l",
     "liter": "l",
     "liters": "l",
@@ -690,7 +698,7 @@ _TARGET_UNIT_CANON: dict[str, str] = {
     "ghz": "unit:ghz",
 }
 
-_SLASH_RATE_RE = re.compile(r"\b([a-z]{1,8})\s*/\s*([a-z]{1,8})\b")
+_SLASH_RATE_RE = re.compile(r"\b([a-z]{1,14})\s*/\s*([a-z]{1,14})\b")
 _PER_RATE_WORD_RE = re.compile(r"\b([a-z]{1,12})\s+per\s+([a-z]{1,10})\b")
 _TARGET_UNIT_PHRASE_RE = re.compile(r"\b(?:in|into|as|using|to)\s+(?:degrees?\s+)?([a-z]{2,14})\b")
 
