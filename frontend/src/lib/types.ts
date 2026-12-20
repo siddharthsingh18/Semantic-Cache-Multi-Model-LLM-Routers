@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { reviewHistoryItemSchema, reviewQueueItemSchema } from "./routeSchemas";
 
 export const healthResponseSchema = z.object({
   status: z.string(),
@@ -9,6 +10,20 @@ export const statsEmptySchema = z.object({
   n: z.literal(0),
 });
 
+export const accuracySubMetricSchema = z.object({
+  accuracy: z.number().nullable(),
+  sample_size: z.number(),
+  ci95: z.tuple([z.number(), z.number()]).nullable(),
+  label: z.string().optional(),
+});
+
+export const accuracyAgreementSchema = z.object({
+  matched_samples: z.number(),
+  agreement_rate: z.number().nullable(),
+  ci95: z.tuple([z.number(), z.number()]).nullable(),
+  label: z.string().optional(),
+});
+
 export const accuracyEstimateSchema = z.object({
   estimate: z.number().nullable(),
   sample_size: z.number(),
@@ -16,6 +31,9 @@ export const accuracyEstimateSchema = z.object({
   estimated: z.boolean().optional(),
   daily_spend_usd: z.number().optional(),
   label: z.string().optional(),
+  judge_label: z.string().optional(),
+  human_labelled: accuracySubMetricSchema.optional(),
+  agreement: accuracyAgreementSchema.optional(),
 });
 export type AccuracyEstimate = z.infer<typeof accuracyEstimateSchema>;
 
@@ -53,7 +71,33 @@ export function isPopulatedStats(
   return Boolean(stats && stats.n > 0);
 }
 
-export type { AdminPurgeResponse, FeedbackResponse, GatewayRecord } from "./routeSchemas";
+export type {
+  AdminPurgeResponse,
+  FeedbackResponse,
+  GatewayRecord,
+  ReviewDecisionRequest,
+  ReviewHistoryItem,
+  ReviewQueueItem,
+  ReviewVerdict,
+} from "./routeSchemas";
+
+export const reviewListResponseSchema = z.object({
+  queue: z.array(reviewQueueItemSchema),
+  history: z.array(reviewHistoryItemSchema),
+  pending_count: z.number(),
+  accuracy_estimate: accuracyEstimateSchema,
+});
+export type ReviewListResponse = z.infer<typeof reviewListResponseSchema>;
+
+export const reviewDecisionResponseSchema = z.object({
+  ok: z.boolean(),
+  review: reviewHistoryItemSchema.extend({
+    unquarantined: z.boolean().optional(),
+    purged: z.boolean().optional(),
+  }),
+  accuracy_estimate: accuracyEstimateSchema,
+});
+export type ReviewDecisionResponse = z.infer<typeof reviewDecisionResponseSchema>;
 
 export const replayResponseSchema = z.object({
   ok: z.boolean(),
@@ -94,6 +138,15 @@ export const gatewayTierConfigSchema = z.object({
 });
 export type GatewayTierConfig = z.infer<typeof gatewayTierConfigSchema>;
 
+export const shadowEvalConfigSchema = z.object({
+  enabled: z.boolean(),
+  sample_rate: z.number(),
+  daily_spend_cap_usd: z.number(),
+  judge_tier: z.string().nullable().optional(),
+  estimated_call_cost_usd: z.number().optional(),
+});
+export type ShadowEvalConfig = z.infer<typeof shadowEvalConfigSchema>;
+
 export const gatewayConfigSchema = z.object({
   mode: z.string(),
   policy: z.string().optional(),
@@ -103,6 +156,7 @@ export const gatewayConfigSchema = z.object({
   router_threshold: z.number(),
   embedder_name: z.string().optional(),
   embedder_version: z.string().optional(),
+  shadow_eval: shadowEvalConfigSchema.optional(),
   tiers: z.array(gatewayTierConfigSchema),
 });
 export type GatewayConfigResponse = z.infer<typeof gatewayConfigSchema>;

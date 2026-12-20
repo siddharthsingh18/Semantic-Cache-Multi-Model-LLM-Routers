@@ -17,6 +17,7 @@ export const queryKeys = {
   stats: ["stats"] as const,
   log: ["log"] as const,
   examples: ["examples"] as const,
+  review: ["review"] as const,
 };
 
 export function useHealth() {
@@ -28,7 +29,12 @@ export function useHealth() {
     staleTime: 5_000,
     retry: false,
     refetchInterval: (q) =>
-      computePollIntervalMs(10_000, q.state.errorUpdateCount, visible, conn.online),
+      computePollIntervalMs(
+        conn.sseConnected ? 20_000 : 10_000,
+        q.state.errorUpdateCount,
+        visible,
+        conn.online,
+      ),
   });
 }
 
@@ -42,7 +48,12 @@ export function useStats() {
     retry: false,
     placeholderData: keepPreviousData,
     refetchInterval: (q) =>
-      computePollIntervalMs(2_000, q.state.errorUpdateCount, visible, conn.online),
+      computePollIntervalMs(
+        conn.sseConnected ? 15_000 : 3_000,
+        q.state.errorUpdateCount,
+        visible,
+        conn.online,
+      ),
   });
 }
 

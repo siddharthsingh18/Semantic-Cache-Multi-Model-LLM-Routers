@@ -7,6 +7,7 @@ export const STALE_AFTER_MS = 10_000;
 
 export interface ConnectionSnapshot {
   online: boolean;
+  sseConnected: boolean;
   consecutiveFailures: number;
   lastSuccessAt: number | null;
   lastError: string | null;
@@ -14,6 +15,7 @@ export interface ConnectionSnapshot {
 
 let state: ConnectionSnapshot = {
   online: typeof navigator === "undefined" ? true : navigator.onLine,
+  sseConnected: false,
   consecutiveFailures: 0,
   lastSuccessAt: null,
   lastError: null,
@@ -41,6 +43,7 @@ export function getConnectionSnapshot(): ConnectionSnapshot {
 export function resetConnectionState(): void {
   state = {
     online: typeof navigator === "undefined" ? true : navigator.onLine,
+    sseConnected: false,
     consecutiveFailures: 0,
     lastSuccessAt: null,
     lastError: null,
@@ -48,8 +51,18 @@ export function resetConnectionState(): void {
   emit();
 }
 
+export function setSseConnected(sseConnected: boolean): void {
+  if (state.sseConnected === sseConnected) return;
+  state = {
+    ...state,
+    sseConnected,
+  };
+  emit();
+}
+
 export function markConnectionSuccess(at: number = Date.now()): void {
   state = {
+    ...state,
     online: typeof navigator === "undefined" ? true : navigator.onLine,
     consecutiveFailures: 0,
     lastSuccessAt: at,

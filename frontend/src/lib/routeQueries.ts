@@ -20,11 +20,16 @@ export function useLog(limit?: number) {
     queryKey:
       resolvedLimit && resolvedLimit !== 25 ? [...queryKeys.log, resolvedLimit] : queryKeys.log,
     queryFn: ({ signal }) => fetchLog(signal, resolvedLimit),
-    staleTime: 3_500,
+    staleTime: 2_500,
     retry: false,
     placeholderData: keepPreviousData,
     refetchInterval: (q) =>
-      computePollIntervalMs(4_000, q.state.errorUpdateCount, visible, conn.online),
+      computePollIntervalMs(
+        conn.sseConnected ? 15_000 : 3_000,
+        q.state.errorUpdateCount,
+        visible,
+        conn.online,
+      ),
   });
 }
 

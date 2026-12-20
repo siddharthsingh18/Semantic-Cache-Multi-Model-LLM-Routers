@@ -21,6 +21,7 @@ import { getTimeGreeting } from "../lib/format";
 import { triggerHaptic } from "../lib/haptics";
 import { useActiveMoodTheme } from "../lib/moodStore";
 import { useHealth } from "../lib/queries";
+import { useTelemetryStream } from "../lib/telemetryStream";
 import { useStartupSequence } from "../lib/startupSequence";
 import { useGlidingIndicator } from "../lib/useGlidingIndicator";
 import { useTransition } from "../lib/useTransition";
@@ -59,6 +60,7 @@ function labelForPath(pathname: string): string {
 
 export function AppShell() {
   const qc = useQueryClient();
+  useTelemetryStream();
   const health = useHealth();
   const conn = useConnectionStatus();
   const creds = useAuthCredentials();
@@ -596,10 +598,16 @@ export function AppShell() {
               </span>
             </button>
             <span
-              aria-label={`Gateway connection: ${healthStatus}`}
+              aria-label={`Gateway connection: ${healthStatus} (${conn.sseConnected ? "live SSE stream" : "3 s polling fallback"})`}
               className={styles.healthPill}
               data-testid="health-pill"
+              data-transport={conn.sseConnected ? "sse" : "poll"}
               role="status"
+              title={
+                conn.sseConnected
+                  ? "Connected via SSE live stream"
+                  : "Polling every 3 s (SSE fallback)"
+              }
             >
               <span aria-hidden="true" className={`${styles.dot} ${dotClass}`} />
               <span>{healthStatus}</span>
