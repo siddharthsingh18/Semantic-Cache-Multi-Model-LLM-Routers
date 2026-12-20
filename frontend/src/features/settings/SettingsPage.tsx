@@ -674,6 +674,24 @@ export function SettingsPage() {
 
             <div className={styles.field}>
               <div className={styles.fieldHead}>
+                <span className={styles.label}>Default routing policy</span>
+                <Badge tone={config.data?.policy === "router" ? "warning" : "neutral"}>
+                  {config.data?.policy === "router"
+                    ? "router (experimental)"
+                    : `${config.data?.policy ?? "large"} (pinned)`}
+                </Badge>
+              </div>
+              <span className={styles.hint} data-testid="routing-policy-status">
+                Learned routing and cascade verification are archived in experimental/ after failing
+                held-out random-baseline gates; default cache misses route to{" "}
+                {config.data?.policy ?? "large"}.
+              </span>
+            </div>
+
+            <div className={styles.divider} />
+
+            <div className={styles.field}>
+              <div className={styles.fieldHead}>
                 <label className={styles.label} htmlFor={thresholdId}>
                   Similarity threshold (server-configured)
                 </label>

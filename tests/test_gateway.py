@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 from gateway import Gateway  # noqa: E402
 from gateway.cache import slots  # noqa: E402
 from gateway.evaluator import SimulatedEvaluator  # noqa: E402
-from gateway.router import Router  # noqa: E402
+from experimental.router import Router  # noqa: E402
 
 
 class TestSlotGuard(unittest.TestCase):
@@ -2883,7 +2883,7 @@ class TestPublicRouterAndCalibration(unittest.IsolatedAsyncioTestCase):
     def test_platt_and_isotonic_calibration_and_brier_score(self):
         import numpy as np
 
-        from gateway.router import IsotonicCalibrator, PlattCalibrator, brier_score, reliability_bins
+        from experimental.router import IsotonicCalibrator, PlattCalibrator, brier_score, reliability_bins
 
         # Overconfident uncalibrated probabilities (pushed toward 0.05/0.95)
         raw_probs = np.array([0.05, 0.1, 0.2, 0.4, 0.55, 0.7, 0.85, 0.95, 0.08, 0.92])
@@ -2913,7 +2913,7 @@ class TestPublicRouterAndCalibration(unittest.IsolatedAsyncioTestCase):
     def test_embedding_router_fit_and_calibrate(self):
         import numpy as np
 
-        from gateway.router import EmbeddingRouter, PlattCalibrator
+        from experimental.router import EmbeddingRouter, PlattCalibrator
 
         class ToyEmb:
             def embed(self, text: str) -> np.ndarray:
@@ -3041,7 +3041,7 @@ class TestPublicRouterAndCalibration(unittest.IsolatedAsyncioTestCase):
         self.assertAlmostEqual(res["router"]["accuracy"], 0.8)
 
     def test_router_general_features_have_no_saas_keywords_and_plugin_loads(self):
-        from gateway.router import DIM, features, load_domain_router_plugin
+        from experimental.router import DIM, features, load_domain_router_plugin
 
         f_plain = features("What is the storage limit on foo?")
         f_saas = features("What is the storage limit on pro?")
@@ -3060,7 +3060,7 @@ class TestPublicRouterAndCalibration(unittest.IsolatedAsyncioTestCase):
         import warnings as _warnings
 
         from gateway.providers import Completion
-        from gateway.router import Router
+        from experimental.router import Router
         from gateway.text import HashingEmbedder
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -3099,7 +3099,7 @@ class TestPublicRouterAndCalibration(unittest.IsolatedAsyncioTestCase):
         import numpy as np
 
         from eval.public_router_eval import score_response
-        from gateway.router import (
+        from experimental.router import (
             EmbeddingMLPRouter,
             PairwisePreferenceRouter,
             bootstrap_diff_ci,
@@ -3318,7 +3318,7 @@ class TestNTierAndCascade(unittest.IsolatedAsyncioTestCase):
 
     async def test_cascade_off_by_default_and_borderline_verifier_counts_cost_and_latency(self):
         from gateway.providers import Completion
-        from gateway.verifier import ProviderVerifier
+        from experimental.verifier import ProviderVerifier
 
         calls: list[str] = []
 
@@ -4475,6 +4475,49 @@ class TestBenchmarksEndpoint(unittest.TestCase):
                         999.0,
                     )
         clear_benchmark_cache()
+
+
+class TestExperimentalRouterIsolation(unittest.IsolatedAsyncioTestCase):
+    async def test_default_gateway_runs_without_experimental_package_and_uses_large(self):
+        import builtins
+
+        from gateway import Gateway, HashingEmbedder
+        from gateway.providers import Completion
+
+        class StubProv:
+            def __init__(self, tag: str) -> None:
+                self.tag = tag
+
+            async def complete(self, messages, params=None) -> Completion:
+                return Completion(text=f"reply:{self.tag}", input_tokens=10, output_tokens=5, latency_ms=2.0)
+
+        real_import = builtins.__import__
+
+        def _block_experimental(name, globals=None, locals=None, fromlist=(), level=0):
+            if name == "experimental" or name.startswith("experimental."):
+                raise ImportError("experimental blocked in minimal gateway install test")
+            return real_import(name, globals, locals, fromlist, level)
+
+        providers = {"small": StubProv("small"), "large": StubProv("large")}
+        original_import = builtins.__import__
+        builtins.__import__ = _block_experimental
+        try:
+            gw = Gateway(providers=providers, embedder=HashingEmbedder(), use_cache=False, persist_logs=False)
+            self.assertEqual(gw.policy, "large")
+            rec = await gw.ask("Explain why two-stage caching prevents near-miss corruption.")
+            self.assertEqual(rec["model"], "large")
+            self.assertEqual(rec["answer"], "reply:large")
+            with self.assertRaises(RuntimeError) as ctx:
+                Gateway(
+                    providers=providers,
+                    embedder=HashingEmbedder(),
+                    policy="router",
+                    use_cache=False,
+                    persist_logs=False,
+                )
+            self.assertIn("experimental/README.md", str(ctx.exception))
+        finally:
+            builtins.__import__ = original_import
 
 
 if __name__ == "__main__":
