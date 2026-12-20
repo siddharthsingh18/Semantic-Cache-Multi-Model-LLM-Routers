@@ -66,7 +66,7 @@ class TelemetryStreamHub:
 
         self._lock = threading.Lock()
         self._seq: int = 0
-        self._history: deque[_HistoryItem] = deque(maxlen=max(16, int(replay_size)))
+        self._history: deque[_HistoryItem] = deque(maxlen=max(1, int(replay_size)))
         self._subscribers: dict[str, StreamSubscriber] = {}
 
         self._pubsub: Any = None

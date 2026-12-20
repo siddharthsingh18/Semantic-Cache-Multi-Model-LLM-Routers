@@ -5073,5 +5073,515 @@ class TestStep4ScaleAndEmbeddings(unittest.TestCase):
         self.assertIn("scale", compose["services"]["gateway-scale"]["profiles"])
 
 
+class TestStep5LiveStreamAndReview(unittest.IsolatedAsyncioTestCase):
+    def _build_gateway(self, log_store=None):
+        from gateway.providers import Completion
+        from gateway.text import TFIDFEmbedder
+
+        class MockProv:
+            def __init__(self, tier: str) -> None:
+                self.tier = tier
+
+            async def complete(self, messages, params=None) -> Completion:
+                return Completion(
+                    text=f"[{self.tier}] {messages[-1]['content']}",
+                    input_tokens=16,
+                    output_tokens=8,
+                    latency_ms=8.0,
+                    finish_reason="stop",
+                    model=f"mock-{self.tier}",
+                )
+
+        base_cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+        base_cfg["cache"] = {**base_cfg.get("cache", {}), "enabled": True, "threshold": 0.3}
+        base_cfg["privacy"] = {**base_cfg.get("privacy", {}), "detector_enabled": False}
+        emb = TFIDFEmbedder().fit(
+            [
+                "What does Pro cost?",
+                "How much is Pro pricing?",
+                "What is Team pricing?",
+                "How much does Team cost?",
+            ]
+        )
+        return Gateway(
+            providers={"small": MockProv("small"), "large": MockProv("large")},
+            embedder=emb,
+            config=base_cfg,
+            log_store=log_store,
+        )
+
+    @staticmethod
+    def _start_uvicorn(app):
+        import contextlib
+        import socket
+        import threading
+        import time
+
+        import uvicorn
+
+        @contextlib.contextmanager
+        def _ctx():
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+            sock.close()
+            cfg = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error")
+            srv = uvicorn.Server(cfg)
+            t = threading.Thread(target=srv.run, daemon=True)
+            t.start()
+            deadline = time.monotonic() + 5.0
+            while not srv.started and time.monotonic() < deadline:
+                time.sleep(0.02)
+            try:
+                yield f"http://127.0.0.1:{port}"
+            finally:
+                srv.should_exit = True
+                t.join(timeout=3.0)
+
+        return _ctx()
+
+    def _swap_state(self, server, *, gw, hub=None, key_store=None):
+        with server.STATE_LOCK:
+            old = (
+                server.STATE.get("ev"),
+                server.STATE["gw"],
+                server.STATE.get("stream_hub"),
+                server.STATE.get("key_store"),
+            )
+            server.STATE["ev"] = None
+            server.STATE["gw"] = gw
+            server.STATE["stream_hub"] = hub
+            server.STATE["key_store"] = key_store
+        return old
+
+    def _restore_state(self, server, old):
+        with server.STATE_LOCK:
+            server.STATE["ev"], server.STATE["gw"], server.STATE["stream_hub"], server.STATE["key_store"] = old
+
+    @staticmethod
+    def _parse_sse_block(lines: list[str]) -> dict[str, Any]:
+        ev_id: int | None = None
+        ev_type = "message"
+        data_lines: list[str] = []
+        for raw in lines:
+            if raw.startswith("id:"):
+                ev_id = int(raw[3:].strip())
+            elif raw.startswith("event:"):
+                ev_type = raw[6:].strip()
+            elif raw.startswith("data:"):
+                data_lines.append(raw[5:].strip())
+        payload = json.loads("\n".join(data_lines)) if data_lines else {}
+        return {"id": ev_id, "event": ev_type, "data": payload}
+
+    async def test_sse_stream_snapshot_live_events_and_heartbeat(self):
+        import httpx
+
+        import server
+        from gateway.stream_hub import TelemetryStreamHub
+
+        gw = self._build_gateway()
+        hub = TelemetryStreamHub(heartbeat_s=0.05)
+
+        def _sink(ev_type: str, payload: dict[str, Any], tenant_id: str | None) -> None:
+            if ev_type == "log":
+                hub.publish("log", payload, tenant_id=tenant_id)
+                hub.publish("stats", {"stats": server.stats(gw)}, tenant_id=tenant_id)
+            else:
+                hub.publish(ev_type, payload, tenant_id=tenant_id)
+
+        gw.set_event_sink(_sink)
+        old = self._swap_state(server, gw=gw, hub=hub)
+        try:
+            with self._start_uvicorn(server.app) as base_url:
+                async with httpx.AsyncClient(base_url=base_url) as client:
+                    async with client.stream("GET", "/api/stream") as resp:
+                        self.assertEqual(resp.status_code, 200)
+                        self.assertIn("text/event-stream", resp.headers["content-type"])
+                        line_iter = resp.aiter_lines()
+
+                        async def next_frame():
+                            buf: list[str] = []
+                            while True:
+                                line = await asyncio.wait_for(anext(line_iter), timeout=2.0)
+                                if line == ": heartbeat":
+                                    return {"comment": "heartbeat"}
+                                if line == "":
+                                    if buf:
+                                        return self._parse_sse_block(buf)
+                                    continue
+                                if line.startswith(":"):
+                                    continue
+                                buf.append(line)
+
+                        first = await next_frame()
+                        self.assertEqual(first["event"], "snapshot")
+                        self.assertIn("stats", first["data"])
+                        self.assertIn("ts", first["data"])
+
+                        # Wait briefly with no traffic -> heartbeat frame emitted
+                        hb = await next_frame()
+                        self.assertEqual(hb, {"comment": "heartbeat"})
+
+                        # Trigger a live request -> stream delivers log + stats events
+                        await gw.ask("What does Pro cost?")
+                        seen_events = []
+                        for _ in range(4):
+                            frm = await next_frame()
+                            if "event" in frm:
+                                seen_events.append(frm["event"])
+                            if "log" in seen_events and "stats" in seen_events:
+                                break
+                        self.assertIn("log", seen_events)
+                        self.assertIn("stats", seen_events)
+        finally:
+            hub.stop()
+            self._restore_state(server, old)
+
+    async def test_sse_reconnect_last_event_id_replay_and_stale_snapshot(self):
+        import httpx
+
+        import server
+        from gateway.stream_hub import TelemetryStreamHub
+
+        gw = self._build_gateway()
+        hub = TelemetryStreamHub(replay_size=3, heartbeat_s=0.05)
+        old = self._swap_state(server, gw=gw, hub=hub)
+        try:
+            eids = [hub.publish("log", {"entry": {"question": f"q{i}"}}) for i in range(1, 6)]
+            self.assertEqual(eids, [1, 2, 3, 4, 5])
+
+            with self._start_uvicorn(server.app) as base_url:
+                async with httpx.AsyncClient(base_url=base_url) as client:
+                    # Last-Event-ID=3 is still inside the 3-item replay window [3, 4, 5] -> replays 4, 5
+                    async with client.stream("GET", "/api/stream", headers={"Last-Event-ID": "3"}) as resp:
+                        self.assertEqual(resp.status_code, 200)
+                        line_iter = resp.aiter_lines()
+                        replayed = []
+                        while len(replayed) < 2:
+                            buf: list[str] = []
+                            while True:
+                                line = await asyncio.wait_for(anext(line_iter), timeout=1.5)
+                                if line == "":
+                                    if buf:
+                                        replayed.append(self._parse_sse_block(buf))
+                                    break
+                                if not line.startswith(":"):
+                                    buf.append(line)
+                        self.assertEqual([r["id"] for r in replayed], [4, 5])
+                        self.assertEqual([r["data"]["entry"]["question"] for r in replayed], ["q4", "q5"])
+
+                    # Last-Event-ID=1 was evicted from replay_size=3 -> falls back to snapshot
+                    async with client.stream("GET", "/api/stream", headers={"Last-Event-ID": "1"}) as resp2:
+                        line_iter2 = resp2.aiter_lines()
+                        buf = []
+                        while True:
+                            line = await asyncio.wait_for(anext(line_iter2), timeout=1.5)
+                            if line == "" and buf:
+                                frame = self._parse_sse_block(buf)
+                                break
+                            if line and not line.startswith(":"):
+                                buf.append(line)
+                        self.assertEqual(frame["event"], "snapshot")
+        finally:
+            hub.stop()
+            self._restore_state(server, old)
+
+    async def test_sse_backpressure_capacity_tenant_isolation_and_redis_fanout(self):
+        import httpx
+
+        import server
+        from gateway.stream_hub import StreamCapacityError, TelemetryStreamHub
+
+        # 1. Slow subscriber queue overflow + tenant isolation + capacity limit
+        hub = TelemetryStreamHub(max_connections=2, subscriber_queue_size=4, heartbeat_s=0.05)
+        try:
+            sub_a, _ = hub.subscribe(tenant_id="tenant-a", is_admin=False)
+            sub_b, _ = hub.subscribe(tenant_id="tenant-b", is_admin=False)
+
+            # 3rd subscription breaches max_connections=2
+            with self.assertRaises(StreamCapacityError):
+                hub.subscribe(tenant_id="tenant-c", is_admin=False)
+
+            # Tenant isolation: publish to tenant-a reaches only sub_a, not sub_b
+            hub.publish("log", {"entry": {"question": "tenant-a secret"}}, tenant_id="tenant-a")
+            await asyncio.sleep(0)
+            self.assertEqual(sub_a.queue.qsize(), 1)
+            self.assertEqual(sub_b.queue.qsize(), 0)
+
+            # Overflow sub_a (queue maxsize=4) without draining -> overflow flag set
+            for i in range(6):
+                hub.publish("log", {"entry": {"idx": i}}, tenant_id="tenant-a")
+            await asyncio.sleep(0)
+            self.assertTrue(sub_a.overflow)
+            hub.unsubscribe(sub_a.sub_id)
+            hub.unsubscribe(sub_b.sub_id)
+        finally:
+            hub.stop()
+
+        # 2. HTTP /api/stream 503 Retry-After on capacity + backpressure_snapshot over HTTP
+        gw = self._build_gateway()
+        hub_http = TelemetryStreamHub(max_connections=1, subscriber_queue_size=4, heartbeat_s=0.05)
+        old = self._swap_state(server, gw=gw, hub=hub_http)
+        try:
+            with self._start_uvicorn(server.app) as base_url:
+                # Fill the single connection slot directly on hub_http
+                blocker, _ = hub_http.subscribe(is_admin=True)
+                async with httpx.AsyncClient(base_url=base_url) as client:
+                    r503 = await client.get("/api/stream")
+                    self.assertEqual(r503.status_code, 503)
+                    self.assertEqual(r503.headers.get("retry-after"), "5")
+                hub_http.unsubscribe(blocker.sub_id)
+
+                # Test backpressure_snapshot delivery when queue overflows while connected
+                async with httpx.AsyncClient(base_url=base_url) as client:
+                    async with client.stream("GET", "/api/stream") as resp:
+                        self.assertEqual(resp.status_code, 200)
+                        line_iter = resp.aiter_lines()
+
+                        # Consume initial snapshot
+                        buf: list[str] = []
+                        while True:
+                            line = await asyncio.wait_for(anext(line_iter), timeout=1.5)
+                            if line == "" and buf:
+                                break
+                            if line and not line.startswith(":"):
+                                buf.append(line)
+
+                        # Flood >4 events before reading next frame -> triggers backpressure_snapshot
+                        for i in range(7):
+                            hub_http.publish("log", {"entry": {"burst": i}})
+
+                        bp_frame = None
+                        for _ in range(12):
+                            buf = []
+                            while True:
+                                line = await asyncio.wait_for(anext(line_iter), timeout=1.5)
+                                if line == "" and buf:
+                                    parsed = self._parse_sse_block(buf)
+                                    if parsed["event"] == "snapshot":
+                                        bp_frame = parsed
+                                    break
+                                if line and not line.startswith(":"):
+                                    buf.append(line)
+                            if bp_frame is not None:
+                                break
+                        self.assertIsNotNone(bp_frame)
+                        assert bp_frame is not None
+                        self.assertTrue(bp_frame["data"].get("backpressure_snapshot"))
+        finally:
+            hub_http.stop()
+            self._restore_state(server, old)
+
+        # 3. Mocked Redis Pub/Sub cross-worker fanout with self-worker deduplication
+        published_msgs: list[tuple[str, str]] = []
+        done_event = __import__("threading").Event()
+
+        class FakePubSub:
+            def __init__(self) -> None:
+                self.subscribed: list[str] = []
+                self._items = [
+                    {
+                        "type": "message",
+                        "data": json.dumps(
+                            {
+                                "origin": remote_hub._worker_id,
+                                "event_type": "log",
+                                "payload": {"entry": {"from": "self"}},
+                                "tenant_id": None,
+                            }
+                        ),
+                    },
+                    {
+                        "type": "message",
+                        "data": json.dumps(
+                            {
+                                "origin": "remote-worker-xyz",
+                                "event_type": "stats",
+                                "payload": {"stats": {"total_requests": 42}},
+                                "tenant_id": "tenant-x",
+                            }
+                        ),
+                    },
+                ]
+
+            def subscribe(self, channel: str) -> None:
+                self.subscribed.append(channel)
+
+            def get_message(self, timeout: float = 0.5):
+                if self._items:
+                    item = self._items.pop(0)
+                    if not self._items:
+                        done_event.set()
+                    return item
+                return None
+
+            def close(self) -> None:
+                return None
+
+        class FakeRedis:
+            def pubsub(self, ignore_subscribe_messages: bool = True):
+                return FakePubSub()
+
+            def publish(self, channel: str, msg: str) -> int:
+                published_msgs.append((channel, msg))
+                return 1
+
+        remote_hub = TelemetryStreamHub(redis_client=FakeRedis(), heartbeat_s=0.05)
+        try:
+            sub_admin, _ = remote_hub.subscribe(is_admin=True)
+            remote_hub.start_redis_listener()
+            self.assertTrue(done_event.wait(timeout=2.0))
+            await asyncio.sleep(0.05)
+            remote_hub.publish("log", {"entry": {"from": "local"}})
+            await asyncio.sleep(0.05)
+            self.assertEqual(len(published_msgs), 1)
+
+            delivered = []
+            while not sub_admin.queue.empty():
+                delivered.append(sub_admin.queue.get_nowait())
+            # Must NOT include "self" message, MUST include remote-worker-xyz stats + local publish
+            sources = [item[1] for item in delivered]
+            self.assertIn("stats", sources)
+            self.assertNotIn({"entry": {"from": "self"}}, [item[2] for item in delivered])
+            remote_hub.unsubscribe(sub_admin.sub_id)
+        finally:
+            remote_hub.stop()
+
+    def test_review_queue_unquarantine_purge_and_agreement_stats(self):
+        import tempfile
+
+        from fastapi.testclient import TestClient
+
+        import server
+        from gateway.log_store import AsyncLogStore
+        from gateway.stream_hub import TelemetryStreamHub
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_url = f"sqlite:///{tmpdir}/review_test.db"
+            store = AsyncLogStore(db_url=db_url)
+            gw = self._build_gateway(log_store=store)
+            hub = TelemetryStreamHub(heartbeat_s=0.05)
+            old = self._swap_state(server, gw=gw, hub=hub)
+            try:
+                with TestClient(server.app) as client:
+                    # Config endpoint includes shadow_eval metadata
+                    cfg = client.get("/api/config").json()
+                    self.assertIn("shadow_eval", cfg)
+                    self.assertIn("sample_rate", cfg["shadow_eval"])
+
+                    # Validation error when neither response_id nor cache_entry_id supplied
+                    bad = client.post("/api/review", json={"verdict": "valid_hit"})
+                    self.assertEqual(bad.status_code, 400)
+
+                    # Ask -> repeat (cache hit) -> feedback down (quarantined)
+                    client.post("/api/ask", json={"question": "What does Pro cost?"})
+                    r_hit = client.post("/api/ask", json={"question": "How much is Pro pricing?"})
+                    self.assertEqual(r_hit.status_code, 200)
+                    hit_data = r_hit.json()
+                    self.assertTrue(hit_data["cache_hit"])
+                    entry1 = hit_data["cache_entry_id"]
+                    resp1 = hit_data["response_id"]
+
+                    # Enqueue matching shadow outcome (pass) so agreement calculation pairs on resp1
+                    store.enqueue_shadow_outcome(
+                        {
+                            "request_id": resp1,
+                            "tenant_id": "default",
+                            "served_tier": "cache",
+                            "shadow_tier": "large",
+                            "judge_verdict": "pass",
+                            "served_ok": True,
+                            "cost_usd": 0.002,
+                            "question": "How much is Pro pricing?",
+                        }
+                    )
+                    store.flush(timeout=2.0)
+
+                    fb1 = client.post(
+                        "/api/feedback",
+                        headers={"X-Tenant-ID": "default"},
+                        json={"response_id": resp1, "cache_entry_id": entry1, "rating": "down"},
+                    )
+                    self.assertEqual(fb1.status_code, 200)
+                    self.assertTrue(fb1.json()["quarantined"])
+
+                    # Quarantined entry appears in pending queue and blocks subsequent hit
+                    q1 = client.get("/api/review").json()
+                    self.assertEqual(q1["pending_count"], 1)
+                    self.assertEqual(q1["queue"][0]["cache_entry_id"], entry1)
+
+                    # Operator marks valid_hit + unquarantine=True -> removes from queue, re-enables cache hit
+                    rev1 = client.post(
+                        "/api/review",
+                        json={
+                            "cache_entry_id": entry1,
+                            "response_id": resp1,
+                            "verdict": "valid_hit",
+                            "unquarantine": True,
+                            "notes": "Confirmed accurate paraphrase",
+                        },
+                    )
+                    self.assertEqual(rev1.status_code, 200)
+                    rev1_json = rev1.json()
+                    self.assertTrue(rev1_json["ok"])
+                    acc1 = rev1_json["accuracy_estimate"]
+                    self.assertEqual(acc1["judge_label"], "Judge estimate")
+                    self.assertEqual(acc1["human_labelled"]["sample_size"], 1)
+                    self.assertEqual(acc1["human_labelled"]["accuracy"], 1.0)
+                    self.assertEqual(acc1["agreement"]["matched_samples"], 1)
+                    self.assertEqual(acc1["agreement"]["agreement_rate"], 1.0)
+
+                    q_after_unq = client.get("/api/review").json()
+                    self.assertEqual(q_after_unq["pending_count"], 0)
+                    self.assertEqual(len(q_after_unq["history"]), 1)
+
+                    # Unquarantine removes entry_id from quarantine so subsequent queries repopulate and hit cleanly
+                    r_reseed = client.post("/api/ask", json={"question": "How much is Pro pricing?"})
+                    self.assertFalse(r_reseed.json()["cache_hit"])
+                    r_rehit = client.post("/api/ask", json={"question": "What does Pro cost?"})
+                    self.assertTrue(r_rehit.json()["cache_hit"])
+
+                    # Second entry: quarantine then confirm wrong_hit + purge=True
+                    client.post("/api/ask", json={"question": "What is Team pricing?"})
+                    r_hit2 = client.post("/api/ask", json={"question": "How much does Team cost?"})
+                    entry2 = r_hit2.json()["cache_entry_id"]
+                    resp2 = r_hit2.json()["response_id"]
+                    self.assertTrue(r_hit2.json()["cache_hit"])
+
+                    client.post(
+                        "/api/feedback",
+                        headers={"X-Tenant-ID": "default"},
+                        json={"response_id": resp2, "cache_entry_id": entry2, "rating": "down"},
+                    )
+                    rev2 = client.post(
+                        "/api/review",
+                        json={
+                            "cache_entry_id": entry2,
+                            "response_id": resp2,
+                            "verdict": "wrong_hit",
+                            "purge": True,
+                            "notes": "Wrong semantic match",
+                        },
+                    )
+                    self.assertEqual(rev2.status_code, 200)
+
+                    # Purged entry must no longer be in cache or pending queue; stats reflect 1/2 human accuracy
+                    q_final = client.get("/api/review").json()
+                    self.assertEqual(q_final["pending_count"], 0)
+                    self.assertEqual(len(q_final["history"]), 2)
+
+                    r_after_purge = client.post("/api/ask", json={"question": "How much does Team cost?"})
+                    self.assertFalse(r_after_purge.json()["cache_hit"])
+
+                    st_final = client.get("/api/stats").json()["accuracy_estimate"]
+                    self.assertEqual(st_final["human_labelled"]["sample_size"], 2)
+                    self.assertEqual(st_final["human_labelled"]["accuracy"], 0.5)
+            finally:
+                store.flush(timeout=2.0)
+                store.close()
+                hub.stop()
+                self._restore_state(server, old)
+
+
 if __name__ == "__main__":
     unittest.main()
