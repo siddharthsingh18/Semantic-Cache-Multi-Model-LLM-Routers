@@ -88,6 +88,24 @@ _SQLITE_DDL_STATEMENTS: tuple[str, ...] = (
         tenant_id TEXT
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS review_labels (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ts REAL,
+        response_id TEXT,
+        cache_entry_id TEXT,
+        tenant_id TEXT,
+        verdict TEXT,
+        served_ok INTEGER,
+        judge_verdict TEXT,
+        shadow_served_ok INTEGER,
+        reviewer TEXT,
+        notes TEXT,
+        question TEXT,
+        cached_from TEXT
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_review_entry ON review_labels(cache_entry_id)",
 )
 
 _POSTGRES_DDL_STATEMENTS: tuple[str, ...] = (
@@ -163,6 +181,24 @@ _POSTGRES_DDL_STATEMENTS: tuple[str, ...] = (
         tenant_id TEXT
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS review_labels (
+        id SERIAL PRIMARY KEY,
+        ts DOUBLE PRECISION,
+        response_id TEXT,
+        cache_entry_id TEXT,
+        tenant_id TEXT,
+        verdict TEXT,
+        served_ok BOOLEAN,
+        judge_verdict TEXT,
+        shadow_served_ok BOOLEAN,
+        reviewer TEXT,
+        notes TEXT,
+        question TEXT,
+        cached_from TEXT
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_review_entry ON review_labels(cache_entry_id)",
 )
 
 _COLS = (
@@ -574,6 +610,54 @@ class AsyncLogStore:
             )
             spend_row = cur.fetchone()
             daily_spend = float(spend_row[0] or 0.0) if spend_row else 0.0
+
+            cur.execute(
+                "SELECT COUNT(*), SUM(CASE WHEN served_ok THEN 1 ELSE 0 END) "
+                "FROM review_labels WHERE served_ok IS NOT NULL"
+            )
+            hrow = cur.fetchone() or (0, 0)
+            h_total = int(hrow[0] or 0)
+            h_ok = int(hrow[1] or 0)
+            if h_total > 0:
+                h_lo, h_hi = wilson_ci(h_ok, h_total)
+                human_labelled: dict[str, Any] = {
+                    "accuracy": round(h_ok / h_total, 4),
+                    "sample_size": h_total,
+                    "ci95": [round(h_lo, 4), round(h_hi, 4)],
+                    "label": "Human-labelled",
+                }
+            else:
+                human_labelled = {
+                    "accuracy": None,
+                    "sample_size": 0,
+                    "ci95": None,
+                    "label": "Human-labelled",
+                }
+
+            cur.execute(
+                "SELECT COUNT(*), SUM(CASE WHEN (served_ok AND shadow_served_ok) OR "
+                "(NOT served_ok AND NOT shadow_served_ok) THEN 1 ELSE 0 END) "
+                "FROM review_labels WHERE served_ok IS NOT NULL AND shadow_served_ok IS NOT NULL"
+            )
+            arow = cur.fetchone() or (0, 0)
+            a_total = int(arow[0] or 0)
+            a_match = int(arow[1] or 0)
+            if a_total > 0:
+                a_lo, a_hi = wilson_ci(a_match, a_total)
+                agreement: dict[str, Any] = {
+                    "matched_samples": a_total,
+                    "agreement_rate": round(a_match / a_total, 4),
+                    "ci95": [round(a_lo, 4), round(a_hi, 4)],
+                    "label": "Judge vs human agreement",
+                }
+            else:
+                agreement = {
+                    "matched_samples": 0,
+                    "agreement_rate": None,
+                    "ci95": None,
+                    "label": "Judge vs human agreement",
+                }
+
             if total == 0:
                 return {
                     "estimate": None,
@@ -581,7 +665,10 @@ class AsyncLogStore:
                     "ci95": None,
                     "estimated": True,
                     "daily_spend_usd": round(daily_spend, 6),
-                    "label": "Estimated from sampled shadow evaluation (no samples yet)",
+                    "label": "Judge estimate from sampled shadow evaluation (no samples yet)",
+                    "judge_label": "Judge estimate",
+                    "human_labelled": human_labelled,
+                    "agreement": agreement,
                 }
             lo, hi = wilson_ci(n_ok, total)
             return {
@@ -590,10 +677,214 @@ class AsyncLogStore:
                 "ci95": [round(lo, 4), round(hi, 4)],
                 "estimated": True,
                 "daily_spend_usd": round(daily_spend, 6),
-                "label": "Estimated from sampled shadow evaluation",
+                "label": "Judge estimate from sampled shadow evaluation",
+                "judge_label": "Judge estimate",
+                "human_labelled": human_labelled,
+                "agreement": agreement,
             }
 
         return dict(self._run_sync(_do))
+
+    def record_review(self, event: dict[str, Any]) -> dict[str, Any]:
+        """Persist a human review verdict, pairing with any matching shadow judge verdict."""
+        ts_val = float(event.get("ts") or time.time())
+        response_id = event.get("response_id")
+        cache_entry_id = event.get("cache_entry_id")
+        tenant_id = str(event.get("tenant_id") or "default")
+        verdict = str(event.get("verdict") or "")
+        served_ok_raw = event.get("served_ok")
+        reviewer = str(event.get("reviewer") or "operator")
+        notes = str(event.get("notes") or "")
+        question = event.get("question")
+        cached_from = event.get("cached_from")
+
+        def _do(conn: Any, cur: Any, dialect: str) -> dict[str, Any]:
+            ph = "%s" if dialect == "postgres" else "?"
+            eff_question = question
+            judge_verdict = event.get("judge_verdict")
+            shadow_ok = event.get("shadow_served_ok")
+            if response_id and (judge_verdict is None or shadow_ok is None):
+                cur.execute(
+                    f"SELECT judge_verdict, served_ok, question FROM shadow_outcomes "
+                    f"WHERE request_id = {ph} ORDER BY id DESC LIMIT 1",
+                    (response_id,),
+                )
+                srow = cur.fetchone()
+                if srow is not None:
+                    judge_verdict = srow[0]
+                    shadow_ok = bool(srow[1]) if srow[1] is not None else None
+                    if not eff_question and srow[2]:
+                        eff_question = srow[2]
+
+            cur.execute(
+                f"INSERT INTO review_labels "
+                f"(ts, response_id, cache_entry_id, tenant_id, verdict, served_ok, "
+                f"judge_verdict, shadow_served_ok, reviewer, notes, question, cached_from) "
+                f"VALUES ({', '.join([ph] * 12)})",
+                (
+                    ts_val,
+                    response_id,
+                    cache_entry_id,
+                    tenant_id,
+                    verdict,
+                    _bool_val(served_ok_raw, dialect),
+                    judge_verdict,
+                    _bool_val(shadow_ok, dialect),
+                    reviewer,
+                    notes,
+                    eff_question,
+                    cached_from,
+                ),
+            )
+            conn.commit()
+            return {
+                "ts": ts_val,
+                "response_id": response_id,
+                "cache_entry_id": cache_entry_id,
+                "tenant_id": tenant_id,
+                "verdict": verdict,
+                "served_ok": served_ok_raw,
+                "judge_verdict": judge_verdict,
+                "shadow_served_ok": shadow_ok,
+                "reviewer": reviewer,
+                "notes": notes,
+                "question": eff_question,
+                "cached_from": cached_from,
+            }
+
+        return dict(self._run_sync(_do))
+
+    def list_review_queue(
+        self,
+        *,
+        limit: int = 50,
+        tenant_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return currently quarantined cache entries enriched with feedback, log, and judge context."""
+        lim = max(1, min(200, int(limit)))
+
+        def _do(_conn: Any, cur: Any, dialect: str) -> list[dict[str, Any]]:
+            ph = "%s" if dialect == "postgres" else "?"
+            params: list[Any] = []
+            where = ""
+            if tenant_id is not None:
+                where = f"WHERE q.tenant_id = {ph}"
+                params.append(tenant_id)
+            params.append(lim)
+            cur.execute(
+                f"SELECT q.entry_id, q.quarantined_at, q.reason, q.tenant_id "
+                f"FROM quarantined_entries q {where} ORDER BY q.quarantined_at DESC LIMIT {ph}",
+                tuple(params),
+            )
+            items: list[dict[str, Any]] = []
+            for entry_id, q_ts, reason, tid in cur.fetchall():
+                cur.execute(
+                    f"SELECT response_id, question, answer, model, cached_from, p_hard, ts "
+                    f"FROM feedback_events WHERE cache_entry_id = {ph} ORDER BY id DESC LIMIT 1",
+                    (entry_id,),
+                )
+                fb = cur.fetchone()
+                cur.execute(
+                    f"SELECT response_id, question, answer, model, cached_from, cache_similarity, cache_reason "
+                    f"FROM request_logs WHERE cache_entry_id = {ph} ORDER BY id DESC LIMIT 1",
+                    (entry_id,),
+                )
+                lg = cur.fetchone()
+                cur.execute(
+                    f"SELECT verdict, served_ok, ts, notes FROM review_labels "
+                    f"WHERE cache_entry_id = {ph} ORDER BY id DESC LIMIT 1",
+                    (entry_id,),
+                )
+                rv = cur.fetchone()
+
+                resp_id = (fb[0] if fb else None) or (lg[0] if lg else None)
+                question = (fb[1] if fb else None) or (lg[1] if lg else None)
+                answer = (fb[2] if fb else None) or (lg[2] if lg else None)
+                model = (fb[3] if fb else None) or (lg[3] if lg else None)
+                cached_from = (fb[4] if fb else None) or (lg[4] if lg else None)
+
+                judge_verdict = None
+                shadow_ok = None
+                if resp_id:
+                    cur.execute(
+                        f"SELECT judge_verdict, served_ok FROM shadow_outcomes "
+                        f"WHERE request_id = {ph} ORDER BY id DESC LIMIT 1",
+                        (resp_id,),
+                    )
+                    sh = cur.fetchone()
+                    if sh:
+                        judge_verdict = sh[0]
+                        shadow_ok = bool(sh[1]) if sh[1] is not None else None
+
+                items.append(
+                    {
+                        "cache_entry_id": entry_id,
+                        "response_id": resp_id,
+                        "tenant_id": tid,
+                        "quarantined_at": q_ts,
+                        "reason": reason or "feedback",
+                        "question": question,
+                        "cached_from": cached_from,
+                        "answer": answer,
+                        "model": model,
+                        "cache_similarity": float(lg[5]) if lg and lg[5] is not None else None,
+                        "cache_reason": lg[6] if lg else None,
+                        "judge_verdict": judge_verdict,
+                        "shadow_served_ok": shadow_ok,
+                        "latest_verdict": rv[0] if rv else None,
+                        "reviewed_at": rv[2] if rv else None,
+                        "review_notes": rv[3] if rv else None,
+                    }
+                )
+            return items
+
+        return list(self._run_sync(_do))
+
+    def list_review_history(
+        self,
+        *,
+        limit: int = 50,
+        tenant_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return recent durable human review decisions."""
+        lim = max(1, min(200, int(limit)))
+
+        def _do(_conn: Any, cur: Any, dialect: str) -> list[dict[str, Any]]:
+            ph = "%s" if dialect == "postgres" else "?"
+            params: list[Any] = []
+            where = ""
+            if tenant_id is not None:
+                where = f"WHERE tenant_id = {ph}"
+                params.append(tenant_id)
+            params.append(lim)
+            cur.execute(
+                f"SELECT id, ts, response_id, cache_entry_id, tenant_id, verdict, "
+                f"served_ok, judge_verdict, shadow_served_ok, reviewer, notes, question, cached_from "
+                f"FROM review_labels {where} ORDER BY id DESC LIMIT {ph}",
+                tuple(params),
+            )
+            out: list[dict[str, Any]] = []
+            for row in cur.fetchall():
+                out.append(
+                    {
+                        "id": row[0],
+                        "ts": row[1],
+                        "response_id": row[2],
+                        "cache_entry_id": row[3],
+                        "tenant_id": row[4],
+                        "verdict": row[5],
+                        "served_ok": bool(row[6]) if row[6] is not None else None,
+                        "judge_verdict": row[7],
+                        "shadow_served_ok": bool(row[8]) if row[8] is not None else None,
+                        "reviewer": row[9],
+                        "notes": row[10],
+                        "question": row[11],
+                        "cached_from": row[12],
+                    }
+                )
+            return out
+
+        return list(self._run_sync(_do))
 
     def get_daily_shadow_spend(self, day_key: str | None = None) -> float:
         today = day_key or time.strftime("%Y-%m-%d", time.gmtime())
