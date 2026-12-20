@@ -177,6 +177,48 @@ _PROPER_STOP_TITLE: frozenset[str] = frozenset(
         "CloudNote",
         "Celsius",
         "Fahrenheit",
+        "Check",
+        "Verify",
+        "Protocol",
+        "Difference",
+        "Standard",
+        "Initial",
+        "Typical",
+        "Administer",
+        "Give",
+        "Weight",
+        "Cure",
+        "Draft",
+        "Grant",
+        "Indemnify",
+        "Hold",
+        "Interpret",
+        "Confirm",
+        "Process",
+        "Notice",
+        "Written",
+        "Binding",
+        "Mandatory",
+        "Example",
+        "Scope",
+        "Review",
+        "Configure",
+        "Sort",
+        "Write",
+        "Limit",
+        "Release",
+        "Benchmark",
+        "Emergency",
+        "Clinical",
+        "Legal",
+        "Case",
+        "Regimen",
+        "Schedule",
+        "Contract",
+        "Clause",
+        "Obligation",
+        "Avoid",
+        "Summarize",
     }
 )
 
@@ -256,6 +298,10 @@ _NEG_CANON: dict[str, str] = {
     "restricts": "restrict",
     "block": "block",
     "blocks": "block",
+    "avoid": "prohibit",
+    "contraindicated": "prohibit",
+    "prohibited": "prohibited",
+    "unenforceable": "prohibited",
     "only": "only",
 }
 
@@ -299,6 +345,7 @@ _CMP_WORDS: dict[str, tuple[str, str]] = {
     "prior": ("time", "before"),
     "after": ("time", "after"),
     "later": ("time", "after"),
+    "following": ("time", "after"),
     "more": ("scale", "high"),
     "greater": ("scale", "high"),
     "larger": ("scale", "high"),
@@ -705,7 +752,30 @@ _EXACT_UNIT_SPELLING: dict[str, str] = {
     "mb": "mb",
     "gb": "gb",
     "tb": "tb",
+    "ms": "ms",
+    "msec": "ms",
+    "millisecond": "ms",
+    "milliseconds": "ms",
+    "worker": "worker",
+    "workers": "worker",
+    "row": "row",
+    "rows": "row",
+    "mg/kg": "mg/kg",
+    "milligram/kg": "mg/kg",
+    "milligrams/kg": "mg/kg",
+    "mg/ml": "mg/ml",
+    "milligram/ml": "mg/ml",
+    "milligrams/ml": "mg/ml",
+    "mcg/kg": "mcg/kg",
+    "microgram/kg": "mcg/kg",
+    "micrograms/kg": "mcg/kg",
 }
+
+_CLINICAL_PER_WEIGHT_RE = re.compile(
+    r"(?<![a-z0-9.])(\d+(?:,\d{3})*(?:\.\d+)?)\s*"
+    r"(mg|milligram|milligrams|mcg|ug|microgram|micrograms|g|gram|grams|ml|milliliter|milliliters)\s+per\s+"
+    r"(kg|kilogram|kilograms|ml|dl|l|liter|liters)\b"
+)
 
 Slots = tuple[
     frozenset[str],
@@ -812,6 +882,14 @@ def extract_comparatives(text: str) -> frozenset[tuple[str, str]]:
     low = " " + strip_greetings_and_signoffs(text).lower() + " "
     out: set[tuple[str, str]] = set()
     masked = re.sub(r"\b(?:greatest common divisor|least common multiple)\b", " ", low)
+    # Suppress non-numeric legal/authority attribution "under <Law/Section/Agreement>".
+    masked = re.sub(
+        r"\bunder\s+(?:the\s+)?(?:section|sec|clause|article|subsection|law|laws|statute|"
+        r"gdpr|hipaa|contract|agreement|msa|nda|california|delaware|new\s+york|texas|"
+        r"uk|us|federal|clinical|protocol|[a-z]+\s+law)\b",
+        " ",
+        masked,
+    )
     for phrase, tag in _CMP_PHRASES:
         pat = re.compile(rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])")
         if pat.search(masked):
@@ -911,7 +989,16 @@ def extract_exact_raw_num_units(text: str, currency_unit: str = "usd") -> frozen
     """Extract unscaled number + spelling-normalized unit tuples for strict high-stakes equality."""
     low = strip_greetings_and_signoffs(text).lower()
     out: set[tuple[str, str]] = set()
+    per_weight_spans: list[tuple[int, int]] = []
+    for m in _CLINICAL_PER_WEIGHT_RE.finditer(low):
+        formatted = _format_decimal(Decimal(m.group(1).replace(",", "")))
+        n_u = _RATE_UNIT_CANON.get(m.group(2), m.group(2))
+        d_u = _RATE_UNIT_CANON.get(m.group(3), m.group(3))
+        out.add((formatted, f"{n_u}/{d_u}"))
+        per_weight_spans.append((m.start(), m.end()))
     for m in _NUM_UNIT_RE.finditer(low):
+        if any(s <= m.start() < e for s, e in per_weight_spans):
+            continue
         cur, num, pct, raw_unit = m.group(1), m.group(2), m.group(3), m.group(4) or ""
         clean_num = num.replace(",", "")
         formatted = _format_decimal(Decimal(clean_num))
@@ -1220,6 +1307,15 @@ class SlotExtractor:
                 scaled_val = Decimal(num_txt) / per_factor
                 scaled = _format_decimal(scaled_val.quantize(Decimal("0.000001")))
                 numbers.add((scaled, f"{prefix}/s"))
+            per_spans.append((m.start(), m.end()))
+
+        for m in _CLINICAL_PER_WEIGHT_RE.finditer(low):
+            if any(ps <= m.start() < pe for ps, pe in per_spans):
+                continue
+            formatted = _format_decimal(Decimal(m.group(1).replace(",", "")))
+            n_u = _RATE_UNIT_CANON.get(m.group(2), m.group(2))
+            d_u = _RATE_UNIT_CANON.get(m.group(3), m.group(3))
+            numbers.add((formatted, f"{n_u}/{d_u}"))
             per_spans.append((m.start(), m.end()))
 
         for m in _NUM_UNIT_RE.finditer(low):

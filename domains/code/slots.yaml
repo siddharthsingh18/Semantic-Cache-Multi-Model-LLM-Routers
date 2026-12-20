@@ -27,7 +27,7 @@ entities:
       rust:
         aliases: ["rust", "rustc"]
       go:
-        aliases: ["golang", "go 1"]
+        aliases: ["golang", "go lang", "go programming"]
       sql:
         aliases: ["sql", "postgres sql"]
   framework:
@@ -95,9 +95,9 @@ entities:
   sort_order:
     values:
       asc:
-        aliases: ["ascending", "asc order", "order by asc"]
+        aliases: ["ascending", "asc", "asc order", "order by asc"]
       desc:
-        aliases: ["descending", "desc order", "order by desc"]
+        aliases: ["descending", "desc", "desc order", "order by desc"]
   copy_mode:
     values:
       shallow:

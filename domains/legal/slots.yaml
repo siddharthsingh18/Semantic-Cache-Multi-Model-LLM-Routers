@@ -60,11 +60,11 @@ entities:
   clause_type:
     values:
       indemnification:
-        aliases: ["indemnification", "indemnity", "hold harmless"]
+        aliases: ["indemnify", "indemnification", "indemnity", "hold harmless"]
       liability_cap:
         aliases: ["liability cap", "limitation of liability", "cap on liability"]
       termination:
-        aliases: ["termination", "terminate"]
+        aliases: ["termination", "termination clause"]
       non_compete:
         aliases: ["non-compete", "noncompete", "covenant not to compete"]
       confidentiality:
@@ -131,6 +131,9 @@ synonyms:
   non-disclosure: confidentiality
   lessor: landlord
   lessee: tenant
+  duty: obligation
+  duties: obligation
+  governing: law
   bilateral: mutual
   reciprocal: mutual
   nonexclusive: non_exclusive

@@ -70,6 +70,8 @@ entities:
         aliases: ["acetaminophen", "paracetamol", "tylenol"]
       ibuprofen:
         aliases: ["ibuprofen", "advil"]
+      levothyroxine:
+        aliases: ["levothyroxine", "thyroid"]
       fentanyl:
         aliases: ["fentanyl"]
       morphine:
@@ -131,6 +133,8 @@ intents:
 
 synonyms:
   paediatric: pediatric
+  child: pediatric
+  children: pediatric
   paracetamol: acetaminophen
   adrenaline: epinephrine
   orally: oral
@@ -177,6 +181,9 @@ units:
     mg: { unit: mcg, factor: 1000.0 }
     milligram: { unit: mcg, factor: 1000.0 }
     milligrams: { unit: mcg, factor: 1000.0 }
+    "mg/kg": { unit: "mg/kg", factor: 1.0 }
+    "milligram/kg": { unit: "mg/kg", factor: 1.0 }
+    "milligrams/kg": { unit: "mg/kg", factor: 1.0 }
     g: { unit: mcg, factor: 1000000.0 }
     gram: { unit: mcg, factor: 1000000.0 }
     grams: { unit: mcg, factor: 1000000.0 }
