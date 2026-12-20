@@ -4924,5 +4924,154 @@ class TestNewDomainGuardsAndActiveLearning(unittest.TestCase):
             self.assertTrue(prop["never_targets_test"])
 
 
+class TestStep4ScaleAndEmbeddings(unittest.TestCase):
+    def test_onnx_and_http_embedders_and_config_factory(self):
+        import httpx
+        import numpy as np
+
+        from gateway.text import (
+            HTTPEmbedder,
+            ONNXEmbedder,
+            SentenceTransformerEmbedder,
+            build_embedder_from_config,
+            verify_embedder_startup,
+        )
+
+        st = SentenceTransformerEmbedder("all-MiniLM-L6-v2", device="cpu", max_length=256)
+        onx = build_embedder_from_config(
+            {"mode": "live", "embedder": {"kind": "onnx", "model_name": "all-MiniLM-L6-v2", "max_length": 256}}
+        )
+        self.assertIsInstance(onx, ONNXEmbedder)
+        verify_embedder_startup(onx)
+        q = "How much does the Pro plan cost?"
+        cos = float(np.dot(st.embed(q), onx.embed(q)))
+        self.assertGreater(cos, 0.999)
+        batch_vecs = onx.embed_batch([q, "How do I cancel my subscription?"])
+        self.assertEqual(len(batch_vecs), 2)
+        self.assertEqual(batch_vecs[0].shape, (384,))
+
+        # HTTPEmbedder with mocked OpenAI/TEI /v1/embeddings transport
+        seen_inputs: list[list[str]] = []
+
+        def _handler(request: httpx.Request) -> httpx.Response:
+            body = json.loads(request.content.decode("utf-8"))
+            seen_inputs.append(body["input"])
+            data = []
+            for idx, txt in enumerate(body["input"]):
+                vec = [float(len(txt)), 1.0, 0.5, 0.0]
+                data.append({"index": idx, "embedding": vec})
+            return httpx.Response(200, json={"data": data})
+
+        http_emb = HTTPEmbedder(endpoint_url="http://embed.local/v1/embeddings", model_name="mini")
+        http_emb._client.close()
+        http_emb._client = httpx.Client(transport=httpx.MockTransport(_handler))
+        try:
+            v = http_emb.embed("hello world")
+            self.assertAlmostEqual(float(np.linalg.norm(v)), 1.0, places=5)
+            vb = http_emb.embed_batch(["one", "two"])
+            self.assertEqual(len(vb), 2)
+            self.assertEqual(seen_inputs[-1], ["one", "two"])
+        finally:
+            http_emb.close()
+
+    def test_hnsw_cache_store_ttl_lru_isolation_and_factory(self):
+        import numpy as np
+
+        from gateway.cache import HNSWCacheStore, SemanticCache, build_cache_store_from_config
+
+        now = [100.0]
+
+        def fake_clock() -> float:
+            return now[0]
+
+        store = build_cache_store_from_config(
+            {"cache": {"backend": "hnsw", "ttl_s": 10.0, "max_entries": 2}},
+            clock=fake_clock,
+        )
+        self.assertIsInstance(store, HNSWCacheStore)
+        cache = SemanticCache(
+            threshold=0.55,
+            guard=True,
+            store=store,
+            embedder_name="onnx:mini",
+            embedder_version="v1",
+        )
+        v1 = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
+        v2 = np.array([0.0, 1.0, 0.0, 0.0], dtype=np.float32)
+        v3 = np.array([0.0, 0.0, 1.0, 0.0], dtype=np.float32)
+
+        id1 = cache.store("What is Pro pricing?", v1, {"answer": "pro"}, namespace="tenant-a")
+        self.assertIsNotNone(id1)
+        # Same namespace hits, different namespace misses
+        hit, sim, reason, _ = cache.lookup_entry("What is Pro price?", v1, namespace="tenant-a")
+        self.assertIsNotNone(hit)
+        self.assertGreater(sim, 0.99)
+        self.assertEqual(reason, "hit")
+
+        miss_ns, _, _, _ = cache.lookup_entry("What is Pro price?", v1, namespace="tenant-b")
+        self.assertIsNone(miss_ns)
+
+        # LRU eviction when max_entries=2 exceeded
+        cache.store("What is Team pricing?", v2, {"answer": "team"}, namespace="tenant-a")
+        cache.store("How do I export CSV?", v3, {"answer": "csv"}, namespace="tenant-a")
+        self.assertEqual(store.size(), 2)
+        evicted_hit, _, _, _ = cache.lookup_entry("What is Pro pricing?", v1, namespace="tenant-a")
+        self.assertIsNone(evicted_hit)
+
+        # TTL expiration purges remaining entries
+        now[0] += 15.0
+        self.assertEqual(store.size(), 0)
+        ttl_hit, _, _, _ = cache.lookup_entry("How do I export CSV?", v3, namespace="tenant-a")
+        self.assertIsNone(ttl_hit)
+
+    def test_multiworker_validation_worker_class_and_compose_scale_profile(self):
+        import yaml
+
+        import server
+        from gateway.uvicorn_worker import GatewayUvicornWorker
+
+        self.assertEqual(GatewayUvicornWorker.CONFIG_KWARGS, {"loop": "uvloop", "http": "httptools"})
+
+        # Must refuse process-local cache or sqlite stores when workers > 1
+        bad_mem = {"cache": {"enabled": True, "backend": "memory"}, "logging": {"enabled": False}}
+        with self.assertRaises(RuntimeError) as ctx_mem:
+            server.validate_multiworker_config(bad_mem, workers=4, auth_db_url="")
+        self.assertIn("memory", str(ctx_mem.exception).lower())
+
+        bad_sqlite_logs = {
+            "cache": {"enabled": True, "backend": "redis", "redis_url": "redis://localhost:6379/0"},
+            "logging": {"enabled": True, "db_url": "sqlite:///data/gateway_logs.db"},
+        }
+        with self.assertRaises(RuntimeError) as ctx_sql:
+            server.validate_multiworker_config(bad_sqlite_logs, workers=4, auth_db_url="")
+        self.assertIn("sqlite", str(ctx_sql.exception).lower())
+
+        bad_auth = {
+            "cache": {"enabled": False},
+            "logging": {"enabled": False},
+        }
+        with self.assertRaises(RuntimeError):
+            server.validate_multiworker_config(bad_auth, workers=4, auth_db_url="sqlite:///auth.db")
+
+        # Valid shared Redis + Postgres configuration passes cleanly
+        good_shared = {
+            "cache": {"enabled": True, "backend": "redis", "redis_url": "redis://redis:6379/0"},
+            "logging": {"enabled": True, "db_url": "postgresql://gateway:gateway@postgres:5432/gateway"},
+        }
+        self.assertEqual(server.validate_multiworker_config(good_shared, workers=4, auth_db_url="postgresql://x"), 4)
+        # Valid stateless configuration passes cleanly
+        self.assertEqual(
+            server.validate_multiworker_config(
+                {"cache": {"enabled": False}, "logging": {"enabled": False}}, workers=4, auth_db_url=""
+            ),
+            4,
+        )
+
+        compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+        self.assertIn("gateway-scale", compose["services"])
+        self.assertIn("postgres", compose["services"])
+        self.assertIn("scale", compose["services"]["gateway-scale"]["profiles"])
+
+
 if __name__ == "__main__":
     unittest.main()
