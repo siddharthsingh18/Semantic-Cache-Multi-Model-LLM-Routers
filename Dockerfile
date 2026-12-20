@@ -24,7 +24,7 @@ COPY pyproject.toml README.md ./
 COPY gateway ./gateway
 
 RUN /opt/venv/bin/pip install --upgrade pip \
-    && /opt/venv/bin/pip install ".[redis]"
+    && /opt/venv/bin/pip install ".[redis,scale]"
 
 
 FROM python:3.12-slim AS runtime
@@ -56,5 +56,5 @@ EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).read()"]
 
-# Bind to 0.0.0.0 strictly inside the container runtime; server.py stays on 127.0.0.1 outside Docker.
-CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8000"]
+# Bind to 0.0.0.0 inside container runtime; use Gunicorn multi-worker when GATEWAY_WORKERS > 1.
+CMD ["sh", "-c", "if [ \"${GATEWAY_WORKERS:-1}\" -gt 1 ]; then exec gunicorn server:app -k gateway.uvicorn_worker.GatewayUvicornWorker --workers \"${GATEWAY_WORKERS}\" --bind \"0.0.0.0:${PORT:-8000}\" --timeout 60 --graceful-timeout 30; else exec uvicorn server:app --host 0.0.0.0 --port \"${PORT:-8000}\" --loop uvloop --http httptools; fi"]

@@ -47,12 +47,78 @@ mimetypes.add_type("font/woff2", ".woff2")
 _ALLOWED_CHAT_FIELDS = {"messages", "model", "temperature", "max_tokens", "stream", "n"}
 
 
+def validate_multiworker_config(
+    cfg: dict[str, Any],
+    *,
+    workers: int | None = None,
+    auth_db_url: str | None = None,
+) -> int:
+    """Refuse multi-worker startup when stateful components use process-local stores."""
+    if workers is not None:
+        eff_workers = int(workers)
+    else:
+        raw_w = os.environ.get("GATEWAY_WORKERS") or os.environ.get("WEB_CONCURRENCY") or "1"
+        try:
+            eff_workers = int(raw_w)
+        except ValueError as exc:
+            raise RuntimeError(f"Invalid worker count {raw_w!r}: expected integer >= 1") from exc
+
+    if eff_workers <= 1:
+        return max(1, eff_workers)
+
+    c_cfg = cfg.get("cache", {}) if isinstance(cfg, dict) else {}
+    cache_enabled = bool(c_cfg.get("enabled", True)) and not bool(c_cfg.get("semantic_cache_disabled", False))
+    cache_backend = (os.environ.get("GATEWAY_CACHE_BACKEND") or str(c_cfg.get("backend", "memory"))).strip().lower()
+    redis_url = (
+        os.environ.get("REDIS_URL")
+        or ((cfg.get("state") or {}).get("redis_url") if isinstance(cfg, dict) else None)
+        or (c_cfg.get("redis_url") if isinstance(c_cfg, dict) else None)
+    )
+
+    if cache_enabled:
+        if cache_backend in ("memory", "hnsw", "local"):
+            raise RuntimeError(
+                f"Multi-worker mode (workers={eff_workers}) cannot use process-local cache backend "
+                f"{cache_backend!r}. Configure GATEWAY_CACHE_BACKEND=redis with REDIS_URL, or run 1 worker."
+            )
+        if cache_backend == "redis" and not redis_url:
+            raise RuntimeError(
+                f"Multi-worker mode (workers={eff_workers}) with cache backend 'redis' requires REDIS_URL."
+            )
+
+    l_cfg = cfg.get("logging", {}) if isinstance(cfg, dict) else {}
+    persist_logs = bool(l_cfg.get("enabled", True))
+    log_db_url = str(os.environ.get("GATEWAY_LOG_DB_URL") or l_cfg.get("db_url") or "").strip()
+    if persist_logs and log_db_url.lower().startswith("sqlite"):
+        raise RuntimeError(
+            f"Multi-worker mode (workers={eff_workers}) cannot use local SQLite log store ({log_db_url!r}). "
+            "Configure GATEWAY_LOG_DB_URL=postgresql://... or set logging.enabled=false."
+        )
+
+    eff_auth = (os.environ.get("GATEWAY_AUTH_DB_URL", "") if auth_db_url is None else auth_db_url).strip()
+    if eff_auth:
+        if eff_auth.lower().startswith("sqlite"):
+            raise RuntimeError(
+                f"Multi-worker mode (workers={eff_workers}) cannot use local SQLite auth store. "
+                "Configure GATEWAY_AUTH_DB_URL=postgresql://... with REDIS_URL."
+            )
+        if not redis_url:
+            raise RuntimeError(
+                f"Multi-worker mode (workers={eff_workers}) with API key auth enabled requires REDIS_URL "
+                "for shared rate limits and budget reservations."
+            )
+    return eff_workers
+
+
 def _build_initial_state() -> dict[str, Any]:
-    cfg = json.loads((ROOT / "config.json").read_text())
+    cfg_file = Path(os.environ.get("GATEWAY_CONFIG_PATH") or (ROOT / "config.json"))
+    cfg = json.loads(cfg_file.read_text())
     auth_url = os.environ.get("GATEWAY_AUTH_DB_URL", "").strip()
+    validate_multiworker_config(cfg, auth_db_url=auth_url)
     redis_cli = resolve_redis_client(cfg) if auth_url else None
     key_store = ApiKeyStore(db_url=auth_url, redis_client=redis_cli) if auth_url else None
     max_request_bytes = int(cfg.get("server", {}).get("max_request_bytes", 65536))
+    persist_logs = bool((cfg.get("logging") or {}).get("enabled", True))
     mode = cfg.get("mode", "simulated")
     if mode == "live":
         emb = build_embedder_from_config(cfg, mode="live")
@@ -67,6 +133,7 @@ def _build_initial_state() -> dict[str, Any]:
                 embedder=emb,
                 config=cfg,
                 policy=live_policy,
+                persist_logs=persist_logs,
             ),
             "key_store": key_store,
             "max_request_bytes": max_request_bytes,
@@ -77,10 +144,14 @@ def _build_initial_state() -> dict[str, Any]:
     dash_policy = os.environ.get("GATEWAY_POLICY") or str(
         r_cfg.get("default_policy") or r_cfg.get("default_live_policy") or "large"
     )
+    gw_sim = ev.build_gateway(policy=dash_policy)
+    if not persist_logs and gw_sim.log_store is not None:
+        gw_sim.log_store.close()
+        gw_sim.log_store = None
     return {
         "mode": "simulated",
         "ev": ev,
-        "gw": ev.build_gateway(policy=dash_policy),
+        "gw": gw_sim,
         "key_store": key_store,
         "max_request_bytes": max_request_bytes,
         "seed": 1,

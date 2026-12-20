@@ -6,6 +6,7 @@ import hashlib
 import json
 import logging
 import math
+import os
 import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
@@ -415,8 +416,14 @@ class ONNXEmbedder:
 
         sess_opts = ort.SessionOptions()
         sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-        if intra_op_threads is not None:
-            sess_opts.intra_op_num_threads = max(1, int(intra_op_threads))
+        eff_intra = intra_op_threads
+        if eff_intra is None:
+            omp_raw = os.environ.get("OMP_NUM_THREADS", "").strip()
+            if omp_raw.isdigit():
+                eff_intra = int(omp_raw)
+        if eff_intra is not None:
+            sess_opts.intra_op_num_threads = max(1, int(eff_intra))
+        sess_opts.inter_op_num_threads = 1
         self._session = ort.InferenceSession(
             str(self.onnx_path),
             sess_options=sess_opts,

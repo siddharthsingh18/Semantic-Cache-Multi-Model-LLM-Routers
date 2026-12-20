@@ -70,7 +70,59 @@ services:
       prometheus:
         condition: service_started
 
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["scale"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gateway}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gateway}
+      POSTGRES_DB: ${POSTGRES_DB:-gateway}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gateway} -d ${POSTGRES_DB:-gateway}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  gateway-scale:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles: ["scale"]
+    ports:
+      - "127.0.0.1:${GATEWAY_SCALE_PORT:-8001}:8000"
+    environment:
+      PORT: "8000"
+      GATEWAY_WORKERS: ${GATEWAY_WORKERS:-4}
+      GATEWAY_CACHE_BACKEND: redis
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      GATEWAY_LOG_DB_URL: ${GATEWAY_LOG_DB_URL:-postgresql://gateway:gateway@postgres:5432/gateway}
+      GATEWAY_AUTH_DB_URL: ${GATEWAY_AUTH_DB_URL:-postgresql://gateway:gateway@postgres:5432/gateway}
+      GATEWAY_REQUIRE_AUTH: ${GATEWAY_REQUIRE_AUTH:-false}
+      GATEWAY_MAX_REQUEST_BYTES: ${GATEWAY_MAX_REQUEST_BYTES:-65536}
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).read()",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
 volumes:
   redis_data:
   gateway_state:
   grafana_data:
+  pg_data:
