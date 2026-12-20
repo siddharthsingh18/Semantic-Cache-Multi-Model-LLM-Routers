@@ -4446,6 +4446,9 @@ class TestBenchmarksEndpoint(unittest.TestCase):
                 "load_c8",
                 "load_c64",
                 "router_training",
+                "scale_benchmarks",
+                "cache_ann",
+                "onnx_quant",
             ):
                 self.assertIn(key, sources)
                 self.assertIsNone(sources[key]["error"], f"Unexpected error on {key}: {sources[key]['error']}")

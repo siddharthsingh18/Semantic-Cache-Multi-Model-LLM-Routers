@@ -371,6 +371,107 @@ export const TEST_BENCHMARKS: BenchmarksResponse = {
         },
       },
     },
+    scale_benchmarks: {
+      simulated: false,
+      measured_on: "live_hardware",
+      n: 640,
+      file: "eval/scale_results.json",
+      error: null,
+      data: {
+        runs: [
+          {
+            config: "gunicorn_4w_uvloop_onnx_stateless",
+            workers: 4,
+            endpoint: "ask",
+            requests: 160,
+            concurrency: 8,
+            throughput_rps: 896.2,
+            p50_ms: 7.45,
+            p95_ms: 14.36,
+            server_cpu_pct: 369.7,
+          },
+        ],
+      },
+    },
+    cache_ann: {
+      simulated: false,
+      measured_on: "live_hardware",
+      n: 1000000,
+      file: "eval/cache_ann_results.json",
+      error: null,
+      data: {
+        results: [
+          {
+            n_entries: 10000,
+            exact_search: { mean_ms: 0.15, p50_ms: 0.15, p95_ms: 0.25 },
+            hnsw_search: {
+              ef_search: 8,
+              mean_ms: 0.06,
+              p50_ms: 0.06,
+              p95_ms: 0.07,
+              recall_at_5: 1.0,
+              rejected: false,
+            },
+          },
+          {
+            n_entries: 1000000,
+            exact_search: { mean_ms: 24.47, p50_ms: 24.85, p95_ms: 27.24 },
+            hnsw_search: {
+              ef_search: 256,
+              mean_ms: 1.49,
+              p50_ms: 1.39,
+              p95_ms: 2.0,
+              recall_at_5: 0.997,
+              rejected: false,
+            },
+          },
+        ],
+      },
+    },
+    onnx_quant: {
+      simulated: false,
+      measured_on: "public_data",
+      n: 207,
+      file: "eval/onnx_quant_results.json",
+      error: null,
+      data: {
+        backends: {
+          onnx_fp32: {
+            label: "onnx_fp32",
+            latency: { single_mean_ms: 1.006, single_p95_ms: 1.12, batch_per_query_ms: 0.438 },
+            test_metrics: {
+              "stage1+stage2": {
+                threshold: 0.52,
+                precision: 1,
+                recall: 0.9381,
+                f1: 0.9681,
+                wrong_hits: 0,
+              },
+            },
+          },
+          onnx_int8: {
+            label: "onnx_int8",
+            latency: { single_mean_ms: 0.666, single_p95_ms: 0.875, batch_per_query_ms: 0.435 },
+            test_metrics: {
+              "stage1+stage2": {
+                threshold: 0.52,
+                precision: 1,
+                recall: 0.9278,
+                f1: 0.9626,
+                wrong_hits: 0,
+              },
+            },
+          },
+        },
+        comparison: {
+          f1_fp32: 0.9681,
+          f1_int8: 0.9626,
+          f1_delta_int8_minus_fp32: -0.0055,
+          within_1pt_f1_gate: true,
+          single_speedup_vs_fp32: 1.511,
+        },
+      },
+    },
   },
 };
 

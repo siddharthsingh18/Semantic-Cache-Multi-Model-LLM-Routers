@@ -261,6 +261,97 @@ export const routerTrainingDataSchema = z.object({
   ),
 });
 
+/* --- Sources 9–11: eval/scale_results.json, eval/cache_ann_results.json, eval/onnx_quant_results.json --- */
+const scaleRunSchema = z.object({
+  config: z.string(),
+  workers: z.number(),
+  embedder: z.string().optional(),
+  cache_backend: z.string().optional(),
+  embed_batch_max: z.number().optional(),
+  error_rate: z.number().optional(),
+  endpoint: z.string(),
+  requests: z.number(),
+  concurrency: z.number(),
+  throughput_rps: z.number(),
+  p50_ms: z.number().nullable(),
+  p95_ms: z.number().nullable(),
+  p99_ms: z.number().nullable().optional(),
+  server_cpu_pct: z.number().optional(),
+  server_cpu_seconds: z.number().optional(),
+});
+
+export const scaleBenchmarksDataSchema = z.object({
+  machine_specs: machineSpecsSchema.optional(),
+  asgi_gap_note: z.string().optional(),
+  runs: z.array(scaleRunSchema).optional(),
+});
+
+const annSearchMetricsSchema = z.object({
+  ef_search: z.number().optional(),
+  mean_ms: z.number(),
+  p50_ms: z.number(),
+  p95_ms: z.number(),
+  recall_at_5: z.number().optional(),
+  recall_target_met: z.boolean().optional(),
+  rejected: z.boolean().optional(),
+});
+
+export const cacheAnnDataSchema = z.object({
+  machine: z.string().optional(),
+  dim: z.number().optional(),
+  n_queries: z.number().optional(),
+  top_k: z.number().optional(),
+  recall_min_target: z.number().optional(),
+  results: z
+    .array(
+      z.object({
+        n_entries: z.number(),
+        exact_method: z.string().optional(),
+        exact_search: annSearchMetricsSchema,
+        hnsw_search: annSearchMetricsSchema,
+        hnsw_ablation_ef8: annSearchMetricsSchema.optional(),
+        hnsw_ablation_ef128: annSearchMetricsSchema.optional(),
+        hnsw_ablation_ef256: annSearchMetricsSchema.optional(),
+      }),
+    )
+    .optional(),
+});
+
+export const onnxQuantDataSchema = z.object({
+  machine_specs: machineSpecsSchema.optional(),
+  dataset: z.string().optional(),
+  max_allowed_f1_drop: z.number().optional(),
+  backends: z
+    .record(
+      z.string(),
+      z.object({
+        label: z.string(),
+        model_size_mb: z.number().nullable().optional(),
+        cosine_vs_pytorch_mean: z.number().optional(),
+        latency: z.object({
+          single_mean_ms: z.number(),
+          single_p50_ms: z.number().optional(),
+          single_p95_ms: z.number(),
+          batch_mean_ms: z.number().optional(),
+          batch_per_query_ms: z.number(),
+        }),
+        test_metrics: z.record(z.string(), embedderStageMetricsSchema),
+      }),
+    )
+    .optional(),
+  comparison: z
+    .object({
+      f1_fp32: z.number().optional(),
+      f1_int8: z.number().optional(),
+      f1_delta_int8_minus_fp32: z.number().optional(),
+      within_1pt_f1_gate: z.boolean().optional(),
+      single_speedup_vs_fp32: z.number().optional(),
+      batch_speedup_vs_fp32: z.number().optional(),
+      recommended_for_cpu: z.boolean().optional(),
+    })
+    .optional(),
+});
+
 function sourceEnvelopeSchema<T extends z.ZodTypeAny>(dataSchema: T) {
   return z.object({
     data: dataSchema.nullable(),
@@ -285,6 +376,9 @@ export const benchmarksResponseSchema = z.object({
     load_c8: sourceEnvelopeSchema(loadResultDataSchema),
     load_c64: sourceEnvelopeSchema(loadResultDataSchema),
     router_training: sourceEnvelopeSchema(routerTrainingDataSchema),
+    scale_benchmarks: sourceEnvelopeSchema(scaleBenchmarksDataSchema).optional(),
+    cache_ann: sourceEnvelopeSchema(cacheAnnDataSchema).optional(),
+    onnx_quant: sourceEnvelopeSchema(onnxQuantDataSchema).optional(),
   }),
 });
 

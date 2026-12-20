@@ -28,6 +28,15 @@ export interface SystemTabData {
   trainingLossSeries: LineSeries[];
   trainingValTestDumbbells: DumbbellItem[];
   trainingChosen: string | null;
+  scaleCompareGroups: WhiskerGroup[];
+  scaleFootnote: string | null;
+  scaleTakeaway: string | null;
+  annLatencySeries: LineSeries[];
+  annRecallTakeaway: string | null;
+  annMaxN: number | null;
+  onnxLatencyGroups: WhiskerGroup[];
+  onnxTakeaway: string | null;
+  onnxN: number | null;
 }
 
 /** Pure selector for Tab 4: measured concurrency/HTTP-batching vs clearly separated simulated results. */
@@ -343,6 +352,123 @@ export function selectSystemTabData(
       ? `In synthetic simulation (n=${String(sim?.n_requests ?? 3000)}), guarded routing lowers spend by ${(((lg.cost_per_1k - gd.cost_per_1k) / lg.cost_per_1k) * 100).toFixed(1)}% with ${(gd.cache_hit_rate * 100).toFixed(1)}% hits and ${String(gd.wrong_cache_hits ?? 0)} wrong hits.`
       : null;
 
+  // Multi-worker ONNX vs single-worker HTTP scale benchmarks (eval/scale_results.json)
+  const scaleSrc = benchmarks?.sources.scale_benchmarks;
+  const scaleRuns = scaleSrc?.data?.runs ?? [];
+  const scaleLabels: Record<string, string> = {
+    uvicorn_1w_asyncio_h11_mps: "Uvicorn 1w MPS",
+    uvicorn_1w_uvloop_pytorch_cpu: "Uvicorn 1w PT-CPU",
+    uvicorn_1w_uvloop_onnx_memory: "Uvicorn 1w ONNX",
+    gunicorn_4w_uvloop_onnx_stateless: "Gunicorn 4w ONNX",
+    gunicorn_4w_uvloop_onnx_int8_stateless: "Gunicorn 4w INT8",
+    gunicorn_4w_uvloop_hashing_stateless: "Gunicorn 4w Hash",
+  };
+  const scaleCompareGroups: WhiskerGroup[] = [];
+  for (const cfgKey of Object.keys(scaleLabels)) {
+    const r8 = scaleRuns.find(
+      (r) => r.config === cfgKey && r.endpoint === "ask" && r.concurrency === 8,
+    );
+    const r64 = scaleRuns.find(
+      (r) => r.config === cfgKey && r.endpoint === "ask" && r.concurrency === 64,
+    );
+    const items: WhiskerGroup["items"] = [];
+    if (r8) {
+      items.push({
+        label: "c=8 req/s",
+        value: r8.throughput_rps,
+        tone: "teal",
+        statusText:
+          r8.server_cpu_pct !== undefined ? `${r8.server_cpu_pct.toFixed(0)}% CPU` : undefined,
+      });
+    }
+    if (r64) {
+      items.push({
+        label: "c=64 req/s",
+        value: r64.throughput_rps,
+        tone: "indigo",
+        statusText:
+          r64.server_cpu_pct !== undefined ? `${r64.server_cpu_pct.toFixed(0)}% CPU` : undefined,
+      });
+    }
+    if (items.length > 0) {
+      scaleCompareGroups.push({ group: scaleLabels[cfgKey], items });
+    }
+  }
+  const bestScaleAsk8 = scaleRuns
+    .filter((r) => r.endpoint === "ask" && r.concurrency === 8)
+    .sort((a, b) => b.throughput_rps - a.throughput_rps)[0];
+  const scaleTakeaway = bestScaleAsk8
+    ? `4-worker ${scaleLabels[bestScaleAsk8.config] ?? bestScaleAsk8.config} leads /api/ask at c=8 with ${bestScaleAsk8.throughput_rps.toFixed(1)} req/s (p95 ${bestScaleAsk8.p95_ms?.toFixed(1) ?? "—"} ms, CPU ${bestScaleAsk8.server_cpu_pct?.toFixed(0) ?? "—"}%).`
+    : null;
+  const scaleFootnote = scaleRuns.length
+    ? formatMachineFootnote(
+        scaleSrc?.data?.machine_specs ?? benchmarks?.machine_specs,
+        ".venv/bin/python eval/bench_scale.py",
+      )
+    : null;
+
+  // 1k-1M Exact vs HNSW ANN benchmarks (eval/cache_ann_results.json)
+  const annSrc = benchmarks?.sources.cache_ann;
+  const annRows = annSrc?.data?.results ?? [];
+  const annLatencySeries: LineSeries[] = [];
+  if (annRows.length > 0) {
+    annLatencySeries.push({
+      id: "ann-exact-p95",
+      label: "Exact scan p95",
+      tone: "rose",
+      dashed: true,
+      points: annRows.map((r) => ({ x: r.n_entries, y: r.exact_search.p95_ms })),
+    });
+    annLatencySeries.push({
+      id: "ann-hnsw-p95",
+      label: "HNSW (>=99% recall) p95",
+      tone: "teal",
+      points: annRows.map((r) => ({ x: r.n_entries, y: r.hnsw_search.p95_ms })),
+    });
+  }
+  const maxAnnRow = annRows.length > 0 ? annRows[annRows.length - 1] : null;
+  const annRecallTakeaway = maxAnnRow
+    ? `At ${maxAnnRow.n_entries.toLocaleString()} vectors, HNSW (ef=${String(maxAnnRow.hnsw_search.ef_search ?? 256)}) runs at ${maxAnnRow.hnsw_search.p95_ms.toFixed(2)} ms p95 with ${((maxAnnRow.hnsw_search.recall_at_5 ?? 1) * 100).toFixed(2)}% recall@5 vs ${maxAnnRow.exact_search.p95_ms.toFixed(2)} ms exact${maxAnnRow.hnsw_ablation_ef128?.rejected ? ` (ef=128 rejected at ${((maxAnnRow.hnsw_ablation_ef128.recall_at_5 ?? 0) * 100).toFixed(1)}%)` : ""}.`
+    : null;
+
+  // ONNX FP32 vs INT8 benchmarks (eval/onnx_quant_results.json)
+  const onnxSrc = benchmarks?.sources.onnx_quant;
+  const onnxBackends = onnxSrc?.data?.backends;
+  const onnxLatencyGroups: WhiskerGroup[] = [];
+  if (onnxBackends) {
+    const order = [
+      ["pytorch_cpu", "PyTorch CPU"],
+      ["onnx_fp32", "ONNX FP32"],
+      ["onnx_int8", "ONNX INT8"],
+    ] as const;
+    for (const [bKey, bLabel] of order) {
+      const b = onnxBackends[bKey];
+      if (!b) continue;
+      const m = b.test_metrics["stage1+stage2"];
+      onnxLatencyGroups.push({
+        group: bLabel,
+        items: [
+          {
+            label: "Single (ms)",
+            value: b.latency.single_mean_ms,
+            tone: "violet",
+            statusText: m ? `F1 ${(m.f1 * 100).toFixed(2)}%` : undefined,
+          },
+          {
+            label: "Batch-64 (ms/q)",
+            value: b.latency.batch_per_query_ms,
+            tone: "teal",
+          },
+        ],
+      });
+    }
+  }
+  const cmp = onnxSrc?.data?.comparison;
+  const onnxTakeaway =
+    cmp?.f1_fp32 !== undefined && cmp?.f1_int8 !== undefined
+      ? `ONNX INT8 speeds single-query inference ${cmp.single_speedup_vs_fp32?.toFixed(2) ?? "—"}x vs FP32 with ${((cmp.f1_delta_int8_minus_fp32 ?? 0) * 100).toFixed(2)} pp held-out F1 delta (${cmp.within_1pt_f1_gate ? "passes <=1 pp gate" : "rejected >1 pp gate"}).`
+      : null;
+
   return {
     measuredMeta: { ...measuredMeta, takeaway: measuredTakeaway },
     rpsSeries,
@@ -361,5 +487,14 @@ export function selectSystemTabData(
     trainingLossSeries,
     trainingValTestDumbbells,
     trainingChosen: tr?.chosen ?? null,
+    scaleCompareGroups,
+    scaleFootnote,
+    scaleTakeaway,
+    annLatencySeries,
+    annRecallTakeaway,
+    annMaxN: maxAnnRow?.n_entries ?? null,
+    onnxLatencyGroups,
+    onnxTakeaway,
+    onnxN: onnxSrc?.n ?? null,
   };
 }

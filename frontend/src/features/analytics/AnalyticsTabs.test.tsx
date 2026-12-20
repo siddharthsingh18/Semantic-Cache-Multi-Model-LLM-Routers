@@ -136,6 +136,9 @@ describe("AnalyticsPage & 4 tabs", () => {
     // Switch to Tab 4 (System & Throughput) and check separated Simulated section
     await user.click(screen.getByRole("tab", { name: "System & Throughput" }));
     expect(await screen.findByText("Concurrency scaling — throughput (req/s)")).toBeInTheDocument();
+    expect(await screen.findByText("Multi-worker ONNX vs single-worker HTTP")).toBeInTheDocument();
+    expect(await screen.findByText("Exact scan vs HNSW ANN (1k to 1M)")).toBeInTheDocument();
+    expect(await screen.findByText("ONNX FP32 vs INT8 latency & held-out F1")).toBeInTheDocument();
     expect(screen.getByText("Simulated Evaluation Suite")).toBeInTheDocument();
   });
 

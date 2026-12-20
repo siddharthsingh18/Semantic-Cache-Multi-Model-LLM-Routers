@@ -86,5 +86,11 @@ describe("decimateMinMax & tab selectors", () => {
     expect(sys.simMeta.badge).toBe("Simulated");
     expect(sys.warmupMarkers).toHaveLength(3);
     expect(sys.httpBatchingGroups[1].items[1].statusText).toBe("1.95x vs sync");
+    expect(sys.scaleCompareGroups).toHaveLength(1);
+    expect(sys.scaleTakeaway).toContain("896.2 req/s");
+    expect(sys.annMaxN).toBe(1000000);
+    expect(sys.annRecallTakeaway).toContain("99.70% recall@5");
+    expect(sys.onnxLatencyGroups).toHaveLength(2);
+    expect(sys.onnxTakeaway).toContain("passes <=1 pp gate");
   });
 });

@@ -193,7 +193,107 @@ export function SystemThroughputTab() {
         </div>
       </div>
 
-      <DeferredBelowFold frames={2}>
+      <DeferredBelowFold frames={1}>
+        <div className={styles.bentoGrid}>
+          <div className={styles.span6}>
+            <ChartCard
+              badge="Measured (live)"
+              csv={{
+                filename: "scale-workers.csv",
+                headers: ["Config", "Concurrency", "Throughput req/s"],
+                rows: view.scaleCompareGroups.flatMap((g) =>
+                  g.items.map((it) => [g.group, it.label, it.value.toFixed(1)]),
+                ),
+              }}
+              empty={view.scaleCompareGroups.length === 0}
+              error={benchmarks.error}
+              footnote={view.scaleFootnote ?? undefined}
+              howToRead="Loopback /api/ask req/s at concurrency 8 and 64 across single-worker Uvicorn and 4-worker Gunicorn (uvloop + httptools) with PyTorch, ONNX, ONNX INT8, and Hashing."
+              loading={isLoading}
+              n={benchmarks.data?.sources.scale_benchmarks?.n ?? null}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="system"
+              takeaway={view.scaleTakeaway}
+              title="Multi-worker ONNX vs single-worker HTTP"
+              updatedAt={view.measuredMeta.updatedAt}
+            >
+              <WhiskerBarChart
+                ariaLabel="Multi-worker ONNX vs single-worker HTTP req/s comparison"
+                groups={view.scaleCompareGroups}
+                yUnit="req/s"
+              />
+            </ChartCard>
+          </div>
+
+          <div className={styles.span6}>
+            <ChartCard
+              badge="Measured (live)"
+              csv={{
+                filename: "hnsw-ann-scaling.csv",
+                headers: ["Series", "Entries", "p95 ms"],
+                rows: view.annLatencySeries.flatMap((s) =>
+                  s.points.map((p) => [s.label, p.x, p.y.toFixed(4)]),
+                ),
+              }}
+              empty={view.annLatencySeries.length === 0}
+              error={benchmarks.error}
+              footnote="eval/cache_ann_results.json · 384-d clustered corpus · ef=8 and 1M ef=128 rejected below 99% recall@5."
+              howToRead="Exact cosine scan vs HNSW ANN p95 lookup latency (ms) across 1k, 10k, 100k, and 1M entries using the fastest setting passing >= 99% recall@5."
+              loading={isLoading}
+              n={view.annMaxN}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="system"
+              takeaway={view.annRecallTakeaway}
+              title="Exact scan vs HNSW ANN (1k to 1M)"
+              updatedAt={view.measuredMeta.updatedAt}
+            >
+              <MultiSeriesChart
+                ariaLabel="Exact cosine scan vs HNSW ANN p95 search latency from 1k to 1M entries"
+                series={view.annLatencySeries}
+                xFormat={(v) =>
+                  v >= 1_000_000 ? "1M" : v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)
+                }
+                xLabel="Cached entries (log scale)"
+                xScale="log"
+                yFormat={(v) => `${v.toFixed(2)} ms`}
+                yLabel="p95 ms"
+              />
+            </ChartCard>
+          </div>
+
+          <div className={styles.span12}>
+            <ChartCard
+              badge="Measured (public data)"
+              csv={{
+                filename: "onnx-int8-latency.csv",
+                headers: ["Backend", "Mode", "Latency ms"],
+                rows: view.onnxLatencyGroups.flatMap((g) =>
+                  g.items.map((it) => [g.group, it.label, it.value.toFixed(3)]),
+                ),
+              }}
+              empty={view.onnxLatencyGroups.length === 0}
+              error={benchmarks.error}
+              footnote="eval/onnx_quant_results.json · all-MiniLM-L6-v2 on 207 held-out cache pairs (single mean ms and batch-64 ms/q)."
+              howToRead="Single-query mean and 64-query batch per-item latency (ms) across PyTorch CPU, ONNX FP32, and dynamic INT8 ONNX against the <= 1 pp held-out F1 gate."
+              loading={isLoading}
+              n={view.onnxN}
+              onRetry={() => void benchmarks.refetch()}
+              tabId="system"
+              takeaway={view.onnxTakeaway}
+              title="ONNX FP32 vs INT8 latency & held-out F1"
+              updatedAt={view.measuredMeta.updatedAt}
+            >
+              <WhiskerBarChart
+                ariaLabel="PyTorch CPU vs ONNX FP32 vs ONNX INT8 latency comparison"
+                groups={view.onnxLatencyGroups}
+                yUnit="ms"
+              />
+            </ChartCard>
+          </div>
+        </div>
+      </DeferredBelowFold>
+
+      <DeferredBelowFold frames={3}>
         <section aria-labelledby="sim-section-heading" className={styles.tabPanel}>
           <div className={styles.sectionDivider}>
             <div>
@@ -284,7 +384,7 @@ export function SystemThroughputTab() {
         </section>
       </DeferredBelowFold>
 
-      <DeferredBelowFold frames={4}>
+      <DeferredBelowFold frames={5}>
         <div className={styles.bentoGrid}>
           <div className={styles.span6}>
             <ChartCard

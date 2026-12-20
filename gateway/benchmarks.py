@@ -29,6 +29,9 @@ BENCHMARK_SPECS: tuple[BenchmarkSpec, ...] = (
     BenchmarkSpec("load_c8", "eval/load_c8.json", False, "live_hardware"),
     BenchmarkSpec("load_c64", "eval/load_c64.json", False, "live_hardware"),
     BenchmarkSpec("router_training", "models/training.json", True, "simulated"),
+    BenchmarkSpec("scale_benchmarks", "eval/scale_results.json", False, "live_hardware"),
+    BenchmarkSpec("cache_ann", "eval/cache_ann_results.json", False, "live_hardware"),
+    BenchmarkSpec("onnx_quant", "eval/onnx_quant_results.json", False, "public_data"),
 )
 
 _CACHE_LOCK = threading.Lock()
@@ -61,6 +64,11 @@ def _trim_source_data(key: str, data: Any) -> Any:
     if key == "public_router" and isinstance(data.get("threshold_sweeps"), dict):
         sweeps = {m: _stride(pts, 25) if isinstance(pts, list) else pts for m, pts in data["threshold_sweeps"].items()}
         return {**data, "threshold_sweeps": sweeps}
+    if key == "cache_ann":
+        rows = data.get("results")
+        if isinstance(rows, list):
+            slim_rows = [{k: v for k, v in r.items() if k != "candidates"} if isinstance(r, dict) else r for r in rows]
+            return {**data, "results": slim_rows}
     return data
 
 
@@ -83,6 +91,19 @@ def _extract_sample_n(key: str, data: Any) -> int | None:
         pool = modes.get("pool") if isinstance(modes, dict) else None
         c64 = pool.get("64") if isinstance(pool, dict) else None
         return c64.get("requests") if isinstance(c64, dict) else None
+    if key == "scale_benchmarks":
+        runs = data.get("runs")
+        if isinstance(runs, list) and runs:
+            return sum(int(r.get("requests") or 0) for r in runs if isinstance(r, dict))
+        return None
+    if key == "cache_ann":
+        rows = data.get("results")
+        if isinstance(rows, list) and rows:
+            return max(int(r.get("n_entries") or 0) for r in rows if isinstance(r, dict))
+        return None
+    if key == "onnx_quant":
+        splits = data.get("splits")
+        return splits.get("test") if isinstance(splits, dict) else None
     return None
 
 
@@ -149,7 +170,7 @@ def load_benchmarks(root: Path, *, max_bytes: int = MAX_BENCHMARK_BYTES) -> dict
     """Return mtime-cached evaluation & hardware benchmark payloads under a strict byte ceiling."""
     sources: dict[str, dict[str, Any]] = {spec.key: dict(_read_spec(root, spec)) for spec in BENCHMARK_SPECS}
     machine_specs: dict[str, Any] | None = None
-    for k in ("http_batching", "load_c64", "load_c8", "load_c1"):
+    for k in ("scale_benchmarks", "http_batching", "load_c64", "load_c8", "load_c1"):
         data = sources.get(k, {}).get("data")
         if isinstance(data, dict) and isinstance(data.get("machine_specs"), dict):
             machine_specs = data["machine_specs"]
