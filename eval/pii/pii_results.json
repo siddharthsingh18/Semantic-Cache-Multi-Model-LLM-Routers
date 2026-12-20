@@ -1,0 +1,256 @@
+{
+  "selected_entropy_threshold_on_tune_val": 3.3,
+  "tune_val_n": 184,
+  "test_regex_plus_entropy_only": {
+    "n": 276,
+    "tp": 133,
+    "fp": 0,
+    "tn": 141,
+    "fn": 2,
+    "precision": 1.0,
+    "precision_ci95": [
+      0.9719,
+      1.0
+    ],
+    "recall": 0.9852,
+    "recall_ci95": [
+      0.9476,
+      0.9959
+    ],
+    "f1": 0.9925,
+    "latency_p50_ms": 0.015,
+    "latency_p95_ms": 0.025,
+    "timed_out_count": 0,
+    "per_entity_recall": {
+      "EMAIL_ADDRESS": {
+        "tp": 16,
+        "fn": 0,
+        "total": 16,
+        "recall": 1.0,
+        "recall_ci95": [
+          0.8064,
+          1.0
+        ]
+      },
+      "PHONE_NUMBER": {
+        "tp": 16,
+        "fn": 0,
+        "total": 16,
+        "recall": 1.0,
+        "recall_ci95": [
+          0.8064,
+          1.0
+        ]
+      },
+      "PERSON": {
+        "tp": 16,
+        "fn": 1,
+        "total": 17,
+        "recall": 0.9412,
+        "recall_ci95": [
+          0.7302,
+          0.9895
+        ]
+      },
+      "LOCATION": {
+        "tp": 16,
+        "fn": 1,
+        "total": 17,
+        "recall": 0.9412,
+        "recall_ci95": [
+          0.7302,
+          0.9895
+        ]
+      },
+      "GOV_ID": {
+        "tp": 17,
+        "fn": 0,
+        "total": 17,
+        "recall": 1.0,
+        "recall_ci95": [
+          0.8157,
+          1.0
+        ]
+      },
+      "DATE_OF_BIRTH": {
+        "tp": 17,
+        "fn": 0,
+        "total": 17,
+        "recall": 1.0,
+        "recall_ci95": [
+          0.8157,
+          1.0
+        ]
+      },
+      "CREDIT_CARD": {
+        "tp": 16,
+        "fn": 0,
+        "total": 16,
+        "recall": 1.0,
+        "recall_ci95": [
+          0.8064,
+          1.0
+        ]
+      },
+      "CUSTOM_SECRET": {
+        "tp": 19,
+        "fn": 0,
+        "total": 19,
+        "recall": 1.0,
+        "recall_ci95": [
+          0.8318,
+          1.0
+        ]
+      }
+    },
+    "neg_false_positives_by_cat": {},
+    "sample_misses": [
+      {
+        "id": "pii:0008",
+        "category": "PERSON",
+        "origin": "hand_written",
+        "text": "Please ask Jordan Gallagher whether the compliance sign-off finished."
+      },
+      {
+        "id": "pii:0012",
+        "category": "LOCATION",
+        "origin": "hand_written",
+        "text": "Billing address on file: 221B Baker Street, Flat 2, London NW1 6XE."
+      }
+    ],
+    "sample_false_positives": []
+  },
+  "test_with_presidio_20ms_budget": {
+    "n": 276,
+    "tp": 134,
+    "fp": 2,
+    "tn": 139,
+    "fn": 1,
+    "precision": 0.9853,
+    "precision_ci95": [
+      0.948,
+      0.996
+    ],
+    "recall": 0.9926,
+    "recall_ci95": [
+      0.9592,
+      0.9987
+    ],
+    "f1": 0.9889,
+    "latency_p50_ms": 1.451,
+    "latency_p95_ms": 1.684,
+    "timed_out_count": 0,
+    "per_entity_recall": {
+      "EMAIL_ADDRESS": {
+        "tp": 16,
+        "fn": 0,
+        "total": 16,
+        "recall": 1.0,
+        "recall_ci95": [
+          0.8064,
+          1.0
+        ]
+      },
+      "PHONE_NUMBER": {
+        "tp": 16,
+        "fn": 0,
+        "total": 16,
+        "recall": 1.0,
+        "recall_ci95": [
+          0.8064,
+          1.0
+        ]
+      },
+      "PERSON": {
+        "tp": 17,
+        "fn": 0,
+        "total": 17,
+        "recall": 1.0,
+        "recall_ci95": [
+          0.8157,
+          1.0
+        ]
+      },
+      "LOCATION": {
+        "tp": 16,
+        "fn": 1,
+        "total": 17,
+        "recall": 0.9412,
+        "recall_ci95": [
+          0.7302,
+          0.9895
+        ]
+      },
+      "GOV_ID": {
+        "tp": 17,
+        "fn": 0,
+        "total": 17,
+        "recall": 1.0,
+        "recall_ci95": [
+          0.8157,
+          1.0
+        ]
+      },
+      "DATE_OF_BIRTH": {
+        "tp": 17,
+        "fn": 0,
+        "total": 17,
+        "recall": 1.0,
+        "recall_ci95": [
+          0.8157,
+          1.0
+        ]
+      },
+      "CREDIT_CARD": {
+        "tp": 16,
+        "fn": 0,
+        "total": 16,
+        "recall": 1.0,
+        "recall_ci95": [
+          0.8064,
+          1.0
+        ]
+      },
+      "CUSTOM_SECRET": {
+        "tp": 19,
+        "fn": 0,
+        "total": 19,
+        "recall": 1.0,
+        "recall_ci95": [
+          0.8318,
+          1.0
+        ]
+      }
+    },
+    "neg_false_positives_by_cat": {
+      "CLEAN_CODE": 1,
+      "CLEAN_QA": 1
+    },
+    "sample_misses": [
+      {
+        "id": "pii:0012",
+        "category": "LOCATION",
+        "origin": "hand_written",
+        "text": "Billing address on file: 221B Baker Street, Flat 2, London NW1 6XE."
+      }
+    ],
+    "sample_false_positives": [
+      {
+        "id": "pii:0045",
+        "category": "CLEAN_QA",
+        "pred_entities": [
+          "PERSON"
+        ],
+        "text": "What is the boiling point of nitrogen in Kelvin vs Celsius?"
+      },
+      {
+        "id": "pii:0041",
+        "category": "CLEAN_CODE",
+        "pred_entities": [
+          "PERSON"
+        ],
+        "text": "Release v2.18.4-rc3 published on 2026-12-19 passed all 105 frontend checks."
+      }
+    ]
+  }
+}

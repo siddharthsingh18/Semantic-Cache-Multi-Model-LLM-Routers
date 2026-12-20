@@ -91,14 +91,16 @@ _ADDRESS_RE = re.compile(
 # Explicit person name phrases as zero-dependency fallback when Presidio is unavailable or timed out
 _PERSON_CTX_RE = re.compile(
     r"(?i)\b(?:my\s+name\s+is|customer\s+name|applicant\s+name|patient\s+name|full\s+name|"
-    r"contact\s+person|signed\s+by|transfer(?:\s+ticket)?\s+ownership\s+to|assign(?:ed)?\s+to|hello\s+from)"
+    r"contact\s+person|signed\s+by|transfer(?:\s+ticket)?\s+ownership\s+to|assign(?:ed)?\s+to|hello\s+from|"
+    r"account\s+holder|patient|subscriber|requester|applicant|recipient|beneficiary|employee|doctor)"
     r"\s*[:=-]?\s*\b([A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20}){1,2})\b"
 )
 
 _TOKEN_SCAN_RE = re.compile(r"\S+")
 _URL_SCHEME_RE = re.compile(r"^(?:https?|wss?|ftp|s3|gs|postgresql|postgres|mysql|sqlite|redis|file)://", re.IGNORECASE)
+_PATH_QUERY_RE = re.compile(r"^/[A-Za-z0-9_./-]+(?:\?[A-Za-z0-9_=&.%+-]+)?$")
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
-_PURE_HEX_RE = re.compile(r"^[0-9a-f]{16,}$", re.IGNORECASE)
+_PURE_HEX_RE = re.compile(r"^[0-9a-f]{10,}$", re.IGNORECASE)
 _HASH_PREFIX_RE = re.compile(r"^(?:sha1|sha256|sha384|sha512|md5|blake2b|git)[:=]", re.IGNORECASE)
 _HOST_LIKE_RE = re.compile(r"^[a-z0-9.-]+\.[a-z]{2,10}(?:/[^\s]*)?$", re.IGNORECASE)
 
@@ -116,16 +118,9 @@ _REDACTION_TAGS = {
 _PRESIDIO_ENTITY_MAP = {
     "PERSON": "PERSON",
     "LOCATION": "LOCATION",
-    "EMAIL_ADDRESS": "EMAIL_ADDRESS",
-    "PHONE_NUMBER": "PHONE_NUMBER",
-    "CREDIT_CARD": "CREDIT_CARD",
     "US_SSN": "GOV_ID",
     "US_PASSPORT": "GOV_ID",
     "US_ITIN": "GOV_ID",
-    "IN_AADHAAR": "GOV_ID",
-    "IN_PAN": "GOV_ID",
-    "UK_NHS": "GOV_ID",
-    "IBAN_CODE": "GOV_ID",
 }
 
 _PRESIDIO_ENTITIES = tuple(_PRESIDIO_ENTITY_MAP.keys())
@@ -143,6 +138,13 @@ _PRESIDIO_ALLOW_LIST = [
     "Postgres",
     "PostgreSQL",
     "SQLite",
+    "React",
+    "TypeScript",
+    "JavaScript",
+    "Vite",
+    "Vitest",
+    "Playwright",
+    "Gunicorn",
     "PyTorch",
     "HuggingFace",
     "OpenAI",
@@ -154,6 +156,8 @@ _PRESIDIO_ALLOW_LIST = [
     "HIPAA",
     "GDPR",
     "SOC",
+    "MMLU",
+    "GSM8K",
     "EU",
     "US",
     "HTTP",
@@ -161,6 +165,11 @@ _PRESIDIO_ALLOW_LIST = [
     "JSON",
     "CSV",
     "NDJSON",
+    "SSE",
+    "SPA",
+    "API",
+    "CLI",
+    "SDK",
 ]
 
 _ENTITY_PRIORITY = {
@@ -257,9 +266,26 @@ def _get_presidio_analyzer() -> Any:
         if _PRESIDIO_LOAD_FAILED:
             return None
         try:
-            from presidio_analyzer import AnalyzerEngine
+            import importlib.util
 
-            _PRESIDIO_ANALYZER = AnalyzerEngine()
+            if importlib.util.find_spec("en_core_web_sm") is None:
+                _PRESIDIO_LOAD_FAILED = True
+                return None
+
+            from presidio_analyzer import AnalyzerEngine
+            from presidio_analyzer.nlp_engine import NlpEngineProvider
+
+            nlp_provider = NlpEngineProvider(
+                nlp_configuration={
+                    "nlp_engine_name": "spacy",
+                    "models": [{"lang_code": "en", "model_name": "en_core_web_sm"}],
+                }
+            )
+            nlp_engine = nlp_provider.create_engine()
+            _PRESIDIO_ANALYZER = AnalyzerEngine(
+                nlp_engine=nlp_engine,
+                supported_languages=["en"],
+            )
             return _PRESIDIO_ANALYZER
         except Exception:
             _PRESIDIO_LOAD_FAILED = True
@@ -294,6 +320,8 @@ def _is_benign_token(token: str, prefix_context: str) -> bool:
     if token.startswith("[REDACTED_") and token.endswith("]"):
         return True
     if _URL_SCHEME_RE.match(token) or _UUID_RE.match(token) or _HASH_PREFIX_RE.match(token):
+        return True
+    if _PATH_QUERY_RE.match(token) and not re.search(r"[0-9].*[A-Z]|[A-Z].*[0-9]", token):
         return True
     if _HOST_LIKE_RE.match(token) and "=" not in token:
         return True
@@ -410,9 +438,23 @@ def _run_presidio_sync(analyzer: Any, text: str, threshold: float) -> list[_Span
         mapped = _PRESIDIO_ENTITY_MAP.get(res.entity_type)
         if mapped is None:
             continue
-        snippet = text[res.start : res.end]
-        if snippet.startswith("[REDACTED_") and snippet.endswith("]"):
+        snippet = text[res.start : res.end].strip()
+        if not snippet or (snippet.startswith("[REDACTED_") and snippet.endswith("]")):
             continue
+        if mapped in ("PERSON", "LOCATION"):
+            # Guard spaCy NER against hex digests, CamelCase/snake_case symbols, and short acronyms (CI, QA, SSO, GB).
+            if _PURE_HEX_RE.match(snippet) or _UUID_RE.match(snippet):
+                continue
+            if snippet.isupper() and len(snippet) <= 5:
+                continue
+            if " " not in snippet and (
+                "_" in snippet
+                or "." in snippet
+                or "/" in snippet
+                or re.search(r"[a-z][A-Z]", snippet)
+                or any("0" <= c <= "9" for c in snippet)
+            ):
+                continue
         out.append(_Span(int(res.start), int(res.end), mapped))
     return out
 
