@@ -157,6 +157,25 @@ try {
     `Lighthouse median (${RUNS} runs) -> Performance: ${medPerf}, Accessibility: ${medA11y}, LCP: ${medLcp} ms, CLS: ${medCls}`,
   );
 
+  if (process.env.LIGHTHOUSE_SUMMARY_PATH) {
+    fs.mkdirSync(path.dirname(process.env.LIGHTHOUSE_SUMMARY_PATH), { recursive: true });
+    fs.writeFileSync(
+      process.env.LIGHTHOUSE_SUMMARY_PATH,
+      JSON.stringify(
+        {
+          runs: RUNS,
+          medianPerf: medPerf,
+          medianA11y: medA11y,
+          medianLcpMs: medLcp,
+          medianCls: medCls,
+          perRun: { perfs, a11ys, lcpsMs, clss },
+        },
+        null,
+        2,
+      ) + "\n",
+    );
+  }
+
   if (medPerf < MIN_PERFORMANCE || medA11y < MIN_ACCESSIBILITY || medLcp > MAX_MEDIAN_LCP_MS) {
     throw new Error(
       `Lighthouse budget failed (Perf ${medPerf} < ${MIN_PERFORMANCE}, A11y ${medA11y} < ${MIN_ACCESSIBILITY}, or LCP ${medLcp} ms > ${MAX_MEDIAN_LCP_MS} ms)`,

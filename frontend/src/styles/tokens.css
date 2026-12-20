@@ -457,13 +457,13 @@
   --color-accent-magenta: #6d28d9;
   --color-accent-magenta-soft: rgba(109, 40, 217, 0.09);
 
-  --color-tier-cache: #0f766e;
+  --color-tier-cache: #0b5d56;
   --color-tier-cache-soft: rgba(15, 118, 110, 0.12);
   --color-tier-small: #6d28d9;
   --color-tier-small-soft: rgba(109, 40, 217, 0.12);
   --color-tier-large: #524770;
   --color-tier-large-soft: rgba(82, 71, 112, 0.12);
-  --color-status-guard: #b45309;
+  --color-status-guard: #92400e;
   --color-status-guard-soft: rgba(180, 83, 9, 0.12);
   --color-status-danger: #be123c;
   --color-status-danger-soft: rgba(190, 18, 60, 0.12);

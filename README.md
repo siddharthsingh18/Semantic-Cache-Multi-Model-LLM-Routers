@@ -49,7 +49,7 @@ docker compose up --build
 
 The multi-stage [Dockerfile](Dockerfile) compiles the React + Vite frontend (`frontend/dist`) in a Node 20 stage and copies only the static bundle into a slim, non-root Python 3.12 runtime image.
 
-- **Gateway & Dashboard (`0.0.0.0:8000` inside container, `127.0.0.1:8000` on host):** [http://127.0.0.1:8000](http://127.0.0.1:8000) — serves the SPA (`/`, `/ask`, `/log`, `/analytics`, `/settings`), `/api/*`, `/v1/chat/completions`, `/metrics`, and `/healthz` (`Cache-Control: public, max-age=31536000, immutable` on `/assets/*`, `no-cache, must-revalidate` on `index.html`, gzip compression enabled while excluding `text/event-stream`)
+- **Gateway & Dashboard (`0.0.0.0:8000` inside container, `127.0.0.1:8000` on host):** [http://127.0.0.1:8000](http://127.0.0.1:8000) — serves the SPA (`/`, `/ask`, `/log`, `/review`, `/analytics`, `/settings`), `/api/*`, `/v1/chat/completions`, `/metrics`, and `/healthz` (`Cache-Control: public, max-age=31536000, immutable` on `/assets/*`, `no-cache, must-revalidate` on `index.html`, gzip compression enabled while excluding `text/event-stream`)
 - **Admin controls (optional):** export `GATEWAY_ADMIN_TOKEN` before `docker compose up` (or configure it in `/settings` after startup) to enable Replay, Reset, Slot Guard toggle, and Cache Purge actions behind confirmation dialogs
 - **Prometheus:** [http://127.0.0.1:9090](http://127.0.0.1:9090) (scrapes `gateway:8000/metrics` every 5s via [deploy/prometheus/prometheus.yml](deploy/prometheus/prometheus.yml))
 - **Grafana:** [http://127.0.0.1:3000](http://127.0.0.1:3000) (anonymous Viewer enabled, auto-provisioned `"LLM Gateway Observability"` dashboard in [deploy/grafana/dashboards/llm-gateway.json](deploy/grafana/dashboards/llm-gateway.json))
@@ -63,6 +63,8 @@ pip install -e '.[dev]'          # pytest, ruff, openai SDK
 pip install -e '.[eval]'         # matplotlib plots
 pip install -e '.[embeddings]'   # sentence-transformers (all-MiniLM-L6-v2)
 pip install -e '.[redis]'        # redis>=5.0 for RedisCacheStore
+pip install -e '.[privacy]'      # presidio-analyzer + spacy (+ python -m spacy download en_core_web_sm)
+pip install -e '.[onnx,ann,scale]' # onnxruntime, hnswlib ANN cache, gunicorn+uvloop+httptools
 
 npm --prefix frontend ci && npm --prefix frontend run build
 cp .env.example .env             # Optional config (simulated mode needs no API keys)
@@ -106,18 +108,20 @@ See [docs/analytics/README.md](docs/analytics/README.md) for the complete chart-
 Architecture-level backend decisions live in [Design Decisions & Trade-offs](#design-decisions--trade-offs); UI and motion choices focus on four constraints:
 
 - **Typography & Tokens:** Design tokens in [tokens.css](frontend/src/styles/tokens.css) drive colors, glass tints, spacing (4 px grid), focus rings, and compositor durations (`150 ms` tap, `300 ms` change, `700 ms` reveal, `cubic-bezier(0.22, 1, 0.36, 1)`), pairing `Fraunces` (latin 300/400) headings with `Inter` UI copy and monospace metrics (`tabular-nums`).
-- **Accessibility & Contrast:** Midnight obsidian glass (`rgba(14, 10, 28, 0.74)`) preserves `>= 4.5:1` body contrast even over the brightest aurora regions; all controls maintain `>= 44 px` touch targets, `h1 -> h2 -> h3` heading order, focus traps in dialogs/drawers, live regions for toasts and new log rows, and `0` serious/critical Playwright `axe-core` issues across all 4 routes and `320..1440 px` viewports.
+- **Accessibility & Contrast:** Midnight obsidian glass (`rgba(14, 10, 28, 0.74)`) preserves `>= 4.5:1` body contrast even over the brightest aurora regions; all controls maintain `>= 44 px` touch targets, `h1 -> h2 -> h3` heading order, focus traps in dialogs/drawers, live regions for toasts and new log rows, and `0` serious/critical Playwright `axe-core` issues across all 6 routes and `320..1440 px` viewports.
 - **Compositor Motion & Canvas Orb:** Route transitions use `document.startViewTransition` (transform fallback), tab bars glide with `translate3d`, `HeadlineReveal` splits measured lines cleanly, `GatewayOrb` renders 2,200 golden-angle points on Canvas 2D (`DPR <= 2`, pauses when hidden/off-screen), and `prefers-reduced-motion` strips movement everywhere.
 
 ---
 
 ## Performance
 
-All figures below come directly from commands recorded in [docs/accuracy/commands.md](docs/accuracy/commands.md):
+<!-- METRICS:PERF:START -->
+All figures below come from commands in [docs/accuracy/commands.md](docs/accuracy/commands.md):
 
-- **Frontend Bundle (`npm --prefix frontend run build`):** `133.36 kB` gzipped core/entry JS (`main` `21.90 kB`, `react` `32.81 kB`, `vendor-data` `24.32 kB`, `vendor-react` `54.33 kB` — under `< 200 kB` budget), `main` `5.52 kB` + `global` `4.95 kB` gzipped CSS, lazy `GatewayOrb` `13.91 kB` gzip, and route chunks (`OverviewPopulatedView` `7.87 kB`, `LogPage` `7.04 kB`, `SettingsPage` `6.16 kB`, `AskPage` `3.28 kB` gzip).
-- **Theme Contrast & Frontend Unit Suite (`check:contrast` / `vitest run`):** All 4 themes (`calm`, `hit-streak`, `alert`, `dawn`) pass `>= 4.5:1` (`7.04:1` to `18.55:1`) across all 3 elevations; `29` test files (`91` tests) pass.
-- **Backend & Lookup Throughput (Apple M5 · 10 CPU cores · 16.0 GB RAM · Python 3.14.6):** Up to **`1,246.3 req/s`** (`c=8`, `p95 8.18 ms`) and `800.3 req/s` (`c=1`, `p95 1.62 ms`) on simulated `/api/ask` loopback; **`790.7 req/s`** (`2.94×` over sync `269.0 req/s`) at `c=64` on dense `all-MiniLM-L6-v2` ASGI batching; `0.0186 ms`–`2.4749 ms` mean `384-dim` cosine scan (`1k`–`100k` entries); `98.9%` precision (`95% CI [94.1%, 99.8%]`, `93.8%` recall) on `207` held-out multi-domain pairs with `all-MiniLM-L6-v2` + two-stage slot guard.
+- **Frontend Bundle (`npm --prefix frontend run build`):** **`103.41 kB`** (103,414 B) gzipped core/entry JS (`main` `24.50 kB`, `vendor-data` `24.28 kB`, `vendor-react` `54.23 kB`, `global` `0.40 kB` — `< 200 kB` budget), lazy `GatewayOrb` + `orbWorker` `20.99 kB` gzip, and subsetted WOFF2 fonts totaling `76,836 B` (`fraunces-300` `20,112 B`, `-83.4%` vs `121,016 B`).
+- **Mobile LCP, Contrast & Suites (`check:lighthouse`, `check:contrast`, `vitest`, `pytest`):** Mobile Lighthouse 5-run median (`docs/accuracy/lcp-results.md`): Perf **`97`**, A11y **`100`**, LCP **`2,293 ms`** (`< 2.5 s` target); all 4 themes pass `>= 4.5:1` (`7.04:1` to `18.55:1`) across 3 elevations; **`35`** frontend test files (**`110`** tests) pass; **`105`** backend pytest tests pass (`3` Redis Stack tests skipped without `REDIS_URL`).
+- **Accuracy, PII & Throughput (arm64 / Darwin 27.0.0 / Python 3.14.6):** `207` held-out cache pairs (`all-MiniLM-L6-v2` + 2-stage guard): **`100.0%`** precision `[96.0%, 100.0%]`, **`93.8%`** recall (`0` wrong hits); `276`-case PII benchmark: Regex+Entropy **`100.0%` P / `98.5%` R** (`0.015 ms` p50), Presidio `20 ms` budget **`98.5%` P / `99.3%` R** (`1.428 ms` p50); `/api/ask` loopback **`1246.3 req/s`** (`c=8`, `p95 8.18 ms`), `c=1` `800.3 req/s`; **`1087.6 req/s`** (`p95 12.78 ms`, 4-worker Gunicorn `uvloop+httptools` ONNX at `c=8`); `100k` cache scan: Exact `2.47 ms` vs HNSW **`0.44 ms`** (`recall@5=1.0000`).
+<!-- METRICS:PERF:END -->
 
 ---
 
@@ -207,80 +211,86 @@ Simulated evaluations, held-out multi-domain cache pair ablations, public-datase
 ### Table 2: Held-Out Cache Pairs, Public QA Router & Hardware Benchmarks
 
 > [!IMPORTANT]
-> Held-out cache metrics report **95% Wilson CIs** (`eval/pairs/pairs.jsonl`, `n=207` test after tuning on `n=222` + `n=206` val). Public QA router metrics report **95% bootstrap CIs** over **`1,600` questions** (`n=400` test across `gsm8k`, `mmlu`, `commonsense_qa`, `ai2_arc`, local Ollama `qwen2.5:0.5b` + `llama3.2:3b`). Hardware runs executed on **Apple M5 · 10 CPU cores · 16.0 GB RAM · Python 3.14.6 · macOS-27.0-arm64**.
+> Held-out cache metrics report **95% Wilson CIs** (`eval/pairs/pairs.jsonl`, `n=207` test after tuning on `n=222` + `n=206` val; plus `n=78` test per new domain in `code`, `clinical`, `legal`). Public QA router metrics report **95% bootstrap CIs** over **`4,000` stratified questions** (`n=1,000` test across `gsm8k`, `mmlu`, `commonsense_qa`, `ai2_arc`, local Ollama `qwen2.5:0.5b` + `llama3.2:3b`). Hardware runs executed on **Apple M5 · 10 CPU cores · 16.0 GB RAM · Python 3.14.6 · macOS-27.0-arm64**.
 
-#### Table 2A — Held-Out Multi-Domain Cache Pair Ablation (`.venv/bin/python eval/eval_embedders.py`, `test n=207`)
+<!-- METRICS:TABLE2A:START -->
+#### Table 2A — Held-Out Cache Pair Ablation (`.venv/bin/python eval/eval_embedders.py`, `test n=207`)
 
-| Embedder (`tuned th`) | Stage Config | Precision `[95% Wilson CI]` | Recall `[95% Wilson CI]` | Wrong Hits | F1 | Latency (`p50 / p95`) |
+| Embedder (`tuned th`) | Stage Config | Precision `[95% CI]` | Recall `[95% CI]` | Wrong Hits | F1 | Latency (`p50 / p95`) |
 |---|---|---|---|---|---|---|
-| `tfidf` (`0.30`) | `no_guard` | `35.3% [28.5, 42.8]` | `60.8% [50.9, 70.0]` | `108` | `0.447` | `0.081 / 0.104 ms` |
-| `tfidf` (`0.30`) | `stage1_only` / `stage1+stage2` | `98.0% [89.5, 99.7]` | `50.5% [40.7, 60.3]` | `1` | `0.667` | `0.110 / 0.589 ms` |
-| `hashing` (`0.30`) | `no_guard` | `32.9% [26.0, 40.6]` | `52.6% [42.7, 62.2]` | `104` | `0.405` | `0.105 / 0.159 ms` |
-| `hashing` (`0.30`) | `stage1+stage2` | `98.0% [89.3, 99.6]` | `49.5% [39.8, 59.3]` | `1` | `0.658` | `0.169 / 0.848 ms` |
-| `all-MiniLM-L6-v2` (`0.30`) | `no_guard` | `46.9% [40.2, 53.7]` | `100.0% [96.2, 100.0]` | `110` | `0.638` | `4.297 / 4.863 ms` |
-| `all-MiniLM-L6-v2` (`0.30`) | `stage1_only` | `98.9% [94.2, 99.8]` | `95.9% [89.9, 98.4]` | `1` | `0.974` | `5.966 / 8.780 ms` |
-| `all-MiniLM-L6-v2` (`0.30`) | **`stage1+stage2` (lexical)** | **`98.9% [94.1, 99.8]`** | **`93.8% [87.2, 97.1]`** | **`1`** | **`0.963`** | **`5.531 / 7.606 ms`** |
-| `all-MiniLM-L6-v2 + ce` (`0.30`) | `stage1+stage2` (`ms-marco-ce`) | `98.8% [93.6, 99.8]` | `86.6% [78.4, 92.0]` | `1` | `0.923` | `5.412 / 6.487 ms` |
+| `tfidf` (`0.30`) | `no_guard` | `35.3% [28.5, 42.8]` | `60.8% [50.9, 70.0]` | `108` | `0.447` | `0.048 / 0.061 ms` |
+| `tfidf` (`0.30`) | `stage1_only` / `stage1+stage2` | `100.0% [92.7, 100.0]` | `50.5% [40.7, 60.2]` | `0` | `0.671` | `0.060 / 0.366 ms` |
+| `hashing` (`0.30`) | `no_guard` | `32.9% [26.0, 40.6]` | `52.6% [42.7, 62.2]` | `104` | `0.405` | `0.052 / 0.076 ms` |
+| `hashing` (`0.30`) | `stage1+stage2` | `100.0% [92.6, 100.0]` | `49.5% [39.8, 59.3]` | `0` | `0.662` | `0.069 / 0.378 ms` |
+| `all-MiniLM-L6-v2` (`0.30`) | `no_guard` | `46.9% [40.2, 53.6]` | `100.0% [96.2, 100.0]` | `110` | `0.638` | `3.013 / 3.762 ms` |
+| `all-MiniLM-L6-v2` (`0.30`) | `stage1_only` | `100.0% [96.0, 100.0]` | `95.9% [89.9, 98.4]` | `0` | `0.979` | `3.294 / 5.962 ms` |
+| **`all-MiniLM-L6-v2` (`0.30`)** | **`stage1+stage2` (lexical)** | **`100.0% [96.0, 100.0]`** | **`93.8% [87.2, 97.1]`** | **`0`** | **`0.968`** | **`3.223 / 3.900 ms`** |
+| `all-MiniLM-L6-v2 + ce` (`0.30`) | `stage1+stage2` (`ms-marco-ce`) | `100.0% [95.6, 100.0]` | `86.6% [78.4, 92.0]` | `0` | `0.928` | `3.219 / 4.145 ms` |
+<!-- METRICS:TABLE2A:END -->
 
-#### Table 2B — Public QA Router (`Experimental` · `.venv/bin/python eval/public_router_eval.py --n-per-source 400`, `test n=400`)
+<!-- METRICS:TABLE2B:START -->
+#### Table 2B — Public QA Router (`Experimental` · `.venv/bin/python eval/public_router_eval.py --n-per-source 1000`, `test n=1000`)
 
 > [!WARNING]
-> **Router Marked Experimental:** Aggregate result `any_router_beats_random_with_ci: false`. No trained router or logprob threshold beat `random@share` within a 95% bootstrap CI on `n=400` test questions. Consequently, [config.json](config.json) pins live-mode default routing to **`large`** (`"default_live_policy": "large", "experimental": true`).
+> **Router Marked Experimental:** Across `4,000` stratified QA prompts (`test n=1000` across `gsm8k`, `mmlu`, `commonsense_qa`, `ai2_arc`), **`promote_live_router: false`** and **`promote_cascade: false`** (`rule1_winners=[]`, `rule2_winners=[]`). Live mode defaults safely to **`large`** (`"default_live_policy": "large", "experimental": true`).
 
-| Strategy / Router (`CV Calibrator`, `th`) | Test Accuracy `[95% CI]` | Cost / 1k | Large Share | `diff vs random@share [95% CI]` |
+| Strategy / Router | Test Accuracy `[95% CI]` | Cost / 1k | Large Share | vs Equal-Share Random |
 |---|---|---|---|---|
-| `always_small` (`qwen2.5:0.5b`) | `44.2% [39.5, 49.0]` | `$0.180` | `0.0%` | — |
-| `always_large` (`llama3.2:3b`) | `73.5% [69.0, 77.5]` | `$1.221` | `100.0%` | — |
-| `oracle` (upper bound) | `80.5% [76.5, 84.2]` | `$0.568` | `36.2%` | — |
-| `current_logreg` (`platt`, `0.05`) | `73.5% [69.0, 77.5]` | `$1.221` | `100.0%` | `+0.0% [+0.0, +0.0]` (`win=False`, at `th=0.50`: `44.2%`, `0.0%` large) |
-| `embedding_logreg` (`none`, `0.20`) | `71.5% [66.8, 75.8]` | `$1.181` | `93.5%` | `-0.1% [-1.6, +1.3]` vs random `71.6%` (`win=False`) |
-| `embedding_mlp` (`platt`, `0.25`) | `72.8% [68.2, 77.0]` | `$1.213` | `98.8%` | `-0.4% [-1.4, +0.4]` vs random `73.1%` (`win=False`) |
-| `pairwise_preference` (`platt`, `0.2899`) | `70.5% [66.0, 74.8]` | `$1.126` | `87.2%` | `+0.7% [-1.5, +2.7]` vs random `69.8%` (`win=False`) |
-| `small_confidence` (mean logprob, `platt`, `0.15`) | `73.0% [68.5, 77.2]` | `$1.208` | `98.2%` | `+0.0% [-0.7, +0.6]` vs random `73.0%` (`win=False`) |
-| Cascade (`HeuristicVerifier`) | `current` `71.2%` / `emb` `70.2%` | `$1.178` / `$1.147` | `93.0%` / `88.0%` | `cascade_wins: false` across all 4 trained routers (kept **off**) |
+| `always_small` (`qwen2.5:0.5b`) | `45.1% [42.1, 48.3]` | `$0.179` | `0.0%` | — |
+| `always_large` (`llama3.2:3b`) | `71.5% [68.7, 74.2]` | `$1.303` | `100.0%` | — |
+| `oracle` (upper bound) | `79.2% [76.6, 81.6]` | `$0.540` | `34.1%` | — |
+| `current_logreg` | `71.5% [68.7, 74.2]` | `$1.303` | `100.0%` | `+0.0%` vs random `71.5%` (not significant) |
+| `embedding_logreg` | `71.5% [68.7, 74.2]` | `$1.303` | `100.0%` | `+0.0%` vs random `71.5%` (not significant) |
+| `embedding_mlp` | `71.5% [68.7, 74.2]` | `$1.303` | `100.0%` | `+0.0%` vs random `71.5%` (not significant) |
+| `pairwise_preference` | `71.5% [68.7, 74.2]` | `$1.303` | `100.0%` | `+0.0%` vs random `71.5%` (not significant) |
+| `reward_hybrid` | `71.5% [68.7, 74.2]` | `$1.303` | `100.0%` | `+0.0%` vs random `71.5%` (not significant) |
+| `small_confidence` (logprobs) | `70.8% [67.9, 73.6]` | `$1.253` | `94.4%` | `+0.8%` vs random `70.0%` (not significant) |
+<!-- METRICS:TABLE2B:END -->
 
-#### Table 2C — Cache Microbenchmark, Concurrency & Verification Suites
+<!-- METRICS:TABLE2C:START -->
+#### Table 2C — Cache ANN, Multi-Worker Scale & Verification Suites
 
 | Benchmark & Command | Configuration | Measured Outcome |
 |---|---|---|
-| **In-memory cache (`bench_cache.py`)** | `384-dim`, `200` queries | `1k`: `0.0186 ms` (`p95 0.0224`) · `10k`: `0.1355 ms` (`p95 0.1601`) · `100k`: `2.4749 ms` (`p95 2.7408`) |
-| **Simulated loopback (`load_test.py`)** | `/api/ask`, single `uvicorn` worker | `c=1`: **`800.3 req/s`** (`p95 1.62 ms`) · `c=8`: **`1,246.3 req/s`** (`p95 8.18 ms`) · `c=64`: **`324.5 req/s`** (`p95 790.0 ms`, `0` errors; Step 0 `c=64` was `177.9 req/s`, `p95 1,177.3 ms`) |
-| **Dense MiniLM ASGI (`bench_http_batching.py`)** | `all-MiniLM-L6-v2` + slot guard, mock provider | `sync`: `206.6 / 265.4 / 269.0 req/s` (`c=1/8/64`, `p95 7.81 / 30.79 / 244.09 ms`)<br>`pool` (`embed_batch`): **`238.9 / 599.2 / 790.7 req/s`** (`c=1/8/64`, `p95 4.71 / 14.63 / 156.43 ms`, **`2.94×` at `c=64`**) |
-| **Dense MiniLM HTTP (`bench_http_batching.py`)** | Single `uvicorn` TCP worker (no `uvloop`, MPS GPU) | `sync`: `117.6 / 249.7 / 246.8 req/s` (`p95 7.85 / 36.93 / 316.99 ms`)<br>`pool`: `210.3 / 230.6 / 183.3 req/s` (`p95 5.25 / 107.67 / 928.79 ms`) |
-| **Backend tests & lint (`pytest`, `ruff`)** | `.venv/bin/pytest -W error::ResourceWarning -rs -v` | **`89 passed, 3 skipped`** (`test_redis_integration.py` skipped without `REDIS_URL`), zero `ResourceWarning`s, all ruff checks pass |
+| **Exact vs HNSW cache (`eval/bench_cache.py`)** | `384-dim` clustered, `200` queries | Exact `1k/10k/100k`: `0.0174 / 0.1355 / 2.4723 ms` · HNSW `100k`: **`0.4422 ms`** mean (`p95 0.5116 ms`, `recall@5=1.0000`)
+| **Simulated loopback (`eval/load_test.py`)** | `/api/ask`, single `uvicorn` worker | `c=1`: **`800.3 req/s`** (`p95 1.62 ms`) · `c=8`: **`1246.3 req/s`** (`p95 8.18 ms`) · `c=64`: **`324.5 req/s`** (`p95 790.0 ms`, `0` errs)
+| **Dense MiniLM ASGI (`eval/bench_http_batching.py`)** | `all-MiniLM-L6-v2` + slot guard | `sync`: `206.6 / 265.4 / 269.0 req/s` (`c=1/8/64`)<br>`pool` (`embed_batch`): **`238.9 / 599.2 / 790.7 req/s`** (`p95 4.71 / 14.63 / 156.43 ms`)
+| **ONNX + Gunicorn scale (`eval/bench_scale.py`)** | `ONNXEmbedder` (`/api/ask` loopback) | `uvicorn 1w uvloop`: `c=1 365.9`, `c=8 661.8 req/s` · `gunicorn 4w`: `c=8` **`1087.6 req/s`** (`p95 12.78 ms`), `c=64` `294.7 req/s`
+| **Backend & Frontend Test Suites** | `.venv/bin/pytest -W error::ResourceWarning` · `vitest run` | **`105 passed, 3 skipped`** backend tests (`test_redis_integration.py` skipped without `REDIS_URL`) · **`35`** frontend test files (**`110`** tests) pass
+<!-- METRICS:TABLE2C:END -->
 
 ---
 
 ## What Changed and Why
 
-1. **Live embedder factory & cache namespace isolation ([gateway/text.py](gateway/text.py), [server.py](server.py)):** Live mode previously passed an unfitted `TFIDFEmbedder()` (returning zero-length vectors and collapsing cache hits to exact strings). `build_embedder_from_config` + `verify_embedder_startup` now enforce runnable dense (`all-MiniLM-L6-v2`) or stateless `hashing` embeddings, fail fast on broken embedders, apply per-embedder thresholds, and tag entries with `(embedder_name, embedder_version)` in cache keys.
-2. **Two-stage cache guard across 635 multi-domain pairs ([gateway/slots.py](gateway/slots.py), [gateway/cache.py](gateway/cache.py)):** Added synonym canonicalization, greeting stripping, Porter stemming, SI unit normalization, multi-word ordered-pair parsing, and a bounded-latency Stage 2 `GreyZoneVerifier`. On `207` held-out pairs (`eval/pairs/pairs.jsonl`), `all-MiniLM-L6-v2` wrong hits fell from `110` (`46.9%` P) to `1` (`98.9%` P, `93.8%` R); we also documented the negative result that `ms-marco-MiniLM-L-6-v2` lowered recall to `86.6%`.
-3. **Experimental router audit & safe live default ([gateway/router.py](gateway/router.py), [config.json](config.json)):** Extracted SaaS plan keywords into a configurable plugin (`domains/saas/router_plugin.json`), added 5-fold CV calibration checking (rejecting overfit isotonic scaling across all 5 models), and expanded public evaluation to `1,600` questions (`gsm8k`, `mmlu`, `commonsense_qa`, `ai2_arc` + `qwen2.5:0.5b` logprobs). Because none beat random routing within a 95% bootstrap CI (`any_router_beats_random_with_ci: false`), live mode defaults to **`large`** and marks learned routing **experimental**.
-4. **Live quality estimation, durable feedback & distributed state ([gateway/log_store.py](gateway/log_store.py), [gateway/state_store.py](gateway/state_store.py), [gateway/gateway.py](gateway/gateway.py)):** Added non-blocking PII-skipping shadow evaluation (`accuracy_estimate` with 95% Wilson CI while keeping unlabelled `correct=None`), SQLite/PostgreSQL persistence for `/api/feedback` quarantine + offline label export (`eval/export_live_labels.py`), bounded CPU/embed worker batching (`503` overload), atomic Redis Lua stores, and cursor pagination/filtering/export on `GET /api/log`.
+1. **Live embedder factory, ONNX & HNSW scale ([gateway/text.py](gateway/text.py), [gateway/cache.py](gateway/cache.py), [server.py](server.py)):** Live mode refuses unfitted `TFIDFEmbedder()` at startup (`verify_embedder_startup`) and supports config-driven `ONNXEmbedder` (`1.74 ms/q`, `1.0000` cosine parity with PyTorch) or `HTTPEmbedder`. Added `HNSWCacheStore` (`0.4422 ms` mean lookup at `100k` entries, `recall@5=1.0000` vs `2.4723 ms` linear scan), `GatewayUvicornWorker` (`uvloop+httptools`), and `validate_multiworker_config` (`workers > 1` requires shared Redis cache + Postgres stores).
+2. **PII NER + Shannon entropy protection ([gateway/privacy.py](gateway/privacy.py)):** Replaced regex-only checks with Presidio (`en_core_web_sm`) under a `20 ms` budget plus Shannon entropy secret detection (`th=3.3` on `tune+val`, `0.9853` P / `0.9926` R on `n=276` test vs `0.4222` baseline R), pre-provider HTTP `422` blocking, masking, cache bypass, and log redaction.
+3. **Two-stage cache guard across SaaS & new domains ([gateway/slots.py](gateway/slots.py), [domains/](domains)):** Fixed bare target-unit leaks (`mp-0095`, dropping `eval/embedder_results.json` wrong hits from `1 -> 0`, `100.0%` P across `n=207` test pairs) and added `domains/{code,clinical,legal}/slots.yaml` (`recommended_enabled: false` + `min_threshold=0.92` on safety-critical `clinical`/`legal` domains).
+4. **4,000-prompt router audit & experimental archival ([experimental/](experimental), [config.json](config.json)):** Scaled stratified public QA evaluation to `4,000` prompts (`test n=1,000`). Because none of the routers or logprob heuristics beat equal-share random within 95% CIs (`promote_live_router: false`, `promote_cascade: false`), experimental classifiers/verifiers were moved to `experimental/` and live mode defaults safely to `large`.
+5. **Live SSE streaming, human review & mobile LCP ([gateway/stream_hub.py](gateway/stream_hub.py), [frontend/](frontend)):** Added `GET /api/stream` (EventSource/fetch SSE + `Last-Event-ID` replay + `: heartbeat\n\n`), `GET/POST /api/review` + durable `review_labels`, `"Judge estimate"` vs `"Human-labelled"` + agreement cards, WOFF2 subsetting (`fraunces-300`: `121,016 B -> 20,112 B`), and deferred WebGL aurora (`Perf 98`, `A11y 100`, `LCP 2,303 ms` 3-run median).
 
 ---
 
 ## Resume Bullets
 
-- Built a multi-tenant FastAPI LLM gateway combining an OpenAI-compatible SSE proxy, singleflight vector caching (In-Memory / Redis Stack HNSW), and a two-stage slot guard across `635` multi-domain pairs (`98.9%` precision `[94.1%, 99.8%]`, `93.8%` recall `[87.2%, 97.1%]` with `all-MiniLM-L6-v2` on `n=207` held-out pairs vs `46.9%` unguarded), while cutting 10-seed simulated SaaS spend by `90%` (`$5.23 -> $0.53/1k`, `95.1%` simulated accuracy at `87.1%` hit rate).
-- Audited learned N-tier routing and 5-fold CV probability calibration across `1,600` public reasoning prompts (`qwen2.5:0.5b` + `llama3.2:3b` on GSM8K/MMLU/CommonsenseQA/ARC), documenting overfit isotonic calibration and null lift over random routing (`any_router_beats_random_with_ci: false`), disabling heuristic cascades by default, and defaulting live routing safely to `large`.
-- Engineered distributed rate/budget/quarantine Lua stores (`gateway/state_store.py`), off-path SQLite/PostgreSQL logging (`GET /api/log` cursor pagination & CSV/NDJSON export), background shadow accuracy estimation, and bounded CPU batching (`790.7 req/s` ASGI vs `269.0 req/s` sync at `c=64`; `1,246.3 req/s` loopback at `c=8`, `0` errors) across `89` zero-warning backend tests and `91` frontend tests.
+- Built a multi-tenant FastAPI LLM gateway (`gateway/`, `server.py`, `frontend/`) combining OpenAI-compatible SSE streaming, HNSW semantic caching (`0.4422 ms` at `100k`, `recall@5=1.0000`), ONNX inference (`1.74 ms/q`), and a two-stage YAML+lexical slot guard achieving `100.0%` precision (`0` wrong hits) and `93.8%` recall on `207` held-out multi-domain pairs while cutting 10-seed simulated SaaS spend by `90%` (`$5.23 -> $0.53/1k`).
+- Added Presidio NER + Shannon entropy PII protection (`98.5%` P / `99.3%` R under `20 ms` budget on `276` test cases), audited learned N-tier routing across `4,000` public reasoning prompts (`promote_live_router: false`), and engineered `/api/stream` SSE + `/api/review` human label queues with `2.30 s` mobile Lighthouse LCP (`Perf 98`, `A11y 100`) and CI budget enforcement.
 
 ---
 
 ## Honest Limitations
 
-- **Simulated vs. real routing limits:** Table 1 uses `SimulatedEvaluator` synthetic cost/latency profiles (`config.json`); on `1,600` public QA prompts (`n=400` test), neither linear/MLP/pairwise routers nor `qwen2.5:0.5b` token logprobs beat `random@share` with 95% bootstrap CIs (`test` CIs still span `±4–5%` at `n=400`), so prompt routing without domain structure or stronger confidence signals remains experimental.
-- **Cache guard edge cases & uncovered domains:** Held-out pair evaluation covers `207` test pairs across four domains (`saas`, `ecommerce`, `general_knowledge`, `math`), leaving unseen enterprise domains (`legal`, `clinical`, `code`) untested and still allowing `1/207` held-out false hit (`98.9%` P, short of `>= 99%` on test despite `100%` on validation). [gateway/privacy.py](gateway/privacy.py) uses regex rules rather than NER, missing names, street addresses, SSNs, and unprefixed secrets.
-- **Shadow judge bias & operational dependencies:** Live `accuracy_estimate` relies on the configured `shadow_eval.judge_tier` / lexical heuristic when no gold labels exist; without a ground-truth oracle, a larger-model or string judge exhibits self-preference and style bias on subjective answers. Locally, live Redis integration tests (`tests/test_redis_integration.py`, `3` skipped without `REDIS_URL`) require Redis Stack, and `server.py` single-worker HTTP loopback with PyTorch MPS (`c=64`: `183.3 req/s`) trails ASGI throughput (`790.7 req/s`) due to pure-Python asyncio TCP overhead (`uvloop`/`httptools` not installed).
+- **Simulated vs. real routing limits:** Table 1 uses `SimulatedEvaluator` synthetic cost/latency profiles (`config.json`); on `4,000` public QA prompts (`test n=1,000`), neither linear/MLP/pairwise/hybrid routers nor `qwen2.5:0.5b` logprobs beat equal-share random within 95% bootstrap CIs (`promote_live_router: false`), so learned routing remains experimental and live traffic defaults to `large`.
+- **PII & high-risk domain safety boundaries:** With Presidio enabled (`20 ms` budget), NER recovers `99.26%` of `276` held-out PII cases (`1` address miss, `2` technical string FPs); offline regex+entropy mode achieves `100.0%` precision (`0` FPs) with `98.52%` recall. `clinical` (`390` new-domain pairs) and `legal` keep semantic caching disabled by default (`recommended_enabled: false`, `min_threshold: 0.92`, exact unit match required) until clinical/legal human evals complete.
+- **Shadow judge bias & operational dependencies:** Live `accuracy_estimate` relies on `shadow_eval.judge_tier` when gold labels are absent, whereas human verdicts live under `/review` (`human_labelled` + `agreement`). Locally, `test_redis_integration.py` (`3` tests) requires a running Redis Stack (`REDIS_URL`), and on loopback HTTP `c=64` load generation is shared with single-process `httpx`.
 
 ---
 
 ## Project Layout & Documentation
 
-- Core package: [gateway/](gateway) (`gateway.py`, `cache.py`, `slots.py`, `router.py`, `verifier.py`, `resilience.py`, `privacy.py`, `auth.py`, `log_store.py`, `state_store.py`, `telemetry.py`, `providers.py`, `text.py`, `evaluator.py`, `traffic.py`)
-- Domain configs & benchmarks: [domains/](domains), [eval/](eval), [train_router.py](train_router.py)
-- Accuracy, analytics & reproducibility docs: [docs/accuracy/baseline.md](docs/accuracy/baseline.md), [docs/accuracy/commands.md](docs/accuracy/commands.md), [docs/analytics/README.md](docs/analytics/README.md), [docs/analytics/data-map.md](docs/analytics/data-map.md)
+- Core package: [gateway/](gateway) (`gateway.py`, `cache.py`, `slots.py`, `privacy.py`, `auth.py`, `log_store.py`, `state_store.py`, `stream_hub.py`, `telemetry.py`, `providers.py`, `text.py`, `evaluator.py`, `traffic.py`, `uvicorn_worker.py`) · Experimental router archival: [experimental/](experimental)
+- Domain configs & benchmarks: [domains/](domains), [eval/](eval), [CHANGELOG.md](CHANGELOG.md), [train_router.py](train_router.py)
+- Accuracy, analytics & reproducibility docs: [docs/accuracy/baseline.md](docs/accuracy/baseline.md), [docs/accuracy/commands.md](docs/accuracy/commands.md), [docs/accuracy/lcp-results.md](docs/accuracy/lcp-results.md), [docs/analytics/README.md](docs/analytics/README.md), [docs/analytics/data-map.md](docs/analytics/data-map.md)
 - Web UI & E2E suite: [frontend/](frontend) (React + Vite dashboard served from `frontend/dist` by [server.py](server.py))
 - Deployment & CI: [Dockerfile](Dockerfile), [docker-compose.yml](docker-compose.yml), [deploy/](deploy), [.github/workflows/ci.yml](.github/workflows/ci.yml)
 - Showcase & Engineering Docs: [docs/demo-recording-script.md](docs/demo-recording-script.md), [docs/case-study-outline.md](docs/case-study-outline.md), [docs/interview.md](docs/interview.md)

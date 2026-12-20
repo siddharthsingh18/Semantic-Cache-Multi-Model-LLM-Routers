@@ -1378,6 +1378,13 @@ class SemanticCache:
             self.errors += 1
         return True
 
+    def unquarantine(self, entry_id: str) -> bool:
+        """Remove an entry from the quarantine list so future paraphrases can populate cleanly."""
+        if not entry_id:
+            return False
+        self._quarantined.discard(entry_id)
+        return bool(self.quarantine_store.unquarantine(entry_id))
+
     def purge_entry(self, entry_id: str) -> bool:
         """Remove a specific cache entry by id."""
         if not entry_id:

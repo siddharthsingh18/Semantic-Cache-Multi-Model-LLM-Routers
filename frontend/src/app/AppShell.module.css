@@ -380,6 +380,22 @@
   padding: var(--space-4);
 }
 
+@media (max-width: 399px) {
+  .rail {
+    left: var(--space-2);
+    right: var(--space-2);
+    padding: var(--space-1);
+  }
+
+  .navList {
+    gap: 2px;
+  }
+
+  .navItem {
+    font-size: 0.625rem;
+  }
+}
+
 @media (min-width: 768px) {
   .content {
     padding: var(--space-6);
