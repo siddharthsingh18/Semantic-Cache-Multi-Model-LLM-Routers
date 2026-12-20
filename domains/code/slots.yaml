@@ -1,0 +1,197 @@
+domain: code
+version: 1
+description: "Software engineering & developer Q&A: languages, runtimes, frameworks, HTTP methods/status codes, SQL operations, versions, and concurrency."
+
+filler_words:
+  - hi
+  - hello
+  - hey
+  - please
+  - pls
+  - thanks
+  - thank
+  - thx
+  - quick
+  - just
+  - basically
+
+entities:
+  language:
+    values:
+      python:
+        aliases: ["python", "cpython"]
+      typescript:
+        aliases: ["typescript"]
+      javascript:
+        aliases: ["javascript", "ecmascript"]
+      rust:
+        aliases: ["rust", "rustc"]
+      go:
+        aliases: ["golang", "go 1"]
+      sql:
+        aliases: ["sql", "postgres sql"]
+  framework:
+    values:
+      fastapi:
+        aliases: ["fastapi"]
+      django:
+        aliases: ["django"]
+      flask:
+        aliases: ["flask"]
+      react:
+        aliases: ["react", "reactjs"]
+      nextjs:
+        aliases: ["nextjs", "next.js"]
+      postgres:
+        aliases: ["postgres", "postgresql"]
+      sqlite:
+        aliases: ["sqlite", "sqlite3"]
+      redis:
+        aliases: ["redis", "redis stack"]
+  http_method:
+    values:
+      get:
+        aliases: ["http get", "get request", "get endpoint"]
+      post:
+        aliases: ["http post", "post request", "post endpoint"]
+      put:
+        aliases: ["http put", "put request", "put endpoint"]
+      patch:
+        aliases: ["http patch", "patch request", "patch endpoint"]
+      delete_method:
+        aliases: ["http delete", "delete request", "delete endpoint"]
+  http_status:
+    values:
+      s200:
+        aliases: ["http 200", "status 200", "200 ok"]
+      s400:
+        aliases: ["http 400", "status 400", "400 bad request"]
+      s401:
+        aliases: ["http 401", "status 401", "401 unauthorized"]
+      s403:
+        aliases: ["http 403", "status 403", "403 forbidden"]
+      s404:
+        aliases: ["http 404", "status 404", "404 not found"]
+      s422:
+        aliases: ["http 422", "status 422", "422 unprocessable"]
+      s429:
+        aliases: ["http 429", "status 429", "429 too many requests"]
+      s500:
+        aliases: ["http 500", "status 500", "500 internal server error"]
+      s503:
+        aliases: ["http 503", "status 503", "503 service unavailable"]
+  join_type:
+    values:
+      inner_join:
+        aliases: ["inner join"]
+      left_join:
+        aliases: ["left join", "left outer join"]
+      right_join:
+        aliases: ["right join", "right outer join"]
+      full_join:
+        aliases: ["full join", "full outer join"]
+      cross_join:
+        aliases: ["cross join"]
+  sort_order:
+    values:
+      asc:
+        aliases: ["ascending", "asc order", "order by asc"]
+      desc:
+        aliases: ["descending", "desc order", "order by desc"]
+  copy_mode:
+    values:
+      shallow:
+        aliases: ["shallow copy", "copy.copy"]
+      deep:
+        aliases: ["deep copy", "copy.deepcopy"]
+  concurrency:
+    values:
+      sync:
+        aliases: ["synchronous", "blocking sync", "sync"]
+      async:
+        aliases: ["asynchronous", "non-blocking async", "async"]
+  env:
+    values:
+      dev:
+        aliases: ["development env", "local dev", "dev environment"]
+      staging:
+        aliases: ["staging", "staging environment"]
+      prod:
+        aliases: ["production", "prod environment"]
+
+ordered_pairs:
+  entity_types:
+    - language
+    - framework
+
+intents:
+  delete: ["delete", "drop", "truncate", "remove", "rm"]
+  truncate: ["truncate", "wipe"]
+  drop: ["drop table", "drop index", "drop column"]
+  rollback: ["rollback", "revert", "undo"]
+  migrate: ["migrate", "migration", "upgrade", "downgrade"]
+  authenticate: ["authenticate", "authentication", "authn"]
+  authorize: ["authorize", "authorization", "authz", "rbac"]
+  cache: ["cache", "memoize", "invalidate"]
+  lock: ["lock", "mutex", "deadlock", "atomic"]
+  test: ["unit test", "pytest", "vitest", "mock", "fixture"]
+
+synonyms:
+  postgresql: postgres
+  reactjs: react
+  cpython: python
+  golang: go
+  ascending: asc
+  descending: desc
+  synchronous: sync
+  asynchronous: async
+  unauthorised: unauthorized
+
+negations:
+  words:
+    - "not"
+    - "never"
+    - "without"
+    - "instead"
+    - "avoid"
+    - "skip"
+    - "exclude"
+    - "disable"
+    - "deprecated"
+    - "no"
+    - "don't"
+    - "doesn't"
+    - "won't"
+    - "can't"
+    - "cannot"
+
+units:
+  convention: "compute_si (1 s = 1000 ms, 1 MB = 1000 KB)"
+  currency_symbol: usd
+  aliases:
+    ms: { unit: ms, factor: 1.0 }
+    msec: { unit: ms, factor: 1.0 }
+    millisecond: { unit: ms, factor: 1.0 }
+    milliseconds: { unit: ms, factor: 1.0 }
+    s: { unit: ms, factor: 1000.0 }
+    sec: { unit: ms, factor: 1000.0 }
+    secs: { unit: ms, factor: 1000.0 }
+    second: { unit: ms, factor: 1000.0 }
+    seconds: { unit: ms, factor: 1000.0 }
+    kb: { unit: kb, factor: 1.0 }
+    mb: { unit: kb, factor: 1000.0 }
+    gb: { unit: kb, factor: 1000000.0 }
+    tb: { unit: kb, factor: 1000000000.0 }
+    worker: { unit: worker, factor: 1.0 }
+    workers: { unit: worker, factor: 1.0 }
+    thread: { unit: thread, factor: 1.0 }
+    threads: { unit: thread, factor: 1.0 }
+    row: { unit: row, factor: 1.0 }
+    rows: { unit: row, factor: 1.0 }
+
+cache_policy:
+  recommended_enabled: true
+  min_threshold: 0.85
+  require_exact_unit_match: true
+  production_validated: false
+  safety_warning: "Code domain slot rules are benchmarked on synthetic/adversarial pairs only; strict version/operator/unit matching enabled."

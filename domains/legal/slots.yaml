@@ -1,0 +1,188 @@
+domain: legal
+version: 1
+description: "Legal & contractual review guard: jurisdictions, contracting parties, clause types, exclusivity/mutuality, termination cause, and deadlines."
+
+filler_words:
+  - hi
+  - hello
+  - hey
+  - please
+  - pls
+  - thanks
+  - thank
+  - thx
+  - counsel
+  - quick
+
+entities:
+  jurisdiction:
+    values:
+      california:
+        aliases: ["california"]
+      delaware:
+        aliases: ["delaware"]
+      new_york:
+        aliases: ["new york"]
+      texas:
+        aliases: ["texas"]
+      eu_gdpr:
+        aliases: ["gdpr", "european union", "eea"]
+      uk:
+        aliases: ["united kingdom", "england and wales", "uk"]
+      federal:
+        aliases: ["federal law", "federal court", "united states federal"]
+  party:
+    values:
+      licensor:
+        aliases: ["licensor"]
+      licensee:
+        aliases: ["licensee"]
+      vendor:
+        aliases: ["vendor", "supplier", "provider"]
+      customer:
+        aliases: ["customer", "client", "subscriber"]
+      employer:
+        aliases: ["employer", "company"]
+      employee:
+        aliases: ["employee", "contractor", "worker"]
+      buyer:
+        aliases: ["buyer", "purchaser", "acquirer"]
+      seller:
+        aliases: ["seller", "target"]
+      landlord:
+        aliases: ["landlord", "lessor"]
+      tenant:
+        aliases: ["tenant", "lessee"]
+      controller:
+        aliases: ["data controller", "controller"]
+      processor:
+        aliases: ["data processor", "processor", "subprocessor"]
+  clause_type:
+    values:
+      indemnification:
+        aliases: ["indemnification", "indemnity", "hold harmless"]
+      liability_cap:
+        aliases: ["liability cap", "limitation of liability", "cap on liability"]
+      termination:
+        aliases: ["termination", "terminate"]
+      non_compete:
+        aliases: ["non-compete", "noncompete", "covenant not to compete"]
+      confidentiality:
+        aliases: ["confidentiality", "non-disclosure", "nda"]
+      arbitration:
+        aliases: ["arbitration", "arbitral"]
+      litigation:
+        aliases: ["court litigation", "jury trial"]
+      ip_ownership:
+        aliases: ["ip ownership", "intellectual property ownership", "work made for hire"]
+      force_majeure:
+        aliases: ["force majeure"]
+  exclusivity:
+    values:
+      exclusive:
+        aliases: ["exclusive"]
+      non_exclusive:
+        aliases: ["non-exclusive", "nonexclusive"]
+  revocability:
+    values:
+      revocable:
+        aliases: ["revocable"]
+      irrevocable:
+        aliases: ["irrevocable"]
+  mutuality:
+    values:
+      mutual:
+        aliases: ["mutual", "bilateral", "reciprocal"]
+      unilateral:
+        aliases: ["unilateral", "one-way", "one way"]
+  termination_cause:
+    values:
+      for_cause:
+        aliases: ["for cause", "material breach"]
+      without_cause:
+        aliases: ["without cause", "for convenience", "at will"]
+  liability_scope:
+    values:
+      direct_damages:
+        aliases: ["direct damages"]
+      consequential_damages:
+        aliases: ["consequential damages", "indirect damages", "lost profits"]
+      uncapped:
+        aliases: ["uncapped liability", "unlimited liability"]
+
+ordered_pairs:
+  entity_types:
+    - party
+    - jurisdiction
+
+intents:
+  terminate: ["terminate", "termination", "cancel"]
+  indemnify: ["indemnify", "indemnification", "defend", "hold harmless"]
+  assign: ["assign", "assignment", "transfer", "sublicense"]
+  waive: ["waive", "waiver", "relinquish"]
+  renew: ["auto-renew", "automatic renewal", "renew", "renewal"]
+  breach: ["breach", "default"]
+  cure: ["cure period", "cure", "remedy"]
+  survive: ["survive", "survival"]
+  arbitrate: ["arbitrate", "arbitration"]
+
+synonyms:
+  nda: confidentiality
+  non-disclosure: confidentiality
+  lessor: landlord
+  lessee: tenant
+  bilateral: mutual
+  reciprocal: mutual
+  nonexclusive: non_exclusive
+  supplier: vendor
+  purchaser: buyer
+
+negations:
+  words:
+    - "not"
+    - "never"
+    - "without"
+    - "instead"
+    - "unless"
+    - "except"
+    - "notwithstanding"
+    - "void"
+    - "unenforceable"
+    - "prohibited"
+    - "waived"
+    - "exclude"
+    - "excluding"
+    - "no"
+    - "irrevocable"
+    - "non-exclusive"
+    - "nonexclusive"
+    - "non-transferable"
+    - "don't"
+    - "doesn't"
+    - "cannot"
+
+units:
+  convention: "legal_terms (require_exact_unit_match preserves exact statutory/contractual period units)"
+  currency_symbol: usd
+  aliases:
+    day: { unit: day, factor: 1.0 }
+    days: { unit: day, factor: 1.0 }
+    business_day: { unit: business_day, factor: 1.0 }
+    week: { unit: day, factor: 7.0 }
+    weeks: { unit: day, factor: 7.0 }
+    month: { unit: month, factor: 1.0 }
+    months: { unit: month, factor: 1.0 }
+    year: { unit: month, factor: 12.0 }
+    years: { unit: month, factor: 12.0 }
+    usd: { unit: usd, factor: 1.0 }
+    dollar: { unit: usd, factor: 1.0 }
+    dollars: { unit: usd, factor: 1.0 }
+    eur: { unit: eur, factor: 1.0 }
+    gbp: { unit: gbp, factor: 1.0 }
+
+cache_policy:
+  recommended_enabled: false
+  min_threshold: 0.92
+  require_exact_unit_match: true
+  production_validated: false
+  safety_warning: "Legal domain traffic has NOT been validated for production legal use; semantic cache defaults to disabled for legal domain (or enforces threshold >= 0.92 and exact numeric/unit equality when explicitly enabled)."

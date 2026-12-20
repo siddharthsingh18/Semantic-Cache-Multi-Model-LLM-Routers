@@ -244,7 +244,22 @@ class Gateway:
             if slot_extractor is not None
             else SlotExtractor.from_yaml(resolve_slots_path(resolved_slots_ref))
         )
+        dom_policy = self.slot_extractor.config.cache_policy
+        explicit_enabled = c_cfg.get("enabled")
+        semantic_disabled = bool(c_cfg.get("semantic_cache_disabled", False))
+        if semantic_disabled or explicit_enabled is False:
+            cache_enabled = False
+        elif explicit_enabled is True:
+            cache_enabled = bool(use_cache)
+        else:
+            cache_enabled = bool(use_cache and dom_policy.recommended_enabled)
+        self.domain_cache_warning: str | None = (
+            dom_policy.safety_warning or None if not dom_policy.production_validated else None
+        )
+        if self.domain_cache_warning and (cache_enabled or not dom_policy.recommended_enabled):
+            logging.getLogger("gateway").warning(self.domain_cache_warning)
         resolved_threshold = resolve_cache_threshold(self.cfg, self.embedder)
+        strict_domain_policy = bool(c_cfg.get("strict_domain_policy", True))
         self.cache: SemanticCache | None = (
             SemanticCache(
                 resolved_threshold,
@@ -261,8 +276,9 @@ class Gateway:
                 verifier_model=c_cfg.get("verifier_model"),
                 verifier_budget_ms=float(c_cfg.get("verifier_budget_ms", 25.0)),
                 quarantine_store=self.quarantine_store,
+                strict_domain_policy=strict_domain_policy,
             )
-            if use_cache
+            if cache_enabled
             else None
         )
         srv_cfg = self.cfg.get("server", {})

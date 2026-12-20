@@ -1,0 +1,209 @@
+domain: clinical
+version: 1
+description: "Clinical & medical decision-support guard: routes, patient populations, medications, dosages/units, contraindications, and acuity."
+
+filler_words:
+  - hi
+  - hello
+  - hey
+  - please
+  - pls
+  - thanks
+  - thank
+  - thx
+  - doctor
+  - nurse
+  - quick
+
+entities:
+  route:
+    values:
+      oral:
+        aliases: ["oral", "orally", "by mouth", "po"]
+      iv:
+        aliases: ["iv", "intravenous", "intravenously"]
+      im:
+        aliases: ["im", "intramuscular", "intramuscularly"]
+      subcutaneous:
+        aliases: ["subcutaneous", "subcutaneously", "subq"]
+      topical:
+        aliases: ["topical", "topically"]
+      inhaled:
+        aliases: ["inhaled", "inhalation", "nebulized"]
+  population:
+    values:
+      adult:
+        aliases: ["adult", "adults"]
+      pediatric:
+        aliases: ["pediatric", "paediatric", "child", "children"]
+      neonatal:
+        aliases: ["neonatal", "neonate", "newborn", "infant"]
+      geriatric:
+        aliases: ["geriatric", "elderly", "older adult"]
+      pregnant:
+        aliases: ["pregnant", "pregnancy", "prenatal", "maternal"]
+      renal_impaired:
+        aliases: ["renal impairment", "kidney disease", "ckd", "dialysis"]
+      hepatic_impaired:
+        aliases: ["hepatic impairment", "liver failure", "cirrhosis"]
+  medication:
+    values:
+      amoxicillin:
+        aliases: ["amoxicillin"]
+      azithromycin:
+        aliases: ["azithromycin"]
+      warfarin:
+        aliases: ["warfarin", "coumadin"]
+      apixaban:
+        aliases: ["apixaban", "eliquis"]
+      heparin:
+        aliases: ["heparin", "unfractionated heparin"]
+      enoxaparin:
+        aliases: ["enoxaparin", "lovenox"]
+      metformin:
+        aliases: ["metformin"]
+      insulin:
+        aliases: ["insulin", "regular insulin"]
+      epinephrine:
+        aliases: ["epinephrine", "adrenaline"]
+      acetaminophen:
+        aliases: ["acetaminophen", "paracetamol", "tylenol"]
+      ibuprofen:
+        aliases: ["ibuprofen", "advil"]
+      fentanyl:
+        aliases: ["fentanyl"]
+      morphine:
+        aliases: ["morphine"]
+  condition:
+    values:
+      type1_diabetes:
+        aliases: ["type 1 diabetes", "t1dm"]
+      type2_diabetes:
+        aliases: ["type 2 diabetes", "t2dm"]
+      anaphylaxis:
+        aliases: ["anaphylaxis", "anaphylactic"]
+      sepsis:
+        aliases: ["sepsis", "septic shock"]
+      hypertension:
+        aliases: ["hypertension", "high blood pressure"]
+      hypotension:
+        aliases: ["hypotension", "low blood pressure"]
+      asthma:
+        aliases: ["asthma"]
+      afib:
+        aliases: ["atrial fibrillation", "afib"]
+  frequency:
+    values:
+      once_daily:
+        aliases: ["once daily", "once a day", "qd", "q24h"]
+      twice_daily:
+        aliases: ["twice daily", "twice a day", "bid", "q12h"]
+      three_times_daily:
+        aliases: ["three times daily", "tid", "q8h"]
+      four_times_daily:
+        aliases: ["four times daily", "qid", "q6h"]
+      loading_dose:
+        aliases: ["loading dose", "bolus"]
+      maintenance_dose:
+        aliases: ["maintenance dose"]
+  acuity:
+    values:
+      emergent:
+        aliases: ["emergent", "emergency", "stat", "acute"]
+      chronic:
+        aliases: ["chronic", "long-term maintenance"]
+
+ordered_pairs:
+  entity_types:
+    - route
+    - population
+    - medication
+
+intents:
+  contraindication: ["contraindication", "contraindicated", "avoid", "prohibited", "unsafe"]
+  indication: ["indicated", "indication", "first-line", "treatment", "treat"]
+  interaction: ["interaction", "drug interaction", "co-administer"]
+  dosage: ["dose", "dosing", "dosage", "regimen", "titrate"]
+  discontinue: ["discontinue", "stop", "hold", "withhold", "taper"]
+  initiate: ["start", "initiate", "prescribe", "administer", "give"]
+  monitor: ["monitor", "monitoring", "follow-up", "lab check"]
+  overdose: ["overdose", "toxicity", "antidote", "reversal"]
+
+synonyms:
+  paediatric: pediatric
+  paracetamol: acetaminophen
+  adrenaline: epinephrine
+  orally: oral
+  intravenous: iv
+  intravenously: iv
+  intramuscular: im
+  intramuscularly: im
+  subcutaneously: subcutaneous
+  subq: subcutaneous
+  qd: once_daily
+  bid: twice_daily
+  tid: three_times_daily
+  qid: four_times_daily
+
+negations:
+  words:
+    - "not"
+    - "never"
+    - "without"
+    - "instead"
+    - "avoid"
+    - "contraindicated"
+    - "allergic"
+    - "allergy"
+    - "exclude"
+    - "excluding"
+    - "except"
+    - "no"
+    - "hold"
+    - "withhold"
+    - "don't"
+    - "doesn't"
+    - "shouldn't"
+    - "cannot"
+
+units:
+  convention: "clinical_si (1 mg = 1000 mcg; require_exact_unit_match enforces raw unit equality too)"
+  currency_symbol: usd
+  aliases:
+    mcg: { unit: mcg, factor: 1.0 }
+    ug: { unit: mcg, factor: 1.0 }
+    microgram: { unit: mcg, factor: 1.0 }
+    micrograms: { unit: mcg, factor: 1.0 }
+    mg: { unit: mcg, factor: 1000.0 }
+    milligram: { unit: mcg, factor: 1000.0 }
+    milligrams: { unit: mcg, factor: 1000.0 }
+    g: { unit: mcg, factor: 1000000.0 }
+    gram: { unit: mcg, factor: 1000000.0 }
+    grams: { unit: mcg, factor: 1000000.0 }
+    kg: { unit: kg, factor: 1.0 }
+    kilogram: { unit: kg, factor: 1.0 }
+    kilograms: { unit: kg, factor: 1.0 }
+    ml: { unit: ml, factor: 1.0 }
+    milliliter: { unit: ml, factor: 1.0 }
+    milliliters: { unit: ml, factor: 1.0 }
+    l: { unit: ml, factor: 1000.0 }
+    liter: { unit: ml, factor: 1000.0 }
+    liters: { unit: ml, factor: 1000.0 }
+    iu: { unit: iu, factor: 1.0 }
+    units: { unit: iu, factor: 1.0 }
+    meq: { unit: meq, factor: 1.0 }
+    hour: { unit: hour, factor: 1.0 }
+    hours: { unit: hour, factor: 1.0 }
+    hr: { unit: hour, factor: 1.0 }
+    hrs: { unit: hour, factor: 1.0 }
+    day: { unit: hour, factor: 24.0 }
+    days: { unit: hour, factor: 24.0 }
+    week: { unit: hour, factor: 168.0 }
+    weeks: { unit: hour, factor: 168.0 }
+
+cache_policy:
+  recommended_enabled: false
+  min_threshold: 0.92
+  require_exact_unit_match: true
+  production_validated: false
+  safety_warning: "Clinical traffic has NOT been validated in production; semantic cache defaults to disabled for clinical domain (or enforces threshold >= 0.92 and exact unit equality when explicitly enabled)."

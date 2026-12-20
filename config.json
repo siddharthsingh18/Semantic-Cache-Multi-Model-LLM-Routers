@@ -35,6 +35,7 @@
   "prompt_overhead_tokens": 650,
   "output_tokens": {"easy": 60, "hard": 220},
   "cache": {
+    "enabled": true,
     "backend": "memory",
     "domain": "saas",
     "slots_path": "domains/saas/slots.yaml",
