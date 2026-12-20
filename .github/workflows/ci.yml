@@ -81,11 +81,31 @@ jobs:
       - name: Frontend production build
         run: npm --prefix frontend run build
 
-      - name: Verify README metrics & bundle/font budgets (no drift)
+      - name: Verify README metrics (no drift)
         run: python scripts/update_readme_metrics.py --check
 
-      - name: Frontend Playwright E2E, visual snapshots, a11y & perf budget
-        run: npm --prefix frontend run test:e2e
+      - name: Enforce gzipped entry JS & WOFF2 font bundle budgets
+        run: |
+          python - <<'PY'
+          import gzip, pathlib, re
+
+          dist = pathlib.Path("frontend/dist")
+          html = (dist / "index.html").read_text(encoding="utf-8")
+          js_names = sorted({pathlib.Path(u).name for u in re.findall(r'(?:src|href)="(/assets/[^"]+\.js)"', html)})
+          total_gz = sum(len(gzip.compress((dist / "assets" / n).read_bytes(), compresslevel=9)) for n in js_names)
+          woff_sizes = {p.name: p.stat().st_size for p in (dist / "assets").glob("*.woff2")}
+          print(f"Entry JS gzipped: {total_gz} B ({js_names}); WOFF2 sizes: {woff_sizes}")
+          assert 0 < total_gz <= 200_000, f"Initial JS gzip exceeded 200 kB budget: {total_gz}"
+          for fname, sz in woff_sizes.items():
+              assert sz <= 25_000, f"WOFF2 subset exceeded 25 kB: {fname}={sz}"
+          PY
+
+      - name: Frontend Playwright functional, visual, analytics & a11y E2E
+        run: >-
+          npx --prefix frontend playwright test
+          e2e/a11y.spec.ts e2e/gateway.spec.ts e2e/gestures.spec.ts
+          e2e/transitions.spec.ts e2e/visual.spec.ts e2e/welcome.spec.ts
+          e2e/analytics.spec.ts
 
       - name: Install Lighthouse CLI for LCP budget audit
         run: npm --prefix frontend install --no-save lighthouse
@@ -105,6 +125,38 @@ jobs:
           path: |
             frontend/lighthouse-summary.json
           if-no-files-found: ignore
+
+  e2e-perf:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12 (for real-backend perf harness)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend package
+        run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies & Playwright Chromium
+        run: |
+          npm --prefix frontend ci
+          npx --prefix frontend playwright install --with-deps chromium
+
+      - name: Build production frontend bundle
+        run: npm --prefix frontend run build
+
+      - name: Run Playwright Slow-4G + 4x CPU mobile performance & frame-budget suite
+        run: npx --prefix frontend playwright test e2e/perf.spec.ts --reporter=list
 
   redis-and-postgres-integration:
     runs-on: ubuntu-latest

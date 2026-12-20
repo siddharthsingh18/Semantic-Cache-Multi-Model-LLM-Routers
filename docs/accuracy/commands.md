@@ -10,8 +10,8 @@ All commands below were executed on **Apple M5 · 10 CPU cores · 16.0 GB RAM ·
 |---|---|---|
 | **Python lint & format** | `.venv/bin/ruff check . && .venv/bin/ruff format --check .` | All checks passed |
 | **Backend unit & API tests** | `.venv/bin/pytest -W error::ResourceWarning -rs -v` | `105 passed, 3 skipped` (`tests/test_redis_integration.py` skipped when `REDIS_URL` is unset), zero `ResourceWarning`s |
-| **Frontend production build** | `npm --prefix frontend run build` | `103,585 B` (`103.59 kB`) gzip entry JS, `20,995 B` (`21.00 kB`) gzip lazy `GatewayOrb`, `76,836 B` subsetted WOFF2 fonts (`fraunces-300` `20,112 B`), `0` Vite warnings |
-| **Mobile Lighthouse audit** | `npm --prefix frontend run check:lighthouse` | 3-run median Perf `97`, A11y `100`, LCP `2,290 ms`, CLS `0.0019` ([docs/accuracy/lcp-results.md](lcp-results.md)) |
+| **Frontend production build** | `npm --prefix frontend run build` | `103,595 B` (`103.60 kB`) gzip entry JS, `20,996 B` (`21.00 kB`) gzip lazy `GatewayOrb`, `76,836 B` subsetted WOFF2 fonts (`fraunces-300` `20,112 B`), `0` Vite warnings |
+| **Mobile Lighthouse audit** | `npm --prefix frontend run check:lighthouse` | 3-run median Perf `98`, A11y `100`, LCP `2,289 ms`, CLS `0.0019` ([docs/accuracy/lcp-results.md](lcp-results.md)) |
 | **Playwright E2E, a11y & perf** | `npx --prefix frontend playwright test` | `27 passed`: bundle/font budgets, Slow-4G LCP (`1,068 ms`), desktop/mobile `16.7–16.8 ms` p95 frame time, `axe` WCAG AA across all 6 routes and 4 themes, end-to-end ask/block/replay/reset |
 | **Frontend theme contrast** | `npm --prefix frontend run check:contrast` | All 4 themes (`calm`, `hit-streak`, `alert`, `dawn`) pass `>= 4.5:1` across 3 elevations (`7.04:1` to `18.55:1`) |
 | **Frontend unit tests** | `npm --prefix frontend test` | `35` test files, `110 passed` |
@@ -56,11 +56,12 @@ Key verified outputs (`eval/results.json`):
 
 | Benchmark | Exact Command | Output File |
 |---|---|---|
-| **In-memory vs HNSW 384-dim cache lookup** | `.venv/bin/python eval/bench_cache.py` | [eval/cache_ann_results.json](../../eval/cache_ann_results.json) (`100k` Exact `2.4723 ms` vs HNSW `0.4422 ms` mean, `recall@5=1.0000`) |
+| **In-memory vs HNSW 384-dim cache lookup** | `.venv/bin/python eval/bench_cache.py` | [eval/cache_ann_results.json](../../eval/cache_ann_results.json) (`100k` Exact `2.43 ms` vs HNSW `ef=128` `0.45 ms`; `1M` Exact `24.47 ms` vs HNSW `ef=256` **`1.49 ms`**, `recall@5=0.9970`) |
+| **ONNX FP32 vs INT8 held-out eval** | `.venv/bin/python eval/eval_onnx_quant.py` | [eval/onnx_quant_results.json](../../eval/onnx_quant_results.json) (INT8 `0.666 ms` single, `1.51x` faster than FP32 `1.006 ms`, `F1 0.9626`, `-0.55 pp` gate PASS) |
 | **PII detection & latency ablation** | `.venv/bin/python eval/pii/eval_pii.py --mode upgraded` | [eval/pii/pii_results.json](../../eval/pii/pii_results.json) (`n=276` test: Regex+Entropy `100.0% P / 98.5% R`, Presidio `20ms` `98.5% P / 99.3% R`) |
 | **Code/clinical/legal guard eval** | `.venv/bin/python eval/pairs/eval_new_domains.py` | [eval/pairs/new_domain_results.json](../../eval/pairs/new_domain_results.json) (`390` pairs; `78` test per domain; [domain-guard-results.md](domain-guard-results.md)) |
 | **4,000-prompt public QA router eval** | `.venv/bin/python eval/public_router_eval.py --n-per-source 1000` | [eval/router_4000_results.json](../../eval/router_4000_results.json) (`2,000/1,000/1,000` split; `promote_live_router: false`) |
-| **Multi-worker ONNX/Gunicorn scale** | `.venv/bin/python eval/bench_scale.py` | [eval/scale_results.json](../../eval/scale_results.json), [scale-results.md](scale-results.md) (`4w` Gunicorn `uvloop+httptools` ONNX `1,087.6 req/s` at `c=8`) |
+| **Multi-worker ONNX/Gunicorn scale** | `.venv/bin/python eval/bench_scale.py` | [eval/scale_results.json](../../eval/scale_results.json), [scale-results.md](scale-results.md) (`4w` Gunicorn `uvloop+httptools` ONNX `896.2 req/s` at `c=8` `/api/ask`, INT8 `308.0 req/s` at `c=1`) |
 | **Font subset build** | `.venv/bin/python scripts/subset_fonts.py` | `frontend/src/assets/fonts/*.woff2` (`fraunces-300` `121,016 B -> 20,112 B`) |
 | **Simulated loopback `c=1`** | `.venv/bin/python eval/load_test.py -n 500 -c 1 --json-out eval/load_c1.json` | [eval/load_c1.json](../../eval/load_c1.json) (`800.3 req/s`, `p50 1.19ms`, `p95 1.62ms`, `0` errors) |
 | **Simulated loopback `c=8`** | `.venv/bin/python eval/load_test.py -n 1000 -c 8 --json-out eval/load_c8.json` | [eval/load_c8.json](../../eval/load_c8.json) (`1,246.3 req/s`, `p50 6.19ms`, `p95 8.18ms`, `0` errors) |

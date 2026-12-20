@@ -54,6 +54,7 @@ The multi-stage [Dockerfile](Dockerfile) compiles the React + Vite frontend (`fr
 - **Prometheus:** [http://127.0.0.1:9090](http://127.0.0.1:9090) (scrapes `gateway:8000/metrics` every 5s via [deploy/prometheus/prometheus.yml](deploy/prometheus/prometheus.yml))
 - **Grafana:** [http://127.0.0.1:3000](http://127.0.0.1:3000) (anonymous Viewer enabled, auto-provisioned `"LLM Gateway Observability"` dashboard in [deploy/grafana/dashboards/llm-gateway.json](deploy/grafana/dashboards/llm-gateway.json))
 - **Redis Stack:** `127.0.0.1:6379` (`GATEWAY_CACHE_BACKEND=redis`, `REDIS_URL=redis://redis:6379/0`)
+- **Multi-Replica Scale Profile:** `docker compose --profile scale up --build` launches `gateway-proxy` (`nginx:alpine` at `http://127.0.0.1:8001`, configured in [deploy/nginx/scale.conf](deploy/nginx/scale.conf)) balancing across `gateway-scale` replicas backed by Redis Stack + PostgreSQL (`postgres:16-alpine`)
 
 ### Option B — Local Python + Frontend (`127.0.0.1` Only)
 
@@ -118,9 +119,9 @@ Architecture-level backend decisions live in [Design Decisions & Trade-offs](#de
 <!-- METRICS:PERF:START -->
 All figures below come from commands in [docs/accuracy/commands.md](docs/accuracy/commands.md):
 
-- **Frontend Bundle (`npm --prefix frontend run build`):** **`103.41 kB`** (103,414 B) gzipped core/entry JS (`main` `24.50 kB`, `vendor-data` `24.28 kB`, `vendor-react` `54.23 kB`, `global` `0.40 kB` — `< 200 kB` budget), lazy `GatewayOrb` + `orbWorker` `20.99 kB` gzip, and subsetted WOFF2 fonts totaling `76,836 B` (`fraunces-300` `20,112 B`, `-83.4%` vs `121,016 B`).
+- **Frontend Bundle (`npm --prefix frontend run build`):** **`103.43 kB`** (103,426 B) gzipped core/entry JS (`main` `24.51 kB`, `vendor-data` `24.28 kB`, `vendor-react` `54.23 kB`, `global` `0.40 kB` — `< 200 kB` budget), lazy `GatewayOrb` + `orbWorker` `20.99 kB` gzip, and subsetted WOFF2 fonts totaling `76,836 B` (`fraunces-300` `20,112 B`, `-83.4%` vs `121,016 B`).
 - **Mobile LCP, Contrast & Suites (`check:lighthouse`, `check:contrast`, `vitest`, `pytest`):** Mobile Lighthouse 5-run median (`docs/accuracy/lcp-results.md`): Perf **`97`**, A11y **`100`**, LCP **`2,293 ms`** (`< 2.5 s` target); all 4 themes pass `>= 4.5:1` (`7.04:1` to `18.55:1`) across 3 elevations; **`35`** frontend test files (**`110`** tests) pass; **`105`** backend pytest tests pass (`3` Redis Stack tests skipped without `REDIS_URL`).
-- **Accuracy, PII & Throughput (arm64 / Darwin 27.0.0 / Python 3.14.6):** `207` held-out cache pairs (`all-MiniLM-L6-v2` + 2-stage guard): **`100.0%`** precision `[96.0%, 100.0%]`, **`93.8%`** recall (`0` wrong hits); `276`-case PII benchmark: Regex+Entropy **`100.0%` P / `98.5%` R** (`0.015 ms` p50), Presidio `20 ms` budget **`98.5%` P / `99.3%` R** (`1.428 ms` p50); `/api/ask` loopback **`1246.3 req/s`** (`c=8`, `p95 8.18 ms`), `c=1` `800.3 req/s`; **`1087.6 req/s`** (`p95 12.78 ms`, 4-worker Gunicorn `uvloop+httptools` ONNX at `c=8`); `100k` cache scan: Exact `2.47 ms` vs HNSW **`0.44 ms`** (`recall@5=1.0000`).
+- **Accuracy, PII & Throughput (arm64 / Darwin 27.0.0 / Python 3.14.6):** `207` held-out cache pairs (`all-MiniLM-L6-v2` + 2-stage guard): **`100.0%`** precision `[96.0%, 100.0%]`, **`93.8%`** recall (`0` wrong hits); `276`-case PII benchmark: Regex+Entropy **`100.0%` P / `98.5%` R** (`0.015 ms` p50), Presidio `20 ms` budget **`98.5%` P / `99.3%` R** (`1.428 ms` p50); `/api/ask` loopback **`1246.3 req/s`** (`c=8`, `p95 8.18 ms`), `c=1` `800.3 req/s`; **`896.2 req/s`** (`p95 14.36 ms`, 4-worker Gunicorn `uvloop+httptools` ONNX at `c=8`); `100k` cache scan: Exact `2.43 ms` vs HNSW **`0.45 ms`** (`recall@5=1.0000`); `1M`: Exact `24.47 ms` vs HNSW(`ef=256`) **`1.49 ms`** (`recall@5=0.9970`); ONNX INT8 `0.666 ms` single (`1.51x` vs FP32, `-0.55 pp` F1).
 <!-- METRICS:PERF:END -->
 
 ---
@@ -252,10 +253,11 @@ Simulated evaluations, held-out multi-domain cache pair ablations, public-datase
 
 | Benchmark & Command | Configuration | Measured Outcome |
 |---|---|---|
-| **Exact vs HNSW cache (`eval/bench_cache.py`)** | `384-dim` clustered, `200` queries | Exact `1k/10k/100k`: `0.0174 / 0.1355 / 2.4723 ms` · HNSW `100k`: **`0.4422 ms`** mean (`p95 0.5116 ms`, `recall@5=1.0000`)
+| **Exact vs HNSW cache (`eval/bench_cache.py`)** | `384-dim` clustered, `200` queries | Exact `1k/10k/100k`: `0.0215 / 0.1515 / 2.4297 ms` · HNSW `100k`: **`0.4511 ms`** mean (`p95 0.5256 ms`, `recall@5=1.0000`) · `1M` Exact `24.47 ms` vs HNSW(`ef=256`) **`1.49 ms`** (`p95 2.00 ms`, `recall@5=0.9970`)
 | **Simulated loopback (`eval/load_test.py`)** | `/api/ask`, single `uvicorn` worker | `c=1`: **`800.3 req/s`** (`p95 1.62 ms`) · `c=8`: **`1246.3 req/s`** (`p95 8.18 ms`) · `c=64`: **`324.5 req/s`** (`p95 790.0 ms`, `0` errs)
 | **Dense MiniLM ASGI (`eval/bench_http_batching.py`)** | `all-MiniLM-L6-v2` + slot guard | `sync`: `206.6 / 265.4 / 269.0 req/s` (`c=1/8/64`)<br>`pool` (`embed_batch`): **`238.9 / 599.2 / 790.7 req/s`** (`p95 4.71 / 14.63 / 156.43 ms`)
-| **ONNX + Gunicorn scale (`eval/bench_scale.py`)** | `ONNXEmbedder` (`/api/ask` loopback) | `uvicorn 1w uvloop`: `c=1 365.9`, `c=8 661.8 req/s` · `gunicorn 4w`: `c=8` **`1087.6 req/s`** (`p95 12.78 ms`), `c=64` `294.7 req/s`
+| **ONNX + Gunicorn scale (`eval/bench_scale.py`)** | `ONNXEmbedder` (`/api/ask` loopback) | `uvicorn 1w uvloop`: `c=1 146.7`, `c=8 379.4 req/s` · `gunicorn 4w`: `c=8` **`896.2 req/s`** (`p95 14.36 ms`, CPU `370%`), `c=64` `246.2 req/s`
+| **ONNX INT8 quant (`eval/eval_onnx_quant.py`)** | `all-MiniLM-L6-v2` (`n=207` held-out) | PyTorch `4.037 ms`, FP32 `1.006 ms` (`F1 0.9681`), INT8 **`0.666 ms`** (`1.51x` faster, `F1 0.9626`, `-0.55 pp` gate PASS)
 | **Backend & Frontend Test Suites** | `.venv/bin/pytest -W error::ResourceWarning` · `vitest run` | **`105 passed, 3 skipped`** backend tests (`test_redis_integration.py` skipped without `REDIS_URL`) · **`35`** frontend test files (**`110`** tests) pass
 <!-- METRICS:TABLE2C:END -->
 
@@ -263,7 +265,7 @@ Simulated evaluations, held-out multi-domain cache pair ablations, public-datase
 
 ## What Changed and Why
 
-1. **Live embedder factory, ONNX & HNSW scale ([gateway/text.py](gateway/text.py), [gateway/cache.py](gateway/cache.py), [server.py](server.py)):** Live mode refuses unfitted `TFIDFEmbedder()` at startup (`verify_embedder_startup`) and supports config-driven `ONNXEmbedder` (`1.74 ms/q`, `1.0000` cosine parity with PyTorch) or `HTTPEmbedder`. Added `HNSWCacheStore` (`0.4422 ms` mean lookup at `100k` entries, `recall@5=1.0000` vs `2.4723 ms` linear scan), `GatewayUvicornWorker` (`uvloop+httptools`), and `validate_multiworker_config` (`workers > 1` requires shared Redis cache + Postgres stores).
+1. **Live embedder factory, ONNX INT8 & `1M` HNSW scale ([gateway/text.py](gateway/text.py), [gateway/cache.py](gateway/cache.py), [server.py](server.py)):** Live mode refuses unfitted `TFIDFEmbedder()` at startup (`verify_embedder_startup`) and supports config-driven `ONNXEmbedder` (`1.006 ms` single FP32 / `0.666 ms` dynamic INT8 at `-0.55 pp` held-out F1, passing the `<= 1 pp` gate) or `HTTPEmbedder`. Added `HNSWCacheStore` (`0.4511 ms` mean at `100k` entries / `recall@5=1.0000`, and `1.4915 ms` at `1M` entries with `ef=256` / `recall@5=0.9970` vs `24.4729 ms` exact scan; `ef<=128` rejected `< 0.99` at `1M`), `GatewayUvicornWorker` (`uvloop+httptools`), `gateway-proxy` Compose scale profile ([deploy/nginx/scale.conf](deploy/nginx/scale.conf)), and `validate_multiworker_config`.
 2. **PII NER + Shannon entropy protection ([gateway/privacy.py](gateway/privacy.py)):** Replaced regex-only checks with Presidio (`en_core_web_sm`) under a `20 ms` budget plus Shannon entropy secret detection (`th=3.3` on `tune+val`, `0.9853` P / `0.9926` R on `n=276` test vs `0.4222` baseline R), pre-provider HTTP `422` blocking, masking, cache bypass, and log redaction.
 3. **Two-stage cache guard across SaaS & new domains ([gateway/slots.py](gateway/slots.py), [domains/](domains)):** Fixed bare target-unit leaks (`mp-0095`, dropping `eval/embedder_results.json` wrong hits from `1 -> 0`, `100.0%` P across `n=207` test pairs) and added `domains/{code,clinical,legal}/slots.yaml` (`recommended_enabled: false` + `min_threshold=0.92` on safety-critical `clinical`/`legal` domains).
 4. **4,000-prompt router audit & experimental archival ([experimental/](experimental), [config.json](config.json)):** Scaled stratified public QA evaluation to `4,000` prompts (`test n=1,000`). Because none of the routers or logprob heuristics beat equal-share random within 95% CIs (`promote_live_router: false`, `promote_cascade: false`), experimental classifiers/verifiers were moved to `experimental/` and live mode defaults safely to `large`.
@@ -273,8 +275,8 @@ Simulated evaluations, held-out multi-domain cache pair ablations, public-datase
 
 ## Resume Bullets
 
-- Built a multi-tenant FastAPI LLM gateway (`gateway/`, `server.py`, `frontend/`) combining OpenAI-compatible SSE streaming, HNSW semantic caching (`0.4422 ms` at `100k`, `recall@5=1.0000`), ONNX inference (`1.74 ms/q`), and a two-stage YAML+lexical slot guard achieving `100.0%` precision (`0` wrong hits) and `93.8%` recall on `207` held-out multi-domain pairs while cutting 10-seed simulated SaaS spend by `90%` (`$5.23 -> $0.53/1k`).
-- Added Presidio NER + Shannon entropy PII protection (`98.5%` P / `99.3%` R under `20 ms` budget on `276` test cases), audited learned N-tier routing across `4,000` public reasoning prompts (`promote_live_router: false`), and engineered `/api/stream` SSE + `/api/review` human label queues with `2.30 s` mobile Lighthouse LCP (`Perf 98`, `A11y 100`) and CI budget enforcement.
+- Built a multi-tenant FastAPI LLM gateway (`gateway/`, `server.py`, `frontend/`) combining OpenAI-compatible SSE streaming, HNSW semantic caching (`0.45 ms` at `100k` / `1.49 ms` at `1M` with `0.997` recall@5 vs `24.47 ms` exact), ONNX INT8 CPU inference (`0.666 ms` single query), and a two-stage YAML+lexical slot guard achieving `100.0%` precision (`0` wrong hits) and `93.8%` recall on `207` held-out multi-domain pairs while cutting 10-seed simulated SaaS spend by `90%` (`$5.23 -> $0.53/1k`).
+- Added Presidio NER + Shannon entropy PII protection (`98.5%` P / `99.3%` R under `20 ms` budget on `276` test cases), audited learned N-tier routing across `4,000` public reasoning prompts (`promote_live_router: false`), and engineered `/api/stream` SSE + `/api/review` human label queues with `2.29 s` mobile Lighthouse LCP (`Perf 97`, `A11y 100`) and CI budget enforcement.
 
 ---
 

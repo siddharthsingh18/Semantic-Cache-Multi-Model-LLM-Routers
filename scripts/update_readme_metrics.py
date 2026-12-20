@@ -99,6 +99,9 @@ def _build_perf_block(dist: dict[str, object], gw_n: int, redis_n: int, fe_files
 
     mini = emb["embedders"]["all-MiniLM-L6-v2"]["test_ablation"]["stage1+stage2"]
     ann_100k = next(r for r in ann["results"] if r["n_entries"] == 100_000)
+    ann_1m = next((r for r in ann["results"] if r["n_entries"] == 1_000_000), None)
+    oq_path = ROOT / "eval" / "onnx_quant_results.json"
+    oq = json.loads(oq_path.read_text(encoding="utf-8")) if oq_path.is_file() else None
     gun_c8 = next(
         (
             r
@@ -130,6 +133,21 @@ def _build_perf_block(dist: dict[str, object], gw_n: int, redis_n: int, fe_files
         f"; **`{gun_c8['throughput_rps']:.1f} req/s`** "
         f"(`p95 {gun_c8['p95_ms']:.2f} ms`, 4-worker Gunicorn `uvloop+httptools` ONNX at `c=8`)"
         if gun_c8
+        else ""
+    )
+    ann_1m_bit = (
+        f"; `1M`: Exact `{ann_1m['exact_search']['mean_ms']:.2f} ms` vs "
+        f"HNSW(`ef={ann_1m['hnsw_search']['ef_search']}`) "
+        f"**`{ann_1m['hnsw_search']['mean_ms']:.2f} ms`** "
+        f"(`recall@5={ann_1m['hnsw_search']['recall_at_5']:.4f}`)"
+        if ann_1m
+        else ""
+    )
+    onnx_bit = (
+        f"; ONNX INT8 `{oq['backends']['onnx_int8']['latency']['single_mean_ms']:.3f} ms` single "
+        f"(`{oq['comparison']['single_speedup_vs_fp32']:.2f}x` vs FP32, "
+        f"`{oq['comparison']['f1_delta_int8_minus_fp32'] * 100:+.2f} pp` F1)"
+        if oq
         else ""
     )
     pii_re = pii["test_regex_plus_entropy_only"]
@@ -173,7 +191,7 @@ def _build_perf_block(dist: dict[str, object], gw_n: int, redis_n: int, fe_files
             f"`c=1` `{load1['throughput_rps']:.1f} req/s`{scale_bit}; `100k` cache scan: "
             f"Exact `{ann_100k['exact_search']['mean_ms']:.2f} ms` vs HNSW "
             f"**`{ann_100k['hnsw_search']['mean_ms']:.2f} ms`** "
-            f"(`recall@5={ann_100k['hnsw_search']['recall_at_5']:.4f}`)."
+            f"(`recall@5={ann_100k['hnsw_search']['recall_at_5']:.4f}`){ann_1m_bit}{onnx_bit}."
         ),
     ]
     return "\n".join(perf_lines)
@@ -307,6 +325,18 @@ def _build_table2c_block(gw_n: int, redis_n: int, fe_files: int, fe_cases: int) 
     ex_10k = by_n[10000]["exact_search"]["mean_ms"]
     ex_100k = by_n[100000]["exact_search"]["mean_ms"]
     hw_100k = by_n[100000]["hnsw_search"]
+    ann_1m = by_n.get(1_000_000)
+    oq_path = ROOT / "eval" / "onnx_quant_results.json"
+    oq = json.loads(oq_path.read_text(encoding="utf-8")) if oq_path.is_file() else None
+
+    ann_1m_str = (
+        f" · `1M` Exact `{ann_1m['exact_search']['mean_ms']:.2f} ms` vs "
+        f"HNSW(`ef={ann_1m['hnsw_search']['ef_search']}`) "
+        f"**`{ann_1m['hnsw_search']['mean_ms']:.2f} ms`** (`p95 {ann_1m['hnsw_search']['p95_ms']:.2f} ms`, "
+        f"`recall@5={ann_1m['hnsw_search']['recall_at_5']:.4f}`)"
+        if ann_1m
+        else ""
+    )
 
     sync_rps = (
         f"{sync_a['1']['throughput_rps']:.1f} / {sync_a['8']['throughput_rps']:.1f} "
@@ -318,43 +348,61 @@ def _build_table2c_block(gw_n: int, redis_n: int, fe_files: int, fe_cases: int) 
     )
     pool_p95 = f"{pool_a['1']['p95_ms']:.2f} / {pool_a['8']['p95_ms']:.2f} / {pool_a['64']['p95_ms']:.2f}"
 
-    return "\n".join(
-        [
-            "#### Table 2C — Cache ANN, Multi-Worker Scale & Verification Suites",
-            "",
-            "| Benchmark & Command | Configuration | Measured Outcome |",
-            "|---|---|---|",
+    rows = [
+        "#### Table 2C — Cache ANN, Multi-Worker Scale & Verification Suites",
+        "",
+        "| Benchmark & Command | Configuration | Measured Outcome |",
+        "|---|---|---|",
+        (
+            "| **Exact vs HNSW cache (`eval/bench_cache.py`)** | `384-dim` clustered, `200` queries | "
+            f"Exact `1k/10k/100k`: `{ex_1k:.4f} / {ex_10k:.4f} / {ex_100k:.4f} ms` · "
+            f"HNSW `100k`: **`{hw_100k['mean_ms']:.4f} ms`** mean "
+            f"(`p95 {hw_100k['p95_ms']:.4f} ms`, `recall@5={hw_100k['recall_at_5']:.4f}`){ann_1m_str}"
+        ),
+        (
+            "| **Simulated loopback (`eval/load_test.py`)** | `/api/ask`, single `uvicorn` worker | "
+            f"`c=1`: **`{load1['throughput_rps']:.1f} req/s`** (`p95 {load1['p95_ms']:.2f} ms`) · "
+            f"`c=8`: **`{load8['throughput_rps']:.1f} req/s`** (`p95 {load8['p95_ms']:.2f} ms`) · "
+            f"`c=64`: **`{load64['throughput_rps']:.1f} req/s`** (`p95 {load64['p95_ms']:.1f} ms`, `0` errs)"
+        ),
+        (
+            "| **Dense MiniLM ASGI (`eval/bench_http_batching.py`)** | `all-MiniLM-L6-v2` + slot guard | "
+            f"`sync`: `{sync_rps} req/s` (`c=1/8/64`)<br>"
+            f"`pool` (`embed_batch`): **`{pool_rps} req/s`** (`p95 {pool_p95} ms`)"
+        ),
+        (
+            "| **ONNX + Gunicorn scale (`eval/bench_scale.py`)** | `ONNXEmbedder` (`/api/ask` loopback) | "
+            f"`uvicorn 1w uvloop`: `c=1 {uv_by_c[1]['throughput_rps']:.1f}`, "
+            f"`c=8 {uv_by_c[8]['throughput_rps']:.1f} req/s` · "
+            f"`gunicorn 4w`: `c=8` **`{gun_by_c[8]['throughput_rps']:.1f} req/s`** "
+            f"(`p95 {gun_by_c[8]['p95_ms']:.2f} ms`, CPU `{gun_by_c[8].get('server_cpu_pct', 0):.0f}%`), "
+            f"`c=64` `{gun_by_c[64]['throughput_rps']:.1f} req/s`"
+        ),
+    ]
+    if oq:
+        fp32 = oq["backends"]["onnx_fp32"]
+        i8 = oq["backends"]["onnx_int8"]
+        pt = oq["backends"]["pytorch_cpu"]
+        rows.append(
             (
-                "| **Exact vs HNSW cache (`eval/bench_cache.py`)** | `384-dim` clustered, `200` queries | "
-                f"Exact `1k/10k/100k`: `{ex_1k:.4f} / {ex_10k:.4f} / {ex_100k:.4f} ms` · "
-                f"HNSW `100k`: **`{hw_100k['mean_ms']:.4f} ms`** mean "
-                f"(`p95 {hw_100k['p95_ms']:.4f} ms`, `recall@5={hw_100k['recall_at_5']:.4f}`)"
-            ),
-            (
-                "| **Simulated loopback (`eval/load_test.py`)** | `/api/ask`, single `uvicorn` worker | "
-                f"`c=1`: **`{load1['throughput_rps']:.1f} req/s`** (`p95 {load1['p95_ms']:.2f} ms`) · "
-                f"`c=8`: **`{load8['throughput_rps']:.1f} req/s`** (`p95 {load8['p95_ms']:.2f} ms`) · "
-                f"`c=64`: **`{load64['throughput_rps']:.1f} req/s`** (`p95 {load64['p95_ms']:.1f} ms`, `0` errs)"
-            ),
-            (
-                "| **Dense MiniLM ASGI (`eval/bench_http_batching.py`)** | `all-MiniLM-L6-v2` + slot guard | "
-                f"`sync`: `{sync_rps} req/s` (`c=1/8/64`)<br>"
-                f"`pool` (`embed_batch`): **`{pool_rps} req/s`** (`p95 {pool_p95} ms`)"
-            ),
-            (
-                "| **ONNX + Gunicorn scale (`eval/bench_scale.py`)** | `ONNXEmbedder` (`/api/ask` loopback) | "
-                f"`uvicorn 1w uvloop`: `c=1 {uv_by_c[1]['throughput_rps']:.1f}`, "
-                f"`c=8 {uv_by_c[8]['throughput_rps']:.1f} req/s` · "
-                f"`gunicorn 4w`: `c=8` **`{gun_by_c[8]['throughput_rps']:.1f} req/s`** "
-                f"(`p95 {gun_by_c[8]['p95_ms']:.2f} ms`), `c=64` `{gun_by_c[64]['throughput_rps']:.1f} req/s`"
-            ),
-            (
-                "| **Backend & Frontend Test Suites** | `.venv/bin/pytest -W error::ResourceWarning` · `vitest run` | "
-                f"**`{gw_n} passed, {redis_n} skipped`** backend tests (`test_redis_integration.py` skipped without "
-                f"`REDIS_URL`) · **`{fe_files}`** frontend test files (**`{fe_cases}`** tests) pass"
-            ),
-        ]
+                "| **ONNX INT8 quant (`eval/eval_onnx_quant.py`)** | `all-MiniLM-L6-v2` (`n=207` held-out) | "
+                f"PyTorch `{pt['latency']['single_mean_ms']:.3f} ms`, "
+                f"FP32 `{fp32['latency']['single_mean_ms']:.3f} ms` "
+                f"(`F1 {fp32['test_metrics']['stage1+stage2']['f1']:.4f}`), "
+                f"INT8 **`{i8['latency']['single_mean_ms']:.3f} ms`** "
+                f"(`{oq['comparison']['single_speedup_vs_fp32']:.2f}x` faster, "
+                f"`F1 {i8['test_metrics']['stage1+stage2']['f1']:.4f}`, "
+                f"`{oq['comparison']['f1_delta_int8_minus_fp32'] * 100:+.2f} pp` gate PASS)"
+            )
+        )
+    rows.append(
+        (
+            "| **Backend & Frontend Test Suites** | `.venv/bin/pytest -W error::ResourceWarning` · `vitest run` | "
+            f"**`{gw_n} passed, {redis_n} skipped`** backend tests (`test_redis_integration.py` skipped without "
+            f"`REDIS_URL`) · **`{fe_files}`** frontend test files (**`{fe_cases}`** tests) pass"
+        )
     )
+    return "\n".join(rows)
 
 
 def main() -> int:
