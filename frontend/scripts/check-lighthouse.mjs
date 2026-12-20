@@ -3,29 +3,45 @@ import fs from "node:fs";
 import path from "node:path";
 
 /**
- * Runs Lighthouse CI budget audit on `/` (mobile emulated profile) asserting
- * Performance >= 95 and Accessibility >= 95 against the built frontend bundle.
+ * Runs multi-run Lighthouse CI budget audit on `/` (mobile emulated profile) asserting:
+ * - Median Performance >= 95
+ * - Median Accessibility >= 95
+ * - Median LCP <= 2,500 ms
  */
 
 const MIN_PERFORMANCE = 95;
 const MIN_ACCESSIBILITY = 95;
+const MAX_MEDIAN_LCP_MS = 2500;
+const RUNS = Math.max(1, Number.parseInt(process.env.LIGHTHOUSE_RUNS || "3", 10) || 3);
 
 function findChromePath() {
   if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) {
     return process.env.CHROME_PATH;
   }
+  const systemChrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+  if (fs.existsSync(systemChrome)) {
+    return systemChrome;
+  }
   const cacheDir = path.join(process.env.HOME || "", "Library/Caches/ms-playwright");
-  if (fs.existsSync(cacheDir)) {
+  const linuxCacheDir = path.join(process.env.HOME || "", ".cache/ms-playwright");
+  for (const base of [cacheDir, linuxCacheDir]) {
+    if (!fs.existsSync(base)) continue;
     const dirs = fs
-      .readdirSync(cacheDir)
+      .readdirSync(base)
       .filter((d) => d.startsWith("chromium"))
       .sort()
       .reverse();
     for (const d of dirs) {
-      const a = path.join(cacheDir, d, "chrome-headless-shell-mac-arm64", "chrome-headless-shell");
-      if (fs.existsSync(a)) return a;
-      const b = path.join(cacheDir, d, "chrome-linux", "chrome");
-      if (fs.existsSync(b)) return b;
+      for (const rel of [
+        ["chrome-linux64", "chrome"],
+        ["chrome-linux", "chrome"],
+        ["chrome-headless-shell-linux64", "chrome-headless-shell"],
+        ["chrome-mac", "Chromium.app", "Contents", "MacOS", "Chromium"],
+        ["chrome-headless-shell-mac-arm64", "chrome-headless-shell"],
+      ]) {
+        const candidate = path.join(base, d, ...rel);
+        if (fs.existsSync(candidate)) return candidate;
+      }
     }
   }
   return undefined;
@@ -45,11 +61,15 @@ function findLighthouseBin() {
   return "lighthouse";
 }
 
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
 const repoRoot = path.resolve(process.cwd(), "..");
 const uvicorn = path.join(repoRoot, ".venv/bin/uvicorn");
-const port = "18130";
+const port = process.env.LIGHTHOUSE_PORT || "18130";
 const logPath = `/tmp/oriel-lhci-${Date.now()}.jsonl`;
-const outJson = `/tmp/oriel-lhci-report-${Date.now()}.json`;
 
 const srv = spawn(uvicorn, ["server:app", "--host", "127.0.0.1", "--port", port], {
   cwd: repoRoot,
@@ -82,40 +102,67 @@ try {
 
   const lhBin = findLighthouseBin();
   const chromePath = findChromePath();
-  const args = [
-    `http://127.0.0.1:${port}/`,
-    "--only-categories=performance,accessibility",
-    "--output=json",
-    `--output-path=${outJson}`,
-    "--quiet",
-    `--chrome-flags=--headless=new --no-sandbox`,
-  ];
+  const perfs = [];
+  const a11ys = [];
+  const lcpsMs = [];
+  const clss = [];
 
-  execFileSync(lhBin, args, {
-    stdio: "inherit",
-    env: {
-      ...process.env,
-      ...(chromePath ? { CHROME_PATH: chromePath } : {}),
-    },
-  });
+  for (let r = 0; r < RUNS; r += 1) {
+    const outJson = `/tmp/oriel-lhci-report-${Date.now()}-${r}.json`;
+    try {
+      execFileSync(
+        lhBin,
+        [
+          `http://127.0.0.1:${port}/`,
+          "--only-categories=performance,accessibility",
+          "--output=json",
+          `--output-path=${outJson}`,
+          "--quiet",
+          "--chrome-flags=--headless=new --no-sandbox",
+        ],
+        {
+          stdio: "inherit",
+          env: {
+            ...process.env,
+            ...(chromePath ? { CHROME_PATH: chromePath } : {}),
+          },
+        },
+      );
 
-  const report = JSON.parse(fs.readFileSync(outJson, "utf8"));
-  const perf = Math.round((report.categories?.performance?.score ?? 0) * 100);
-  const a11y = Math.round((report.categories?.accessibility?.score ?? 0) * 100);
-  const lcp = report.audits?.["largest-contentful-paint"]?.displayValue ?? "n/a";
-  const cls = report.audits?.["cumulative-layout-shift"]?.displayValue ?? "n/a";
+      const report = JSON.parse(fs.readFileSync(outJson, "utf8"));
+      const perf = Math.round((report.categories?.performance?.score ?? 0) * 100);
+      const a11y = Math.round((report.categories?.accessibility?.score ?? 0) * 100);
+      const lcpMs = Math.round(report.audits?.["largest-contentful-paint"]?.numericValue ?? 0);
+      const cls = Number(
+        (report.audits?.["cumulative-layout-shift"]?.numericValue ?? 0).toFixed(4),
+      );
+      perfs.push(perf);
+      a11ys.push(a11y);
+      lcpsMs.push(lcpMs);
+      clss.push(cls);
+      console.log(
+        `Lighthouse run ${r + 1}/${RUNS} -> Perf: ${perf}, A11y: ${a11y}, LCP: ${lcpMs} ms, CLS: ${cls}`,
+      );
+    } finally {
+      fs.rmSync(outJson, { force: true });
+    }
+  }
+
+  const medPerf = median(perfs);
+  const medA11y = median(a11ys);
+  const medLcp = median(lcpsMs);
+  const medCls = median(clss);
 
   console.log(
-    `Lighthouse mobile / -> Performance: ${perf}, Accessibility: ${a11y}, LCP: ${lcp}, CLS: ${cls}`,
+    `Lighthouse median (${RUNS} runs) -> Performance: ${medPerf}, Accessibility: ${medA11y}, LCP: ${medLcp} ms, CLS: ${medCls}`,
   );
 
-  if (perf < MIN_PERFORMANCE || a11y < MIN_ACCESSIBILITY) {
+  if (medPerf < MIN_PERFORMANCE || medA11y < MIN_ACCESSIBILITY || medLcp > MAX_MEDIAN_LCP_MS) {
     throw new Error(
-      `Lighthouse budget failed (Perf ${perf} < ${MIN_PERFORMANCE} or A11y ${a11y} < ${MIN_ACCESSIBILITY})`,
+      `Lighthouse budget failed (Perf ${medPerf} < ${MIN_PERFORMANCE}, A11y ${medA11y} < ${MIN_ACCESSIBILITY}, or LCP ${medLcp} ms > ${MAX_MEDIAN_LCP_MS} ms)`,
     );
   }
 } finally {
   srv.kill("SIGTERM");
   fs.rmSync(logPath, { force: true });
-  fs.rmSync(outJson, { force: true });
 }

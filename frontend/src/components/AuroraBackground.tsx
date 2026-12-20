@@ -28,12 +28,23 @@ export function AuroraBackground() {
     }
 
     if (typeof window.requestAnimationFrame === "function") {
-      // Defer WebGL shader compile/link until after initial LCP & paint so first paint uses instant CSS aurora
-      const startTimer = window.setTimeout(() => {
-        setBootReady(true);
-      }, 250);
+      // Defer WebGL shader compile/link until after first paint & window load
+      let startTimer: number | null = null;
+      const schedule = () => {
+        startTimer = window.setTimeout(() => {
+          setBootReady(true);
+        }, 450);
+      };
+      if (document.readyState === "complete") {
+        schedule();
+        return () => {
+          if (startTimer !== null) window.clearTimeout(startTimer);
+        };
+      }
+      window.addEventListener("load", schedule, { once: true });
       return () => {
-        window.clearTimeout(startTimer);
+        window.removeEventListener("load", schedule);
+        if (startTimer !== null) window.clearTimeout(startTimer);
       };
     }
 

@@ -23,7 +23,7 @@ export default defineConfig({
       enforce: "post",
       transformIndexHtml(html, ctx) {
         if (!ctx.bundle) return html;
-        return html.replace(
+        let out = html.replace(
           /<link rel="stylesheet" crossorigin href="\/assets\/([^"]+\.css)">\s*/g,
           (full, fileName: string) => {
             const asset = ctx.bundle?.[path.posix.join("assets", fileName)];
@@ -33,6 +33,19 @@ export default defineConfig({
             return full;
           },
         );
+        const preloadAssets = Object.keys(ctx.bundle).filter(
+          (file) => file.startsWith("assets/fraunces-300-") && file.endsWith(".woff2"),
+        );
+        if (preloadAssets.length > 0) {
+          const links = preloadAssets
+            .map(
+              (file) =>
+                `<link rel="preload" as="font" type="font/woff2" crossorigin href="/${file}">`,
+            )
+            .join("\n    ");
+          out = out.replace("</head>", `  ${links}\n  </head>`);
+        }
+        return out;
       },
     },
   ],

@@ -30,7 +30,7 @@ export function useHealth() {
     retry: false,
     refetchInterval: (q) =>
       computePollIntervalMs(
-        conn.sseConnected ? 20_000 : 10_000,
+        conn.sseConnected ? 8_000 : 10_000,
         q.state.errorUpdateCount,
         visible,
         conn.online,

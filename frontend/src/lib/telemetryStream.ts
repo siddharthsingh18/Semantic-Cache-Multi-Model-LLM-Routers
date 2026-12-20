@@ -8,7 +8,7 @@ import {
   useConnectionStatus,
 } from "./connectionStore";
 import { queryKeys } from "./queries";
-import { accuracyEstimateSchema, statsResponseSchema } from "./types";
+import { accuracyEstimateSchema, statsResponseSchema, type StatsResponse } from "./types";
 import { useDocumentVisible } from "./useDocumentVisible";
 
 export interface ParsedSseEvent {
@@ -133,7 +133,14 @@ function applySseEventToCache(queryClient: QueryClient, item: ParsedSseEvent): v
     if (payload.stats !== undefined) {
       const parsed = statsResponseSchema.safeParse(payload.stats);
       if (parsed.success) {
-        queryClient.setQueryData(queryKeys.stats, parsed.data);
+        const isInitialEmptySnapshot =
+          item.event === "snapshot" && !payload.backpressure_snapshot && parsed.data.n === 0;
+        queryClient.setQueryData<StatsResponse | undefined>(queryKeys.stats, (prev) => {
+          if (isInitialEmptySnapshot && prev && prev.n > 0) {
+            return prev;
+          }
+          return parsed.data;
+        });
       }
     }
     markConnectionSuccess();
@@ -263,6 +270,77 @@ export function useTelemetryStream(): void {
       setSseConnected(false);
       return;
     }
+
+    const canUseNativeEventSource =
+      typeof EventSource !== "undefined" &&
+      !creds.apiKey.trim() &&
+      !creds.adminToken.trim() &&
+      (!creds.tenantId.trim() || creds.tenantId.trim() === "default");
+
+    if (canUseNativeEventSource) {
+      let es: EventSource | null = null;
+      let closed = false;
+      let openTimer: number | null = null;
+
+      const handleEvent =
+        (evType: "snapshot" | "stats" | "log" | "review") => (ev: MessageEvent<string>) => {
+          if (closed) return;
+          let parsed: unknown = ev.data;
+          try {
+            parsed = JSON.parse(ev.data);
+          } catch {
+            // Ignore malformed event data
+          }
+          applySseEventToCache(qc, {
+            type: "event",
+            id: ev.lastEventId || undefined,
+            event: evType,
+            data: parsed,
+          });
+        };
+
+      const startNative = () => {
+        if (closed) return;
+        es = new EventSource("/api/stream");
+        es.onopen = () => {
+          if (closed) return;
+          setSseConnected(true);
+          markConnectionSuccess();
+        };
+        es.addEventListener("snapshot", handleEvent("snapshot"));
+        es.addEventListener("stats", handleEvent("stats"));
+        es.addEventListener("log", handleEvent("log"));
+        es.addEventListener("review", handleEvent("review"));
+        es.onerror = () => {
+          if (closed) return;
+          setSseConnected(false);
+        };
+      };
+
+      if (typeof document !== "undefined" && document.readyState === "complete") {
+        openTimer = window.setTimeout(startNative, 80);
+      } else {
+        const onLoad = () => {
+          openTimer = window.setTimeout(startNative, 80);
+        };
+        window.addEventListener("load", onLoad, { once: true });
+        return () => {
+          closed = true;
+          window.removeEventListener("load", onLoad);
+          if (openTimer !== null) window.clearTimeout(openTimer);
+          es?.close();
+          setSseConnected(false);
+        };
+      }
+
+      return () => {
+        closed = true;
+        if (openTimer !== null) window.clearTimeout(openTimer);
+        es?.close();
+        setSseConnected(false);
+      };
+    }
+
     const controller = new AbortController();
     void runTelemetryStreamLoop({ queryClient: qc, signal: controller.signal });
     return () => {

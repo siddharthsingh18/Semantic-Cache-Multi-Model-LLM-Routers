@@ -49,6 +49,19 @@ test.describe("Performance & bundle budgets", () => {
     console.log("Orb lazy JS gzip bytes:", orbLazyGzipBytes, orbBreakdown);
     expect(initialJsGzipBytes).toBeLessThanOrEqual(108_264);
     expect(orbLazyGzipBytes).toBeLessThan(60 * 1024);
+
+    // Font subset budget: no single self-hosted WOFF2 font exceeds 25 kB, total <= 80 kB
+    const fontFiles = readdirSync(path.join(distDir, "assets")).filter((f) => f.endsWith(".woff2"));
+    let totalWoff2Bytes = 0;
+    const fontSizes: Record<string, number> = {};
+    for (const f of fontFiles) {
+      const sz = readFileSync(path.join(distDir, "assets", f)).byteLength;
+      fontSizes[f] = sz;
+      totalWoff2Bytes += sz;
+      expect(sz).toBeLessThan(25 * 1024);
+    }
+    console.log("WOFF2 subset bytes:", totalWoff2Bytes, fontSizes);
+    expect(totalWoff2Bytes).toBeLessThan(80 * 1024);
   });
 
   test("achieves LCP under 2.5 s on throttled mobile Slow-4G + 4x CPU", async ({ page }) => {
