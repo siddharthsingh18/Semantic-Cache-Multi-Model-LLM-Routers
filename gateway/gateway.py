@@ -13,7 +13,7 @@ import uuid
 import warnings
 import weakref
 from collections import OrderedDict, deque
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -34,7 +34,6 @@ from .resilience import (
     is_timeout_error,
     parse_retry_after,
 )
-from .router import Router, UtilityRouter, load_domain_router_plugin
 from .slots import SlotExtractor, resolve_slots_path
 from .state_store import (
     InMemoryQuarantineStore,
@@ -47,14 +46,51 @@ from .text import (
     Embedder,
     HashingEmbedder,
     TFIDFEmbedder,
+    approx_tokens,
     build_embedder_from_config,
     embedder_identity,
     resolve_cache_threshold,
     verify_embedder_startup,
 )
-from .verifier import AnswerVerifier, HeuristicVerifier
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def _load_experimental_router() -> tuple[Any, Any, Any]:
+    try:
+        from experimental.router import Router, UtilityRouter, load_domain_router_plugin
+
+        return Router, UtilityRouter, load_domain_router_plugin
+    except ImportError as exc:
+        raise RuntimeError(
+            "Experimental learned routing is not installed in the default 'gateway' package; "
+            "see experimental/README.md or use policy='large'."
+        ) from exc
+
+
+def _load_experimental_heuristic_verifier() -> Any:
+    try:
+        from experimental.verifier import HeuristicVerifier
+
+        return HeuristicVerifier
+    except ImportError as exc:
+        raise RuntimeError(
+            "Experimental cascade verifier is not installed in the default 'gateway' package; "
+            "see experimental/README.md and keep router.cascade.enabled=false."
+        ) from exc
+
+
+def _ordered_tier_names(cfg: dict[str, Any], tier_names: Sequence[str]) -> list[str]:
+    models_cfg = cfg.get("models", {})
+    names = list(tier_names)
+
+    def _key(name: str) -> tuple[float, float, str]:
+        spec = models_cfg.get(name, {}) if isinstance(models_cfg, dict) else {}
+        unit_price = float(spec.get("usd_per_m_input", 0.5)) + float(spec.get("usd_per_m_output", 1.5))
+        lat = float(spec.get("base_latency_ms", 200.0))
+        return (unit_price, lat, name)
+
+    return sorted(names, key=_key)
 
 
 class OverloadedError(RuntimeError):
@@ -78,14 +114,14 @@ class Gateway:
         router: Any = None,
         use_cache: bool = True,
         guard: bool = True,
-        policy: str = "router",
+        policy: str | None = None,
         max_log: int = 10_000,
         clock: Callable[[], float] = time.monotonic,
         rng: random.Random | None = None,
         cache_store: CacheStore | None = None,
         slots_path: str | Path | None = None,
         slot_extractor: SlotExtractor | None = None,
-        verifier: AnswerVerifier | None = None,
+        verifier: Any = None,
         log_store: AsyncLogStore | None = None,
         persist_logs: bool = True,
         metrics: GatewayMetrics | None = None,
@@ -115,43 +151,52 @@ class Gateway:
 
         self.embedder_name, self.embedder_version = embedder_identity(self.embedder)
         r_cfg = self.cfg.get("router", {})
+        resolved_policy = (
+            policy
+            if policy is not None
+            else ("router" if router is not None else str(r_cfg.get("default_live_policy") or "large"))
+        )
+        self.policy = resolved_policy  # explicit tier (default 'large') or experimental 'router'
         self.router_threshold_warning: str | None = None
         self.router: Any = router
-        if self.router is None and policy == "router" and (ROOT / "models" / "router.json").exists():
-            self.router = Router.load(ROOT / "models" / "router.json")
-        if self.router is not None and not getattr(self.router, "domain_keywords", ()):
-            plugin_ref = r_cfg.get("domain_plugin")
-            if plugin_ref:
-                try:
-                    p_name, p_kws = load_domain_router_plugin(plugin_ref)
-                    if hasattr(self.router, "domain_keywords"):
-                        self.router.domain_keywords = p_kws
-                    if hasattr(self.router, "domain_plugin"):
-                        self.router.domain_plugin = p_name
-                except FileNotFoundError:
-                    pass
-        if self.router is not None and "threshold" in r_cfg and r_cfg["threshold"] is not None:
-            cfg_th = float(r_cfg["threshold"])
-            saved_th = float(getattr(self.router, "threshold", cfg_th))
-            if abs(cfg_th - saved_th) > 1e-6:
-                msg = (
-                    f"Configured router.threshold={cfg_th:.4f} differs from saved router threshold="
-                    f"{saved_th:.4f}; using saved threshold."
-                )
-                self.router_threshold_warning = msg
-                logging.getLogger("gateway").warning(msg)
-                warnings.warn(msg, UserWarning, stacklevel=2)
-        self.policy = policy  # "router" or any explicit tier name in self.models
-        self.utility_router = UtilityRouter.from_config(
-            self.cfg,
-            base_router=self.router,
-            tier_names=list(self.models.keys()),
-        )
-        self._use_utility_routing: bool = (
-            len(self.models) > 2
-            or r_cfg.get("mode") == "utility"
-            or any(k in r_cfg for k in ("lambda_cost", "max_latency_ms", "max_cost_usd", "budget_usd"))
-        )
+        self.utility_router: Any = None
+        self._use_utility_routing: bool = False
+        if self.policy == "router" or self.router is not None:
+            router_cls, utility_cls, load_plugin_fn = _load_experimental_router()
+            if self.router is None and (ROOT / "models" / "router.json").exists():
+                self.router = router_cls.load(ROOT / "models" / "router.json")
+            if self.router is not None and not getattr(self.router, "domain_keywords", ()):
+                plugin_ref = r_cfg.get("domain_plugin")
+                if plugin_ref:
+                    try:
+                        p_name, p_kws = load_plugin_fn(plugin_ref)
+                        if hasattr(self.router, "domain_keywords"):
+                            self.router.domain_keywords = p_kws
+                        if hasattr(self.router, "domain_plugin"):
+                            self.router.domain_plugin = p_name
+                    except FileNotFoundError:
+                        pass
+            if self.router is not None and "threshold" in r_cfg and r_cfg["threshold"] is not None:
+                cfg_th = float(r_cfg["threshold"])
+                saved_th = float(getattr(self.router, "threshold", cfg_th))
+                if abs(cfg_th - saved_th) > 1e-6:
+                    msg = (
+                        f"Configured router.threshold={cfg_th:.4f} differs from saved router threshold="
+                        f"{saved_th:.4f}; using saved threshold."
+                    )
+                    self.router_threshold_warning = msg
+                    logging.getLogger("gateway").warning(msg)
+                    warnings.warn(msg, UserWarning, stacklevel=2)
+            self.utility_router = utility_cls.from_config(
+                self.cfg,
+                base_router=self.router,
+                tier_names=list(self.models.keys()),
+            )
+            self._use_utility_routing = (
+                len(self.models) > 2
+                or r_cfg.get("mode") == "utility"
+                or any(k in r_cfg for k in ("lambda_cost", "max_latency_ms", "max_cost_usd", "budget_usd"))
+            )
         self.budget_usd: float | None = float(r_cfg["budget_usd"]) if r_cfg.get("budget_usd") is not None else None
         self._spent_budget_usd: float = 0.0
         self._budget_lock = threading.Lock()
@@ -159,7 +204,10 @@ class Gateway:
         self.cascade_enabled: bool = bool(casc.get("enabled", False))
         self.cascade_band_low: float = float(casc.get("band_low", 0.35))
         self.cascade_band_high: float = float(casc.get("band_high", 0.65))
-        self.verifier: AnswerVerifier = verifier or HeuristicVerifier()
+        self.verifier: Any = verifier
+        if self.verifier is None and self.cascade_enabled:
+            hv_cls = _load_experimental_heuristic_verifier()
+            self.verifier = hv_cls()
         self.log: deque[dict[str, Any]] = deque(maxlen=max_log)
         self.log_store: AsyncLogStore | None = (
             log_store if log_store is not None else (build_log_store_from_config(self.cfg) if persist_logs else None)
@@ -278,11 +326,21 @@ class Gateway:
         return self._breaker_for(tier).state
 
     def _next_tier(self, tier: str) -> str | None:
-        return self.utility_router.next_tier(tier)
+        if self.utility_router is not None:
+            return self.utility_router.next_tier(tier)
+        ordered = _ordered_tier_names(self.cfg, list(self.models.keys()))
+        if tier not in ordered:
+            return None
+        idx = ordered.index(tier)
+        return ordered[idx + 1] if idx + 1 < len(ordered) else None
 
     def _baseline_tier_cfg(self) -> dict[str, Any]:
         models = self.cfg.get("models", {})
-        base_name = self.utility_router.baseline_tier()
+        if self.utility_router is not None:
+            base_name = self.utility_router.baseline_tier()
+        else:
+            ordered = _ordered_tier_names(self.cfg, list(self.models.keys()))
+            base_name = "large" if "large" in models else (ordered[-1] if ordered else "large")
         if base_name in models:
             return models[base_name]
         return next(iter(models.values()))
@@ -808,9 +866,22 @@ class Gateway:
         tier, chosen_p = self.choose(text, requested_model=requested_model)
         eff_p = 0.5 if (p_hard is None and chosen_p is None) else (chosen_p if chosen_p is not None else p_hard)
         assert eff_p is not None
-        profile = self.utility_router.by_name.get(tier) or self.utility_router.tiers[-1]
-        est = self.utility_router.estimate_cost(profile, text, eff_p)
-        return est * 1.25
+        if self.utility_router is not None:
+            profile = self.utility_router.by_name.get(tier) or self.utility_router.tiers[-1]
+            est = self.utility_router.estimate_cost(profile, text, eff_p)
+            return est * 1.25
+        models = self.cfg.get("models", {})
+        m_cfg = models.get(tier) or self._baseline_tier_cfg()
+        out_cfg = self.cfg.get("output_tokens", {})
+        out_easy = int(out_cfg.get("easy", 60))
+        out_hard = int(out_cfg.get("hard", 220))
+        est_out = (
+            int(m_cfg["est_output_tokens"])
+            if "est_output_tokens" in m_cfg
+            else round((1.0 - eff_p) * out_easy + eff_p * out_hard)
+        )
+        in_tok = int(self.cfg.get("prompt_overhead_tokens", 650)) + approx_tokens(text)
+        return token_cost(m_cfg, in_tok, max(1, est_out)) * 1.25
 
     def _namespace_for(
         self,
@@ -1129,6 +1200,8 @@ class Gateway:
                 if issue is None:
                     next_t = self._next_tier(tier)
                     if in_borderline and not escalated and next_t is not None and (deadline - self._clock()) > 0:
+                        if self.verifier is None:
+                            self.verifier = _load_experimental_heuristic_verifier()()
                         vres = await self.verifier.verify(messages, completion, tier)
                         total_cost += vres.cost_usd
                         attempts.append(

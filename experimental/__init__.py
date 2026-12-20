@@ -1,0 +1,51 @@
+"""Experimental learned routers and verification cascades (archived outside default gateway install)."""
+
+from .router import (  # noqa: F401
+    DIM,
+    EmbeddingMLPRouter,
+    EmbeddingRouter,
+    IsotonicCalibrator,
+    PairwisePreferenceRouter,
+    PlattCalibrator,
+    Router,
+    TierProfile,
+    UtilityRouter,
+    bootstrap_diff_ci,
+    bootstrap_metric_ci,
+    brier_score,
+    cross_val_select_calibrator,
+    features,
+    load_domain_router_plugin,
+    log_loss,
+    reliability_bins,
+)
+from .verifier import (  # noqa: F401
+    AnswerVerifier,
+    HeuristicVerifier,
+    ProviderVerifier,
+    VerificationResult,
+)
+
+__all__ = [
+    "AnswerVerifier",
+    "DIM",
+    "EmbeddingMLPRouter",
+    "EmbeddingRouter",
+    "HeuristicVerifier",
+    "IsotonicCalibrator",
+    "PairwisePreferenceRouter",
+    "PlattCalibrator",
+    "ProviderVerifier",
+    "Router",
+    "TierProfile",
+    "UtilityRouter",
+    "VerificationResult",
+    "bootstrap_diff_ci",
+    "bootstrap_metric_ci",
+    "brier_score",
+    "cross_val_select_calibrator",
+    "features",
+    "load_domain_router_plugin",
+    "log_loss",
+    "reliability_bins",
+]

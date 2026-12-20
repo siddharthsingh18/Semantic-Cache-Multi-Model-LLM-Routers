@@ -14,8 +14,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from .providers import token_cost
-from .text import approx_tokens, words
+from gateway.providers import token_cost
+from gateway.text import approx_tokens, words
 
 if TYPE_CHECKING:
     import random

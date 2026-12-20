@@ -11,8 +11,8 @@ import time
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
-from .providers import Completion, Provider, token_cost
-from .resilience import classify_completion
+from gateway.providers import Completion, Provider, token_cost
+from gateway.resilience import classify_completion
 
 _UNCERTAINTY_PHRASES = (
     "i'm not sure",
