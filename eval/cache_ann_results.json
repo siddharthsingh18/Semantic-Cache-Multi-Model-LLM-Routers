@@ -1,0 +1,68 @@
+{
+  "machine": "arm64 / Darwin 27.0.0 / Python 3.14.6",
+  "dim": 384,
+  "n_queries": 200,
+  "top_k": 5,
+  "results": [
+    {
+      "n_entries": 1000,
+      "exact_search": {
+        "mean_ms": 0.0174,
+        "p50_ms": 0.0172,
+        "p95_ms": 0.0215,
+        "insert_s": 0.002,
+        "lookup_p50_ms": 0.2668,
+        "lookup_p95_ms": 0.2792
+      },
+      "hnsw_search": {
+        "mean_ms": 0.1291,
+        "p50_ms": 0.1282,
+        "p95_ms": 0.1385,
+        "insert_s": 0.133,
+        "lookup_p50_ms": 0.379,
+        "lookup_p95_ms": 0.3911,
+        "recall_at_5": 1.0
+      }
+    },
+    {
+      "n_entries": 10000,
+      "exact_search": {
+        "mean_ms": 0.1355,
+        "p50_ms": 0.1369,
+        "p95_ms": 0.1693,
+        "insert_s": 0.019,
+        "lookup_p50_ms": 0.5033,
+        "lookup_p95_ms": 0.5391
+      },
+      "hnsw_search": {
+        "mean_ms": 0.2622,
+        "p50_ms": 0.2593,
+        "p95_ms": 0.2875,
+        "insert_s": 3.038,
+        "lookup_p50_ms": 0.5666,
+        "lookup_p95_ms": 0.5929,
+        "recall_at_5": 1.0
+      }
+    },
+    {
+      "n_entries": 100000,
+      "exact_search": {
+        "mean_ms": 2.4723,
+        "p50_ms": 2.4824,
+        "p95_ms": 2.7362,
+        "insert_s": 0.212,
+        "lookup_p50_ms": 2.6854,
+        "lookup_p95_ms": 2.9335
+      },
+      "hnsw_search": {
+        "mean_ms": 0.4422,
+        "p50_ms": 0.4341,
+        "p95_ms": 0.5116,
+        "insert_s": 51.61,
+        "lookup_p50_ms": 0.7099,
+        "lookup_p95_ms": 0.7826,
+        "recall_at_5": 1.0
+      }
+    }
+  ]
+}

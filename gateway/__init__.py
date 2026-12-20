@@ -1,6 +1,6 @@
 """llm-gateway: semantic caching and cost-aware routing in front of LLMs."""
 
-from .cache import CacheStore, InMemoryCacheStore, RedisCacheStore, SemanticCache  # noqa: F401
+from .cache import CacheStore, HNSWCacheStore, InMemoryCacheStore, RedisCacheStore, SemanticCache  # noqa: F401
 from .gateway import Gateway  # noqa: F401
 from .providers import Completion, OllamaProvider, OpenAICompatibleProvider, Provider, StreamEvent  # noqa: F401
 from .resilience import CircuitBreaker, CircuitOpenError, CircuitState, DeadlineExceededError  # noqa: F401
@@ -26,6 +26,7 @@ __all__ = [
     "DeadlineExceededError",
     "Embedder",
     "Gateway",
+    "HNSWCacheStore",
     "HTTPEmbedder",
     "HashingEmbedder",
     "InMemoryCacheStore",

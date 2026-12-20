@@ -13,6 +13,7 @@ import heapq
 import json
 import math
 import os
+import threading
 import time
 import uuid
 from collections import OrderedDict
@@ -554,6 +555,261 @@ class InMemoryCacheStore:
         return [e.text for e in self._entries.values()]
 
 
+class HNSWCacheStore:
+    """In-memory ANN CacheStore backed by hnswlib (optional '[ann]' extra) with LRU/TTL eviction."""
+
+    def __init__(
+        self,
+        ttl_s: float | None = None,
+        max_entries: int | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        *,
+        ef_construction: int = 128,
+        m: int = 16,
+        ef_search: int = 64,
+        initial_capacity: int = 1024,
+    ) -> None:
+        try:
+            import hnswlib  # noqa: F401
+        except ImportError as exc:
+            raise ImportError("HNSWCacheStore requires optional extra 'ann': pip install -e '.[ann]'") from exc
+
+        self.ttl_s = ttl_s
+        self.max_entries = max_entries
+        self._clock = clock
+        self.ef_construction = max(16, int(ef_construction))
+        self.m = max(4, int(m))
+        self.ef_search = max(16, int(ef_search))
+        self.initial_capacity = max(64, int(initial_capacity))
+        self._lock = threading.RLock()
+        self._entries: OrderedDict[str, _MemEntry] = OrderedDict()
+        self._entry_meta: dict[str, tuple[tuple[str, str, str, int], int]] = {}
+        self._buckets: dict[tuple[str, str, str, int], dict[str, Any]] = {}
+        self._exact_buckets: dict[tuple[str, str, str], list[str]] = {}
+        self._expiry_heap: list[tuple[float, str]] = []
+
+    def _new_bucket(self, dim: int) -> dict[str, Any]:
+        import hnswlib
+
+        cap = max(self.initial_capacity, 64)
+        idx = hnswlib.Index(space="cosine", dim=dim)
+        idx.init_index(max_elements=cap, ef_construction=self.ef_construction, M=self.m, allow_replace_deleted=True)
+        idx.set_ef(self.ef_search)
+        return {"index": idx, "next_label": 0, "id_to_key": {}, "tombstones": 0}
+
+    def _evict_key(self, key_id: str) -> None:
+        entry = self._entries.pop(key_id, None)
+        if entry is None:
+            return
+        meta = self._entry_meta.pop(key_id, None)
+        if meta is not None:
+            bkey, label = meta
+            bucket = self._buckets.get(bkey)
+            if bucket is not None and label in bucket["id_to_key"]:
+                del bucket["id_to_key"][label]
+                bucket["tombstones"] += 1
+                try:
+                    bucket["index"].mark_deleted(label)
+                except Exception:
+                    pass
+                if not bucket["id_to_key"]:
+                    self._buckets.pop(bkey, None)
+        else:
+            ebkey = (entry.namespace, entry.embedder_name, entry.embedder_version)
+            klist = self._exact_buckets.get(ebkey)
+            if klist and key_id in klist:
+                klist.remove(key_id)
+                if not klist:
+                    self._exact_buckets.pop(ebkey, None)
+
+    def _purge_expired(self) -> None:
+        if not self._expiry_heap:
+            return
+        now = self._clock()
+        while self._expiry_heap and self._expiry_heap[0][0] <= now:
+            exp_ts, k = heapq.heappop(self._expiry_heap)
+            entry = self._entries.get(k)
+            if entry is not None and entry.expires_at is not None and entry.expires_at <= exp_ts + 1e-9:
+                self._evict_key(k)
+
+    def search(
+        self,
+        text: str,
+        vec: np.ndarray,
+        namespace: str = "default",
+        top_k: int = 5,
+        *,
+        embedder_name: str = "",
+        embedder_version: str = "",
+    ) -> list[CacheCandidate]:
+        with self._lock:
+            self._purge_expired()
+            if top_k <= 0 or not self._entries:
+                return []
+            if vec.size == 0:
+                ebkey = (namespace, embedder_name, embedder_version)
+                out_exact: list[CacheCandidate] = []
+                for k in self._exact_buckets.get(ebkey, []):
+                    entry = self._entries.get(k)
+                    if entry is not None and entry.text == text:
+                        out_exact.append(
+                            CacheCandidate(
+                                key_id=entry.key_id,
+                                text=entry.text,
+                                value=entry.value,
+                                slots=entry.slots,
+                                similarity=1.0,
+                                namespace=entry.namespace,
+                                embedder_name=entry.embedder_name,
+                                embedder_version=entry.embedder_version,
+                            )
+                        )
+                        if len(out_exact) >= top_k:
+                            break
+                return out_exact
+
+            bkey = (namespace, embedder_name, embedder_version, int(vec.size))
+            bucket = self._buckets.get(bkey)
+            if bucket is None or not bucket["id_to_key"]:
+                return []
+            active_n = len(bucket["id_to_key"])
+            req_k = min(active_n, max(top_k, min(active_n, top_k * 3)))
+            idx = bucket["index"]
+            idx.set_ef(max(self.ef_search, req_k))
+            q = np.asarray(vec, dtype=np.float32).reshape(1, -1)
+            labels, dists = idx.knn_query(q, k=req_k)
+
+            cands: list[CacheCandidate] = []
+            for raw_lbl, raw_dist in zip(labels[0], dists[0]):
+                key_id = bucket["id_to_key"].get(int(raw_lbl))
+                if key_id is None:
+                    continue
+                entry = self._entries.get(key_id)
+                if entry is None:
+                    continue
+                sim = max(-1.0, min(1.0, 1.0 - float(raw_dist)))
+                cands.append(
+                    CacheCandidate(
+                        key_id=entry.key_id,
+                        text=entry.text,
+                        value=entry.value,
+                        slots=entry.slots,
+                        similarity=sim,
+                        namespace=entry.namespace,
+                        embedder_name=entry.embedder_name,
+                        embedder_version=entry.embedder_version,
+                    )
+                )
+            cands.sort(key=lambda c: c.similarity, reverse=True)
+            return cands[:top_k]
+
+    def put(
+        self,
+        text: str,
+        vec: np.ndarray,
+        value: dict[str, Any],
+        slots_val: Slots,
+        namespace: str = "default",
+        *,
+        embedder_name: str = "",
+        embedder_version: str = "",
+    ) -> str:
+        with self._lock:
+            self._purge_expired()
+            key_id = f"{namespace}:{embedder_name}:{embedder_version}:{text}"
+            if key_id in self._entries:
+                self._evict_key(key_id)
+            while self.max_entries is not None and len(self._entries) >= self.max_entries:
+                oldest_key, _ = self._entries.popitem(last=False)
+                meta = self._entry_meta.pop(oldest_key, None)
+                if meta is not None:
+                    obkey, olabel = meta
+                    obucket = self._buckets.get(obkey)
+                    if obucket is not None and olabel in obucket["id_to_key"]:
+                        del obucket["id_to_key"][olabel]
+                        obucket["tombstones"] += 1
+                        try:
+                            obucket["index"].mark_deleted(olabel)
+                        except Exception:
+                            pass
+                        if not obucket["id_to_key"]:
+                            self._buckets.pop(obkey, None)
+
+            now = self._clock()
+            exp = (now + self.ttl_s) if self.ttl_s is not None else None
+            vec32 = np.asarray(vec, dtype=np.float32)
+            entry = _MemEntry(
+                key_id=key_id,
+                text=text,
+                vec=vec32,
+                value=value,
+                slots=slots_val,
+                namespace=namespace,
+                expires_at=exp,
+                embedder_name=embedder_name,
+                embedder_version=embedder_version,
+            )
+            self._entries[key_id] = entry
+            if exp is not None:
+                heapq.heappush(self._expiry_heap, (exp, key_id))
+
+            if vec32.size > 0:
+                bkey = (namespace, embedder_name, embedder_version, int(vec32.size))
+                bucket = self._buckets.get(bkey)
+                if bucket is None:
+                    bucket = self._new_bucket(int(vec32.size))
+                    self._buckets[bkey] = bucket
+                idx = bucket["index"]
+                active_n = len(bucket["id_to_key"])
+                if active_n + bucket["tombstones"] >= idx.get_max_elements():
+                    idx.resize_index(max(idx.get_max_elements() * 2, active_n + 64))
+                label = bucket["next_label"]
+                bucket["next_label"] += 1
+                idx.add_items(vec32.reshape(1, -1), np.asarray([label], dtype=np.int64))
+                bucket["id_to_key"][label] = key_id
+                self._entry_meta[key_id] = (bkey, label)
+            else:
+                ebkey = (namespace, embedder_name, embedder_version)
+                self._exact_buckets.setdefault(ebkey, []).append(key_id)
+            return key_id
+
+    def delete(self, key_id: str) -> bool:
+        with self._lock:
+            if key_id not in self._entries:
+                return False
+            self._evict_key(key_id)
+            return True
+
+    def delete_namespace(self, namespace: str) -> int:
+        with self._lock:
+            victims = [k for k, e in self._entries.items() if e.namespace == namespace]
+            for k in victims:
+                self._evict_key(k)
+            return len(victims)
+
+    def touch(self, key_id: str) -> None:
+        with self._lock:
+            if key_id in self._entries:
+                self._entries.move_to_end(key_id)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._entries.clear()
+            self._entry_meta.clear()
+            self._buckets.clear()
+            self._exact_buckets.clear()
+            self._expiry_heap.clear()
+
+    def size(self) -> int:
+        with self._lock:
+            self._purge_expired()
+            return len(self._entries)
+
+    def keys(self) -> list[str]:
+        with self._lock:
+            return [e.text for e in self._entries.values()]
+
+
 class RedisCacheStore:
     """Redis Stack (RediSearch HNSW + TAG namespace pre-filter) CacheStore with TTL & LRU eviction.
 
@@ -894,6 +1150,15 @@ def build_cache_store_from_config(
             max_entries=int(max_entries) if max_entries is not None else None,
             clock=clock,
         )
+    if backend == "hnsw":
+        return HNSWCacheStore(
+            ttl_s=float(ttl_s) if ttl_s is not None else None,
+            max_entries=int(max_entries) if max_entries is not None else None,
+            clock=clock,
+            ef_construction=int(c_cfg.get("hnsw_ef_construction", 128)),
+            m=int(c_cfg.get("hnsw_m", 16)),
+            ef_search=int(c_cfg.get("hnsw_ef_search", 64)),
+        )
     return InMemoryCacheStore(
         ttl_s=float(ttl_s) if ttl_s is not None else None,
         max_entries=int(max_entries) if max_entries is not None else None,
@@ -972,7 +1237,7 @@ class SemanticCache:
     def _embedder_matches(self, cand: CacheCandidate) -> bool:
         if not self.embedder_name and not self.embedder_version:
             return not cand.embedder_name and not cand.embedder_version
-        if not isinstance(self.store_backend, (InMemoryCacheStore, RedisCacheStore)) and (
+        if not isinstance(self.store_backend, (InMemoryCacheStore, HNSWCacheStore, RedisCacheStore)) and (
             not cand.embedder_name and not cand.embedder_version
         ):
             # Custom external CacheStore mock implementations may omit embedder fields on CacheCandidate
@@ -980,7 +1245,7 @@ class SemanticCache:
         return cand.embedder_name == self.embedder_name and cand.embedder_version == self.embedder_version
 
     def _store_search(self, text: str, vec: np.ndarray, ns: str) -> list[CacheCandidate]:
-        if isinstance(self.store_backend, (InMemoryCacheStore, RedisCacheStore)):
+        if isinstance(self.store_backend, (InMemoryCacheStore, HNSWCacheStore, RedisCacheStore)):
             return self.store_backend.search(
                 text,
                 vec,
@@ -992,7 +1257,7 @@ class SemanticCache:
         return self.store_backend.search(text, vec, namespace=ns, top_k=self.top_k)
 
     def _store_put(self, text: str, vec: np.ndarray, value: dict[str, Any], slots_val: Slots, ns: str) -> str | None:
-        if isinstance(self.store_backend, (InMemoryCacheStore, RedisCacheStore)):
+        if isinstance(self.store_backend, (InMemoryCacheStore, HNSWCacheStore, RedisCacheStore)):
             return self.store_backend.put(
                 text,
                 vec,
