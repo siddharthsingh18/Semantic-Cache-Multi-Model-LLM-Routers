@@ -15,10 +15,10 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from experimental.router import Router  # noqa: E402
 from gateway import Gateway  # noqa: E402
 from gateway.cache import slots  # noqa: E402
 from gateway.evaluator import SimulatedEvaluator  # noqa: E402
-from experimental.router import Router  # noqa: E402
 
 
 class TestSlotGuard(unittest.TestCase):
@@ -1027,13 +1027,13 @@ class TestChatCompletionsAPI(unittest.IsolatedAsyncioTestCase):
                     http_client=http_client,
                 )
 
-                # Non-streaming via official openai client
+                # Non-streaming via official openai client (model="auto" safely routes to default live 'large' policy)
                 resp = await client.chat.completions.create(
                     model="auto",
                     temperature=0,
                     messages=[{"role": "user", "content": "What is the API limit for Pro?"}],
                 )
-                self.assertEqual(resp.choices[0].message.content, "[small] What is the API limit for Pro?")
+                self.assertEqual(resp.choices[0].message.content, "[large] What is the API limit for Pro?")
                 self.assertEqual(resp.usage.prompt_tokens, 15)
                 self.assertEqual(resp.usage.completion_tokens, 5)
                 self.assertEqual(len(calls), 1)
@@ -3059,8 +3059,8 @@ class TestPublicRouterAndCalibration(unittest.IsolatedAsyncioTestCase):
         import json as _json
         import warnings as _warnings
 
-        from gateway.providers import Completion
         from experimental.router import Router
+        from gateway.providers import Completion
         from gateway.text import HashingEmbedder
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -3307,7 +3307,6 @@ class TestNTierAndCascade(unittest.IsolatedAsyncioTestCase):
                 return "tiny", 0.05
 
         gw.router = TinyFirstRouter()
-        gw.utility_router.base_router = gw.router
         rec = await gw.ask("test escalation")
         self.assertEqual(calls, ["tiny", "medium"])
         self.assertEqual(rec["model"], "medium")
@@ -3317,8 +3316,8 @@ class TestNTierAndCascade(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(st["split"]["large"], 0)
 
     async def test_cascade_off_by_default_and_borderline_verifier_counts_cost_and_latency(self):
-        from gateway.providers import Completion
         from experimental.verifier import ProviderVerifier
+        from gateway.providers import Completion
 
         calls: list[str] = []
 

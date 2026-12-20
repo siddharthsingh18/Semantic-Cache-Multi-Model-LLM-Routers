@@ -367,6 +367,19 @@ class Gateway:
                 raise ValueError(f"Unknown policy/tier: {self.policy}")
             return self.policy, None
         assert self.router is not None
+        if self.utility_router is None:
+            _, utility_cls, _ = _load_experimental_router()
+            r_cfg = self.cfg.get("router", {})
+            self.utility_router = utility_cls.from_config(
+                self.cfg,
+                base_router=self.router,
+                tier_names=list(self.models.keys()),
+            )
+            self._use_utility_routing = (
+                len(self.models) > 2
+                or r_cfg.get("mode") == "utility"
+                or any(k in r_cfg for k in ("lambda_cost", "max_latency_ms", "max_cost_usd", "budget_usd"))
+            )
         if self._use_utility_routing and hasattr(self.router, "p_hard"):
             self.utility_router.base_router = self.router
             tier, p_hard, _ = self.utility_router.select_tier(

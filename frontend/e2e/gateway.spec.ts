@@ -12,7 +12,10 @@ test.describe("Real backend simulated E2E flow", () => {
 
     // 2. Navigate to / and reset cleanly
     await page.getByRole("link", { name: "Overview" }).click();
-    const resetChip = page.getByRole("button", { name: "Reset" });
+    await expect(
+      page.getByRole("heading", { name: /Spend less\. Answer cleanly\./i }),
+    ).toBeVisible();
+    const resetChip = page.getByRole("button", { name: "Reset", exact: true });
     if (await resetChip.isVisible().catch(() => false)) {
       await resetChip.click();
       await expect(page.getByText("No traffic recorded")).toBeVisible();
