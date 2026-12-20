@@ -4519,5 +4519,235 @@ class TestExperimentalRouterIsolation(unittest.IsolatedAsyncioTestCase):
             builtins.__import__ = original_import
 
 
+class TestPrivacyPolicyAndSpies(unittest.IsolatedAsyncioTestCase):
+    async def test_extended_pii_categories_bypass_cache_store_and_redact_sqlite_logs(self):
+        import sqlite3
+
+        from gateway import HashingEmbedder
+        from gateway.cache import InMemoryCacheStore
+        from gateway.log_store import AsyncLogStore
+        from gateway.privacy import PrivacyPolicy, warm_presidio
+        from gateway.providers import Completion
+
+        warm_presidio()
+
+        class SpyCacheStore(InMemoryCacheStore):
+            def __init__(self) -> None:
+                super().__init__()
+                self.searches = 0
+                self.puts = 0
+
+            def search(self, *args, **kwargs):
+                self.searches += 1
+                return super().search(*args, **kwargs)
+
+            def put(self, *args, **kwargs):
+                self.puts += 1
+                return super().put(*args, **kwargs)
+
+        class EchoProvider:
+            def __init__(self) -> None:
+                self.seen_messages: list[str] = []
+
+            async def complete(self, messages, params=None) -> Completion:
+                self.seen_messages.append(str(messages[-1]["content"]))
+                return Completion(
+                    text="Acknowledged cleanly.",
+                    input_tokens=8,
+                    output_tokens=4,
+                    latency_ms=2.0,
+                    model="small",
+                )
+
+        spy_cache = SpyCacheStore()
+        prov = EchoProvider()
+        policy = PrivacyPolicy(detector_enabled=True, detector_backend="presidio", detector_budget_ms=20.0)
+
+        pii_samples = [
+            ("SSN 136-24-1262 needs payout verification", "136-24-1262", "GOV_ID"),
+            ("Passport number P70008142 must be checked", "P70008142", "GOV_ID"),
+            ("Subscriber born on March 14, 1986 in Toronto", "March 14, 1986", "DATE_OF_BIRTH"),
+            ("Deliver to 518 Pinehurst Blvd, Denver, CO 80202", "518 Pinehurst Blvd", "LOCATION"),
+            (
+                "Rotate unprefixed token qK9$mP7zX4!vN2@rL8#bW6yH3 immediately",
+                "qK9$mP7zX4!vN2@rL8#bW6yH3",
+                "CUSTOM_SECRET",
+            ),
+            ("Please ask Elena Rostova for approval today", "Elena Rostova", "PERSON"),
+        ]
+        clean_samples = [
+            "Verify commit 34955a7b92868492545a102186d0f99f7c9e215e passed QA",
+            "Release v2.18.0 scheduled on 2026-12-19 passed checks",
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "pii_spy.db"
+            ls = AsyncLogStore(db_url=f"sqlite:///{db_path}")
+            gw = Gateway(
+                providers={"small": prov, "large": prov},
+                embedder=HashingEmbedder(),
+                policy="small",
+                cache_store=spy_cache,
+                log_store=ls,
+                privacy_policy=policy,
+            )
+            try:
+                for prompt, raw_secret, expected_entity in pii_samples:
+                    rec = await gw.ask(prompt)
+                    self.assertFalse(rec["cache_hit"])
+                    self.assertEqual(rec["cache_reason"], "pii detected")
+                    self.assertIn(expected_entity, rec["pii_entities"])
+                    self.assertNotIn(raw_secret, gw.log[-1]["question"])
+
+                self.assertEqual(spy_cache.searches, 0)
+                self.assertEqual(spy_cache.puts, 0)
+
+                # Clean negatives must still use cache normally without false blocks
+                for clean_prompt in clean_samples:
+                    r1 = await gw.ask(clean_prompt)
+                    r2 = await gw.ask(clean_prompt)
+                    self.assertFalse(r1["cache_hit"])
+                    self.assertTrue(r2["cache_hit"], msg=f"Clean prompt failed to hit cache: {clean_prompt!r}")
+                self.assertGreaterEqual(spy_cache.puts, 2)
+
+                gw.flush_logs()
+            finally:
+                gw.close()
+
+            con = sqlite3.connect(str(db_path))
+            try:
+                questions = [row[0] for row in con.execute("SELECT question FROM request_logs").fetchall()]
+            finally:
+                con.close()
+            for _, raw_secret, _ in pii_samples:
+                for q in questions:
+                    self.assertNotIn(raw_secret, q, msg=f"Unredacted PII leaked to SQLite log: {q!r}")
+
+    async def test_mask_and_block_before_provider_and_streaming_422(self):
+        from fastapi.testclient import TestClient
+
+        import server
+        from gateway import HashingEmbedder
+        from gateway.cache import InMemoryCacheStore
+        from gateway.privacy import PrivacyPolicy
+        from gateway.providers import Completion, StreamEvent
+
+        class SpyProvider:
+            def __init__(self) -> None:
+                self.calls: list[str] = []
+
+            async def complete(self, messages, params=None) -> Completion:
+                self.calls.append(str(messages[-1]["content"]))
+                return Completion(text="Masked ack", input_tokens=5, output_tokens=3, latency_ms=2.0, model="small")
+
+            async def stream(self, messages, params=None):
+                comp = await self.complete(messages, params=params)
+                yield StreamEvent(delta=comp.text)
+                yield StreamEvent(completion=comp)
+
+        # 1. mask_before_provider replaces PII before provider receives prompt
+        mask_prov = SpyProvider()
+        mask_store = InMemoryCacheStore()
+        mask_policy = PrivacyPolicy(detector_enabled=False, mask_before_provider=True, block_before_provider=False)
+        gw_mask = Gateway(
+            providers={"small": mask_prov, "large": mask_prov},
+            embedder=HashingEmbedder(),
+            policy="small",
+            cache_store=mask_store,
+            persist_logs=False,
+            privacy_policy=mask_policy,
+        )
+        try:
+            rec = await gw_mask.ask("Verify SSN 136-24-1262 and email alice@corp.io")
+            self.assertTrue(rec.get("pii_masked"))
+            self.assertFalse(rec["cache_hit"])
+            self.assertEqual(mask_store.size(), 0)
+            self.assertEqual(len(mask_prov.calls), 1)
+            self.assertNotIn("136-24-1262", mask_prov.calls[0])
+            self.assertNotIn("alice@corp.io", mask_prov.calls[0])
+            self.assertIn("[REDACTED_GOV_ID]", mask_prov.calls[0])
+            self.assertIn("[REDACTED_EMAIL]", mask_prov.calls[0])
+        finally:
+            gw_mask.close()
+
+        # 2. block_before_provider returns HTTP 422 on /api/ask and /v1/chat/completions (sync & stream)
+        blk_prov = SpyProvider()
+        blk_store = InMemoryCacheStore()
+        blk_policy = PrivacyPolicy(detector_enabled=False, block_before_provider=True)
+        gw_blk = Gateway(
+            providers={"small": blk_prov, "large": blk_prov},
+            embedder=HashingEmbedder(),
+            policy="small",
+            cache_store=blk_store,
+            persist_logs=False,
+            privacy_policy=blk_policy,
+        )
+        with server.STATE_LOCK:
+            old_ev, old_gw = server.STATE.get("ev"), server.STATE["gw"]
+            server.STATE["ev"] = None
+            server.STATE["gw"] = gw_blk
+        try:
+            with TestClient(server.app) as client:
+                r1 = client.post("/api/ask", json={"question": "Verify SSN 136-24-1262"})
+                self.assertEqual(r1.status_code, 422)
+                self.assertIn("GOV_ID", r1.json()["entities"])
+
+                r2 = client.post(
+                    "/v1/chat/completions",
+                    json={"model": "auto", "messages": [{"role": "user", "content": "Email bob@example.com"}]},
+                )
+                self.assertEqual(r2.status_code, 422)
+
+                r3 = client.post(
+                    "/v1/chat/completions",
+                    json={
+                        "model": "auto",
+                        "stream": True,
+                        "messages": [{"role": "user", "content": "Card 4111-1111-1111-1111"}],
+                    },
+                )
+                self.assertEqual(r3.status_code, 422)
+                self.assertIn("CREDIT_CARD", r3.json()["entities"])
+
+                self.assertEqual(len(blk_prov.calls), 0)
+                self.assertEqual(blk_store.size(), 0)
+                self.assertEqual(len(gw_blk.log), 3)
+                for row in gw_blk.log:
+                    self.assertEqual(row["cache_reason"], "pii blocked")
+                    self.assertNotIn("136-24-1262", row["question"])
+        finally:
+            gw_blk.close()
+            with server.STATE_LOCK:
+                server.STATE["ev"] = old_ev
+                server.STATE["gw"] = old_gw
+
+    def test_presidio_unavailable_and_timeout_fallback(self):
+        from unittest.mock import patch
+
+        from gateway.privacy import PrivacyPolicy, inspect_pii
+
+        pol = PrivacyPolicy(detector_enabled=True, detector_backend="presidio", detector_budget_ms=5.0)
+        with patch("gateway.privacy._get_presidio_analyzer", return_value=None):
+            res_unavail = inspect_pii("Contact alice@example.com or SSN 136-24-1262", policy=pol)
+            self.assertEqual(res_unavail.backend, "regex_unavailable_fallback")
+            self.assertFalse(res_unavail.timed_out)
+            self.assertTrue(res_unavail.has_pii)
+            self.assertIn("GOV_ID", res_unavail.entities)
+            self.assertIn("EMAIL_ADDRESS", res_unavail.entities)
+
+        class SlowAnalyzer:
+            def analyze(self, **kwargs):
+                time.sleep(0.06)
+                return []
+
+        with patch("gateway.privacy._get_presidio_analyzer", return_value=SlowAnalyzer()):
+            res_to = inspect_pii("Customer name: Alice Smith email alice@example.com", policy=pol)
+            self.assertEqual(res_to.backend, "regex_timeout_fallback")
+            self.assertTrue(res_to.timed_out)
+            self.assertTrue(res_to.has_pii)
+            self.assertIn("EMAIL_ADDRESS", res_to.entities)
+            self.assertIn("PERSON", res_to.entities)
+
+
 if __name__ == "__main__":
     unittest.main()
