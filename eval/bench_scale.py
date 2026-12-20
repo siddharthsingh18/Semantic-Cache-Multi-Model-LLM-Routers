@@ -176,6 +176,17 @@ def main() -> None:
             "endpoints": ["ask", "chat"],
         },
         {
+            "label": "gunicorn_4w_uvloop_onnx_int8_stateless",
+            "server_kind": "gunicorn",
+            "legacy_http": False,
+            "workers": 4,
+            "emb_kind": "onnx-int8",
+            "device": "",
+            "cache_backend": "disabled",
+            "concurrencies": [1, 8, 64],
+            "endpoints": ["ask", "chat"],
+        },
+        {
             "label": "gunicorn_4w_uvloop_hashing_stateless",
             "server_kind": "gunicorn",
             "legacy_http": False,
@@ -230,19 +241,39 @@ def main() -> None:
                                 concurrency=c,
                                 warmup=max(10, c),
                                 endpoint=endpoint,
+                                monitor_pid=proc.pid,
                             )
                         )
-                        row = {"config": cfg["label"], "workers": cfg["workers"], **res}
+                        error_rate = round(float(res["errors"]) / max(1, int(res["requests"])), 4)
+                        batch_max = int((run_cfg.get("server") or {}).get("embed_batch_max", 32))
+                        row = {
+                            "config": cfg["label"],
+                            "workers": cfg["workers"],
+                            "embedder": cfg["emb_kind"],
+                            "cache_backend": cfg["cache_backend"],
+                            "embed_batch_max": batch_max,
+                            "error_rate": error_rate,
+                            **res,
+                        }
                         all_runs.append(row)
                         print(
                             f"{cfg['label']:36s} | /{endpoint:4s} | c={c:2d} | "
                             f"rps={res['throughput_rps']:7.1f} | p50={res['p50_ms']:6.2f}ms | "
-                            f"p95={res['p95_ms']:6.2f}ms | err={res['errors']}"
+                            f"p95={res['p95_ms']:6.2f}ms | cpu={res.get('server_cpu_pct', 0.0):5.1f}% | "
+                            f"err={res['errors']}"
                         )
             finally:
                 _terminate(proc)
 
-    report = {"machine_specs": specs, "runs": all_runs}
+    report = {
+        "machine_specs": specs,
+        "asgi_gap_note": (
+            "Loopback HTTP includes single-process asyncio client HTTP/1.1 framing, loopback socket copies, "
+            "and JSON serialization overhead (direct ASGI pool c=64 reached 790.7 req/s vs single-worker "
+            "loopback 169-185 req/s; 4-worker Gunicorn+uvloop raises c=8 loopback /api/ask above 1,000 req/s)."
+        ),
+        "runs": all_runs,
+    }
     OUT_PATH.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(f"\nSaved scale benchmark report to {OUT_PATH}")
 

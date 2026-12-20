@@ -4950,6 +4950,15 @@ class TestStep4ScaleAndEmbeddings(unittest.TestCase):
         self.assertEqual(len(batch_vecs), 2)
         self.assertEqual(batch_vecs[0].shape, (384,))
 
+        onx_int8 = build_embedder_from_config(
+            {"mode": "live", "embedder": {"kind": "onnx-int8", "model_name": "all-MiniLM-L6-v2", "max_length": 256}}
+        )
+        self.assertIsInstance(onx_int8, ONNXEmbedder)
+        verify_embedder_startup(onx_int8)
+        self.assertNotEqual(onx.name, onx_int8.name)
+        cos_q = float(np.dot(st.embed(q), onx_int8.embed(q)))
+        self.assertGreater(cos_q, 0.96)
+
         # HTTPEmbedder with mocked OpenAI/TEI /v1/embeddings transport
         seen_inputs: list[list[str]] = []
 
@@ -4989,6 +4998,7 @@ class TestStep4ScaleAndEmbeddings(unittest.TestCase):
             clock=fake_clock,
         )
         self.assertIsInstance(store, HNSWCacheStore)
+        self.assertEqual(store.ef_search, 256)
         cache = SemanticCache(
             threshold=0.55,
             guard=True,
@@ -5069,8 +5079,11 @@ class TestStep4ScaleAndEmbeddings(unittest.TestCase):
 
         compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
         self.assertIn("gateway-scale", compose["services"])
+        self.assertIn("gateway-proxy", compose["services"])
         self.assertIn("postgres", compose["services"])
         self.assertIn("scale", compose["services"]["gateway-scale"]["profiles"])
+        self.assertIn("scale", compose["services"]["gateway-proxy"]["profiles"])
+        self.assertGreaterEqual(compose["services"]["gateway-scale"]["deploy"]["replicas"], 2)
 
 
 class TestStep5LiveStreamAndReview(unittest.IsolatedAsyncioTestCase):

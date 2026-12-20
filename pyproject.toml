@@ -43,6 +43,7 @@ scale = [
 ]
 onnx = [
     "onnxruntime>=1.19",
+    "onnx>=1.16",
     "transformers>=4.40",
 ]
 ann = [

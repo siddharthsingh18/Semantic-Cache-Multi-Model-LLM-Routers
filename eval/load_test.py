@@ -112,6 +112,46 @@ def _start_local_server(port: int, db_dir: str) -> subprocess.Popen[str]:
     raise TimeoutError("Timed out waiting for local uvicorn server to become ready")
 
 
+def _parse_ps_cputime_seconds(raw: str) -> float:
+    """Parse ps `cputime` / `time` output like MM:SS.cc or HH:MM:SS or D-HH:MM:SS."""
+    val = raw.strip()
+    if not val:
+        return 0.0
+    days = 0
+    if "-" in val:
+        d_part, val = val.split("-", 1)
+        days = int(d_part)
+    parts = val.split(":")
+    if len(parts) == 3:
+        sec = int(parts[0]) * 3600 + int(parts[1]) * 60 + float(parts[2])
+    elif len(parts) == 2:
+        sec = int(parts[0]) * 60 + float(parts[1])
+    else:
+        sec = float(parts[0])
+    return days * 86400.0 + sec
+
+
+def _sample_process_tree_cpu_s(root_pid: int) -> float:
+    """Sum accumulated user+sys CPU seconds across root_pid and its direct child workers."""
+    try:
+        out = subprocess.check_output(["ps", "-eo", "pid=,ppid=,time="], text=True)
+    except Exception:
+        return 0.0
+    total = 0.0
+    for line in out.splitlines():
+        cols = line.split()
+        if len(cols) < 3:
+            continue
+        try:
+            pid = int(cols[0])
+            ppid = int(cols[1])
+        except ValueError:
+            continue
+        if pid == root_pid or ppid == root_pid:
+            total += _parse_ps_cputime_seconds(cols[2])
+    return total
+
+
 async def run_load_test(
     base_url: str,
     prompts: list[str],
@@ -119,6 +159,7 @@ async def run_load_test(
     concurrency: int,
     warmup: int,
     endpoint: str,
+    monitor_pid: int | None = None,
 ) -> dict[str, Any]:
     url = f"{base_url.rstrip('/')}{'/v1/chat/completions' if endpoint == 'chat' else '/api/ask'}"
     limits = httpx.Limits(max_connections=max(concurrency * 2, 32), max_keepalive_connections=concurrency)
@@ -166,15 +207,17 @@ async def run_load_test(
                 except Exception:
                     errors += 1
 
+        cpu_before = _sample_process_tree_cpu_s(monitor_pid) if monitor_pid is not None else None
         t_start = time.perf_counter()
         await asyncio.gather(*(worker() for _ in range(max(1, concurrency))))
         elapsed_s = max(1e-6, time.perf_counter() - t_start)
+        cpu_after = _sample_process_tree_cpu_s(monitor_pid) if monitor_pid is not None else None
 
     arr = np.array(latencies_ms, dtype=float)
     hits_arr = np.array(hit_latencies_ms, dtype=float)
     miss_arr = np.array(miss_latencies_ms, dtype=float)
     ok_count = len(latencies_ms)
-    return {
+    out_report: dict[str, Any] = {
         "endpoint": endpoint,
         "requests": len(prompts),
         "concurrency": concurrency,
@@ -192,6 +235,11 @@ async def run_load_test(
         "cache_miss_p50_ms": round(float(np.percentile(miss_arr, 50)), 2) if miss_arr.size else None,
         "cache_miss_p95_ms": round(float(np.percentile(miss_arr, 95)), 2) if miss_arr.size else None,
     }
+    if cpu_before is not None and cpu_after is not None:
+        cpu_s = max(0.0, cpu_after - cpu_before)
+        out_report["server_cpu_seconds"] = round(cpu_s, 3)
+        out_report["server_cpu_pct"] = round(100.0 * cpu_s / elapsed_s, 1)
+    return out_report
 
 
 def main() -> None:

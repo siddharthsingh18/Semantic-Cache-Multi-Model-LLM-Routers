@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_EMBEDDER_THRESHOLDS: dict[str, float] = {
     "sentence-transformer": 0.52,
     "onnx": 0.52,
+    "onnx-int8": 0.52,
     "http": 0.52,
     "tfidf": 0.80,
     "hashing": 0.45,
@@ -360,10 +361,59 @@ def export_minilm_to_onnx(
     return target
 
 
-class ONNXEmbedder:
-    """Fast CPU dense embedder powered by onnxruntime (optional '[onnx]' extra)."""
+def _default_quantized_onnx_path(model_name: str, qtag: str = "int8") -> Path:
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "_", model_name.strip())
+    return ROOT / "models" / "onnx" / f"{slug}.{qtag}.onnx"
 
-    kind: str = "onnx"
+
+def quantize_onnx_model(
+    fp32_path: str | Path,
+    out_path: str | Path | None = None,
+    *,
+    weight_type: str = "uint8",
+) -> Path:
+    """Dynamically INT8-quantize an ONNX encoder model once using onnxruntime.quantization."""
+    try:
+        from onnxruntime.quantization import QuantType, quantize_dynamic
+    except ImportError as exc:
+        raise ImportError(
+            "ONNX INT8 quantization requires optional extra 'onnx' (including 'onnx'): pip install -e '.[onnx]'"
+        ) from exc
+
+    src = Path(fp32_path)
+    if not src.is_file():
+        raise FileNotFoundError(f"Base ONNX model not found for quantization: {src}")
+    wt = str(weight_type or "uint8").strip().lower()
+    qt = QuantType.QInt8 if wt in ("qint8", "int8-signed") else QuantType.QUInt8
+    qtag = "qint8" if qt == QuantType.QInt8 else "int8"
+    target = Path(out_path) if out_path is not None else src.with_name(f"{src.stem}.{qtag}.onnx")
+    if target.is_file() and target.stat().st_size > 0:
+        return target
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = target.with_suffix(".onnx.tmp")
+    quantize_dynamic(
+        model_input=str(src),
+        model_output=str(tmp_path),
+        weight_type=qt,
+        op_types_to_quantize=["MatMul"],
+    )
+    tmp_path.replace(target)
+    return target
+
+
+def _normalize_quantize_flag(raw: bool | str | None) -> str | None:
+    if raw is None or raw is False:
+        return None
+    val = str(raw).strip().lower()
+    if val in ("", "0", "false", "none", "fp32", "off"):
+        return None
+    if val in ("qint8", "int8-signed", "s8"):
+        return "qint8"
+    return "uint8"
+
+
+class ONNXEmbedder:
+    """Fast CPU dense embedder powered by onnxruntime (optional '[onnx]' extra, FP32 or dynamic INT8)."""
 
     def __init__(
         self,
@@ -372,6 +422,7 @@ class ONNXEmbedder:
         onnx_path: str | Path | None = None,
         max_length: int | None = 256,
         intra_op_threads: int | None = None,
+        quantize: bool | str | None = None,
     ) -> None:
         try:
             import onnxruntime as ort
@@ -386,6 +437,8 @@ class ONNXEmbedder:
         self.model_name = model_name
         self.max_length = int(max_length) if max_length is not None else 256
         self.version_tag: str | None = None
+        self.quantize = _normalize_quantize_flag(quantize)
+        self.kind: str = "onnx-int8" if self.quantize else "onnx"
         hf_id = model_name if "/" in model_name else f"sentence-transformers/{model_name}"
 
         resolved_onnx: Path | None = None
@@ -407,6 +460,15 @@ class ONNXEmbedder:
                     Path(onnx_path) if onnx_path is not None else _default_onnx_cache_path(model_name),
                     max_length=self.max_length,
                 )
+
+        if self.quantize is not None:
+            qtag = "qint8" if self.quantize == "qint8" else "int8"
+            quant_target = (
+                resolved_onnx
+                if resolved_onnx.name.endswith(f".{qtag}.onnx")
+                else _default_quantized_onnx_path(model_name, qtag)
+            )
+            resolved_onnx = quantize_onnx_model(resolved_onnx, quant_target, weight_type=self.quantize)
         self.onnx_path = resolved_onnx
 
         try:
@@ -434,13 +496,15 @@ class ONNXEmbedder:
 
     @property
     def name(self) -> str:
-        return f"onnx:{self.model_name}"
+        prefix = "onnx-int8" if self.quantize else "onnx"
+        return f"{prefix}:{self.model_name}"
 
     @property
     def version(self) -> str:
         if self.version_tag:
             return self.version_tag
-        return f"onnx:{self.model_name}:len={self.max_length}"
+        prefix = f"onnx-{self.quantize}" if self.quantize else "onnx"
+        return f"{prefix}:{self.model_name}:len={self.max_length}"
 
     def _encode_batch(self, texts: list[str]) -> np.ndarray:
         enc = self._tokenizer(
@@ -554,6 +618,8 @@ def _normalize_embedder_kind(raw: str | None) -> str:
     val = str(raw or "").strip().lower().replace("_", "-")
     if val in ("sentence-transformer", "sentence-transformers", "st", "dense"):
         return "sentence-transformer"
+    if val in ("onnx-int8", "onnx-quant", "onnx-quantized", "onnx-uint8", "onnx-qint8"):
+        return "onnx-int8"
     if val in ("onnx", "onnx-minilm", "onnxruntime"):
         return "onnx"
     if val in ("http", "remote", "http-embeddings"):
@@ -574,7 +640,7 @@ def embedder_kind(embedder: Any) -> str:
     if isinstance(embedder, HashingEmbedder):
         return "hashing"
     if isinstance(embedder, ONNXEmbedder):
-        return "onnx"
+        return "onnx-int8" if embedder.quantize else "onnx"
     if isinstance(embedder, HTTPEmbedder):
         return "http"
     if isinstance(embedder, SentenceTransformerEmbedder):
@@ -672,15 +738,17 @@ def _instantiate_embedder(
         device = str(e_cfg["device"]) if e_cfg.get("device") is not None else None
         return SentenceTransformerEmbedder(model_name=model_name, device=device, max_length=max_length)
 
-    if kind == "onnx":
+    if kind in ("onnx", "onnx-int8"):
         model_name = str(e_cfg.get("model_name") or "all-MiniLM-L6-v2")
         onnx_path = e_cfg.get("onnx_path")
         threads = e_cfg.get("intra_op_threads")
+        quantize_val: bool | str | None = True if kind == "onnx-int8" else e_cfg.get("quantize")
         return ONNXEmbedder(
             model_name=model_name,
             onnx_path=onnx_path,
             max_length=max_length or 256,
             intra_op_threads=int(threads) if threads is not None else None,
+            quantize=quantize_val,
         )
 
     if kind == "http":
@@ -747,7 +815,7 @@ def build_embedder_from_config(
     except Exception as exc:
         fb_raw = e_cfg.get("fallback_kind")
         fb_kind = _normalize_embedder_kind(fb_raw) if fb_raw else ""
-        if kind in ("sentence-transformer", "onnx", "http") and fb_kind and fb_kind != kind:
+        if kind in ("sentence-transformer", "onnx", "onnx-int8", "http") and fb_kind and fb_kind != kind:
             logger.warning("Falling back from %s embedder to %s: %s", kind, fb_kind, exc)
             return _instantiate_embedder(
                 fb_kind,

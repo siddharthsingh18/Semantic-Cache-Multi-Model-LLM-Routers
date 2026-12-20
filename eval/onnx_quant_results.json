@@ -1,0 +1,294 @@
+{
+  "machine_specs": {
+    "os": "macOS-27.0-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M5",
+    "cpu_cores": 10,
+    "ram_gb": 16.0,
+    "python": "3.14.6"
+  },
+  "dataset": "eval/pairs/pairs.jsonl",
+  "splits": {
+    "tune": 222,
+    "validation": 206,
+    "test": 207
+  },
+  "max_allowed_f1_drop": 0.01,
+  "backends": {
+    "pytorch_cpu": {
+      "label": "pytorch_cpu",
+      "embedder_name": "sentence-transformer:all-MiniLM-L6-v2",
+      "embedder_version": "st:all-MiniLM-L6-v2:len=256",
+      "model_size_mb": null,
+      "cosine_vs_pytorch_mean": 1.0,
+      "cosine_vs_pytorch_min": 1.0,
+      "selected_threshold": 0.3,
+      "latency": {
+        "n_unique": 64,
+        "single_mean_ms": 4.037,
+        "single_p50_ms": 4.081,
+        "single_p95_ms": 4.617,
+        "batch_size": 64,
+        "batch_mean_ms": 32.919,
+        "batch_per_query_ms": 0.514
+      },
+      "test_metrics": {
+        "no_guard": {
+          "threshold": 0.3,
+          "precision": 0.4686,
+          "precision_ci95": [
+            0.4018,
+            0.5365
+          ],
+          "recall": 1.0,
+          "recall_ci95": [
+            0.9619,
+            1.0
+          ],
+          "f1": 0.6382,
+          "wrong_hits": 110,
+          "tp": 97,
+          "fp": 110,
+          "tn": 0,
+          "fn": 0,
+          "total": 207,
+          "grey_zone_candidates": 11,
+          "grey_zone_rate": 0.0531,
+          "grey_zone_candidate_share": 0.0531
+        },
+        "stage1_only": {
+          "threshold": 0.3,
+          "precision": 1.0,
+          "precision_ci95": [
+            0.9603,
+            1.0
+          ],
+          "recall": 0.9588,
+          "recall_ci95": [
+            0.8987,
+            0.9838
+          ],
+          "f1": 0.9789,
+          "wrong_hits": 0,
+          "tp": 93,
+          "fp": 0,
+          "tn": 110,
+          "fn": 4,
+          "total": 207,
+          "grey_zone_candidates": 9,
+          "grey_zone_rate": 0.0435,
+          "grey_zone_candidate_share": 0.0968
+        },
+        "stage1+stage2": {
+          "threshold": 0.3,
+          "precision": 1.0,
+          "precision_ci95": [
+            0.9595,
+            1.0
+          ],
+          "recall": 0.9381,
+          "recall_ci95": [
+            0.8716,
+            0.9713
+          ],
+          "f1": 0.9681,
+          "wrong_hits": 0,
+          "tp": 91,
+          "fp": 0,
+          "tn": 110,
+          "fn": 6,
+          "total": 207,
+          "grey_zone_candidates": 9,
+          "grey_zone_rate": 0.0435,
+          "grey_zone_candidate_share": 0.0968
+        }
+      }
+    },
+    "onnx_fp32": {
+      "label": "onnx_fp32",
+      "embedder_name": "onnx:all-MiniLM-L6-v2",
+      "embedder_version": "onnx:all-MiniLM-L6-v2:len=256",
+      "model_size_mb": 86.22,
+      "cosine_vs_pytorch_mean": 1.0,
+      "cosine_vs_pytorch_min": 1.0,
+      "selected_threshold": 0.3,
+      "latency": {
+        "n_unique": 64,
+        "single_mean_ms": 1.006,
+        "single_p50_ms": 0.999,
+        "single_p95_ms": 1.12,
+        "batch_size": 64,
+        "batch_mean_ms": 28.015,
+        "batch_per_query_ms": 0.438
+      },
+      "test_metrics": {
+        "no_guard": {
+          "threshold": 0.3,
+          "precision": 0.4686,
+          "precision_ci95": [
+            0.4018,
+            0.5365
+          ],
+          "recall": 1.0,
+          "recall_ci95": [
+            0.9619,
+            1.0
+          ],
+          "f1": 0.6382,
+          "wrong_hits": 110,
+          "tp": 97,
+          "fp": 110,
+          "tn": 0,
+          "fn": 0,
+          "total": 207,
+          "grey_zone_candidates": 11,
+          "grey_zone_rate": 0.0531,
+          "grey_zone_candidate_share": 0.0531
+        },
+        "stage1_only": {
+          "threshold": 0.3,
+          "precision": 1.0,
+          "precision_ci95": [
+            0.9603,
+            1.0
+          ],
+          "recall": 0.9588,
+          "recall_ci95": [
+            0.8987,
+            0.9838
+          ],
+          "f1": 0.9789,
+          "wrong_hits": 0,
+          "tp": 93,
+          "fp": 0,
+          "tn": 110,
+          "fn": 4,
+          "total": 207,
+          "grey_zone_candidates": 9,
+          "grey_zone_rate": 0.0435,
+          "grey_zone_candidate_share": 0.0968
+        },
+        "stage1+stage2": {
+          "threshold": 0.3,
+          "precision": 1.0,
+          "precision_ci95": [
+            0.9595,
+            1.0
+          ],
+          "recall": 0.9381,
+          "recall_ci95": [
+            0.8716,
+            0.9713
+          ],
+          "f1": 0.9681,
+          "wrong_hits": 0,
+          "tp": 91,
+          "fp": 0,
+          "tn": 110,
+          "fn": 6,
+          "total": 207,
+          "grey_zone_candidates": 9,
+          "grey_zone_rate": 0.0435,
+          "grey_zone_candidate_share": 0.0968
+        }
+      }
+    },
+    "onnx_int8": {
+      "label": "onnx_int8",
+      "embedder_name": "onnx-int8:all-MiniLM-L6-v2",
+      "embedder_version": "onnx-uint8:all-MiniLM-L6-v2:len=256",
+      "model_size_mb": 55.94,
+      "cosine_vs_pytorch_mean": 0.98571,
+      "cosine_vs_pytorch_min": 0.97486,
+      "selected_threshold": 0.31,
+      "latency": {
+        "n_unique": 64,
+        "single_mean_ms": 0.666,
+        "single_p50_ms": 0.659,
+        "single_p95_ms": 0.875,
+        "batch_size": 64,
+        "batch_mean_ms": 27.866,
+        "batch_per_query_ms": 0.435
+      },
+      "test_metrics": {
+        "no_guard": {
+          "threshold": 0.31,
+          "precision": 0.4686,
+          "precision_ci95": [
+            0.4018,
+            0.5365
+          ],
+          "recall": 1.0,
+          "recall_ci95": [
+            0.9619,
+            1.0
+          ],
+          "f1": 0.6382,
+          "wrong_hits": 110,
+          "tp": 97,
+          "fp": 110,
+          "tn": 0,
+          "fn": 0,
+          "total": 207,
+          "grey_zone_candidates": 14,
+          "grey_zone_rate": 0.0676,
+          "grey_zone_candidate_share": 0.0676
+        },
+        "stage1_only": {
+          "threshold": 0.31,
+          "precision": 1.0,
+          "precision_ci95": [
+            0.9603,
+            1.0
+          ],
+          "recall": 0.9588,
+          "recall_ci95": [
+            0.8987,
+            0.9838
+          ],
+          "f1": 0.9789,
+          "wrong_hits": 0,
+          "tp": 93,
+          "fp": 0,
+          "tn": 110,
+          "fn": 4,
+          "total": 207,
+          "grey_zone_candidates": 13,
+          "grey_zone_rate": 0.0628,
+          "grey_zone_candidate_share": 0.1398
+        },
+        "stage1+stage2": {
+          "threshold": 0.31,
+          "precision": 1.0,
+          "precision_ci95": [
+            0.9591,
+            1.0
+          ],
+          "recall": 0.9278,
+          "recall_ci95": [
+            0.8585,
+            0.9646
+          ],
+          "f1": 0.9626,
+          "wrong_hits": 0,
+          "tp": 90,
+          "fp": 0,
+          "tn": 110,
+          "fn": 7,
+          "total": 207,
+          "grey_zone_candidates": 13,
+          "grey_zone_rate": 0.0628,
+          "grey_zone_candidate_share": 0.1398
+        }
+      }
+    }
+  },
+  "comparison": {
+    "f1_fp32": 0.9681,
+    "f1_int8": 0.9626,
+    "f1_delta_int8_minus_fp32": -0.0055,
+    "within_1pt_f1_gate": true,
+    "single_speedup_vs_fp32": 1.511,
+    "batch_speedup_vs_fp32": 1.005,
+    "recommended_for_cpu": true
+  }
+}

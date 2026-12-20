@@ -566,7 +566,7 @@ class HNSWCacheStore:
         *,
         ef_construction: int = 128,
         m: int = 16,
-        ef_search: int = 64,
+        ef_search: int = 256,
         initial_capacity: int = 1024,
     ) -> None:
         try:
@@ -1157,7 +1157,7 @@ def build_cache_store_from_config(
             clock=clock,
             ef_construction=int(c_cfg.get("hnsw_ef_construction", 128)),
             m=int(c_cfg.get("hnsw_m", 16)),
-            ef_search=int(c_cfg.get("hnsw_ef_search", 64)),
+            ef_search=int(c_cfg.get("hnsw_ef_search", 256)),
         )
     return InMemoryCacheStore(
         ttl_s=float(ttl_s) if ttl_s is not None else None,
