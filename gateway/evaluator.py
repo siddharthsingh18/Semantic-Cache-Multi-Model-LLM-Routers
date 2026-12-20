@@ -8,7 +8,6 @@ from typing import Any
 
 from .gateway import Gateway
 from .providers import SimulatedModel, token_cost
-from .router import Router
 from .text import approx_tokens, build_embedder_from_config, normalise, verify_embedder_startup
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -55,7 +54,7 @@ class SimulatedEvaluator:
 
     def build_gateway(
         self,
-        router: Router | OracleRouter | None = None,
+        router: Any = None,
         use_cache: bool = True,
         guard: bool = True,
         policy: str = "router",

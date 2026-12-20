@@ -9,8 +9,8 @@ from typing import Any
 
 import numpy as np
 
+from experimental.verifier import VerificationResult
 from gateway.providers import Completion
-from gateway.verifier import VerificationResult
 
 _MATH_SYM_RE = re.compile(r"[=+\-*/^%$]")
 

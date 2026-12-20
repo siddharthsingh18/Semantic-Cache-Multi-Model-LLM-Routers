@@ -37,7 +37,7 @@ from eval.public_router_eval import (  # noqa: E402
     compare_models_on_records,
     tune_and_compare_cascade,
 )
-from gateway.router import (  # noqa: E402
+from experimental.router import (  # noqa: E402
     EmbeddingMLPRouter,
     EmbeddingRouter,
     PairwisePreferenceRouter,

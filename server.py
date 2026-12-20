@@ -71,10 +71,14 @@ def _build_initial_state() -> dict[str, Any]:
             "seed": 1,
         }
     ev = SimulatedEvaluator(config=cfg)
+    r_cfg = cfg.get("router", {})
+    dash_policy = os.environ.get("GATEWAY_POLICY") or str(
+        r_cfg.get("default_policy") or r_cfg.get("default_live_policy") or "large"
+    )
     return {
         "mode": "simulated",
         "ev": ev,
-        "gw": ev.build_gateway(),
+        "gw": ev.build_gateway(policy=dash_policy),
         "key_store": key_store,
         "max_request_bytes": max_request_bytes,
         "seed": 1,
@@ -679,7 +683,7 @@ def post_reset(req: ResetRequest, request: Request) -> Any:
         ev = STATE["ev"]
         old = STATE["gw"]
         if ev is not None:
-            STATE["gw"] = ev.build_gateway(guard=req.guard)
+            STATE["gw"] = ev.build_gateway(guard=req.guard, policy=old.policy)
         else:
             STATE["gw"] = Gateway(
                 providers=old.models,

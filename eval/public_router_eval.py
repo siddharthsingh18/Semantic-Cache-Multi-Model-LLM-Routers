@@ -36,7 +36,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from gateway.providers import Completion, OllamaProvider, Provider, token_cost  # noqa: E402
-from gateway.router import (  # noqa: E402
+from experimental.router import (  # noqa: E402
     EmbeddingMLPRouter,
     EmbeddingRouter,
     PairwisePreferenceRouter,
@@ -48,7 +48,7 @@ from gateway.router import (  # noqa: E402
     log_loss,
     reliability_bins,
 )
-from gateway.verifier import HeuristicVerifier, VerificationResult  # noqa: E402
+from experimental.verifier import HeuristicVerifier, VerificationResult  # noqa: E402
 
 DATASET_LICENSES: dict[str, str] = {
     "gsm8k": "MIT License (openai/gsm8k)",

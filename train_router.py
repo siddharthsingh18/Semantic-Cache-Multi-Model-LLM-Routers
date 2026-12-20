@@ -17,8 +17,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+from experimental.router import PlattCalibrator, Router, augment, brier_score, load_domain_router_plugin
 from gateway.evaluator import load_questions
-from gateway.router import PlattCalibrator, Router, augment, brier_score, load_domain_router_plugin
 
 ROOT = Path(__file__).resolve().parent
 

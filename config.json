@@ -66,6 +66,7 @@
   },
   "router": {
     "default_live_policy": "large",
+    "default_policy": "large",
     "experimental": true,
     "threshold": 0.5,
     "lambda_cost": 60.0,

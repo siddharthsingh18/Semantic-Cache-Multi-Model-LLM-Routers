@@ -29,7 +29,7 @@ from eval.public_router_eval import (  # noqa: E402
     _load_cached_logprobs,
     _tune_threshold_on_val,
 )
-from gateway.router import (  # noqa: E402
+from experimental.router import (  # noqa: E402
     EmbeddingMLPRouter,
     EmbeddingRouter,
     PairwisePreferenceRouter,
