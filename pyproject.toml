@@ -32,6 +32,10 @@ embeddings = [
 redis = [
     "redis>=5.0",
 ]
+privacy = [
+    "presidio-analyzer>=2.2",
+    "spacy>=3.7",
+]
 
 [tool.setuptools.packages.find]
 include = ["gateway*"]

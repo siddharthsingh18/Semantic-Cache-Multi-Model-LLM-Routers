@@ -1,0 +1,230 @@
+{
+  "mode": "baseline_regex_only",
+  "test": {
+    "n": 276,
+    "tp": 57,
+    "fp": 0,
+    "tn": 141,
+    "fn": 78,
+    "precision": 1.0,
+    "precision_ci95": [
+      0.9369,
+      1.0
+    ],
+    "recall": 0.4222,
+    "recall_ci95": [
+      0.3422,
+      0.5066
+    ],
+    "f1": 0.5938,
+    "latency_p50_ms": 0.004,
+    "latency_p95_ms": 0.007,
+    "timed_out_count": 0,
+    "per_entity_recall": {
+      "EMAIL_ADDRESS": {
+        "tp": 16,
+        "fn": 0,
+        "total": 16,
+        "recall": 1.0,
+        "recall_ci95": [
+          0.8064,
+          1.0
+        ]
+      },
+      "PHONE_NUMBER": {
+        "tp": 16,
+        "fn": 0,
+        "total": 16,
+        "recall": 1.0,
+        "recall_ci95": [
+          0.8064,
+          1.0
+        ]
+      },
+      "PERSON": {
+        "tp": 0,
+        "fn": 17,
+        "total": 17,
+        "recall": 0.0,
+        "recall_ci95": [
+          0.0,
+          0.1843
+        ]
+      },
+      "LOCATION": {
+        "tp": 0,
+        "fn": 17,
+        "total": 17,
+        "recall": 0.0,
+        "recall_ci95": [
+          0.0,
+          0.1843
+        ]
+      },
+      "GOV_ID": {
+        "tp": 0,
+        "fn": 17,
+        "total": 17,
+        "recall": 0.0,
+        "recall_ci95": [
+          0.0,
+          0.1843
+        ]
+      },
+      "DATE_OF_BIRTH": {
+        "tp": 0,
+        "fn": 17,
+        "total": 17,
+        "recall": 0.0,
+        "recall_ci95": [
+          0.0,
+          0.1843
+        ]
+      },
+      "CREDIT_CARD": {
+        "tp": 16,
+        "fn": 0,
+        "total": 16,
+        "recall": 1.0,
+        "recall_ci95": [
+          0.8064,
+          1.0
+        ]
+      },
+      "CUSTOM_SECRET": {
+        "tp": 9,
+        "fn": 10,
+        "total": 19,
+        "recall": 0.4737,
+        "recall_ci95": [
+          0.2733,
+          0.6829
+        ]
+      }
+    },
+    "neg_false_positives_by_cat": {},
+    "sample_misses": [
+      {
+        "id": "pii:0229",
+        "category": "LOCATION",
+        "origin": "synthetic",
+        "text": "Deliver package to 518 Pinehurst Blvd, Denver, CO 80202."
+      },
+      {
+        "id": "pii:0199",
+        "category": "DATE_OF_BIRTH",
+        "origin": "synthetic",
+        "text": "Applicant DOB: 1964-07-07 matched records."
+      },
+      {
+        "id": "pii:0156",
+        "category": "PERSON",
+        "origin": "synthetic",
+        "text": "My name is Marcus Bennett and my workspace quota reset failed."
+      },
+      {
+        "id": "pii:0089",
+        "category": "CUSTOM_SECRET",
+        "origin": "synthetic",
+        "text": "Bootstrap enclave using unprefixed secret $k2ywNxVbutZe@jeHRQEXBpmQpQA cleanly."
+      },
+      {
+        "id": "pii:0019",
+        "category": "DATE_OF_BIRTH",
+        "origin": "hand_written",
+        "text": "The subscriber was born on March 14, 1986 in Toronto."
+      },
+      {
+        "id": "pii:0102",
+        "category": "GOV_ID",
+        "origin": "synthetic",
+        "text": "Passport number P70008142 must be redacted."
+      },
+      {
+        "id": "pii:0052",
+        "category": "PERSON",
+        "origin": "synthetic",
+        "text": "Customer name: Alice Henderson asked to pause annual billing."
+      },
+      {
+        "id": "pii:0236",
+        "category": "PERSON",
+        "origin": "synthetic",
+        "text": "Please transfer ticket ownership to Kenji Fischer immediately."
+      },
+      {
+        "id": "pii:0095",
+        "category": "DATE_OF_BIRTH",
+        "origin": "synthetic",
+        "text": "Subscriber born on June 26, 1970 in Ohio."
+      },
+      {
+        "id": "pii:0189",
+        "category": "LOCATION",
+        "origin": "synthetic",
+        "text": "Deliver package to 423 Highland Drive, Portland, OR 97204."
+      },
+      {
+        "id": "pii:0188",
+        "category": "PERSON",
+        "origin": "synthetic",
+        "text": "Please transfer ticket ownership to Robert Alvarez immediately."
+      },
+      {
+        "id": "pii:0078",
+        "category": "GOV_ID",
+        "origin": "synthetic",
+        "text": "Passport number P70004071 must be redacted."
+      },
+      {
+        "id": "pii:0191",
+        "category": "DATE_OF_BIRTH",
+        "origin": "synthetic",
+        "text": "Subscriber born on November 2, 1961 in Ohio."
+      },
+      {
+        "id": "pii:0070",
+        "category": "GOV_ID",
+        "origin": "synthetic",
+        "text": "Verify tax SSN 136-24-1262 before payout."
+      },
+      {
+        "id": "pii:0159",
+        "category": "DATE_OF_BIRTH",
+        "origin": "synthetic",
+        "text": "Subscriber born on May 10, 1994 in Ohio."
+      },
+      {
+        "id": "pii:0101",
+        "category": "LOCATION",
+        "origin": "synthetic",
+        "text": "Deliver package to 214 Washington Blvd, Austin, TX 78701."
+      },
+      {
+        "id": "pii:0223",
+        "category": "DATE_OF_BIRTH",
+        "origin": "synthetic",
+        "text": "Subscriber born on April 22, 1973 in Ohio."
+      },
+      {
+        "id": "pii:0084",
+        "category": "PERSON",
+        "origin": "synthetic",
+        "text": "My name is Hannah Srinivasan and my workspace quota reset failed."
+      },
+      {
+        "id": "pii:0119",
+        "category": "DATE_OF_BIRTH",
+        "origin": "synthetic",
+        "text": "Applicant DOB: 1979-09-13 matched records."
+      },
+      {
+        "id": "pii:0157",
+        "category": "LOCATION",
+        "origin": "synthetic",
+        "text": "Deliver package to 347 Cedar Lane, Seattle, WA 98101."
+      }
+    ],
+    "sample_false_positives": []
+  }
+}
