@@ -1752,7 +1752,32 @@ def build_pairs_dataset(seed: int = 42) -> list[dict[str, Any]]:
     _append_step5_pairs(out_rows, _STEP5_SAAS_SPECS, "saas")
     _append_step5_pairs(out_rows, _STEP5_ECOM_SPECS, "ecommerce")
     _append_step5_pairs(out_rows, _STEP5_GK_SPECS, "general_knowledge")
+    _append_step5_pairs(out_rows, _STEP5_MATH_SPECS, "math")
     return out_rows
+
+
+_STEP5_MATH_SPECS: tuple[tuple[str, bool, str, str], ...] = (
+    ("ordered_instead_of", False, "Divide by alpha instead of beta", "Divide by beta instead of alpha"),
+    ("ordered_instead_of", False, "Integrate over sine instead of cosine", "Integrate over cosine instead of sine"),
+    ("ordered_instead_of", False, "Swap rows instead of columns", "Swap columns instead of rows"),
+    ("ordered_rather_than", False, "Use median rather than mean", "Use mean rather than median"),
+    ("ordered_rather_than", False, "Solve for theta rather than phi", "Solve for phi rather than theta"),
+    ("ordered_rather_than", False, "Plot radius rather than diameter", "Plot diameter rather than radius"),
+    ("ordered_over", False, "Choose slope over intercept", "Choose intercept over slope"),
+    ("ordered_over", False, "Favor matrix over vector form", "Favor vector over matrix form"),
+    ("ordered_over", False, "Pick quotient over remainder", "Pick remainder over quotient"),
+    ("ordered_before", False, "Factor numerator before denominator", "Factor denominator before numerator"),
+    ("ordered_before", False, "Simplify exponent before radical", "Simplify radical before exponent"),
+    ("ordered_before", False, "Compute derivative before integral", "Compute integral before derivative"),
+    ("ordered_from_to", False, "Integrate curve from alpha to beta", "Integrate curve from beta to alpha"),
+    ("ordered_from_to", False, "Project point from theta to phi", "Project point from phi to theta"),
+    ("ordered_from_to", False, "Transform units from radians to degrees", "Transform units from degrees to radians"),
+    ("ordered_toward", False, "Trace vector of alpha toward beta", "Trace vector of beta toward alpha"),
+    ("ordered_toward", False, "Move limit of theta toward zero", "Move limit of zero toward theta"),
+    ("ordered_against", False, "Plot variance of sample against bias", "Plot variance of bias against sample"),
+    ("ordered_greater", False, "Prove alpha is greater than beta", "Prove beta is greater than alpha"),
+    ("ordered_greater", False, "Show variance is greater than median", "Show median is greater than variance"),
+)
 
 
 _STEP5_GK_SPECS: tuple[tuple[str, bool, str, str], ...] = (
