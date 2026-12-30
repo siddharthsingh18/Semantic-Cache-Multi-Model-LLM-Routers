@@ -21,7 +21,10 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FuturesTimeoutError
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
+
+import yaml
 
 # Provider tokens, Bearer auth, JWTs, and explicit secret assignments
 _PROVIDER_TOKEN_RE = re.compile(
@@ -171,6 +174,79 @@ _PRESIDIO_ALLOW_LIST = [
     "SDK",
 ]
 
+_BUILTIN_UNITS: frozenset[str] = frozenset(
+    "b kb mb gb tb ms msec s sec secs min mins hr hrs h d wk req rps rpm "
+    "call calls seat seats user users usd eur gbp kelvin celsius fahrenheit "
+    "hz khz mhz ghz kbps mbps gbps mg mcg ug kg ml l iu meq".split()
+)
+
+
+def _load_domain_allowlist() -> tuple[frozenset[str], frozenset[str], list[str]]:
+    """Load product terms, fillers, intents, and units from domains/*/slots.yaml."""
+    units = set(_BUILTIN_UNITS)
+    terms: set[str] = {
+        "daily",
+        "monthly",
+        "yearly",
+        "annual",
+        "cap",
+        "limit",
+        "quota",
+        "tier",
+        "plan",
+        "api",
+        "sso",
+        "sla",
+        "release",
+        "version",
+        "commit",
+        "nitrogen",
+        "ci",
+        "yml",
+    }
+    phrases: list[str] = list(_PRESIDIO_ALLOW_LIST)
+    dom_dir = Path(__file__).resolve().parent.parent / "domains"
+    for yaml_path in sorted(dom_dir.glob("*/slots.yaml")):
+        try:
+            data = yaml.safe_load(yaml_path.read_text(encoding="utf-8")) or {}
+        except Exception:
+            continue
+        for w in data.get("filler_words", []):
+            terms.update(re.findall(r"[a-z]+", str(w).lower()))
+        for grp in (data.get("entities") or {}).values():
+            for cname, spec in (grp.get("values") or {}).items():
+                terms.update(re.findall(r"[a-z]+", str(cname).lower()))
+                aliases = spec if isinstance(spec, list) else (spec or {}).get("aliases", [])
+                for al in aliases:
+                    s_al = str(al).strip()
+                    if s_al:
+                        phrases.append(s_al)
+                        terms.update(re.findall(r"[a-z]+", s_al.lower()))
+        for k, vals in (data.get("intents") or {}).items():
+            terms.update(re.findall(r"[a-z]+", str(k).lower()))
+            for v in vals or []:
+                terms.update(re.findall(r"[a-z]+", str(v).lower()))
+        for k, v in (data.get("synonyms") or {}).items():
+            terms.update(re.findall(r"[a-z]+", f"{k} {v}".lower()))
+        for uk, uv in ((data.get("units") or {}).get("aliases") or {}).items():
+            units.update(re.findall(r"[a-z]+", str(uk).lower()))
+            if isinstance(uv, dict) and uv.get("unit"):
+                units.update(re.findall(r"[a-z]+", str(uv["unit"]).lower()))
+    terms.update(units)
+    phrases.extend(sorted(units | terms))
+    return frozenset(units), frozenset(t for t in terms if len(t) >= 2), list(dict.fromkeys(phrases))
+
+
+_DOMAIN_UNITS, _DOMAIN_TERMS, _DYNAMIC_ALLOW_LIST = _load_domain_allowlist()
+_NUM_UNIT_OVERLAP_RE = re.compile(r"\b\d[\d,.]*(?:\s*(?:[a-zA-Z/%]+(?:/[a-zA-Z]+)?))?\b")
+_PERSON_CUE_BEFORE_RE = re.compile(
+    r"(?i)(?:my\s+name\s+is|customer\s+name|applicant\s+name|patient\s+name|full\s+name|"
+    r"contact(?:\s+person)?|signed\s+by|transfer(?:\s+ticket)?\s+ownership\s+to|assign(?:ed)?\s+to|"
+    r"account\s+holder|patient|subscriber|requester|applicant|recipient|beneficiary|employee|doctor|ask|"
+    r"dr\.|mr\.|ms\.|mrs\.)\s*[:=-]?\s*$"
+)
+_NAME_PARTICLES: frozenset[str] = frozenset({"de", "van", "von", "la", "del", "da"})
+
 _ENTITY_PRIORITY = {
     "CUSTOM_SECRET": 100,
     "EMAIL_ADDRESS": 95,
@@ -191,6 +267,7 @@ class PrivacyPolicy:
     detector_backend: str = "presidio"  # "presidio" | "regex"
     detector_budget_ms: float = 20.0
     presidio_score_threshold: float = 0.45
+    presidio_person_score_threshold: float = 0.70
     entropy_enabled: bool = True
     entropy_threshold: float = 3.7
     entropy_min_length: int = 20
@@ -208,6 +285,7 @@ class PrivacyPolicy:
             detector_backend=str(raw.get("detector_backend", "presidio")),
             detector_budget_ms=max(1.0, float(raw.get("detector_budget_ms", 20.0))),
             presidio_score_threshold=float(raw.get("presidio_score_threshold", 0.45)),
+            presidio_person_score_threshold=float(raw.get("presidio_person_score_threshold", 0.70)),
             entropy_enabled=bool(raw.get("entropy_enabled", True)),
             entropy_threshold=float(raw.get("entropy_threshold", 3.7)),
             entropy_min_length=max(8, int(raw.get("entropy_min_length", 20))),
@@ -444,37 +522,59 @@ def _collect_structured_spans(text: str, policy: PrivacyPolicy) -> list[_Span]:
     return spans
 
 
-def _run_presidio_sync(analyzer: Any, text: str, threshold: float) -> list[_Span]:
-    """Invoke Presidio AnalyzerEngine and map entities to canonical labels."""
+def _run_presidio_sync(analyzer: Any, text: str, threshold: float, person_threshold: float = 0.70) -> list[_Span]:
+    """Invoke Presidio AnalyzerEngine on original casing and filter domain/unit false positives."""
     results = analyzer.analyze(
         text=text,
         language="en",
         entities=list(_PRESIDIO_ENTITIES),
-        allow_list=_PRESIDIO_ALLOW_LIST,
+        allow_list=_DYNAMIC_ALLOW_LIST,
         score_threshold=threshold,
     )
+    num_unit_spans = [(m.start(), m.end()) for m in _NUM_UNIT_OVERLAP_RE.finditer(text)]
     out: list[_Span] = []
     for res in results:
         mapped = _PRESIDIO_ENTITY_MAP.get(res.entity_type)
         if mapped is None:
             continue
+        if mapped == "PERSON" and float(res.score) < person_threshold:
+            continue
         snippet = text[res.start : res.end].strip()
         if not snippet or (snippet.startswith("[REDACTED_") and snippet.endswith("]")):
             continue
         if mapped in ("PERSON", "LOCATION"):
-            # Guard spaCy NER against hex digests, CamelCase/snake_case symbols, and short acronyms (CI, QA, SSO, GB).
             if _PURE_HEX_RE.match(snippet) or _UUID_RE.match(snippet):
                 continue
             if snippet.isupper() and len(snippet) <= 5:
                 continue
-            if " " not in snippet and (
-                "_" in snippet
-                or "." in snippet
-                or "/" in snippet
-                or re.search(r"[a-z][A-Z]", snippet)
-                or any("0" <= c <= "9" for c in snippet)
+            if any(c.isdigit() for c in snippet) or any(
+                not (res.end <= ns or res.start >= ne) for ns, ne in num_unit_spans
             ):
                 continue
+            if " " not in snippet and (
+                "_" in snippet or "." in snippet or "/" in snippet or re.search(r"[a-z][A-Z]", snippet)
+            ):
+                continue
+        if mapped == "PERSON":
+            toks = re.findall(r"[A-Za-z]+(?:'[A-Za-z]+)?", snippet)
+            if not toks:
+                continue
+            has_cue = bool(_PERSON_CUE_BEFORE_RE.search(text[: res.start]))
+            toks_low = [t.lower() for t in toks]
+            if not has_cue and any(t in _DOMAIN_UNITS for t in toks_low):
+                continue
+            if has_cue and all(t in _DOMAIN_UNITS for t in toks_low):
+                continue
+            if len(toks) == 1:
+                if not has_cue and (not toks[0][0].isupper() or toks[0].isupper() or toks_low[0] in _DOMAIN_TERMS):
+                    continue
+            elif not has_cue:
+                if any(t.isupper() and len(t) <= 5 for t in toks):
+                    continue
+                if any(not t[0].isupper() and t.lower() not in _NAME_PARTICLES for t in toks):
+                    continue
+                if all(t in _DOMAIN_TERMS for t in toks_low):
+                    continue
         out.append(_Span(int(res.start), int(res.end), mapped))
     return out
 
@@ -538,7 +638,13 @@ def inspect_pii(text: str | None, policy: PrivacyPolicy | None = None) -> PiiIns
         else:
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             remaining_s = max(0.001, (eff.detector_budget_ms - elapsed_ms) / 1000.0)
-            fut = _NER_EXECUTOR.submit(_run_presidio_sync, analyzer, raw, eff.presidio_score_threshold)
+            fut = _NER_EXECUTOR.submit(
+                _run_presidio_sync,
+                analyzer,
+                raw,
+                eff.presidio_score_threshold,
+                eff.presidio_person_score_threshold,
+            )
             try:
                 ner_spans = fut.result(timeout=remaining_s)
                 spans.extend(ner_spans)

@@ -87,6 +87,7 @@
     "detector_backend": "presidio",
     "detector_budget_ms": 20.0,
     "presidio_score_threshold": 0.45,
+    "presidio_person_score_threshold": 0.70,
     "entropy_enabled": true,
     "entropy_threshold": 3.7,
     "entropy_min_length": 20,
