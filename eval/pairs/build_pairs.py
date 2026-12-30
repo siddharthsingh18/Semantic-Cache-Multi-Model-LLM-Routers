@@ -1751,7 +1751,67 @@ def build_pairs_dataset(seed: int = 42) -> list[dict[str, Any]]:
         assert not (split_texts[s1] & split_texts[s2]), f"Text overlap between {s1} and {s2}"
     _append_step5_pairs(out_rows, _STEP5_SAAS_SPECS, "saas")
     _append_step5_pairs(out_rows, _STEP5_ECOM_SPECS, "ecommerce")
+    _append_step5_pairs(out_rows, _STEP5_GK_SPECS, "general_knowledge")
     return out_rows
+
+
+_STEP5_GK_SPECS: tuple[tuple[str, bool, str, str], ...] = (
+    ("ordered_instead_of", False, "Use bronze instead of iron in armor", "Use iron instead of bronze in armor"),
+    ("ordered_instead_of", False, "Burn coal instead of wood in furnaces", "Burn wood instead of coal in furnaces"),
+    (
+        "ordered_instead_of",
+        False,
+        "Fill balloons with helium instead of hydrogen",
+        "Fill balloons with hydrogen instead of helium",
+    ),
+    (
+        "ordered_rather_than",
+        False,
+        "Use granite rather than marble in arches",
+        "Use marble rather than granite in arches",
+    ),
+    (
+        "ordered_rather_than",
+        False,
+        "Select copper rather than aluminum in wiring",
+        "Select aluminum rather than copper in wiring",
+    ),
+    (
+        "ordered_rather_than",
+        False,
+        "Measure fever with mercury rather than alcohol",
+        "Measure fever with alcohol rather than mercury",
+    ),
+    ("ordered_over", False, "Prefer steam over wind for locomotives", "Prefer wind over steam for locomotives"),
+    ("ordered_over", False, "Choose solar over tidal energy on rooftops", "Choose tidal over solar energy on rooftops"),
+    (
+        "ordered_over",
+        False,
+        "Favor glass over clay for laboratory lenses",
+        "Favor clay over glass for laboratory lenses",
+    ),
+    ("ordered_before", False, "Melt ore before casting tools", "Cast tools before melt ore"),
+    ("ordered_before", False, "Boil water before brewing leaves", "Brew leaves before boil water"),
+    ("ordered_before", False, "Check barometer before forecasting storms", "Forecast storms before check barometer"),
+    ("ordered_from_to", False, "Heat metal from liquid to vapor", "Heat metal from vapor to liquid"),
+    ("ordered_from_to", False, "Convert energy from kinetic to thermal", "Convert energy from thermal to kinetic"),
+    ("ordered_from_to", False, "Shift orbit from perihelion to aphelion", "Shift orbit from aphelion to perihelion"),
+    (
+        "ordered_toward",
+        False,
+        "Trace compass needle toward magnetic north",
+        "Trace magnetic north toward compass needle",
+    ),
+    ("ordered_toward", False, "Track pull of moon toward earth", "Track pull of earth toward moon"),
+    (
+        "ordered_against",
+        False,
+        "Compare hardness of diamond against quartz",
+        "Compare hardness of quartz against diamond",
+    ),
+    ("ordered_greater", False, "Confirm density is greater than buoyancy", "Confirm buoyancy is greater than density"),
+    ("ordered_greater", False, "Verify mass is greater than friction", "Verify friction is greater than mass"),
+)
 
 
 _STEP5_ECOM_SPECS: tuple[tuple[str, bool, str, str], ...] = (
