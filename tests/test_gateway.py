@@ -5660,5 +5660,31 @@ class TestStep1SimulatedLogScoringAndRunEval(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((exc, acc), (1, 0.5))
 
 
+class TestStep2PresidioFalsePositives(unittest.TestCase):
+    def test_clean_saas_units_and_api_prompts_not_flagged_and_real_person_detected(self):
+        from gateway.privacy import PrivacyPolicy, inspect_pii
+
+        pol = PrivacyPolicy(detector_enabled=True, detector_backend="presidio", detector_budget_ms=50.0)
+        for q in (
+            "good morning. cheapest plan for 15 users, 800 gb and sso thanks",
+            "Hello! Daily API cap on Pro",
+            "Hello! Daily API cap on Free? Thank you!",
+            "Pause subscription for 3 months without losing 200 gb data.",
+            "Does Team allow 50,000 calls per day or 500 req/min?",
+            "What is the boiling point of nitrogen in Kelvin vs Celsius?",
+        ):
+            ins = inspect_pii(q, policy=pol)
+            self.assertFalse(ins.has_pii, msg=f"FP on clean {q!r}: {ins.entities} -> {ins.redacted_text!r}")
+
+        for q, expected in (
+            ("Please ask Elena Rostova for approval today.", "Elena Rostova"),
+            ("Dr. Aris Thorne signed off on the dosage protocol.", "Aris Thorne"),
+            ("My name is alice johnson and I need billing help.", "alice johnson"),
+        ):
+            ins = inspect_pii(q, policy=pol)
+            self.assertTrue(ins.has_pii and "PERSON" in ins.entities, msg=f"Missed PERSON in {q!r}: {ins.entities}")
+            self.assertNotIn(expected, ins.redacted_text)
+
+
 if __name__ == "__main__":
     unittest.main()

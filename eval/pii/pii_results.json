@@ -1,5 +1,6 @@
 {
   "selected_entropy_threshold_on_tune_val": 3.3,
+  "selected_person_threshold_on_tune_val": 0.85,
   "tune_val_n": 254,
   "test_regex_plus_entropy_only": {
     "n": 381,
@@ -186,25 +187,25 @@
   "test_with_presidio_20ms_budget": {
     "n": 381,
     "tp": 144,
-    "fp": 9,
-    "tn": 228,
+    "fp": 0,
+    "tn": 237,
     "fn": 0,
     "clean_total": 237,
-    "clean_fp": 9,
-    "clean_fp_rate": 0.038,
-    "precision": 0.9412,
+    "clean_fp": 0,
+    "clean_fp_rate": 0.0,
+    "precision": 1.0,
     "precision_ci95": [
-      0.892,
-      0.9687
+      0.974,
+      1.0
     ],
     "recall": 1.0,
     "recall_ci95": [
       0.974,
       1.0
     ],
-    "f1": 0.9697,
-    "latency_p50_ms": 1.447,
-    "latency_p95_ms": 1.654,
+    "f1": 1.0,
+    "latency_p50_ms": 1.449,
+    "latency_p95_ms": 1.665,
     "timed_out_count": 0,
     "per_entity_recall": {
       "EMAIL_ADDRESS": {
@@ -241,13 +242,13 @@
       },
       "PERSON": {
         "tp": 22,
-        "fp": 9,
+        "fp": 0,
         "fn": 0,
         "total": 22,
-        "precision": 0.7097,
+        "precision": 1.0,
         "precision_ci95": [
-          0.5341,
-          0.839
+          0.8513,
+          1.0
         ],
         "recall": 1.0,
         "recall_ci95": [
@@ -336,85 +337,8 @@
         ]
       }
     },
-    "neg_false_positives_by_cat": {
-      "CLEAN_CODE": 1,
-      "CLEAN_QA": 1,
-      "CLEAN_SAAS_UNITS": 7
-    },
+    "neg_false_positives_by_cat": {},
     "sample_misses": [],
-    "sample_false_positives": [
-      {
-        "id": "pii:0486",
-        "category": "CLEAN_SAAS_UNITS",
-        "pred_entities": [
-          "PERSON"
-        ],
-        "text": "Hello! Daily API cap on Starter is 10,000 calls at $8/user/month"
-      },
-      {
-        "id": "pii:0606",
-        "category": "CLEAN_SAAS_UNITS",
-        "pred_entities": [
-          "PERSON"
-        ],
-        "text": "Hello! Daily API cap on Starter is 10,000 calls at $8/user/month"
-      },
-      {
-        "id": "pii:0055",
-        "category": "CLEAN_SAAS_UNITS",
-        "pred_entities": [
-          "PERSON"
-        ],
-        "text": "Quick one: 60 seats, 800 gb minimum, daily api cap?"
-      },
-      {
-        "id": "pii:0586",
-        "category": "CLEAN_SAAS_UNITS",
-        "pred_entities": [
-          "PERSON"
-        ],
-        "text": "Hello! Daily API cap on Starter is 2,000 api calls at $8/user/month"
-      },
-      {
-        "id": "pii:0037",
-        "category": "CLEAN_SAAS_UNITS",
-        "pred_entities": [
-          "PERSON"
-        ],
-        "text": "Hello! Daily API cap on Pro"
-      },
-      {
-        "id": "pii:0043",
-        "category": "CLEAN_SAAS_UNITS",
-        "pred_entities": [
-          "PERSON"
-        ],
-        "text": "hi, help me choose: 15 seats, 40 gb minimum. which plan is cheapest?"
-      },
-      {
-        "id": "pii:0066",
-        "category": "CLEAN_CODE",
-        "pred_entities": [
-          "PERSON"
-        ],
-        "text": "Release v2.18.4-rc3 published on 2026-12-19 passed all 105 frontend checks."
-      },
-      {
-        "id": "pii:0070",
-        "category": "CLEAN_QA",
-        "pred_entities": [
-          "PERSON"
-        ],
-        "text": "What is the boiling point of nitrogen in Kelvin vs Celsius?"
-      },
-      {
-        "id": "pii:0546",
-        "category": "CLEAN_SAAS_UNITS",
-        "pred_entities": [
-          "PERSON"
-        ],
-        "text": "Hello! Daily API cap on Starter is 10,000 calls at $8/user/month"
-      }
-    ]
+    "sample_false_positives": []
   }
 }

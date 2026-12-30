@@ -161,29 +161,30 @@ def main() -> None:
             print(f"  {cat:15s}: recall={m['recall']:.3f} ({m['tp']}/{m['total']})")
         return
 
-    # Tune entropy threshold on tune+val split strictly before evaluating test
-    best_th = 3.7
+    # Tune entropy & PERSON score threshold on tune+val split strictly before evaluating test
+    best_th, best_pth = 3.7, 0.70
     best_key = (-1.0, -1.0)
     for ent_th in (3.3, 3.5, 3.7, 3.9, 4.1):
-        pol = pii_mod.PrivacyPolicy(
-            detector_enabled=True,
-            detector_backend="presidio",
-            detector_budget_ms=20.0,
-            entropy_enabled=True,
-            entropy_threshold=ent_th,
-        )
-        # Warm singleton once before timing tune_val
-        pii_mod.inspect_pii("Warmup check Alice Johnson alice@example.com", policy=pol)
-
-        def _fn(txt: str, _p=pol) -> tuple[bool, list[str], bool]:
-            ins = pii_mod.inspect_pii(txt, policy=_p)
-            return ins.has_pii, ins.entities, ins.timed_out
-
-        ev_tv = _eval_slice(tune_val, _fn)
-        key = (round(ev_tv["f1"], 4), round(ev_tv["precision"], 4))
-        if key > best_key:
-            best_key = key
-            best_th = ent_th
+        for p_th in (0.60, 0.70, 0.85):
+            pol = pii_mod.PrivacyPolicy(
+                detector_enabled=True,
+                detector_backend="presidio",
+                detector_budget_ms=20.0,
+                presidio_person_score_threshold=p_th,
+                entropy_enabled=True,
+                entropy_threshold=ent_th,
+            )
+            pii_mod.inspect_pii("Warmup check Alice Johnson alice@example.com", policy=pol)
+            ev_tv = _eval_slice(
+                tune_val,
+                lambda txt, _p=pol: (lambda r: (r.has_pii, r.entities, r.timed_out))(
+                    pii_mod.inspect_pii(txt, policy=_p)
+                ),
+            )
+            key = (round(ev_tv["f1"], 4), round(ev_tv["precision"], 4), p_th)
+            if key > best_key:
+                best_key = key
+                best_th, best_pth = ent_th, p_th
 
     pol_regex_only = pii_mod.PrivacyPolicy(
         detector_enabled=False,
@@ -194,6 +195,7 @@ def main() -> None:
         detector_enabled=True,
         detector_backend="presidio",
         detector_budget_ms=20.0,
+        presidio_person_score_threshold=best_pth,
         entropy_enabled=True,
         entropy_threshold=best_th,
     )
@@ -210,6 +212,7 @@ def main() -> None:
 
     out = {
         "selected_entropy_threshold_on_tune_val": best_th,
+        "selected_person_threshold_on_tune_val": best_pth,
         "tune_val_n": len(tune_val),
         "test_regex_plus_entropy_only": regex_test,
         "test_with_presidio_20ms_budget": presidio_test,
