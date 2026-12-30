@@ -5732,5 +5732,39 @@ class TestStep3OrderedRelationsInGuard(unittest.TestCase):
         self.assertIn("!=", canonicalize_tokens("Use == instead of !=", synonyms=code_ex.synonyms))
 
 
+class TestStep5CandidateMustNotHitExport(unittest.TestCase):
+    def test_quarantined_entries_propose_candidate_must_not_hit_never_test(self):
+        from eval.export_live_labels import export_live_labels
+        from gateway.log_store import AsyncLogStore
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "fb.db"
+            out_dir = Path(tmp) / "live_out"
+            store = AsyncLogStore(db_url=f"sqlite:///{db_path}")
+            store.record_feedback(
+                {
+                    "response_id": "resp-q-1",
+                    "cache_entry_id": "entry-q-1",
+                    "tenant_id": "default",
+                    "thumbs_down": True,
+                    "cache_hit": True,
+                    "cached_from": "Compare Pro vs Team",
+                    "question": "Compare Team vs Pro",
+                    "model": "cache",
+                }
+            )
+            store.record_quarantine("entry-q-1", reason="feedback", tenant_id="default")
+            store.close()
+            summary = export_live_labels(db_url=f"sqlite:///{db_path}", out_dir=out_dir, domain="saas")
+            self.assertEqual(summary["candidate_must_not_hit_examples"], 1)
+            self.assertTrue(summary["never_targets_test"])
+            rows = [json.loads(ln) for ln in (out_dir / "candidate_must_not_hit.jsonl").read_text().splitlines() if ln]
+            self.assertEqual(len(rows), 1)
+            self.assertFalse(rows[0]["should_hit"])
+            self.assertIn(rows[0]["split"], ("train", "val"))
+            self.assertNotEqual(rows[0]["split"], "test")
+            self.assertTrue(rows[0]["never_targets_test"])
+
+
 if __name__ == "__main__":
     unittest.main()

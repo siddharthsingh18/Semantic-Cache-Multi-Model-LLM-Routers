@@ -66,6 +66,7 @@ def export_live_labels(
 
     cache_pairs: list[dict[str, Any]] = []
     quarantined_pairs: list[dict[str, Any]] = []
+    candidate_must_not_hit: list[dict[str, Any]] = []
     proposals: list[dict[str, Any]] = []
     router_examples: list[dict[str, Any]] = []
 
@@ -106,6 +107,26 @@ def export_live_labels(
             cache_pairs.append(rec_item)
             if is_quarantined:
                 quarantined_pairs.append(rec_item)
+                assert split in ("train", "val"), f"Candidate split must never be test, got {split!r}"
+                candidate_must_not_hit.append(
+                    {
+                        "id": f"cand-{entry_id or row.get('response_id') or len(candidate_must_not_hit)}",
+                        "domain": extractor.domain,
+                        "category": "live_quarantined_candidate",
+                        "should_hit": False,
+                        "a": cached_from,
+                        "b": question,
+                        "generated": False,
+                        "provenance": "quarantined_candidate",
+                        "split": split,
+                        "never_targets_test": True,
+                        "review_status": "pending_human_review",
+                        "guard_verdict": guard_verdict,
+                        "guard_reason": guard_reason,
+                        "cache_entry_id": entry_id,
+                        "response_id": row.get("response_id"),
+                    }
+                )
                 if guard_verdict == "pass":
                     tok_a = set(extractor.canonical_tokens(cached_from))
                     tok_b = set(extractor.canonical_tokens(question))
@@ -166,12 +187,14 @@ def export_live_labels(
 
     cache_path = target_dir / "cache_feedback.jsonl"
     quarantined_path = target_dir / "quarantined_pairs.jsonl"
+    candidates_path = target_dir / "candidate_must_not_hit.jsonl"
     proposals_path = target_dir / "guard_rule_proposals.json"
     router_path = target_dir / "router_labels.jsonl"
     manifest_path = target_dir / "manifest.json"
 
     cache_path.write_text("".join(json.dumps(r) + "\n" for r in cache_pairs), encoding="utf-8")
     quarantined_path.write_text("".join(json.dumps(r) + "\n" for r in quarantined_pairs), encoding="utf-8")
+    candidates_path.write_text("".join(json.dumps(r) + "\n" for r in candidate_must_not_hit), encoding="utf-8")
     proposals_path.write_text(
         json.dumps(
             {
@@ -196,11 +219,13 @@ def export_live_labels(
         "shadow_rows": len(data["shadow"]),
         "cache_feedback_examples": len(cache_pairs),
         "quarantined_pair_examples": len(quarantined_pairs),
+        "candidate_must_not_hit_examples": len(candidate_must_not_hit),
         "guard_rule_proposals": len(proposals),
         "router_label_examples": len(router_examples),
         "files": {
             "cache_feedback": str(cache_path.name),
             "quarantined_pairs": str(quarantined_path.name),
+            "candidate_must_not_hit": str(candidates_path.name),
             "guard_rule_proposals": str(proposals_path.name),
             "router_labels": str(router_path.name),
         },
