@@ -39,8 +39,11 @@ STOP: set[str] = set(
 )
 
 
+_WORD_OR_OP_RE = re.compile(r"===|!==|==|!=|<=|>=|<>|≤|≥|≠|(?<!-)(?<!\w)[<>](?!/?[a-zA-Z])|[a-z0-9]+")
+
+
 def words(text: str) -> list[str]:
-    return re.findall(r"[a-z0-9]+", text.lower())
+    return _WORD_OR_OP_RE.findall(text.lower())
 
 
 def tokens(text: str) -> list[str]:

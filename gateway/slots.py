@@ -7,6 +7,7 @@ import re
 from collections.abc import Collection, Mapping
 from decimal import Decimal
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -842,6 +843,32 @@ def stem_word(word: str) -> str:
     return w
 
 
+_SYMBOL_PHRASE_EQUIV: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bless\s+than\s+or\s+equal\s+to\b"), " <= "),
+    (re.compile(r"\bgreater\s+than\s+or\s+equal\s+to\b"), " >= "),
+    (re.compile(r"\bnot\s+equal\s+to\b"), " != "),
+    (re.compile(r"\bequal\s+to\b"), " == "),
+    (re.compile(r"\bstrictly\s+less\s+than\b|\bless\s+than\b"), " < "),
+    (re.compile(r"\bstrictly\s+greater\s+than\b|\bgreater\s+than\b"), " > "),
+)
+_SYMBOL_TOKEN_EQUIV: dict[str, str] = {
+    "===": "==",
+    "!==": "!=",
+    "≠": "!=",
+    "<>": "!=",
+    "≤": "<=",
+    "≥": ">=",
+    "equals": "==",
+}
+
+
+def _apply_symbol_equivalences(text: str) -> str:
+    out = text
+    for pat, repl in _SYMBOL_PHRASE_EQUIV:
+        out = pat.sub(repl, out)
+    return out
+
+
 def canonicalize_tokens(
     text: str,
     *,
@@ -849,12 +876,13 @@ def canonicalize_tokens(
     filler_words: Collection[str] | None = None,
     drop_stop: bool = True,
 ) -> list[str]:
-    """Strip greetings/sign-offs, normalize synonyms, and stem tokens cleanly."""
-    cleaned = strip_greetings_and_signoffs(text, filler_words=filler_words)
+    """Strip greetings/sign-offs, normalize synonyms/symbols, and stem tokens cleanly."""
+    cleaned = _apply_symbol_equivalences(strip_greetings_and_signoffs(text, filler_words=filler_words).lower())
     syn = {k.lower(): v.lower() for k, v in (synonyms or {}).items()}
     fillers = {f.lower() for f in (filler_words or ())}
     out: list[str] = []
     for raw_w in words(cleaned):
+        raw_w = _SYMBOL_TOKEN_EQUIV.get(raw_w, raw_w)
         if drop_stop and (raw_w in _EXTRA_STOP or raw_w in fillers):
             continue
         mapped = syn.get(raw_w, raw_w)
@@ -889,7 +917,11 @@ def extract_comparatives(text: str) -> frozenset[tuple[str, str]]:
     """Extract comparative and superlative polarity signals per semantic axis."""
     low = " " + strip_greetings_and_signoffs(text).lower() + " "
     out: set[tuple[str, str]] = set()
-    masked = re.sub(r"\b(?:greatest common divisor|least common multiple)\b", " ", low)
+    masked = re.sub(
+        r"\b(?:greatest common divisor|least common multiple|(?:less|greater)\s+than\s+or\s+equal\s+to)\b",
+        " ",
+        low,
+    )
     # Suppress non-numeric legal/authority attribution "under <Law/Section/Agreement>".
     masked = re.sub(
         r"\bunder\s+(?:the\s+)?(?:section|sec|clause|article|subsection|law|laws|statute|"
@@ -1086,6 +1118,53 @@ class NegationsSpec(BaseModel):
     words: list[str] = Field(default_factory=list)
 
 
+class RelationSpec(BaseModel):
+    """Schema-driven ordered or symmetric relation pattern with {A} and {B} placeholders."""
+
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1)
+    kind: Literal["ordered", "symmetric"] = "ordered"
+    patterns: list[str] = Field(default_factory=list)
+    pattern: str | None = None
+
+    @model_validator(mode="after")
+    def _validate_patterns(self) -> RelationSpec:
+        pats = list(self.patterns)
+        if self.pattern:
+            pats.append(self.pattern)
+        if not pats:
+            raise ValueError("RelationSpec requires 'pattern' or non-empty 'patterns'")
+        for p in pats:
+            if "{A}" not in p or "{B}" not in p:
+                raise ValueError(f"Relation pattern {p!r} must contain {{A}} and {{B}}")
+        self.patterns = pats
+        return self
+
+
+_DEFAULT_RELATION_SPECS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("from_to", "ordered", (r"\bfrom\s+{A}\s+to\s+{B}",)),
+    ("instead_of", "ordered", (r"{A}\s+instead\s+of\s+{B}",)),
+    ("rather_than", "ordered", (r"{A}\s+rather\s+than\s+{B}",)),
+    ("versus", "symmetric", (r"{A}\s+(?:versus|vs\.?)\s+{B}",)),
+    ("greater_than", "ordered", (r"{A}\s+(?:is\s+)?(?:strictly\s+)?greater\s+than\s+{B}",)),
+    ("before", "ordered", (r"{A}\s+before\s+(?:it\s+|they\s+|the\s+|an?\s+)?{B}",)),
+    ("over", "ordered", (r"{A}\s+over\s+{B}",)),
+    ("toward", "ordered", (r"\bof\s+{A}\s+toward\s+{B}", r"{A}\s+toward\s+{B}")),
+    ("against", "ordered", (r"{A}\s+against\s+{B}",)),
+)
+_REL_OP_PAT = r"(?:===|!==|==|!=|<=|>=|<>|≤|≥|≠|(?<!-)(?<!\w)[<>](?!/?[a-zA-Z]))"
+_REL_TOK_PAT = r"[a-z0-9][a-z0-9'_-]*"
+_REL_ARG_PAT = rf"(?:{_REL_OP_PAT}|{_REL_TOK_PAT})"
+_PHRASAL_OVER_VERBS: frozenset[str] = frozenset(
+    "go went going get got take took hand turn come came look think talk check run start carry hold pass".split()
+)
+
+
+def _compile_relation_regex(template: str) -> re.Pattern[str]:
+    escaped = template.replace("{A}", f"(?P<A>{_REL_ARG_PAT})").replace("{B}", f"(?P<B>{_REL_ARG_PAT})")
+    return re.compile(escaped, re.IGNORECASE)
+
+
 class CachePolicySpec(BaseModel):
     """Per-domain cache guardrails for high-stakes or unvalidated domains."""
 
@@ -1111,6 +1190,7 @@ class SlotConfig(BaseModel):
     synonyms: dict[str, str] = Field(default_factory=dict)
     negations: NegationsSpec
     units: UnitsSpec
+    relations: list[RelationSpec] = Field(default_factory=list)
     cache_policy: CachePolicySpec = Field(default_factory=CachePolicySpec)
 
     @model_validator(mode="after")
@@ -1212,6 +1292,25 @@ class SlotExtractor:
                 aliases["kilometers"] = ("m", Decimal("1000"))
         self._unit_aliases = aliases
         self._currency_unit = config.units.currency_symbol
+        merged_rels = {n: RelationSpec(name=n, kind=k, patterns=list(ps)) for n, k, ps in _DEFAULT_RELATION_SPECS}
+        for spec in config.relations:
+            merged_rels[spec.name] = spec
+        self._relations: list[tuple[str, str, list[re.Pattern[str]]]] = [
+            (spec.name, spec.kind, [_compile_relation_regex(p) for p in spec.patterns]) for spec in merged_rels.values()
+        ]
+
+    def _normalize_rel_arg(self, raw_arg: str) -> str:
+        txt = _apply_symbol_equivalences(raw_arg.strip().lower())
+        toks = [_SYMBOL_TOKEN_EQUIV.get(w, w) for w in words(txt)]
+        if not toks:
+            return txt
+        normed: list[str] = []
+        for t in toks:
+            mapped = self.synonyms.get(t, t)
+            stemmed = stem_word(mapped)
+            canon = self.synonyms.get(stemmed, stemmed)
+            normed.append(canon)
+        return " ".join(normed)
 
     @classmethod
     def from_yaml(cls, path: str | Path | None = None) -> SlotExtractor:
@@ -1282,6 +1381,23 @@ class SlotExtractor:
         for sub_val, sub_base in _SUBTRACT_ORDER_RE.findall(low):
             pairs.add(("sub_val", stem_word(sub_val)))
             pairs.add(("sub_base", stem_word(sub_base)))
+        for rname, rkind, rpatterns in self._relations:
+            if rname == "from_to" and pairs:
+                continue
+            for rpat in rpatterns:
+                for rm in rpat.finditer(low):
+                    raw_a, raw_b = rm.group("A").strip(), rm.group("B").strip()
+                    if rname == "over" and raw_a.lower() in _PHRASAL_OVER_VERBS:
+                        continue
+                    norm_a = self._normalize_rel_arg(raw_a)
+                    norm_b = self._normalize_rel_arg(raw_b)
+                    if not norm_a or not norm_b or norm_a == norm_b:
+                        continue
+                    if rkind == "symmetric":
+                        lo, hi = sorted((norm_a, norm_b))
+                        pairs.add((f"rel_sym:{rname}", f"{lo}<->{hi}"))
+                    else:
+                        pairs.add((f"rel:{rname}", f"{norm_a}->{norm_b}"))
 
         # Numbers & compound rates ("500 req/sec", "500 req per min", "10 GB per hour", "20%", "1 TB").
         numbers: set[tuple[str, str]] = set()
