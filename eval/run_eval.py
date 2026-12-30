@@ -26,6 +26,19 @@ N_REQ = 3000
 SHOTS = ROOT / "screenshots"
 
 
+def _compute_accuracy(entries, *, fail_on_unscored: bool = True) -> tuple[float, int]:
+    """Compute mean accuracy over scored entries and reject unscored simulated entries by default."""
+    scored = [r["correct"] for r in entries if r.get("correct") is not None]
+    excluded = len(entries) - len(scored)
+    if excluded > 0:
+        msg = f"Excluded {excluded} unscored entries (correct is None) out of {len(entries)}"
+        if fail_on_unscored:
+            raise RuntimeError(msg)
+        print(f"WARNING: {msg}")
+    acc = float(np.mean(scored)) if scored else 0.0
+    return acc, excluded
+
+
 async def _run_async(traffic, **kw):
     ev = SimulatedEvaluator(questions=load_questions())
     g = ev.build_gateway(**kw)
@@ -34,16 +47,20 @@ async def _run_async(traffic, **kw):
     L = g.log
     lat = np.array([r["latency_ms"] for r in L])
     routed = [r for r in L if r["model"] != "cache"]
+    accuracy, unscored_excluded = _compute_accuracy(L, fail_on_unscored=True)
+    accuracy_easy, _ = _compute_accuracy([r for r in L if r["difficulty"] == "easy"], fail_on_unscored=True)
+    accuracy_hard, _ = _compute_accuracy([r for r in L if r["difficulty"] == "hard"], fail_on_unscored=True)
     return dict(
         cost_per_1k=1000 * sum(r["cost_usd"] for r in L) / len(L),
-        accuracy=float(np.mean([r["correct"] for r in L])),
+        accuracy=accuracy,
+        unscored_excluded=unscored_excluded,
         p50_ms=float(np.percentile(lat, 50)),
         p95_ms=float(np.percentile(lat, 95)),
         cache_hit_rate=float(np.mean([r["cache_hit"] for r in L])),
         wrong_cache_hits=int(sum(r["wrong_cache_hit"] for r in L)),
         share_large=float(np.mean([r["model"] == "large" for r in routed])) if routed else 0.0,
-        accuracy_easy=float(np.mean([r["correct"] for r in L if r["difficulty"] == "easy"])),
-        accuracy_hard=float(np.mean([r["correct"] for r in L if r["difficulty"] == "hard"])),
+        accuracy_easy=accuracy_easy,
+        accuracy_hard=accuracy_hard,
         log=L,
     )
 
@@ -129,11 +146,12 @@ async def _main_async():
         g.router.threshold = th
         for t in traffic:
             await ev.ask(g, t)
+        sweep_acc, _ = _compute_accuracy(g.log, fail_on_unscored=True)
         sweep.append(
             dict(
                 threshold=th,
                 cost_per_1k=1000 * sum(r["cost_usd"] for r in g.log) / N_REQ,
-                accuracy=float(np.mean([r["correct"] for r in g.log])),
+                accuracy=sweep_acc,
             )
         )
     res["router_sweep"] = sweep
@@ -149,7 +167,8 @@ async def _main_async():
                 await ev.ask(g, t)
             hits.append(float(np.mean([r["cache_hit"] for r in g.log])))
             wrong.append(int(sum(r["wrong_cache_hit"] for r in g.log)))
-            acc.append(float(np.mean([r["correct"] for r in g.log])))
+            c_acc, _ = _compute_accuracy(g.log, fail_on_unscored=True)
+            acc.append(c_acc)
         csweep["guard" if guard else "no_guard"] = dict(hit_rate=hits, wrong_hits=wrong, accuracy=acc)
     res["cache_sweep"] = csweep
     res["router_training"] = {

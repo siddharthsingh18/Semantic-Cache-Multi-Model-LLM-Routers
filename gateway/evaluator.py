@@ -107,7 +107,4 @@ class SimulatedEvaluator:
         params: dict[str, Any] | None = None,
         tenant_id: str = "default",
     ) -> dict[str, Any]:
-        rec = await gw.ask(text, params=params, tenant_id=tenant_id)
-        with gw._log_lock:
-            self.score(rec)
-        return rec
+        return await gw.ask(text, params=params, tenant_id=tenant_id, scorer=self.score)

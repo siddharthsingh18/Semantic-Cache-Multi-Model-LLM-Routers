@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import copy
 import json
 import logging
 import random
@@ -1064,7 +1065,7 @@ class Gateway:
                 updates["attempts"] = new_attempts
         if not changed:
             return rec
-        copy_rec = dict(rec)
+        copy_rec = copy.deepcopy(rec)
         copy_rec.update(updates)
         return copy_rec
 
@@ -1588,6 +1589,7 @@ class Gateway:
         text: str,
         params: dict[str, Any] | None = None,
         tenant_id: str = "default",
+        scorer: Callable[[dict[str, Any]], Any] | None = None,
     ) -> dict[str, Any]:
         messages = [{"role": "user", "content": text}]
         cache_eligible, skip_reason = self._cache_eligibility(
@@ -1602,6 +1604,7 @@ class Gateway:
             namespace=namespace,
             tenant_id=tenant_id,
             cache_skip_reason=skip_reason,
+            scorer=scorer,
         )
 
     async def chat_completions(
@@ -1957,6 +1960,7 @@ class Gateway:
         namespace: str,
         tenant_id: str = "default",
         cache_skip_reason: str | None = None,
+        scorer: Callable[[dict[str, Any]], Any] | None = None,
     ) -> dict[str, Any]:
         t0 = time.perf_counter()
         response_id = uuid.uuid4().hex
@@ -2004,6 +2008,8 @@ class Gateway:
                         self.metrics.inc_router_decision("cache")
                         self.metrics.add_cost(0.0, float(rec.get("baseline_cost_usd", 0.0)))
                         req_span.set_attribute("gateway.tier", "cache")
+                        if scorer is not None:
+                            scorer(rec)
                         self._register_response(response_id, hit_entry_id, tenant_id, namespace, rec=rec)
                         self._append_log(rec, tenant_id=tenant_id)
                         self._maybe_schedule_shadow_eval(
@@ -2058,6 +2064,8 @@ class Gateway:
                 )
                 self._record_upstream_metrics(resolved_model, final_tier, attempts, rec)
                 req_span.set_attribute("gateway.tier", final_tier)
+                if scorer is not None:
+                    scorer(rec)
                 self._register_response(response_id, None, tenant_id, namespace, rec=rec)
                 self._append_log(
                     rec,
@@ -2106,6 +2114,8 @@ class Gateway:
                 )
                 self.metrics.inc_cache_hit()
                 self.metrics.add_cost(0.0, float(rec.get("baseline_cost_usd", 0.0)))
+                if scorer is not None:
+                    scorer(rec)
                 self._register_response(response_id, entry_id, tenant_id, namespace, rec=rec)
                 self._append_log(
                     rec,
@@ -2196,6 +2206,8 @@ class Gateway:
             )
             self._record_upstream_metrics(resolved_model, final_tier, attempts, rec)
             req_span.set_attribute("gateway.tier", final_tier)
+            if scorer is not None:
+                scorer(rec)
             self._register_response(response_id, stored_entry_id, tenant_id, namespace, rec=rec)
             self._append_log(
                 rec,

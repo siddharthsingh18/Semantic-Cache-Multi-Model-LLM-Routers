@@ -5599,5 +5599,66 @@ class TestStep5LiveStreamAndReview(unittest.IsolatedAsyncioTestCase):
                 self._restore_state(server, old)
 
 
+class TestStep1SimulatedLogScoringAndRunEval(unittest.IsolatedAsyncioTestCase):
+    async def test_simulated_replay_scored_when_pii_redacted_and_run_eval_robustness(self):
+        import sqlite3
+
+        from eval import run_eval
+        from gateway.evaluator import SimulatedEvaluator, load_questions
+        from gateway.log_store import AsyncLogStore
+        from gateway.privacy import PrivacyPolicy
+
+        class SpyAsyncLogStore(AsyncLogStore):
+            def __init__(self, db_url: str) -> None:
+                super().__init__(db_url=db_url)
+                self.enqueued: list[dict[str, Any]] = []
+
+            def enqueue(self, record: dict[str, Any]) -> None:
+                self.enqueued.append(dict(record))
+                super().enqueue(record)
+
+        ev = SimulatedEvaluator(questions=load_questions())
+        prompts = [
+            "good morning. cheapest plan for 15 users, 800 gb and sso thanks",
+            "Hello! Daily API cap on Pro",
+            "What is the price of the Pro plan? Contact alice.secret@example.com",
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "spy_step1.db"
+            spy = SpyAsyncLogStore(db_url=f"sqlite:///{db_path}")
+            gw = ev.build_gateway(policy="router", use_cache=True, guard=True)
+            gw.privacy_policy = PrivacyPolicy(detector_enabled=True, detector_backend="presidio", redact_logs=True)
+            gw.log_store = spy
+            try:
+                for q in prompts:
+                    self.assertIsNotNone((await ev.ask(gw, q))["correct"])
+                gw.flush_logs(timeout=2.0)
+                for idx, entry in enumerate(gw.log):
+                    self.assertIsNotNone(entry["correct"], msg=f"gw.log[{idx}] had correct=None")
+                    self.assertGreater(entry["baseline_cost_usd"], 0.0)
+                    self.assertFalse(entry["baseline_cost_estimated"])
+                for item in spy.enqueued:
+                    self.assertNotIn("alice.secret@example.com", str(item.get("question", "")))
+            finally:
+                gw.close()
+            con = sqlite3.connect(str(db_path))
+            try:
+                rows = con.execute("SELECT question, correct FROM request_logs").fetchall()
+                self.assertEqual(len(rows), len(prompts))
+                self.assertTrue(all("alice.secret@example.com" not in q and c is not None for q, c in rows))
+            finally:
+                con.close()
+
+        res = await run_eval._run_async(prompts[:2], policy="router", use_cache=True, guard=True)
+        self.assertIsInstance(res["accuracy"], float)
+        self.assertEqual(res.get("unscored_excluded", 0), 0)
+        with self.assertRaises(RuntimeError):
+            run_eval._compute_accuracy([{"correct": True}, {"correct": None}], fail_on_unscored=True)
+        acc, exc = run_eval._compute_accuracy(
+            [{"correct": True}, {"correct": False}, {"correct": None}], fail_on_unscored=False
+        )
+        self.assertEqual((exc, acc), (1, 0.5))
+
+
 if __name__ == "__main__":
     unittest.main()
