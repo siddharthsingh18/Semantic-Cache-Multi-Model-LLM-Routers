@@ -1749,7 +1749,52 @@ def build_pairs_dataset(seed: int = 42) -> list[dict[str, Any]]:
     for s1, s2 in (("tune", "validation"), ("tune", "test"), ("validation", "test")):
         assert not (split_groups[s1] & split_groups[s2]), f"Group overlap between {s1} and {s2}"
         assert not (split_texts[s1] & split_texts[s2]), f"Text overlap between {s1} and {s2}"
+    _append_step5_pairs(out_rows, _STEP5_SAAS_SPECS, "saas")
     return out_rows
+
+
+_STEP5_SAAS_SPECS: tuple[tuple[str, bool, str, str], ...] = (
+    ("ordered_instead_of", False, "Use Pro instead of Team for SSO", "Use Team instead of Pro for SSO"),
+    ("ordered_instead_of", False, "Enable SAML instead of OAuth", "Enable OAuth instead of SAML"),
+    ("ordered_instead_of", False, "Pause billing instead of cancel", "Cancel billing instead of pause"),
+    ("ordered_rather_than", False, "Pick Starter rather than Free", "Pick Free rather than Starter"),
+    ("ordered_rather_than", False, "Export CSV rather than JSON", "Export JSON rather than CSV"),
+    ("ordered_rather_than", False, "Choose Enterprise rather than Team", "Choose Team rather than Enterprise"),
+    ("ordered_over", False, "Select annual over monthly billing", "Select monthly over annual billing"),
+    ("ordered_over", False, "Prefer Pro over Starter limits", "Prefer Starter over Pro limits"),
+    ("ordered_over", False, "Pick webhooks over polling", "Pick polling over webhooks"),
+    ("ordered_before", False, "Backup workspace before delete", "Delete workspace before backup"),
+    ("ordered_before", False, "Verify domain before SSO setup", "Setup SSO before verify domain"),
+    ("ordered_before", False, "Pause account before renewal", "Renew account before pause"),
+    ("ordered_from_to", False, "Migrate seats from Free to Starter", "Migrate seats from Starter to Free"),
+    ("ordered_from_to", False, "Move billing from Pro to Enterprise", "Move billing from Enterprise to Pro"),
+    ("ordered_from_to", False, "Switch quota from Starter to Team", "Switch quota from Team to Starter"),
+    ("ordered_toward", False, "Apply credit of Pro toward Team", "Apply credit of Team toward Pro"),
+    ("ordered_toward", False, "Transfer seats of Starter toward Pro", "Transfer seats of Pro toward Starter"),
+    ("ordered_against", False, "Compare quota of Pro against Free", "Compare quota of Free against Pro"),
+    ("ordered_greater", False, "Confirm Team is greater than Pro", "Confirm Pro is greater than Team"),
+    ("ordered_greater", False, "Check Enterprise is greater than Starter", "Check Starter is greater than Enterprise"),
+)
+
+
+def _append_step5_pairs(rows: list[dict[str, Any]], specs: tuple[tuple[str, bool, str, str], ...], dom: str) -> None:
+    start_idx = len(rows) + 1
+    for i, (cat, hit, a, b) in enumerate(specs):
+        rows.append(
+            {
+                "id": f"mp-{start_idx + i:04d}",
+                "domain": dom,
+                "category": cat,
+                "should_hit": hit,
+                "group_id": f"s5-{dom[:3]}-{i:02d}",
+                "a": a,
+                "b": b,
+                "generated": False,
+                "provenance": "hand_written",
+                "hand_written": True,
+                "split": "tune" if i % 2 == 0 else "validation",
+            }
+        )
 
 
 def main() -> None:
