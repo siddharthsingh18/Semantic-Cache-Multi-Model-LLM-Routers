@@ -124,6 +124,23 @@ ordered_pairs:
     - language
     - framework
 
+relations:
+  - name: instead_of
+    kind: ordered
+    patterns: ['{A}\s+instead\s+of\s+{B}']
+  - name: rather_than
+    kind: ordered
+    patterns: ['{A}\s+rather\s+than\s+{B}']
+  - name: over
+    kind: ordered
+    patterns: ['{A}\s+over\s+{B}']
+  - name: before
+    kind: ordered
+    patterns: ['{A}\s+before\s+(?:it\s+|they\s+|the\s+|an?\s+)?{B}']
+  - name: versus
+    kind: symmetric
+    patterns: ['{A}\s+(?:versus|vs\.?)\s+{B}']
+
 intents:
   delete: ["delete", "drop", "truncate", "remove", "rm"]
   truncate: ["truncate", "wipe"]

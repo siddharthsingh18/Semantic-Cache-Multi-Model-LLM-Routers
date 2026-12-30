@@ -5686,5 +5686,51 @@ class TestStep2PresidioFalsePositives(unittest.TestCase):
             self.assertNotIn(expected, ins.redacted_text)
 
 
+class TestStep3OrderedRelationsInGuard(unittest.TestCase):
+    def test_ordered_and_symmetric_relations_and_operator_equivalences(self):
+        from gateway.slots import SlotExtractor, canonicalize_tokens, resolve_slots_path, stage1_compatible
+
+        code_ex = SlotExtractor.from_yaml(resolve_slots_path("code"))
+        legal_ex = SlotExtractor.from_yaml(resolve_slots_path("legal"))
+        saas_ex = SlotExtractor.from_yaml(resolve_slots_path("saas"))
+
+        # Ordered relations must block reversals
+        blocked_cases = [
+            (code_ex, "Why use == instead of != in SQL filter?", "Why use != instead of == in SQL filter?"),
+            (
+                legal_ex,
+                "Indemnification obligations of vendor toward customer",
+                "Indemnification obligations of customer toward vendor",
+            ),
+            (saas_ex, "Run A before B", "Run B before A"),
+            (code_ex, "A is greater than B", "B is greater than A"),
+            (saas_ex, "Migrate from X to Y", "Migrate from Y to X"),
+            (legal_ex, "Notice of X toward Y", "Notice of Y toward X"),
+            (legal_ex, "Claims of X against Y", "Claims of Y against X"),
+            (code_ex, "Prefer A rather than B", "Prefer B rather than A"),
+            (code_ex, "Choose A over B", "Choose B over A"),
+        ]
+        for ext, qa, qb in blocked_cases:
+            ok = stage1_compatible(ext.extract(qa), ext.extract(qb), text_a=qa, text_b=qb, extractor=ext)
+            self.assertFalse(ok, msg=f"Reversed ordered relation unexpectedly matched: {qa!r} vs {qb!r}")
+
+        # Symmetric relations ("versus" / "vs"), synonym normalization ("vendor"=="supplier"), and symbol equivalence
+        allowed_cases = [
+            (code_ex, "Compare X versus Y", "Compare Y versus X"),
+            (
+                legal_ex,
+                "Indemnification obligations of vendor toward customer",
+                "Indemnification obligations of supplier toward client",
+            ),
+            (code_ex, "Check x <= limit", "Check x less than or equal to limit"),
+        ]
+        for ext, qa, qb in allowed_cases:
+            ok = stage1_compatible(ext.extract(qa), ext.extract(qb), text_a=qa, text_b=qb, extractor=ext)
+            self.assertTrue(ok, msg=f"Valid equivalent pair blocked: {qa!r} vs {qb!r}")
+
+        self.assertIn("==", canonicalize_tokens("Use == instead of !=", synonyms=code_ex.synonyms))
+        self.assertIn("!=", canonicalize_tokens("Use == instead of !=", synonyms=code_ex.synonyms))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -115,6 +115,17 @@ ordered_pairs:
     - party
     - jurisdiction
 
+relations:
+  - name: toward
+    kind: ordered
+    patterns: ['\bof\s+{A}\s+toward\s+{B}', '{A}\s+toward\s+{B}']
+  - name: against
+    kind: ordered
+    patterns: ['{A}\s+against\s+{B}']
+  - name: versus
+    kind: symmetric
+    patterns: ['{A}\s+(?:versus|vs\.?)\s+{B}']
+
 intents:
   terminate: ["terminate", "termination", "cancel"]
   indemnify: ["indemnify", "indemnification", "defend", "hold harmless"]
@@ -138,6 +149,9 @@ synonyms:
   reciprocal: mutual
   nonexclusive: non_exclusive
   supplier: vendor
+  provider: vendor
+  client: customer
+  subscriber: customer
   purchaser: buyer
 
 negations:
