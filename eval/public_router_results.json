@@ -24,18 +24,18 @@
     "current_logreg": {
       "chosen": "platt",
       "cv_logloss": {
-        "none": 0.631909,
+        "none": 0.63192,
         "platt": 0.625795,
-        "isotonic": 0.662886
+        "isotonic": 0.663227
       },
       "cv_brier": {
-        "none": 0.220165,
+        "none": 0.220171,
         "platt": 0.217089,
-        "isotonic": 0.220407
+        "isotonic": 0.220628
       },
-      "isotonic_in_fold_logloss": 0.632849,
-      "isotonic_out_fold_logloss": 0.662293,
-      "isotonic_overfit_gap": 0.029444,
+      "isotonic_in_fold_logloss": 0.632706,
+      "isotonic_out_fold_logloss": 0.662637,
+      "isotonic_overfit_gap": 0.02993,
       "rejected_isotonic_overfit": true,
       "val_utility_at_threshold": {
         "accuracy": 0.71,
@@ -44,10 +44,10 @@
         "utility": 0.633795,
         "lambda_cost": 60.0
       },
-      "test_brier_raw": 0.237095,
-      "test_brier_calibrated": 0.233148,
-      "test_logloss_raw": 0.66893,
-      "test_logloss_calibrated": 0.659605
+      "test_brier_raw": 0.237092,
+      "test_brier_calibrated": 0.233146,
+      "test_logloss_raw": 0.668925,
+      "test_logloss_calibrated": 0.659601
     },
     "embedding_logreg": {
       "chosen": "none",
@@ -215,8 +215,8 @@
         1.309
       ],
       "threshold": 0.05,
-      "brier_score": 0.23314773988124962,
-      "log_loss": 0.6596045576673859,
+      "brier_score": 0.23314618681102228,
+      "log_loss": 0.6596008877030151,
       "vs_random_diff_ci95": {
         "mean_diff": 0.0,
         "ci_low": 0.0,
@@ -440,8 +440,8 @@
           1.1937
         ],
         "threshold": 0.05,
-        "brier_score": 0.2085483183711373,
-        "log_loss": 0.607625511275414,
+        "brier_score": 0.2085512242337859,
+        "log_loss": 0.6076322704574136,
         "vs_random_diff_ci95": {
           "mean_diff": 0.0,
           "ci_low": 0.0,
@@ -636,8 +636,8 @@
           0.6565
         ],
         "threshold": 0.05,
-        "brier_score": 0.25881648587353756,
-        "log_loss": 0.7144991734163983,
+        "brier_score": 0.2588095385674814,
+        "log_loss": 0.7144825676383355,
         "vs_random_diff_ci95": {
           "mean_diff": 0.0,
           "ci_low": 0.0,
@@ -832,8 +832,8 @@
           2.1912
         ],
         "threshold": 0.05,
-        "brier_score": 0.25116743910967054,
-        "log_loss": 0.6967724620557935,
+        "brier_score": 0.2511711036456358,
+        "log_loss": 0.6967808179736137,
         "vs_random_diff_ci95": {
           "mean_diff": 0.0,
           "ci_low": 0.0,
@@ -1028,8 +1028,8 @@
           1.3008
         ],
         "threshold": 0.05,
-        "brier_score": 0.21405871617065322,
-        "log_loss": 0.6195210839219374,
+        "brier_score": 0.21405288079718607,
+        "log_loss": 0.6195078947426977,
         "vs_random_diff_ci95": {
           "mean_diff": 0.0,
           "ci_low": 0.0,
@@ -1339,10 +1339,10 @@
         "large_share": 0.9275
       },
       {
-        "threshold": 0.2955,
+        "threshold": 0.2954,
         "accuracy": 0.695,
-        "cost_per_1k": 1.1273412500000002,
-        "large_share": 0.8525
+        "cost_per_1k": 1.1311775000000002,
+        "large_share": 0.86
       },
       {
         "threshold": 0.2976,
@@ -1387,10 +1387,10 @@
         "large_share": 0.5075
       },
       {
-        "threshold": 0.3079,
+        "threshold": 0.3078,
         "accuracy": 0.5825,
-        "cost_per_1k": 0.8384375,
-        "large_share": 0.47
+        "cost_per_1k": 0.8439425,
+        "large_share": 0.475
       },
       {
         "threshold": 0.3102,
@@ -1400,9 +1400,9 @@
       },
       {
         "threshold": 0.3117,
-        "accuracy": 0.575,
-        "cost_per_1k": 0.76810875,
-        "large_share": 0.4
+        "accuracy": 0.5725,
+        "cost_per_1k": 0.7710475,
+        "large_share": 0.4025
       },
       {
         "threshold": 0.3151,
@@ -1447,7 +1447,7 @@
         "large_share": 0.0975
       },
       {
-        "threshold": 0.363,
+        "threshold": 0.3629,
         "accuracy": 0.465,
         "cost_per_1k": 0.27593125,
         "large_share": 0.045
