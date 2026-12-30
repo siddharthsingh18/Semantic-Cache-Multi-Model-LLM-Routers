@@ -254,7 +254,7 @@ def _build_table2b_block() -> str:
     ts = r4k["test_summary"]
     n_test = r4k["splits"]["test"]
     n_total = sum(r4k["splits"].values())
-    cmd = ".venv/bin/python eval/public_router_eval.py --n-per-source 1000"
+    cmd = ".venv/bin/python eval/eval_router_4000.py"
     warn_line = (
         f"> **Router Marked Experimental:** Across `{n_total:,}` stratified QA prompts "
         f"(`test n={n_test}` across `gsm8k`, `mmlu`, `commonsense_qa`, `ai2_arc`), "
