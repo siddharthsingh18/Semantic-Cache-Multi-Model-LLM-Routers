@@ -851,6 +851,291 @@ def assign_disjoint_splits(rows: list[dict[str, Any]]) -> None:
                 row["split"] = "test"
 
 
+def _step5_regression_pairs(rows: list[dict[str, Any]]) -> None:
+    """Append Step 3/4 regressions and >=20 hand-written ordered-relation pairs per domain to tune/val only."""
+    specs: list[tuple[str, str, bool, str, str]] = [
+        # code (20 ordered-relation adversarial + Step 3/4 regressions)
+        (
+            "code",
+            "ordered_instead_of",
+            False,
+            "Use == instead of != in Postgres filter",
+            "Use != instead of == in Postgres filter",
+        ),
+        (
+            "code",
+            "ordered_instead_of",
+            False,
+            "Check === instead of !== in TypeScript",
+            "Check !== instead of === in TypeScript",
+        ),
+        (
+            "code",
+            "ordered_instead_of",
+            False,
+            "Compare <= instead of < for bounds",
+            "Compare < instead of <= for bounds",
+        ),
+        ("code", "ordered_instead_of", False, "Check >= instead of > in loop", "Check > instead of >= in loop"),
+        (
+            "code",
+            "ordered_instead_of",
+            False,
+            "Run async instead of sync in FastAPI",
+            "Run sync instead of async in FastAPI",
+        ),
+        (
+            "code",
+            "ordered_instead_of",
+            False,
+            "Use deepcopy instead of shallow in Python",
+            "Use shallow instead of deepcopy in Python",
+        ),
+        ("code", "ordered_instead_of", False, "Query left instead of inner join", "Query inner instead of left join"),
+        (
+            "code",
+            "ordered_rather_than",
+            False,
+            "Send POST rather than GET for mutations",
+            "Send GET rather than POST for mutations",
+        ),
+        (
+            "code",
+            "ordered_rather_than",
+            False,
+            "Use Rust rather than Python for parser",
+            "Use Python rather than Rust for parser",
+        ),
+        (
+            "code",
+            "ordered_rather_than",
+            False,
+            "Pick Postgres rather than SQLite for cluster",
+            "Pick SQLite rather than Postgres for cluster",
+        ),
+        (
+            "code",
+            "ordered_rather_than",
+            False,
+            "Store cache in Redis rather than SQLite",
+            "Store cache in SQLite rather than Redis",
+        ),
+        ("code", "ordered_over", False, "Choose FastAPI over Flask for async", "Choose Flask over FastAPI for async"),
+        (
+            "code",
+            "ordered_over",
+            False,
+            "Prefer TypeScript over JavaScript in frontend",
+            "Prefer JavaScript over TypeScript in frontend",
+        ),
+        ("code", "ordered_over", False, "Select React over Vue for SPA", "Select Vue over React for SPA"),
+        ("code", "ordered_before", False, "Run migrate before deploy in CI", "Run deploy before migrate in CI"),
+        ("code", "ordered_before", False, "Run lint before pytest in pipeline", "Run pytest before lint in pipeline"),
+        ("code", "ordered_before", False, "Promote staging before prod release", "Promote prod before staging release"),
+        (
+            "code",
+            "ordered_greater",
+            False,
+            "Ensure timeout is greater than retry",
+            "Ensure retry is greater than timeout",
+        ),
+        ("code", "ordered_greater", False, "Verify a is greater than b", "Verify b is greater than a"),
+        ("code", "ordered_from_to", False, "Migrate schema from dev to prod", "Migrate schema from prod to dev"),
+        # clinical (20 ordered-relation adversarial)
+        (
+            "clinical",
+            "ordered_instead_of",
+            False,
+            "Prescribe amoxicillin instead of azithromycin",
+            "Prescribe azithromycin instead of amoxicillin",
+        ),
+        (
+            "clinical",
+            "ordered_instead_of",
+            False,
+            "Use apixaban instead of warfarin",
+            "Use warfarin instead of apixaban",
+        ),
+        (
+            "clinical",
+            "ordered_instead_of",
+            False,
+            "Give acetaminophen instead of ibuprofen",
+            "Give ibuprofen instead of acetaminophen",
+        ),
+        (
+            "clinical",
+            "ordered_instead_of",
+            False,
+            "Use heparin instead of enoxaparin",
+            "Use enoxaparin instead of heparin",
+        ),
+        (
+            "clinical",
+            "ordered_instead_of",
+            False,
+            "Give morphine instead of fentanyl",
+            "Give fentanyl instead of morphine",
+        ),
+        ("clinical", "ordered_rather_than", False, "Administer oral rather than iv", "Administer iv rather than oral"),
+        (
+            "clinical",
+            "ordered_rather_than",
+            False,
+            "Inject im rather than subcutaneous",
+            "Inject subcutaneous rather than im",
+        ),
+        ("clinical", "ordered_rather_than", False, "Apply topical rather than oral", "Apply oral rather than topical"),
+        (
+            "clinical",
+            "ordered_before",
+            False,
+            "Give epinephrine before antihistamine",
+            "Give antihistamine before epinephrine",
+        ),
+        ("clinical", "ordered_before", False, "Infuse insulin before dextrose", "Infuse dextrose before insulin"),
+        ("clinical", "ordered_before", False, "Start hydration before contrast", "Start contrast before hydration"),
+        ("clinical", "ordered_over", False, "Use adult over pediatric dosing", "Use pediatric over adult dosing"),
+        (
+            "clinical",
+            "ordered_over",
+            False,
+            "Apply geriatric over neonatal chart",
+            "Apply neonatal over geriatric chart",
+        ),
+        (
+            "clinical",
+            "ordered_over",
+            False,
+            "Choose epinephrine over norepinephrine",
+            "Choose norepinephrine over epinephrine",
+        ),
+        ("clinical", "ordered_from_to", False, "Switch route from iv to oral", "Switch route from oral to iv"),
+        (
+            "clinical",
+            "ordered_from_to",
+            False,
+            "Transition from warfarin to heparin",
+            "Transition from heparin to warfarin",
+        ),
+        ("clinical", "ordered_from_to", False, "Adjust from bolus to maintenance", "Adjust from maintenance to bolus"),
+        (
+            "clinical",
+            "ordered_toward",
+            False,
+            "Sensitivity of adult toward insulin",
+            "Sensitivity of insulin toward adult",
+        ),
+        (
+            "clinical",
+            "ordered_against",
+            False,
+            "Interaction of warfarin against ibuprofen",
+            "Interaction of ibuprofen against warfarin",
+        ),
+        (
+            "clinical",
+            "ordered_greater",
+            False,
+            "Alert when dose is greater than threshold",
+            "Alert when threshold is greater than dose",
+        ),
+        # legal (20 ordered-relation adversarial)
+        (
+            "legal",
+            "ordered_toward",
+            False,
+            "Liability of vendor toward customer",
+            "Liability of customer toward vendor",
+        ),
+        ("legal", "ordered_toward", False, "Duties of licensor toward licensee", "Duties of licensee toward licensor"),
+        (
+            "legal",
+            "ordered_toward",
+            False,
+            "Obligations of processor toward controller",
+            "Obligations of controller toward processor",
+        ),
+        ("legal", "ordered_toward", False, "Indemnity of seller toward buyer", "Indemnity of buyer toward seller"),
+        ("legal", "ordered_toward", False, "Notice of landlord toward tenant", "Notice of tenant toward landlord"),
+        (
+            "legal",
+            "ordered_against",
+            False,
+            "Claims of employer against employee",
+            "Claims of employee against employer",
+        ),
+        ("legal", "ordered_against", False, "Action of buyer against seller", "Action of seller against buyer"),
+        (
+            "legal",
+            "ordered_against",
+            False,
+            "Remedies of customer against vendor",
+            "Remedies of vendor against customer",
+        ),
+        (
+            "legal",
+            "ordered_instead_of",
+            False,
+            "Choose arbitration instead of litigation",
+            "Choose litigation instead of arbitration",
+        ),
+        (
+            "legal",
+            "ordered_instead_of",
+            False,
+            "Grant revocable instead of irrevocable proxy",
+            "Grant irrevocable instead of revocable proxy",
+        ),
+        (
+            "legal",
+            "ordered_rather_than",
+            False,
+            "Draft mutual rather than unilateral NDA",
+            "Draft unilateral rather than mutual NDA",
+        ),
+        (
+            "legal",
+            "ordered_rather_than",
+            False,
+            "Grant exclusive rather than nonexclusive license",
+            "Grant nonexclusive rather than exclusive license",
+        ),
+        ("legal", "ordered_over", False, "Select Delaware over California law", "Select California over Delaware law"),
+        ("legal", "ordered_over", False, "Pick New York over Texas venue", "Pick Texas over New York venue"),
+        ("legal", "ordered_before", False, "Send notice before termination", "Send termination before notice"),
+        ("legal", "ordered_before", False, "Allow cure before default", "Allow default before cure"),
+        ("legal", "ordered_before", False, "File renewal before expiration", "File expiration before renewal"),
+        ("legal", "ordered_from_to", False, "Assign rights from seller to buyer", "Assign rights from buyer to seller"),
+        (
+            "legal",
+            "ordered_from_to",
+            False,
+            "Transfer data from controller to processor",
+            "Transfer data from processor to controller",
+        ),
+        ("legal", "ordered_greater", False, "Verify damages is greater than cap", "Verify cap is greater than damages"),
+    ]
+    start_idx = len(rows) + 1
+    for offset, (dom, cat, hit, a, b) in enumerate(specs):
+        idx = start_idx + offset
+        rows.append(
+            {
+                "domain": dom,
+                "category": cat,
+                "should_hit": hit,
+                "group_id": f"s5-{dom[:2]}-{offset:02d}",
+                "a": a,
+                "b": b,
+                "generated": False,
+                "provenance": "hand_written",
+                "hand_written": True,
+                "split": "tune" if offset % 2 == 0 else "val",
+                "id": f"d3-{idx:04d}",
+            }
+        )
+
+
 def main() -> None:
     rows: list[dict[str, Any]] = []
     _code_pairs(rows)
@@ -859,6 +1144,7 @@ def main() -> None:
     assign_disjoint_splits(rows)
     for idx, row in enumerate(rows, 1):
         row["id"] = f"d3-{idx:04d}"
+    _step5_regression_pairs(rows)
 
     OUT_PATH.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     counts = Counter((r["domain"], r["should_hit"], r["split"]) for r in rows)
