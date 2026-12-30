@@ -14,6 +14,8 @@ filler_words:
   - doctor
   - nurse
   - quick
+  - patient
+  - patients
 
 entities:
   route:
@@ -148,6 +150,22 @@ synonyms:
   bid: twice_daily
   tid: three_times_daily
   qid: four_times_daily
+  pregnancy: pregnant
+  avoid: contraindicated
+  coumadin: warfarin
+  eliquis: apixaban
+  lovenox: enoxaparin
+  tylenol: acetaminophen
+  advil: ibuprofen
+  thyroid: levothyroxine
+  microgram: mcg
+  micrograms: mcg
+  ug: mcg
+  regimen: schedule
+  check: verify
+  dosage: dose
+  dosing: dose
+  guidance: dose
 
 negations:
   words:

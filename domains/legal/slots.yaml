@@ -153,6 +153,16 @@ synonyms:
   client: customer
   subscriber: customer
   purchaser: buyer
+  noncompete: non_compete
+  non-compete: non_compete
+  indemnify: indemnification
+  indemnity: indemnification
+  acquirer: buyer
+  target: seller
+  company: employer
+  contractor: employee
+  subprocessor: processor
+  duration: period
 
 negations:
   words:

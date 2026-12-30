@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -68,6 +69,44 @@ def _compute_records(
             }
         )
     return out
+
+
+def _measure_domain_latency(
+    embedder: Any,
+    rows: list[dict[str, Any]],
+    threshold: float,
+    extractor: SlotExtractor,
+    verifier: GreyZoneVerifier,
+    *,
+    use_stage1: bool,
+    use_stage2: bool,
+    grey_delta: float = 0.25,
+) -> dict[str, float]:
+    """Measure single-query embed + Stage 1/2 guard latency on a domain slice."""
+    embedder.embed("warmup query")
+    lats: list[float] = []
+    for row in rows:
+        t0 = time.perf_counter()
+        va = embedder.embed(row["a"])
+        vb = embedder.embed(row["b"])
+        sim = float(va @ vb) if va.size and vb.size else (1.0 if row["a"] == row["b"] else 0.0)
+        if sim >= threshold:
+            ok1 = (
+                stage1_compatible(
+                    extractor.extract(row["a"]),
+                    extractor.extract(row["b"]),
+                    text_a=row["a"],
+                    text_b=row["b"],
+                    extractor=extractor,
+                )
+                if use_stage1
+                else True
+            )
+            if ok1 and use_stage2 and sim < (threshold + grey_delta):
+                verifier.verify(row["a"], row["b"])
+        lats.append((time.perf_counter() - t0) * 1000.0)
+    arr = np.asarray(lats, dtype=float)
+    return {"p50_ms": round(float(np.percentile(arr, 50)), 3), "p95_ms": round(float(np.percentile(arr, 95)), 3)}
 
 
 def _score_recs(
@@ -193,6 +232,7 @@ def main() -> None:
             tuned_th = _tune_threshold(tv_recs, floor_th=floor_th)
             # Also evaluate unconstrained guarded threshold (from 0.45) to show recall vs safety margin tradeoff
             unconstrained_th = _tune_threshold(tv_recs, floor_th=0.45)
+            target_rows = tv_rows if args.tune_val_only else test_rows
             target_recs = tv_recs if args.tune_val_only else _compute_records(emb, test_rows, ext, verifier)
             split_label = "tune+val" if args.tune_val_only else "test"
 
@@ -215,10 +255,16 @@ def main() -> None:
                 "modes": modes,
             }
             for mname, m in modes.items():
+                u1 = mname != "no_guard"
+                u2 = "stage1+stage2" in mname
+                m["latency"] = _measure_domain_latency(
+                    emb, target_rows, m["threshold"], ext, verifier, use_stage1=u1, use_stage2=u2
+                )
                 print(
                     f"  [{emb_name:16s} | {mname:24s} | {split_label} th={m['threshold']:.2f}] "
                     f"P={m['precision']:.3f} {m['precision_ci95']} R={m['recall']:.3f} {m['recall_ci95']} "
-                    f"F1={m['f1']:.3f} wrong_hits={m['wrong_hits']}"
+                    f"F1={m['f1']:.3f} wrong_hits={m['wrong_hits']} "
+                    f"p50={m['latency']['p50_ms']:.3f}ms p95={m['latency']['p95_ms']:.3f}ms"
                 )
                 if args.tune_val_only and (m.get("sample_fps") or m.get("sample_fns")):
                     print("    FPs:", m.get("sample_fps"))

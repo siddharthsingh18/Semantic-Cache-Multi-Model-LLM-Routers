@@ -512,6 +512,7 @@ _EXTRA_STOP: frozenset[str] = frozenset(
         "option",
         "options",
         "been",
+        "during",
     }
 )
 
@@ -1116,6 +1117,7 @@ class UnitsSpec(BaseModel):
 class NegationsSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
     words: list[str] = Field(default_factory=list)
+    aliases: dict[str, str] = Field(default_factory=dict)
 
 
 class RelationSpec(BaseModel):
@@ -1267,6 +1269,9 @@ class SlotExtractor:
 
         all_neg = list(dict.fromkeys([*config.negations.words, *_EXTRA_NEGATIONS]))
         self._neg_re = _compile_terms_regex(all_neg)
+        self._neg_canon: dict[str, str] = {
+            k.strip().lower(): v.strip().lower() for k, v in config.negations.aliases.items()
+        }
 
         aliases: dict[str, tuple[str, Decimal]] = {
             k.strip().lower(): (v.unit, Decimal(str(v.factor))) for k, v in config.units.aliases.items()
@@ -1468,7 +1473,7 @@ class SlotExtractor:
         if self._neg_re is not None:
             for m in self._neg_re.finditer(low):
                 raw_neg = m.group(0).lower()
-                negations.add(_NEG_CANON.get(raw_neg, raw_neg))
+                negations.add(self._neg_canon.get(raw_neg, _NEG_CANON.get(raw_neg, raw_neg)))
 
         oov: frozenset[str] = frozenset()
         if vocab is not None:

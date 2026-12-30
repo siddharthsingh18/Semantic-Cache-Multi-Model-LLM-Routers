@@ -163,8 +163,20 @@ synonyms:
   synchronous: sync
   asynchronous: async
   unauthorised: unauthorized
+  ecmascript: javascript
+  rustc: rust
+  sqlite3: sqlite
+  blocking: sync
+  non-blocking: async
+  authn: authentication
+  authz: authorization
+  validate: verify
+  behaviour: behavior
+  endpoint: request
 
 negations:
+  aliases:
+    avoid: not
   words:
     - "not"
     - "never"
