@@ -12,16 +12,16 @@
     "concurrency": 8,
     "ok": 1000,
     "errors": 0,
-    "elapsed_s": 0.802,
-    "throughput_rps": 1246.3,
-    "cache_hit_rate": 0.806,
-    "p50_ms": 6.19,
-    "p95_ms": 8.18,
-    "p99_ms": 13.14,
-    "mean_ms": 6.4,
-    "cache_hit_p50_ms": 6.13,
-    "cache_hit_p95_ms": 7.92,
-    "cache_miss_p50_ms": 6.66,
-    "cache_miss_p95_ms": 9.19
+    "elapsed_s": 6.102,
+    "throughput_rps": 163.9,
+    "cache_hit_rate": 0.808,
+    "p50_ms": 48.9,
+    "p95_ms": 64.2,
+    "p99_ms": 73.01,
+    "mean_ms": 48.68,
+    "cache_hit_p50_ms": 48.53,
+    "cache_hit_p95_ms": 60.2,
+    "cache_miss_p50_ms": 51.49,
+    "cache_miss_p95_ms": 72.85
   }
 }

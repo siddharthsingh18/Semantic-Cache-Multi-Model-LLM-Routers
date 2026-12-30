@@ -8,8 +8,8 @@
   },
   "dataset": "eval/pairs/pairs.jsonl",
   "splits": {
-    "tune": 222,
-    "validation": 206,
+    "tune": 262,
+    "validation": 246,
     "test": 207
   },
   "max_allowed_f1_drop": 0.01,
@@ -24,12 +24,12 @@
       "selected_threshold": 0.3,
       "latency": {
         "n_unique": 64,
-        "single_mean_ms": 4.037,
-        "single_p50_ms": 4.081,
-        "single_p95_ms": 4.617,
+        "single_mean_ms": 3.766,
+        "single_p50_ms": 3.76,
+        "single_p95_ms": 4.221,
         "batch_size": 64,
-        "batch_mean_ms": 32.919,
-        "batch_per_query_ms": 0.514
+        "batch_mean_ms": 28.143,
+        "batch_per_query_ms": 0.44
       },
       "test_metrics": {
         "no_guard": {
@@ -113,12 +113,12 @@
       "selected_threshold": 0.3,
       "latency": {
         "n_unique": 64,
-        "single_mean_ms": 1.006,
-        "single_p50_ms": 0.999,
-        "single_p95_ms": 1.12,
+        "single_mean_ms": 1.007,
+        "single_p50_ms": 0.994,
+        "single_p95_ms": 1.097,
         "batch_size": 64,
-        "batch_mean_ms": 28.015,
-        "batch_per_query_ms": 0.438
+        "batch_mean_ms": 27.888,
+        "batch_per_query_ms": 0.436
       },
       "test_metrics": {
         "no_guard": {
@@ -202,12 +202,12 @@
       "selected_threshold": 0.31,
       "latency": {
         "n_unique": 64,
-        "single_mean_ms": 0.666,
-        "single_p50_ms": 0.659,
-        "single_p95_ms": 0.875,
+        "single_mean_ms": 0.657,
+        "single_p50_ms": 0.636,
+        "single_p95_ms": 0.941,
         "batch_size": 64,
-        "batch_mean_ms": 27.866,
-        "batch_per_query_ms": 0.435
+        "batch_mean_ms": 27.258,
+        "batch_per_query_ms": 0.426
       },
       "test_metrics": {
         "no_guard": {
@@ -287,8 +287,8 @@
     "f1_int8": 0.9626,
     "f1_delta_int8_minus_fp32": -0.0055,
     "within_1pt_f1_gate": true,
-    "single_speedup_vs_fp32": 1.511,
-    "batch_speedup_vs_fp32": 1.005,
+    "single_speedup_vs_fp32": 1.533,
+    "batch_speedup_vs_fp32": 1.023,
     "recommended_for_cpu": true
   }
 }
