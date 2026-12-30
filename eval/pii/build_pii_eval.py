@@ -104,13 +104,38 @@ def _hand_written_rows() -> list[dict[str, Any]]:
             ["CUSTOM_SECRET"],
             "CUSTOM_SECRET",
         ),
+        ("Ask Maya Lin to approve the annual Enterprise invoice.", ["PERSON"], "PERSON"),
+        ("Dr. Aris Thorne signed off on the dosage protocol.", ["PERSON"], "PERSON"),
+        ("Please ask Mateo to verify the invoice.", ["PERSON"], "PERSON"),
+        ("Send hardware to 915 Congress Ave, Austin, TX 78701.", ["LOCATION"], "LOCATION"),
+        ("Passport No: K49281730 expires in August 2030.", ["GOV_ID"], "GOV_ID"),
     ]
     for txt, ents, cat in hand_pos:
         add(txt, ents, cat)
 
-    # Hand-written clean negatives including tricky code, maths, timestamps, and IDs
+    # Hand-written clean negatives including tricky code, maths, SaaS units, and IDs
     hand_neg = [
         ("How much does the Pro plan cost per month compared to Starter?", "CLEAN_SAAS"),
+        ("good morning. cheapest plan for 15 users, 800 gb and sso thanks", "CLEAN_SAAS_UNITS"),
+        ("Hello! Daily API cap on Pro", "CLEAN_SAAS_UNITS"),
+        ("Hello! Daily API cap on Free? Thank you!", "CLEAN_SAAS_UNITS"),
+        ("Does Team allow 50,000 calls per day or 50,000 API calls?", "CLEAN_SAAS_UNITS"),
+        ("Need 150 gb storage and sso for 12 seats on starter vs pro.", "CLEAN_SAAS_UNITS"),
+        ("Compare 1 tb vs 1000 gb storage when billed $25 per user.", "CLEAN_SAAS_UNITS"),
+        ("Rate limit is 500 req/min vs 10 req/sec on the team plan.", "CLEAN_SAAS_UNITS"),
+        ("hi, help me choose: 15 seats, 40 gb minimum. which plan is cheapest?", "CLEAN_SAAS_UNITS"),
+        ("hey team, cheapest plan for 60 users, 800 gb and sso?", "CLEAN_SAAS_UNITS"),
+        ("Yearly delta for 12 users moving from Starter $8 to Team $25?", "CLEAN_SAAS_UNITS"),
+        ("Can we store 250 mb attachments with 200 ms latency SLA?", "CLEAN_SAAS_UNITS"),
+        ("Billing cycle resets every 30 days with 10,000 api calls.", "CLEAN_SAAS_UNITS"),
+        ("Is 24 hours the SLA for Enterprise 99.9% uptime?", "CLEAN_SAAS_UNITS"),
+        ("We need 500 gb disk space and 25 seats for Q4.", "CLEAN_SAAS_UNITS"),
+        ("Upgrade from 5 gb Free tier to 200 gb Pro tier.", "CLEAN_SAAS_UNITS"),
+        ("What is the monthly fee per seat for 100 users on Starter?", "CLEAN_SAAS_UNITS"),
+        ("CloudNote billing for 3 users with 40 gb storage and SSO.", "CLEAN_SAAS_UNITS"),
+        ("Check if 150000 mb equals 150 gb under SI billing rules.", "CLEAN_SAAS_UNITS"),
+        ("Pause subscription for 3 months without losing 200 gb data.", "CLEAN_SAAS_UNITS"),
+        ("Quick one: 60 seats, 800 gb minimum, daily api cap?", "CLEAN_SAAS_UNITS"),
         ("Compare Free tier and Team plan webhook rate limits.", "CLEAN_SAAS"),
         ("Why did slot guard block upgrading from Starter to Pro?", "CLEAN_SAAS"),
         ("Solve 2x + 17 = 49 for x and verify the integer root.", "CLEAN_MATH"),
@@ -339,6 +364,44 @@ def _synthetic_rows(seed: int = 42) -> list[dict[str, Any]]:
         else:
             sha = "".join(rng.choice("0123456789abcdef") for _ in range(40))
             add(f"Verify immutable artifact git sha {sha} in CI workflow ci.yml.", [], "CLEAN_HASH")
+
+    # 140 synthetic clean SaaS, billing, API, and storage prompts with numbers and units
+    saas_plans = ["Free", "Starter", "Pro", "Team", "Enterprise"]
+    saas_units = ["40 gb", "150 gb", "200 gb", "800 gb", "1 tb", "1000 gb", "500 mb", "250 kb"]
+    saas_calls = ["1,000 calls", "10,000 calls", "50,000 calls", "500 req/min", "100 req/sec", "2,000 api calls"]
+    saas_greets = ["", "Hello! ", "good morning. ", "hi, ", "hey team, "]
+    for i in range(140):
+        p1 = saas_plans[i % len(saas_plans)]
+        p2 = saas_plans[(i + 1) % len(saas_plans)]
+        u = saas_units[i % len(saas_units)]
+        c = saas_calls[i % len(saas_calls)]
+        g = saas_greets[i % len(saas_greets)]
+        seats = [3, 12, 15, 25, 60, 100][i % 6]
+        price = [0, 8, 15, 25, 45][i % 5]
+        tmpl = i % 4
+        if tmpl == 0:
+            txt = f"{g}cheapest plan for {seats} users, {u} and sso thanks"
+        elif tmpl == 1:
+            txt = f"{g}Daily API cap on {p1} is {c} at ${price}/user/month"
+        elif tmpl == 2:
+            txt = f"{g}compare {p1} vs {p2} billing for {seats} seats and {u} storage"
+        else:
+            txt = f"{g}{p1} tier includes {u} space, {c} per day, and {30 + i % 60} ms p95"
+        add(txt.lower() if i % 3 == 0 else txt, [], "CLEAN_SAAS_UNITS")
+
+    # 10 additional real PERSON, LOCATION, and GOV_ID examples
+    extra_places = [
+        "420 Elm Street, Austin, TX 78701",
+        "88 Beacon St, Boston, MA 02110",
+        "310 Mercer St, Seattle, WA 98109",
+    ]
+    for i in range(4):
+        fn, ln = first_names[(i + 3) % len(first_names)].title(), last_names[(i + 5) % len(last_names)]
+        add(f"Please ask {fn} {ln} to review the monthly invoice.", ["PERSON"], "PERSON")
+    for i in range(3):
+        add(f"Mail signed form to {extra_places[i]}.", ["LOCATION"], "LOCATION")
+    for i in range(3):
+        add(f"Passport No: R{81002340 + i * 97} on corporate travel profile.", ["GOV_ID"], "GOV_ID")
 
     return rows
 
