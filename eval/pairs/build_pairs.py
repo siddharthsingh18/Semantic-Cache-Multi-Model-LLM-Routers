@@ -1750,7 +1750,37 @@ def build_pairs_dataset(seed: int = 42) -> list[dict[str, Any]]:
         assert not (split_groups[s1] & split_groups[s2]), f"Group overlap between {s1} and {s2}"
         assert not (split_texts[s1] & split_texts[s2]), f"Text overlap between {s1} and {s2}"
     _append_step5_pairs(out_rows, _STEP5_SAAS_SPECS, "saas")
+    _append_step5_pairs(out_rows, _STEP5_ECOM_SPECS, "ecommerce")
     return out_rows
+
+
+_STEP5_ECOM_SPECS: tuple[tuple[str, bool, str, str], ...] = (
+    (
+        "ordered_instead_of",
+        False,
+        "Send express instead of standard shipping",
+        "Send standard instead of express shipping",
+    ),
+    ("ordered_instead_of", False, "Deliver to UK instead of US", "Deliver to US instead of UK"),
+    ("ordered_instead_of", False, "Ship shoes instead of jacket", "Ship jacket instead of shoes"),
+    ("ordered_instead_of", False, "Issue refund instead of exchange", "Issue exchange instead of refund"),
+    ("ordered_rather_than", False, "Buy new rather than refurbished laptop", "Buy refurbished rather than new laptop"),
+    ("ordered_rather_than", False, "Pick XL rather than M size", "Pick M rather than XL size"),
+    ("ordered_rather_than", False, "Deliver to EU rather than UK", "Deliver to UK rather than EU"),
+    ("ordered_over", False, "Prefer overnight over ground shipping", "Prefer ground over overnight shipping"),
+    ("ordered_over", False, "Choose warranty over discount", "Choose discount over warranty"),
+    ("ordered_over", False, "Pick sneakers over coat", "Pick coat over sneakers"),
+    ("ordered_before", False, "Verify address before dispatch", "Dispatch before verify address"),
+    ("ordered_before", False, "Cancel order before shipment", "Ship order before cancel"),
+    ("ordered_before", False, "Apply coupon before checkout", "Checkout before apply coupon"),
+    ("ordered_from_to", False, "Exchange size from S to L", "Exchange size from L to S"),
+    ("ordered_from_to", False, "Reroute parcel from US to EU", "Reroute parcel from EU to US"),
+    ("ordered_from_to", False, "Switch item from jacket to laptop", "Switch item from laptop to jacket"),
+    ("ordered_toward", False, "Apply store credit of shoes toward jacket", "Apply store credit of jacket toward shoes"),
+    ("ordered_against", False, "Compare warranty of laptop against phone", "Compare warranty of phone against laptop"),
+    ("ordered_greater", False, "Confirm total is greater than subtotal", "Confirm subtotal is greater than total"),
+    ("ordered_greater", False, "Check weight is greater than limit", "Check limit is greater than weight"),
+)
 
 
 _STEP5_SAAS_SPECS: tuple[tuple[str, bool, str, str], ...] = (
